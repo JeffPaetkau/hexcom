@@ -34,7 +34,7 @@ public sealed class Runner : IMind
         for (var i = way.Count - 1; i > 0; i--)
         {
             if (way[i].Tick > me.Ap || (got && i > 1 && view.ExitAt(way[i - 1].Hex) is not null)) continue;
-            var go = new MoveOrder(way[i].Hex);
+            var go = new MoveOrder(way[i].Hex, Gait.Run);
             if (view.Plan(go).Allowed) return go;
         }
 
@@ -43,7 +43,7 @@ public sealed class Runner : IMind
 
     private static IReadOnlyList<PathStep> Way(SideView view, Hex to)
     {
-        var plan = view.Plan(new MoveOrder(to));
+        var plan = view.Plan(new MoveOrder(to, Gait.Run));
         return plan.Move?.Steps ?? plan.Far?.Steps ?? System.Array.Empty<PathStep>();
     }
 }

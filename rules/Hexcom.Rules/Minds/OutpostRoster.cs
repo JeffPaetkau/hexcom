@@ -37,7 +37,7 @@ public static class OutpostRoster
     /// grenades, never better ones.
     /// </summary>
     private static IReadOnlyList<RosterEntry> Trainees(Site site, int night, string? way, MindModel model)
-        => Squad(site, way).Select(e => e with { Title = e.Role == Role.Leader ? "Trainee, leading" : "Trainee", Grenades = 1, Smokes = 1 })
+        => Squad(site, way).Select(e => e with { Title = e.Role == Role.Leader ? "Trainee, leading" : "Trainee", Grenades = 1, Smokes = 1, Sidearm = Armoury.QuietPistol, SidearmMagazines = 1, Gases = e.Name is "Morgan" or "Reyes" ? 1 : 0 })
             .Concat(Garrison(site, night, way).Concat(Relief(site)).Where(e => !SecondMen.Take(Everybody - model.Men).Contains(e.Name))
                 .Select(e => WithKit(e, model)))
             .Select(e => e with { Stats = Trainee, Weapon = Armoury.ServiceRifle }).ToList();
@@ -85,6 +85,8 @@ public static class OutpostRoster
                 Stance = Stance.Crouching, Stats = stats, Alertness = Alertness.Alert, Grenades = grenades,
                 // One smoke each for the two who go first.
                 Smokes = name is "Morgan" or "Reyes" ? 1 : 0,
+                // The scout has a set on their channel.
+                Listens = role == Role.Scout,
             };
         }
 

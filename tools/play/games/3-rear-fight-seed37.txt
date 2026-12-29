@@ -1,0 +1,162 @@
+seed 37 night 37
+move -22.52,33.00 walk
+end
+move -33.77,34.50 walk
+end
+move -44.17,18.50 walk
+end
+move -44.17,16.50 walk
+end
+move -41.57,-2.00 walk
+end
+move -32.04,12.50 walk
+end
+move -41.57,0.00 walk
+end
+move -34.64,19.00 walk
+end
+move -33.77,-11.50 walk
+end
+move -41.57,-21.00 walk
+end
+move -34.64,4.00 walk
+end
+move -41.57,-19.00 walk
+end
+move -38.11,-31.00 walk
+end
+move -39.84,-30.00 walk
+end
+move -40.70,-32.50 walk
+end
+move -34.64,-11.00 walk
+end
+move -37.24,-31.50 walk
+end
+move -40.70,-30.50 walk
+end
+move -41.57,-33.00 walk
+end
+move -34.64,-26.00 walk
+end
+move -15.59,-39.00 walk
+end
+move -19.92,-29.50 walk
+end
+move -24.25,-39.00 walk
+end
+move -36,-31 w
+watch 80 120
+answer Lin 2
+throw -23,-26
+move -20,-34 w
+turn 215
+crouch
+end
+move -22.5,-31 w
+throw -23,-26
+crouch
+end
+watch 140 120
+answer Lin 3
+watch 200 120
+move -10,-32 w
+crouch
+end
+move -22,-29.5 w
+watch 145 120
+watch 145 120
+answer Mor 1
+answer Lin 2
+answer Oka 2
+answer Oka 2
+answer Mor 2
+throw -15,-19.4
+stand
+turn E4
+watch 155 120
+stand
+watch 155 60
+stand
+turn E4
+move -9,-28 w
+turn 205
+move -5,-20 w
+crouch
+end
+stand
+watch 125 120
+move -11.5,-31.5 w
+watch 175 120
+move -5,-15.5 crouch
+watch 140 120
+move -21.65,-32.50 w
+end
+move -14,-31.7 w
+crouch
+end
+move -6.5,-22 w
+move -5,-20 w
+end
+move -3,-13.5 c
+fire E8 burst
+move -3.5,-15 c
+end
+move -12,-31.3 w
+watch 205 120
+move -3.5,-13.3 w
+fire E8 burst
+end
+move -18,-31.5 w
+watch 190 120
+move 2,-14 w
+door main-core
+move 5,-16.5 w
+fire E10 burst
+end
+answer Mor 2
+answer Lin 2
+move -14.5,-31.5 w
+watch 180 120
+answer Lin 2
+fire E4 aimed
+crouch
+turn 170
+end
+watch 165 120
+move 3,-17 w
+use
+move -5.20,-20.00 w
+end
+move -32.91,-33.00 walk
+end
+move -25.11,-28.50 walk
+end
+move -29.44,-33.00 walk
+end
+move -46.77,-40.00 walk
+end
+move -43.30,-36.00 walk
+end
+move -44.17,-34.50 walk
+end
+move -50.23,-40.00 walk
+end
+move -46.77,-38.00 walk
+end
+move -48.50,-37.00 walk
+end
+move -50.23,-39.00 walk
+end
+move -47.63,-38.50 walk
+end
+move -49.36,-37.50 walk
+end
+move -50.23,-40.00 walk
+end
+answer Rey 2
+answer Mor 2
+move -48,-39 c
+use
+leave
+leave

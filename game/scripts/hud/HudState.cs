@@ -80,6 +80,15 @@ public sealed record HudState
     /// <summary>The same for smoke.</summary>
     public SmokeView? Smoke { get; init; }
 
+    /// <summary>The knife in hand: whom he goes for and how it stands.</summary>
+    public KnifeView? Knife { get; init; }
+
+    /// <summary>Gas in hand, and the cursor on a place.</summary>
+    public GasView? Gas { get; init; }
+
+    /// <summary>Whoever in view can still be stopped at something, the first to be through first.</summary>
+    public IReadOnlyList<MomentView> Moments { get; init; } = Array.Empty<MomentView>();
+
     /// <summary>Set while his range is on the ground.</summary>
     public RangeView? Range { get; init; }
 
@@ -88,7 +97,13 @@ public sealed record HudState
 
     public IReadOnlyList<EnemyTag> Enemies { get; init; } = Array.Empty<EnemyTag>();
 
+    /// <summary>While he is moved by keys: the step the next press takes. It stands in the place of <see cref="Hover"/>'s card.</summary>
+    public StepView? Step { get; init; }
+
     public IReadOnlyList<SquadTag> Squad { get; init; } = Array.Empty<SquadTag>();
+
+    /// <summary>All of ours in the order of the squad, whatever has become of them, for the frames round their pictures.</summary>
+    public IReadOnlyList<QuarterView> Quarters { get; init; } = Array.Empty<QuarterView>();
 
     public IReadOnlyList<MarkerView> Markers { get; init; } = Array.Empty<MarkerView>();
 
@@ -128,6 +143,12 @@ public sealed record SoldierView
 
     /// <summary>Smoke grenades left. Null when he carries none at all.</summary>
     public int? Smokes { get; init; }
+
+    /// <summary>Canisters of gas left. Null when he carries none at all.</summary>
+    public int? Gases { get; init; }
+
+    /// <summary>The silenced pistol. Null when he has none.</summary>
+    public WeaponView? Pistol { get; init; }
 
     public bool Overwatch { get; init; }
 
@@ -174,6 +195,11 @@ public sealed record ApPreview(int Spend, int Banked);
 public sealed record TurnSlot
 {
     public required string Id { get; init; }
+
+    private readonly string? _key;
+
+    /// <summary>What he goes by in the row from first to last, where <see cref="Id"/> changes once he is found. The same as that if not set.</summary>
+    public string Key { get => _key ?? Id; init => _key = value; }
     public required string Name { get; init; }
     public string Role { get; init; } = "";
     public HudSide Side { get; init; }
@@ -181,6 +207,15 @@ public sealed record TurnSlot
 
     /// <summary>Somebody known to be there but not made out: drawn as a question mark. Do not use it for those the squad has never noticed.</summary>
     public bool ShapeOnly { get; init; }
+
+    /// <summary>One nobody of ours has found yet. He has his place in the order and that is all: no name, no post, no hint of where. A dim plain mark.</summary>
+    public bool Unfound { get; init; }
+
+    /// <summary>
+    /// He is out of it. Set it when the picture has shown it, which for one the squad sees is when the body lies on the ground, and leave the slot out or in
+    /// afterwards as is easier: the strip strikes him out, folds him away and never brings him back.
+    /// </summary>
+    public bool Down { get; init; }
 
     /// <summary>
     /// Two or three characters small on the picture, "S3" for Sentry 3: several kinds share a picture, so a number alone would not tell
@@ -211,7 +246,7 @@ public sealed record TurnSlot
 public enum ActionKind
 {
     Move, SnapShot, StandardShot, AimedShot, Burst, Overwatch, Ambush, Crouch, Stand, Reload, Cool, Grenade,
-    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke,
+    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke, Knife, Pistol, Gas,
 }
 
 public sealed record ActionView
@@ -235,6 +270,10 @@ public sealed record ActionView
 
     /// <summary>What doing it would run into: "Sentry 1 has you in his sights". Marked on the button, and said before the detail.</summary>
     public string? Danger { get; init; }
+
+    /// <summary>The ways it can be done that its own key goes through, in that order, and the one that is on. They stand beside the name.</summary>
+    public IReadOnlyList<string> Paces { get; init; } = Array.Empty<string>();
+    public string? Pace { get; init; }
 
     /// <summary>A small count on the corner: grenades left, rounds used by a burst.</summary>
     public string? Badge { get; init; }
@@ -271,6 +310,18 @@ public sealed record TargetView
 
     /// <summary>The most it can take, every one doing the least. Null or the same number says a single figure.</summary>
     public int? HitsToDropAtWorst { get; init; }
+
+    /// <summary>A hit puts him down, and why, in place of how many it takes: "One hit is enough: he suspects nothing".</summary>
+    public string? Drops { get; init; }
+
+    /// <summary>Metres to which a quiet shot is heard, drawn on the ground. Null or 0 for one that everybody hears.</summary>
+    public float? Heard { get; init; }
+
+    /// <summary>For a quiet shot, who of those known would notice; it takes the place of <see cref="GivesAway"/>.</summary>
+    public StirView? Stir { get; init; }
+
+    /// <summary>Whether it lands before he is through with what he is about. Null when he is about nothing.</summary>
+    public bool? InTime { get; init; }
 
     /// <summary>What firing gives away, worst first: "Heard by everyone".</summary>
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();

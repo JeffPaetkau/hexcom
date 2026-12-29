@@ -12,13 +12,14 @@ public sealed class Tips
     private static readonly Dictionary<string, (string Title, string Text)> Words = new()
     {
         ["move"] = ("Click the ground to walk", "He goes at once. Inside the inner line he still has points saved for reactions afterwards. A right click turns him."),
+        ["keys"] = ("W, A, D and S walk him", "A press is one hex, W held walks on until there is something to see. Q and E turn him, the wheel changes his pace. M shows the ground from above, where a click sends him."),
         ["end"] = ("Points you keep are not lost", "Most of what is left at the end of a turn is saved for reactions while others move."),
         ["guard"] = ("He does not know yet", "The mark over his head shows what he makes of you. Out of his sight, behind him and crouched, you can get close."),
         ["noticed"] = ("Somebody is on to you", "He tells the others by shout or radio. Stop him first, or be somewhere else when they come looking."),
         ["smoke"] = ("Smoke breaks their view of you", "7 or T, then a click between him and you. For three rounds nobody sees through it, you neither, but bullets still pass. Then move."),
         ["reaction"] = ("Act during his move", "The bar is his move in seconds. Each answer lands where its line ends: quick ones catch him in the open."),
-        ["see"] = ("See with him", "M puts the camera behind his head: you see what he sees. M again and you look on from above. Held, it shows the other view for as long."),
-        ["aside"] = ("He looks where you point", "At the left or right edge of the picture he turns his head that way, for nothing. A right click turns him. What he does not see himself is not there."),
+        ["see"] = ("Back to his eyes", "M puts the camera behind his head again: you see what he sees. Hold M for a glance at the other view."),
+        ["aside"] = ("He looks where you point", "Point at the left or right edge of the picture and he turns his head that way. It costs nothing. A right click turns all of him. You see only what he sees."),
         ["core"] = ("Any of the marked exits will do", "Whoever carries the core has to get out. The others should leave too."),
     };
 
@@ -42,6 +43,12 @@ public sealed class Tips
         _up = id;
         _hud.ShowTip(tip.Title, tip.Text, id: id);
         _settings.Save();
+    }
+
+    /// <summary>For a picture: this one now, whatever has been said.</summary>
+    public void Show(string id)
+    {
+        if (Words.TryGetValue(id, out var tip)) _hud.ShowTip(tip.Title, tip.Text, id: id);
     }
 
     /// <summary>The player has just done what a tip was about: it has nothing more to say.</summary>

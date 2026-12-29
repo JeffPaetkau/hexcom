@@ -50,6 +50,12 @@ public sealed record TurnEnded(int Soldier, int Banked) : BattleEvent;
 /// <summary>A move, a shot or a trap has come to a moment that can be answered. See <see cref="Battle.Window"/>.</summary>
 public sealed record WindowOpened(Side Asked, int Subject) : BattleEvent;
 
+/// <summary>
+/// Somebody of theirs has fallen and has no place in the turn order any more: told at once, even if nobody saw it, and then this is all that is told.
+/// </summary>
+/// <param name="Key">Which one: <see cref="StripEntry.Key"/>.</param>
+public sealed record LeftTheOrder(int Key) : BattleEvent;
+
 // ---- bodies ----
 
 /// <summary>One stride, vault, climb or doorway. It starts at <see cref="BattleEvent.At"/> and takes <paramref name="Ticks"/>.</summary>
@@ -58,6 +64,9 @@ public sealed record Stepped(int Soldier, Hex From, Hex To, Spot FromSpot, Spot 
 {
     /// <summary>The friend he squeezes past, as in <see cref="PathStep.Squeezes"/>. Null also when this side does not see that there is anybody.</summary>
     public int? Squeezes { get; init; }
+
+    /// <summary>How he goes. A step aside to make room is a walk.</summary>
+    public Gait Gait { get; init; }
 
     /// <summary>With <see cref="Squeezes"/>: on which side of him, as the walker goes.</summary>
     public Hand Room { get; init; }
@@ -117,14 +126,39 @@ public sealed record ShotGlimpsed(WeaponFamily Family, Spot From, Spot End, Stru
 }
 
 /// <param name="By">Who did it, for a side that sees him; null for one that does not.</param>
-public sealed record Hurt(int Soldier, int Damage, int HitPointsLeft, int? By) : BattleEvent;
+public sealed record Hurt(int Soldier, int Damage, int HitPointsLeft, int? By) : BattleEvent
+{
+    /// <summary>He made no sound. He is down, then: the <see cref="WentDown"/> follows.</summary>
+    public bool Quietly { get; init; }
+}
 
 /// <param name="By">As for <see cref="Hurt"/>.</param>
 /// <param name="FoundSo">He fell unseen by this side, which has just come upon him.</param>
-public sealed record WentDown(int Soldier, int? By, bool FoundSo = false) : BattleEvent;
+public sealed record WentDown(int Soldier, int? By, bool FoundSo = false) : BattleEvent
+{
+    /// <summary>He is not hurt: he lies there out cold, from gas. He will not get up again this raid.</summary>
+    public bool OutCold { get; init; }
+
+    /// <summary>He went without a cry: only somebody who was looking, or finds him, knows of it.</summary>
+    public bool Quietly { get; init; }
+}
 
 /// <summary>Rounds came close enough to spoil what he was saving himself for.</summary>
 public sealed record Suppressed(int Soldier, int BankLost) : BattleEvent;
+
+/// <summary>He has taken his other weapon in his hands.</summary>
+public sealed record WeaponDrawn(int Soldier, string Weapon, int Ticks) : BattleEvent;
+
+/// <summary>One goes for another with a knife, from <see cref="BattleEvent.At"/> on for so many ticks. What came of it follows: he goes down, or he cries out and is in the fight.</summary>
+/// <param name="Struggled">He was awake to it, and it was a struggle; if not it was over at once.</param>
+/// <param name="Down">It put him down.</param>
+public sealed record Knifed(int By, int Soldier, bool Struggled, bool Down, int Ticks) : BattleEvent;
+
+/// <summary>He has breathed gas and can hardly do anything else but cough. Told to those who see him; others may hear it.</summary>
+public sealed record Coughing(int Soldier) : BattleEvent;
+
+/// <summary>He has his breath again.</summary>
+public sealed record Recovered(int Soldier) : BattleEvent;
 
 public sealed record WeaponReadied(int Soldier, WeaponFamily Family, int Ticks) : BattleEvent;
 
@@ -149,6 +183,13 @@ public sealed record SmokeThinned(int Cloud) : BattleEvent;
 
 public sealed record SmokeGone(int Cloud) : BattleEvent;
 
+/// <summary>Gas stands there from now on. Told to a side when one of its own sees it, breathes it or let it off.</summary>
+/// <param name="Cloud">Its shape, bounded by walls and shut doors. Told again under the same id when a door opened on it lets it spread.</param>
+/// <param name="Thin">In the open: it makes one cough and no more, and is gone at the start of the next round.</param>
+public sealed record GasGrew(Cloud Cloud, bool Thin, bool FoundSo = false) : BattleEvent;
+
+public sealed record GasGone(int Cloud) : BattleEvent;
+
 /// <summary>A pane is gone, as one side has come to know it: see <see cref="DoorMoved"/>.</summary>
 public sealed record GlassBroken(string WallId, bool FoundSo = false) : BattleEvent;
 
@@ -169,8 +210,26 @@ public enum NoiseKind
     /// <summary>A smoke grenade going off: a soft pop and a hiss.</summary>
     Pop,
 
+    /// <summary>A silenced shot: a clap, no more. Nobody further off than some fifteen metres hears it.</summary>
+    Muffled,
+
+    /// <summary>Two men at close quarters, and hardly that.</summary>
+    Struggle,
+
+    /// <summary>A man going down.</summary>
+    Fall,
+
+    /// <summary>A canister of gas: a dull pop.</summary>
+    Canister,
+
+    /// <summary>Somebody who has breathed it.</summary>
+    Cough,
+
     /// <summary>Somebody hurt cries out. Told only to a side that did not see him hurt. It says neither who nor how badly: a contact of his moves there, and no new one is made.</summary>
     Cry,
+
+    /// <summary>Metal on metal: somebody working at the core.</summary>
+    Work,
 }
 
 /// <summary>A side heard something it could not see being done.</summary>
@@ -179,7 +238,11 @@ public enum NoiseKind
 /// <param name="Listener">The soldier who heard it best; the place is as he judged it.</param>
 /// <param name="Listeners">Everybody of the side who heard it.</param>
 /// <param name="Friendly">It was one of their own: a shot, a blast or the siren, heard from away.</param>
-public sealed record NoiseHeard(NoiseKind Noise, Hex Place, double Blur, int Listener, IReadOnlyList<int> Listeners, bool Friendly) : BattleEvent;
+public sealed record NoiseHeard(NoiseKind Noise, Hex Place, double Blur, int Listener, IReadOnlyList<int> Listeners, bool Friendly) : BattleEvent
+{
+    /// <summary>The shut door it came from behind, for somebody coughing or going down.</summary>
+    public string? Behind { get; init; }
+}
 
 /// <summary>One soldier's idea of an opponent went up or down a rung, or he came into or went out of view.</summary>
 public sealed record ContactChanged(Contact Contact, Rung Before, bool WasInView) : BattleEvent
@@ -191,12 +254,32 @@ public sealed record ContactChanged(Contact Contact, Rung Before, bool WasInView
 public sealed record AlertnessChanged(int Soldier, Alertness Before, Alertness After) : BattleEvent;
 
 /// <summary>What one soldier knows about another reached his friends; or other news did.</summary>
-/// <param name="About">The opponent, or -1 when the topic is not a contact.</param>
+/// <param name="About">The opponent, or -1 when the topic is not a contact; for <see cref="Topic.GoAndSee"/> the friend who does not answer.</param>
 /// <param name="Reached">Those it told something: for a contact those who knew less, for other news everybody in reach.</param>
 public sealed record WordPassed(int Caller, Channel Channel, int About, Hex Place, IReadOnlyList<int> Reached, Topic Topic = Topic.Contacts) : BattleEvent;
 
 /// <summary>An opponent in plain view is on his radio, or shouting. To whom and about whom is not known. The caller's own side gets <see cref="WordPassed"/>.</summary>
-public sealed record SeenCalling(int Caller, Channel Channel) : BattleEvent;
+/// <param name="Takes">How many ticks he needs before anybody has heard him. 0 if it is said already.</param>
+/// <param name="Calmly">He is only calling round, or answering: nothing in how he stands says that he has seen anybody.</param>
+public sealed record SeenCalling(int Caller, Channel Channel, int Takes = 0, bool Calmly = false) : BattleEvent;
+
+/// <summary>
+/// The squad overhears the garrison calling round, or somebody being sent to look, from a handset near one of them or on a set of their own. It is the clock
+/// a quiet raid goes by: a man who does not answer is asked again, and then somebody comes.
+/// </summary>
+/// <param name="Listener">Who heard it.</param>
+/// <param name="Place">Where the handset seemed to be, or null when he has it on his own set.</param>
+/// <param name="Answers">How many answered.</param>
+/// <param name="Unanswered">How many did not.</param>
+/// <param name="Silent">Those of them the squad has met.</param>
+/// <param name="Where">For somebody sent to look: where to.</param>
+public sealed record RadioTalk(Topic Topic, int Listener, Hex? Place, double Blur, int Answers, int Unanswered, IReadOnlyList<int> Silent, Hex? Where = null) : BattleEvent;
+
+/// <summary>A man who had no idea of anybody has just seen one of them, and stares. Whatever he does about it he begins <paramref name="Ticks"/> from now: until then there is time to stop him.</summary>
+public sealed record Stared(int Soldier, int Whom, int Ticks) : BattleEvent;
+
+/// <summary>He was calling, or had his hand on the alarm, and was stopped before it was through. Nobody has heard anything.</summary>
+public sealed record CallCutShort(int Caller, Channel Channel) : BattleEvent;
 
 public sealed record ActivityDeclared(int Soldier, Activity Activity, string Reason) : BattleEvent;
 
@@ -228,6 +311,13 @@ public sealed record AlarmCut(string PanelId, int By) : BattleEvent;
 public sealed record ReliefArrived(IReadOnlyList<int> Soldiers, string? From = null) : BattleEvent;
 
 // ---- the mission ----
+
+/// <summary>Somebody has worked at the core in its stand. Once nothing is left <see cref="CoreTaken"/> comes with it.</summary>
+/// <param name="Left">Points of work still to do.</param>
+public sealed record CoreLoosened(int By, int Left) : BattleEvent;
+
+/// <summary>Somebody has started on the locked stand. He has the core as his next turn begins (<see cref="CoreTaken"/>), if he is still up and at it.</summary>
+public sealed record CoreUnlocking(int By) : BattleEvent;
 
 public sealed record CoreTaken(int By) : BattleEvent;
 

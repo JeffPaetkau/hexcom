@@ -10,16 +10,16 @@ like: `docs/look.md`.
 | Step | Script | What it does |
 | --- | --- | --- |
 | hi | `export_hi.py` (Blender) | Morgan's parts out of his .glb, in the game's axes |
-| heads | `heads.py`, `arms.py`, `prints.py`, `rifle.py` | eleven heads, bare arms and the tailor's dummy from MakeHuman (CC0); the two camouflage prints; the service rifle (CC0) painted anew |
+| heads | `heads.py`, `arms.py`, `prints.py` | eleven heads, bare arms and the tailor's dummy from MakeHuman (CC0); our camouflage and the guards' plain cloth |
 | cloth | `cut.py`, `tailor.py` (Blender), `hang.py`, `shell.py` | cuts jacket, combat shirt and T-shirt round the dummy, longer than he is; hangs them on him with his arms half way to the ready; carries the folds back to the rest pose, sews on hems and collar; measures the dressed man for the webbing |
-| gear | `mesh_gear.py` with `gear.py`, `weapons.py`, `sdf.py` | each helmet, cap, pouch and pack meshed from its distance function; name `kit`, `weapons` or a piece to do only that |
+| gear | `mesh_gear.py` with `gear.py`, `weapons.py`, `sdf.py` | each helmet, plate, pack, coat and rifle meshed from its distance function; name `kit`, `weapons` or a piece to do only that |
 | low | `wrap.py`, `lowpoly.py` (Blender) | draws one closed skin over each of Morgan's own things (vest, belt, trousers, boots, knee pads, neckcloth), which are hundreds of loose pieces and opened holes when they were thinned; fewer triangles and an unfolding; stops if a piece loses its shape |
-| bake | `wear.py sheet`, `bake.py` | `worn_*`: Morgan's own pictures, greyed, beside the baked garments, for both armies; `kit_*`: all heads and kit |
+| bake | `wear.py sheet`, `bake.py` | `worn_*`: Morgan's own pictures, greyed, beside the baked garments, for both armies; `kit_*`: all heads and kit; `rifles_*`: the two rifles. What each piece of the kit came out as is kept: name a piece whose paint you changed in `SGT_AGAIN=hood,legs` |
 | men | `wear.py men` | every man of `gear.WEARS` put together: his build, how the print falls on him, how much of each part is kept |
 | game | `textures.py`, `make_soldiers.gd` | .webp and .res files with levels of detail |
 
 - **Axes**: the game's. x to his right, y up, -z ahead, soles at 0. From Morgan's Blender: (x, y, z) -> (-x, z + 0.0362, y).
-- **Who wears what**: `WEARS` at the end of `gear.py`: a1 to a6 ours, b1 to b6 and the officer theirs, off1 to off3 theirs off duty.
+- **Who wears what**: `WEARS` at the end of `gear.py`: a0 the leader (his head is Morgan's), a1 to a5 ours, b1 to b6 and the officer theirs, off1 to off3 theirs off duty.
   `SoldierLook.Outfit` picks one by role and `Variant`; fading and dust also go by `Variant`. A new outfit is a new line there and `build.sh men`.
 - **Folds**: `rig.HALF` says how far towards `ready.txt` (a pose written out of the game) the dummy stands while the cloth falls. Hung on a straight
   arm the sleeve tears its folds at the elbow, on a fully bent one the arm slips out of it. Looser cloth is `CUTS` in `cut.py`; stiffer is `tailor.py`'s bending.
@@ -41,40 +41,35 @@ like: `docs/look.md`.
   the sheet: thinning one mesh in the engine opened holes or stopped at the seams of its picture. `make_soldiers.gd` says at what size of a pixel they change over. The print
   is laid by `wear.bolt()`, rolled round each limb and the same at every level, so nothing jumps. After a change look at every outfit at every level, from where it begins and
   from half as far: `SoldierDemo --level N` draws only that one, prints its triangles and puts its number in the picture's name.
-- **Webbing**: `gear.webbing()` and, for Morgan's vest and belt, `wear.laid()`: every length of tape faded in its own way, pale where it is rubbed, stitched, dark in the gaps
-  and not in the grooves. `gear.tails()` are the loose ends.
+- **Webbing**: `gear.webbing()`, and `wear.laid()` for belts: every length of tape faded in its own way, pale where it is rubbed, stitched, dark in the gaps and not in the grooves.
+- **Armour** (`docs/pictures/future_a.webp` is the aim): `gear.composite()` paints it: edges scratched to the bare stuff, dust in the joints, bolts only where something is held. Plates
+  hang on one bone each (`RIGID`) and do not sway. Told apart by outline at 30 m: **ours** round, close helmet with ear cups, visor up or down, pack along the spine with an aerial,
+  short closed rifle; **theirs** one moulded shell with a flat crown and a dark sensor slit, jaw open or a half mask, short straight coat closed at the side with the
+  collar up, thin angular plates, dark grey-green, long angular rifle. Ours are told apart from behind by the number on tape (`tag`), scarf, rolled poncho, bottle; `p2` and
+  `p3` are a2 and a3 with the visor up, for their portraits only.
+- **Two walls closer together than a piece's `step` grow together in hundreds of small tunnels**: near by nothing shows, but the farther levels collapse. Let them overlap or
+  drop the side nobody sees (`hide`), and look at levels 1 and 2 of every new piece.
 - **Knee pads** hang on two bones of their own (`wear.padded`, `SoldierBody.Knees`).
 
 ## Graphics time
 
 At 4K on the RTX 3050, five men at 6 to 8 m and nine at 25 m (`--bench 14 --near 5`), nobody else on the card: **1.0 ms more than the men before 26 December** (14.0
 against 13.05; the limit is 1.5), sway and folds included. Runs of the same build differ by up to 0.5 ms. Triangles near by, at the second level and far off: a squad man
-33 000, 12 700, 3 600; an enemy 24 000, 9 100, 2 800. What counts is triangles: sway and folds only within 15 m, and a plainer mesh for the shadows, gained nothing
+34 000 to 38 000, 14 000, 4 400; a guard 28 000, 10 700, 3 100. What counts is triangles: sway and folds only within 15 m, and a plainer mesh for the shadows, gained nothing
 that can be measured.
 
-## Next: cloth and webbing that do not look moulded
+## Next
 
-ChatGPT was shown raid pictures at 4K from the soldier's camera (27 December 2026) and took every man for a computer game's. Its reasons, heaviest first,
-and what to do about them:
-
-1. **Cloth**: bulky, angular lumps with the camouflage painted over them; nothing dented by a strap. Folds now run round the limb and deepen where it bends. Still to do: a finer
-   set at cuffs and waist; the weave as a relief of its own at true size, close by only; cloth pressed in under belt and straps in `cut.py` and `tailor.py`.
-2. **Webbing**: the vest is one solid with grooves. It now has faded lengths, rubbed edges, stitches, dark gaps and loose ends, but all in the picture: still to do are
-   loops that sag and curl, and pouches that bulge by what is in them, in the mesh.
-3. **Faces**: waxy cheek, hair like a cap, an abrupt neck. They were first on the list before the shadows and weather in `bake.face`.
-4. Postures alike (the movement's side), every material shining alike (roughness: leather, polymer and cloth further apart), limbs too thick.
+Aiming over the closed helmet is provisional (`WeaponSpec.SquadRifle.Ring`): the eye is 5 cm beside and above the sight. The specialists still carry the first rifles' shapes.
 
 ## The leader is the photoreal Morgan
 
-`game/scripts/soldiers/Morgan.cs` draws the squad's leader with a light copy of the showcase's model when `game/assets/soldiers/morgan/` is there,
-and `SoldierBody` with the plain figure when it is not. That folder is in git since 27 December 2026 (the full `game/characters/morgan` is not) and is made by:
+He wears `a0`, the squad's kit without a head; `game/scripts/soldiers/Morgan.cs` puts his own face, neck, eyes and hair on it when `game/assets/soldiers/morgan/` is there, and is not
+used when it is not. The folder is in git with the ICT credit (the full `game/characters/morgan` is not) and is made by:
 
     source art/characters/sgt_morgan/cache/env.sh; GODOT=<godot console> bash art/characters/tactical/morgan.sh <game/characters/morgan> <cache folder>
 
-- `morgan.py` moves his 169 bones' weights onto 65 of them and puts each knee pad on a bone of its own, packs seven parts' textures into one 4096 sheet and reads nothing it did not find in
-  his files; `morgan_mesh.gd` thins and joins the parts, and makes the levels of detail. The pixel sizes at which they change over are written by
-  hand (`SIZES`): the engine's own measure is so strict that it never changes over. Any coarser than the last and he loses his vest.
-- He is moved by the same `PoseSolver` as the others, for `Rig.cs`'s joints were measured from him. `Morgan.Write` gives the bones between two
-  joints their share. His fingers' grip comes from his hero pose (`morgan_hands.py` prints it).
-- `morgan.gdshader` prints his shirt and trousers with the squad's camouflage and lightens his webbing to theirs, by where they lie on his sheet
-  (the marks in the alpha of `worn_base` are no longer used). `SoldierLook.StandIn` asks for the plain figure.
+- `morgan.py` takes the head's surfaces and textures out of his files; `morgan_mesh.gd` thins them and makes the levels of detail, whose pixel sizes are written by hand (`SIZES`), for the
+  engine's own measure never changes over; `morgan_cap.gd` takes away the hair under the helmet and holds his neck inside the collar; `morgan_tan.py`
+  tones neck and throat like his cheeks, once, on new sheets.
+- His joints are `Rig.cs`'s: they were measured from him. Two bones more bend his neck. `SoldierLook.StandIn` asks for the plain figure.

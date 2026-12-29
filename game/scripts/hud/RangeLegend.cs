@@ -5,7 +5,8 @@ namespace Hexcom.Game.Interface;
 
 /// <summary>
 /// Above the soldier's panel while his range is on the ground: which shot it is for, from where, and what each colour says. The colours are given
-/// with it, so they are always the ones on the ground.
+/// with it, so they are always the ones on the ground. Behind his head that place is his shoulder's, and it stands under the
+/// mission instead: the ground to the right of him is where he walks.
 /// </summary>
 public partial class RangeLegend : HudPart
 {
@@ -19,9 +20,19 @@ public partial class RangeLegend : HudPart
 
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(20, screen.Y - 20 - SoldierPanel.Tall - 8 - H, W, H);
+        Home = Hud.Shoulder
+            ? new Rect2(20, Under, W, H)
+            : new Rect2(20, screen.Y - 20 - SoldierPanel.Tall - 8 - H, W, H);
         Glass.Place(new Rect2(0, 0, W, H));
     }
+
+    private float Under => 16 + Hud.MissionDepth + 14;
+
+    // The mission line above it can grow when the alarm goes.
+    protected override bool Animate(float delta) => Hud.Shoulder && !Mathf.IsEqualApprox(Home.Position.Y, Under);
+
+    /// <summary>How much of the corner under the mission it takes, for what stands there too.</summary>
+    internal float Takes => Wanted && Hud.Shoulder ? H + 8 : 0;
 
     protected override void Paint()
     {

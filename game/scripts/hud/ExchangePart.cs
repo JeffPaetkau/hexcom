@@ -17,6 +17,8 @@ public partial class ExchangePart : HudPart
 
     public ExchangePart() => Slide = new Vector2(0, -10);
 
+    protected override bool OverViews => true;
+
     public override bool Solid => false;
 
     // It goes by its own clock, not by the state.

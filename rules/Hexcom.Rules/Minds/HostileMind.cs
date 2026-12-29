@@ -25,6 +25,9 @@ public sealed partial class HostileMind : IMind
     private Mover _mover = null!;
     private Landmarks _marks = null!;
     private Net _net = null!;
+
+    /// <summary>What they know of each other and have told each other, for the tests.</summary>
+    internal Net Talk => _net;
     private int _heardTo;
     private int _round;
 
@@ -187,14 +190,14 @@ public sealed partial class HostileMind : IMind
                 case WentDown d:
                     if (_heads.TryGetValue(d.Soldier, out var fallen))
                     {
-                        _net.Stir();
                         var place = view.Own.First(o => o.Id == d.Soldier).Hex;
-                        var saw = Witnesses(view, place, 13);
+                        var saw = view.Own.Where(s => s.InPlay && view.SawFall(s.Id, d.Soldier)).Select(s => s.Id).ToHashSet();
+                        if (saw.Count > 0) _net.Stir();
                         _net.Fell(d.Soldier, place, view.Round, saw);
                         foreach (var id in saw.Where(id => _lay.Metres(view.Own.First(s => s.Id == id).Hex, place) < Model.NextDoor)) _heads[id].CloseBy = (place, view.Round);
                         // The ones who see their officer drop are as shaken as by the first shot.
                         if (fallen.Duty == Role.Officer)
-                            foreach (var m in view.Own.Where(s => s.InPlay && _lay.Metres(s.Hex, view.Own.First(o => o.Id == d.Soldier).Hex) < 25)) _heads[m.Id].HadHisFright = false;
+                            foreach (var id in saw.Where(id => _lay.Metres(view.Own.First(s => s.Id == id).Hex, place) < 25)) _heads[id].HadHisFright = false;
                     }
                     else
                     {
@@ -229,16 +232,26 @@ public sealed partial class HostileMind : IMind
             case Topic.Orders:
                 _net.Ordered(word.Caller, word.Place, view.Round, word.Reached);
                 break;
+            case Topic.RollCall:
+                CountThem(view, word);
+                break;
+            case Topic.GoAndSee:
+                SetOut(view, word);
+                break;
         }
     }
 
     /// <summary>
-    /// Those still on their feet who were where they could see something happen there, or near enough to hear a man go down. What nobody saw or
-    /// heard they find out from the body.
+    /// Those still on their feet who saw something happen there: with their eyes that way, by the rules' own measure.
     /// </summary>
-    private HashSet<int> Witnesses(SideView view, Hex hex, double earshot = 0)
-        => view.Own.Where(s => s.InPlay && (s.Hex == hex || _lay.Metres(s.Hex, hex) is var m && (m < earshot
-            || (m < 40 && _lay.Field.CanStand(hex) && _lay.Exposure(s.Hex, Stance.Standing, hex, Stance.Standing) > 0.2)))).Select(s => s.Id).ToHashSet();
+    private static HashSet<int> Witnesses(SideView view, Hex hex)
+        => view.Own.Where(s => s.InPlay && (s.Hex == hex || view.LooksOn(s.Id, hex))).Select(s => s.Id).ToHashSet();
+
+    /// <summary>
+    /// As far as he knows the other is on his feet. That a comrade is down he knows when he has seen it, found him or been told, and not before: until
+    /// then he waits for him, goes to relieve him, and finds him.
+    /// </summary>
+    private bool UpForAllHeKnows(Soldier me, Soldier other) => !other.Waiting && !other.Left && (other.InPlay || !_net.KnowsDown(me.Id, other.Id));
 
     private void NewTurn(SideView view, Soldier me, Head head)
     {
@@ -255,8 +268,7 @@ public sealed partial class HostileMind : IMind
         MissTheCore(view, me);
         if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Sign || (c.How == LearnedBy.Sight && c.Rung >= Rung.Searching)) is { } sign) _net.FirstSign(me.Id, sign.Place);
         // He has come upon one of theirs lying there, and tells himself what that means.
-        if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Body && c.RoundsOld <= 1) is { } body
-            && view.Own.Where(s => s.Down).OrderBy(s => _lay.Metres(s.Hex, body.Place)).FirstOrDefault() is { } man) _net.Fell(man.Id, body.Place, view.Round, new[] { me.Id });
+        foreach (var man in view.Own.Where(s => s.Down && !_net.KnowsDown(me.Id, s.Id) && view.SawFall(me.Id, s.Id))) _net.Fell(man.Id, man.Hex, view.Round, new[] { me.Id });
         Relieve(view, me, head);
     }
 
@@ -270,19 +282,43 @@ public sealed partial class HostileMind : IMind
         Weigh(view, me, head, contacts);
         var threats = contacts.Select(Threat.From).ToList();
         var errand = _net.For(view, me);
+        Pace(Paced(view, me, head, contacts, errand));
 
+        if (SquadBot.OutOfGas(view, me) is { } air) return new Act(air, Activity.FallingBack, "choking, getting out of the gas");
+        if (me.Coughs) return End(Activity.TakingCover, "cannot get his breath");
+        if (view.Pressing.Any(p => p.Soldier == me.Id && p.Kind == PressingKind.AtTheAlarm)) return End(Activity.CallingIn, "holding the alarm down");
+        if (Stab(view, me, contacts) is { } stab) return stab;
         if (head.Dismounts && Dismount(view, me, head, threats) is { } down) return down;
         if (!contacts.Any(c => c.InView && c.Rung >= Rung.Alerted) || me.Ap >= 65)
             if (News(view, me, head) is { } news) return news;
         if (head.Mood == Mood.Fighting) return Fight(view, me, head, contacts, threats, errand);
         if (errand is not null) return Run(view, me, head, contacts, threats, errand);
         if (head.Heard is { } h && view.Round - h.Round <= 2 && head.Mood is Mood.Routine or Mood.Guarding or Mood.Suspicious && head.Duty != Role.Officer) return FarOff(view, me, head, h.Place);
+        if (head.Mood is Mood.Routine or Mood.Guarding && GoAndSee(view, me, head) is { } there) return there;
         return head.Mood switch
         {
             Mood.Suspicious => LookAt(view, me, head, contacts),
             Mood.Searching => LookFor(view, me, head, contacts, threats),
             _ => Routine(view, me, head),
         };
+    }
+
+    /// <summary>
+    /// On his round he walks, and looking for somebody too, for he wants to see and hear. He runs once there is an alarm or shooting, and to give
+    /// the alarm.
+    /// </summary>
+    private static Gait Paced(SideView view, Soldier me, Head head, List<Contact> contacts, Errand? errand)
+        => head.Mood == Mood.Fighting || errand is { Job: Job.Alarm } || (errand is not null && (view.Mission.AlarmRaised || me.Alertness == Alertness.Combat))
+           || contacts.Any(c => c.InView && c.Rung >= Rung.Alerted) ? Gait.Run : Gait.Walk;
+
+    private void Pace(Gait gait) => _mover.Pace = _fighter.Pace = gait;
+
+    /// <summary>One of them is right beside him and does not know it, or has his back to him: no shot is as good as that.</summary>
+    private static Act? Stab(SideView view, Soldier me, List<Contact> contacts)
+    {
+        foreach (var c in contacts.Where(c => c.InView && c.Place.DistanceTo(me.Hex) == 1))
+            if (view.Plan(new KnifeOrder(c.Subject)) is { Allowed: true, Knife.Chance: > 0.7 } stab) return new Act(stab.Order, Activity.Fighting, "right behind him, with the knife");
+        return null;
     }
 
     /// <summary>Settles what mood he is in, from what he holds on anybody.</summary>
@@ -464,11 +500,11 @@ public sealed partial class HostileMind : IMind
         var here = Bare(me.Hex);
         if (_lay.HasCover(me.Hex) && here < 1) return null;
         var taken = Mates(view, me).Select(m => m.Hex).ToHashSet();
-        var best = view.Reach(me, Gait.Walk, me.Ap - 8).All.Where(r => r.Hex != me.Hex && _lay.HasCover(r.Hex) && taken.All(m => _lay.Metres(m, r.Hex) > 1.9))
+        var best = view.Reach(me, _mover.Pace, me.Ap - 8).All.Where(r => r.Hex != me.Hex && _lay.HasCover(r.Hex) && taken.All(m => _lay.Metres(m, r.Hex) > 1.9))
             .Select(r => (r.Hex, Price: Bare(r.Hex) * 2 + r.Cost * 0.03)).OrderBy(x => x.Price).FirstOrDefault();
         if (best.Hex == default || best.Price > here * 2 + 4) return Screen.Between(view, _lay, me, eyes) is { } smoke ? Again(head, smoke, Activity.TakingCover, "nothing to get behind, throwing smoke") : null;
         head.Moves++;
-        var run = new MoveOrder(best.Hex);
+        var run = new MoveOrder(best.Hex, _mover.Pace);
         return Can(view, run) ? Again(head, run, Activity.TakingCover, "off the transport and behind something") : null;
     }
 }

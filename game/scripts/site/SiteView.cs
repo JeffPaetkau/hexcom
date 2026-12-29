@@ -19,7 +19,11 @@ namespace Hexcom.Game;
 public partial class SiteView : Node3D
 {
     /// <summary>Render layers. Soldiers and anything else that comes and goes stay on Godot's default, layer 1.</summary>
-    public const uint MovingLayer = 1, IndoorLayer = 2, OutdoorLayer = 4;
+    public const uint PlainLayer = 1, IndoorLayer = 2, OutdoorLayer = 4;
+
+    /// <summary>Four bits for whoever is in the picture of only some of our four, and whatever moves about: people are lit by every lamp, whichever they have.</summary>
+    public const int FirstViewBit = 8;
+    public const uint ViewLayers = 0xFu << FirstViewBit, MovingLayer = PlainLayer | ViewLayers;
 
     /// <summary>What the view is of.</summary>
     public Site Site { get; }
@@ -38,14 +42,40 @@ public partial class SiteView : Node3D
     public float CutLeaf { get; set; } = 1.35f;
 
     private readonly Paints _paints = new();
+
+    /// <summary>What walls and things within doors are painted with: for the demo, to try what it costs.</summary>
+    public IEnumerable<ShaderMaterial> Within => new[] { _paints.Inside, _paints.WallInside };
+    /// <summary>The start of the names of lights to leave out, for the same.</summary>
+    public string? Mute { get; set; }
     private readonly SiteBuildings _buildings;
     private readonly Dictionary<string, DoorView> _doors;
     private readonly HashSet<string> _open = new();
-    private readonly Dictionary<string, List<Light3D>> _indoors = new();
+    /// <summary>A light within doors: the room it is in, and how far it has come up since that was last looked into.</summary>
+    private sealed class RoomLight
+    {
+        public required Light3D Light { get; init; }
+        public required int Room { get; init; }
+        public required float Full { get; init; }
+
+        /// <summary>Whether anybody sees it burn, and whether one of them is in its building: worked out every frame.</summary>
+        public bool Wanted, Within;
+
+        /// <summary>Daylight from a window, which burns whether there is power or not.</summary>
+        public bool Day { get; init; }
+        public float Shown;
+    }
+
+    private readonly Dictionary<string, List<RoomLight>> _indoors = new();
+    private readonly RoomPlan _plan;
+    private float _lamps = 1;
+    private IReadOnlySet<int>? _seen;
     private readonly List<Node3D> _beacons = new();
     private Node3D _core = null!;
     private MeshInstance3D _ring = null!;
     private Vector3? _camera;
+
+    /// <summary>Where each picture is seen from, which way and how wide from top to bottom, when there are several. Null for the one that the viewport's camera has.</summary>
+    public IReadOnlyList<(Vector3 At, Vector3 Ahead, float Fov)>? Eyes { get; set; }
     private float _alarm, _alarmTo;
     private string? _hovered;
 
@@ -53,17 +83,24 @@ public partial class SiteView : Node3D
     private readonly List<(Light3D Light, float Energy)> _powered = new();
     private readonly List<Node3D> _live = new();
     private float _power = 1, _powerTo = 1;
+    private bool _dark;
 
     /// <param name="strewn">What lies about on the ground, if somebody has begun to work it out already.</param>
     internal SiteView(Site site, System.Threading.Tasks.Task<Action<Node3D, Paints>>? strewn = null)
     {
         Site = site;
         Name = "Site";
+        // Nothing but sums, both of them: worked out while the paints are fetched and the walls put up.
+        strewn ??= System.Threading.Tasks.Task.Run(() => SiteGround.Strew(site));
+        var plan = System.Threading.Tasks.Task.Run(() => new RoomPlan(site));
 
         Stalls.Note("paints");
 
+        _plan = plan.Result;
+        Stalls.Note("plan of the rooms");
         _buildings = new SiteBuildings(site, _paints, this);
         _buildings.Build(Homely);
+        foreach (var sheet in _plan.Sheets) AddChild(RoomPlan.Floor(sheet, _paints.FloorOf(SiteBuildings.FloorPaint(sheet.Building)), 0.031f));
         _doors = _buildings.Doors;
 
         Stalls.Note("buildings");
@@ -100,8 +137,10 @@ public partial class SiteView : Node3D
         AddChild(_ring);
         BuildSky();
         Stalls.Note("sky");
-        SiteGround.Build(this, site, _paints, (strewn ?? System.Threading.Tasks.Task.FromResult(SiteGround.Strew(site))).Result);
+        SiteGround.Build(this, site, _paints, strewn.Result);
         Stalls.Note("ground");
+        NoteOutdoors();
+        Stalls.Note("what is out of doors");
     }
 
     private void Add(Node? node)
@@ -204,6 +243,9 @@ public partial class SiteView : Node3D
     /// <summary>Whether it is drawn standing open, or on its way there.</summary>
     public bool DoorOpen(string id) => _doors.TryGetValue(id, out var door) && door.OpenTo > 0;
 
+    /// <summary>Whether a pane is still in its frame.</summary>
+    public bool GlassWhole(string id) => _buildings.Panes.ContainsKey(id);
+
     /// <summary>Break a pane: its wall's id.</summary>
     public void BreakGlass(string id)
     {
@@ -266,12 +308,14 @@ public partial class SiteView : Node3D
             _power = Mathf.MoveToward(_power, _powerTo, delta * 1.4f);
             var shown = _power is 0 or 1 ? _power : _power * (0.4f + 0.6f * (int)(_power * 23) % 2);
             _paints.Power(shown);
+            _dark = shown < 0.3f;
             foreach (var (light, energy) in _powered)
             {
                 // A dead lamp in a room goes on lighting people, coldly and them alone: the room may be dark, but who is in it has to be made out.
-                var dead = shown < 0.3f && light.Name.ToString().StartsWith("in-");
-                light.LightEnergy = dead ? energy * 0.75f : energy * shown;
-                light.LightCullMask = dead ? MovingLayer : light.Name.ToString().StartsWith("in-") ? MovingLayer | IndoorLayer : MovingLayer | OutdoorLayer;
+                var room = light.Name.ToString().StartsWith("in-");
+                var dead = shown < 0.3f && room;
+                if (room) _lamps = dead ? 0.75f : shown;
+                else light.LightEnergy = energy * shown;
                 light.LightColor = dead ? new Color(0.80f, 0.90f, 1f) : light.GetMeta("hue").AsColor();
             }
             foreach (var node in _live) node.Visible = shown > 0.3f;
@@ -304,7 +348,111 @@ public partial class SiteView : Node3D
                 if (section.Roof) part.Visible = fade < 0.99f;
             }
         }
-        foreach (var (id, lamps) in _indoors) foreach (var lamp in lamps) lamp.Visible = _open.Contains(id);
+        LightRooms(Eyes is { Count: > 0 } eyes ? eyes : new[] { (eye, Vector3.Zero, 0f) }, delta);
+        HideOutdoors(eye);
+    }
+
+    /// <summary>What grows and lies about outside, patch by patch, and all the rest that is out of doors.</summary>
+    private readonly List<(GeometryInstance3D Node, Vector3 Middle, float Round)> _patches = new();
+    private readonly List<GeometryInstance3D> _abroad = new();
+    private bool _hiding, _shut;
+    private const float ShadowsTo = 130f;
+
+    private void NoteOutdoors()
+    {
+        var roofs = _buildings.Sections.Where(s => s.Roof).SelectMany(s => s.Parts).ToHashSet();
+        foreach (var node in GetChildren().OfType<GeometryInstance3D>())
+        {
+            var name = node.Name.ToString();
+            if (node.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly || !node.Visible || _live.Contains(node) || roofs.Contains(node)) continue;
+            if (node is MultiMeshInstance3D many)
+            {
+                var box = many.Multimesh.CustomAabb;
+                _patches.Add((many, box.GetCenter(), new Vector2(box.Size.X, box.Size.Z).Length() / 2));
+            }
+            else if (node.Layers == OutdoorLayer && !name.EndsWith("_out") || name.StartsWith("ground")) _abroad.Add(node);
+        }
+    }
+
+    /// <summary>
+    /// From within a house only as much of the country is drawn as its windows and open doors show, for the walls that hide the rest are found out only when it
+    /// has all been worked through. What throws a shadow is left alone while any of it is seen: the shadow may be in view when the thing is not.
+    /// </summary>
+    private void HideOutdoors(Vector3 eye)
+    {
+        var here = new Point(eye.X, eye.Z);
+        var within = Eyes is not { Count: > 1 } && _seen is not null && _plan.At(here) != RoomPlan.Outside && !Site.Buildings.Any(b => _open.Contains(b.Id));
+        if (!within && !_hiding) return;
+        if (_hiding != within)
+        {
+            // Shadows are drawn once more for all that is further off than fifty metres. At a window nobody sees whether it has any; up to there they are as sharp as before.
+            Sun.DirectionalShadowMode = within ? DirectionalLight3D.ShadowMode.Orthogonal : DirectionalLight3D.ShadowMode.Parallel2Splits;
+            Sun.DirectionalShadowMaxDistance = within ? 50f : ShadowsTo;
+        }
+        _hiding = within;
+        foreach (var (node, middle, round) in _patches)
+        {
+            var show = !within || _plan.Shows(here, new Point(middle.X, middle.Z), round);
+            if (node.Visible != show) node.Visible = show;
+        }
+        var shut = within && !_plan.LooksOut;
+        if (shut == _shut) return;
+        _shut = shut;
+        foreach (var node in _abroad) node.Visible = !shut;
+    }
+
+    /// <summary>
+    /// A room is lit when its building is open to view from above, and when an eye at a man's height is in it or looks into it, through whatever stands open or
+    /// is of glass. From outside it is seen lit, but then its lamps, which throw no shadows, must not light whoever stands beyond its walls.
+    /// </summary>
+    private void LightRooms(IReadOnlyList<(Vector3 At, Vector3 Ahead, float Fov)> eyes, float delta)
+    {
+        foreach (var (id, lights) in _indoors) foreach (var lit in lights) (lit.Wanted, lit.Within) = (_open.Contains(id), _open.Contains(id));
+        foreach (var (eye, way, fov) in eyes) LookIn(eye, way, fov);
+        foreach (var (_, lights) in _indoors)
+            foreach (var lit in lights)
+            {
+                var light = lit.Light;
+                // It comes up as a door opens, not at one blow.
+                lit.Shown = Mathf.MoveToward(lit.Shown, lit.Wanted ? 1 : 0, delta * 6f);
+                var on = lit.Shown > 0 && (Mute is null || !light.Name.ToString().StartsWith(Mute));
+                if (light.Visible != on) light.Visible = on;
+                if (!on) continue;
+                var energy = lit.Full * lit.Shown * (lit.Day ? 1 : _lamps);
+                if (light.LightEnergy != energy) light.LightEnergy = energy;
+                var mask = _dark && !lit.Day ? MovingLayer : lit.Within ? MovingLayer | IndoorLayer : IndoorLayer;
+                if (light.LightCullMask != mask) light.LightCullMask = mask;
+            }
+    }
+
+    /// <summary>Which lamps are wanted for one who looks from there.</summary>
+    /// <param name="way">Which way, or nothing to ask the viewport's own camera.</param>
+    private void LookIn(Vector3 eye, Vector3 way, float fov)
+    {
+        var here = new Point(eye.X, eye.Z);
+        var ground = GroundAt(eye.X, eye.Z);
+        var seen = _seen = eye.Y < ground + 4.5f ? _plan.SeenFrom(here, id => _doors.TryGetValue(id, out var door) && door.Open > 0.02f) : null;
+        // Which way it looks, and half of how wide, with something to spare: what is lit only behind one's back is not lit.
+        double to = 0, half = Math.PI;
+        if (way == Vector3.Zero && GetViewport()?.GetCamera3D() is { } camera) (way, fov) = (-camera.GlobalBasis.Z, camera.Fov);
+        if (seen is not null && way != Vector3.Zero)
+        {
+            var size = GetViewport().GetVisibleRect().Size;
+            to = Math.Atan2(way.Z, way.X);
+            half = Math.Abs(way.Y) > 0.7f ? Math.PI : Math.Atan(Math.Tan(Mathf.DegToRad(fov) / 2) * size.X / Math.Max(1, size.Y)) + 0.20;
+        }
+        var own = _plan.At(here);
+        foreach (var (id, lights) in _indoors)
+        {
+            var home = Site.Buildings.First(b => b.Id == id);
+            var within = _open.Contains(id) || eye.Y < home.RoofHeight + ground && Plan.Inside(home.Outline, here);
+            foreach (var lit in lights)
+            {
+                lit.Within |= within;
+                // The daylight at a window reaches three strides, and with the lamps on it is hardly noticed from the next room.
+                lit.Wanted |= seen is not null && _plan.Within(lit.Room, to, half) && (!lit.Day || within && (lit.Room == own || _dark));
+            }
+        }
     }
 
     private float Cut(Section section, Vector3 eye)
@@ -336,10 +484,12 @@ public partial class SiteView : Node3D
 
         // And everything that ends up along a wall in ten years. Shin high or hung up, so that none of it is taken for cover.
         var rng = new Random(41);
+        List<Point> left = new(), reds = new();
         foreach (var wall in Site.Walls.Where(w => w.Building is not null && w.Foot == 0 && w.Height > 2 && w.A.DistanceTo(w.B) > 1.1))
         {
             var home = Site.Buildings.First(b => b.Id == wall.Building);
             var kit = _buildings.Rooms[home.Id];
+            var long_ = wall.Id.Contains("corridor");
             double l = wall.A.DistanceTo(wall.B), dx = (wall.B.X - wall.A.X) / l, dz = (wall.B.Z - wall.A.Z) / l;
             foreach (var side in new[] { -1.0, 1.0 })
                 for (var m = 0.45 + 0.4 * rng.NextDouble(); m < l - 0.4; m += 0.75 + 0.9 * rng.NextDouble())
@@ -358,36 +508,157 @@ public partial class SiteView : Node3D
                     hook.Push(on);
                     hook.Hung = 1;
                     var pick = rng.Next(12);
+                    if (pick < 4 && _buildings.Boards.Any(b => new Vector2(b.X - (float)x, b.Z - (float)z).Length() < 1.1f)) pick = 11;
                     var tilt = 24 * ((float)rng.NextDouble() - 0.5f);
-                    if (pick < 2)
+                    if (pick == 3 && (m < 0.8 || m > l - 0.8) || pick < 3 && (m < 0.55 || m > l - 0.55)) pick = 11;
+                    // One extinguisher to a room is what the rules ask for, and what is there.
+                    if (pick == 2 && reds.Any(p => p.DistanceTo(stand) < 7)) pick = 11;
+                    if (pick == 2) reds.Add(stand);
+                    if (pick == 1)
                     {
-                        // Coats on hooks.
-                        hook.Box(new Vector3(0, 1.72f, 0.01f), new Vector3(0.7f, 0.07f, 0.02f), Paints.Sand.Darker(0.7f), 0.004f);
-                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) hook.Taper(new Vector3(-0.24f + 0.24f * i, 0.92f, 0.08f), new Vector2(0.22f, 0.12f), new Vector2(0.13f, 0.07f), 0.78f, (i % 2 == 0 ? Paints.Canvas : Paints.Blanket).Darker(0.7f + 0.3f * (float)rng.NextDouble()), 0.03f);
+                        // Where the air comes in: a round mouth with a fan behind it.
+                        hook.Push(new Transform3D(new Basis(Vector3.Right, Vector3.Back, Vector3.Down), new Vector3(0, 2.18f, -0.012f)));
+                        Parts.FanFace(hook, 0.17f, new Finish(Stuff.Dark, new Color(0.46f, 0.46f, 0.44f), 0.7f), pick + (int)(m * 7));
+                        hook.Pop();
+                        // It has blown its dirt on the wall round it for years, and dripped.
+                        hook.Blot(new Vector3(0.03f, 2.14f, 0), Vector3.Back, Vector3.Up, 0.95f, 0.85f, new Color(0.23f, 0.21f, 0.18f, 0.55f), 0.017f);
+                        hook.Decal(Marks.Runs, new Vector3(-0.03f, 1.62f, 0), Vector3.Back, Vector3.Up, 0.34f, 0.85f, new Color(1, 1, 1, 0.85f), 0, 0.019f);
+                    }
+                    else if (pick == 0)
+                    {
+                        // Coats on hooks, and where they and whoever takes them down have rubbed the wall.
+                        hook.Blot(new Vector3(0, 1.30f, 0), Vector3.Back, Vector3.Up, 1.05f, 1.15f, new Color(0.25f, 0.23f, 0.20f, 0.42f), 0.017f);
+                        hook.Box(new Vector3(0, 1.72f, 0.01f), new Vector3(0.7f, 0.06f, 0.02f), new Finish(Stuff.Dark, new Color(0.36f, 0.36f, 0.35f), 0.7f), 0.006f);
+                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) Parts.Coat(hook, new Vector3(-0.24f + 0.24f * i, 1.70f, 0.015f), (Paints.Blanket with { Tint = i % 2 == 0 ? new Color(0.365f, 0.365f, 0.325f) : new Color(0.300f, 0.325f, 0.335f) }).Darker(0.7f + 0.3f * (float)rng.NextDouble()), rng);
                     }
                     else if (pick == 2)
                     {
                         hook.Drum(new Vector3(0, 0.85f, 0.09f), 0.07f, 0.42f, Paints.Red, 12, 0.02f);
-                        hook.Decal(Marks.Notice, new Vector3(0, 1.62f, 0), Vector3.Back, Vector3.Up, 0.2f, 0.2f);
+                        hook.Box(new Vector3(0, 1.30f, 0.09f), new Vector3(0.035f, 0.06f, 0.05f), Paints.Black, 0.008f);
+                        hook.Box(new Vector3(0, 1.06f, 0.045f), new Vector3(0.17f, 0.045f, 0.09f), Paints.DarkSteel, 0.006f);
+                        hook.Decal(Marks.RustRuns, new Vector3(0, 0.58f, 0), Vector3.Back, Vector3.Up, 0.24f, 0.55f, new Color(1, 1, 1, 0.75f), 0, 0.017f);
+                        hook.Decal(Marks.Flame, new Vector3(0, 1.62f, 0), Vector3.Back, Vector3.Up, 0.17f, 0.17f, null, 0, 0.017f);
                     }
                     else if (pick == 3) for (var i = 0; i < 4; i++) hook.Decal(Marks.Paper(i), new Vector3(-0.3f + 0.2f * i, 1.45f + 0.12f * (i % 2), 0), Vector3.Back, new Vector3(0.1f * (i - 1.5f), 1, 0), 0.19f, 0.27f);
-                    else if (clear && pick < 7)
-                    {
-                        // Cartons, one on another.
-                        var card = new Finish(Stuff.Cast, new Color(0.46f, 0.38f, 0.285f), 0.95f);
-                        for (var i = 0; i < 1 + rng.Next(3); i++) { kit.Push(new Vector3(i == 2 ? 0.02f : -0.2f + 0.42f * i, i == 2 ? 0.27f : 0, 0.22f), tilt * (1 - i * 0.6f)); kit.Block(Vector3.Zero, new Vector3(0.36f, i == 2 ? 0.16f : 0.26f, 0.30f), card.Darker(0.85f + 0.25f * (float)rng.NextDouble()), 0.006f); kit.Pop(); }
-                    }
-                    else if (clear && pick == 7) { kit.Scan("crate-tote", new Vector3(0, 0, 0.23f), null, tilt); kit.Scan("ammo", new Vector3(0.42f, 0, 0.18f), null, 90 + tilt); }
-                    else if (clear && pick == 8) { kit.Scan("jerrycan", new Vector3(0, 0, 0.16f), null, tilt); kit.Drum(new Vector3(0.36f, 0, 0.2f), 0.14f, 0.30f, Paints.Galvanised, 14, 0.01f); }
-                    else if (clear && pick == 9) kit.Scan("tool-chest", new Vector3(0, 0, 0.24f), null, tilt * 0.4f, new Color(0.30f, 0.34f, 0.33f));
-                    else if (clear) for (var i = 0; i < 2; i++) { kit.Block(new Vector3(-0.08f + 0.14f * i, 0, 0.20f), new Vector3(0.09f, 0.08f, 0.27f), Paints.Rubber, 0.025f); kit.Block(new Vector3(-0.08f + 0.14f * i, 0.07f, 0.12f), new Vector3(0.09f, 0.19f, 0.11f), Paints.Rubber, 0.025f); }
+                    else if (clear && !left.Any(p => p.DistanceTo(stand) < (long_ ? 3.4 : 2.1))) { left.Add(stand); var which = left.Count + (int)(m * 5); Leavings(kit, hook, which % 8 == 5 && _buildings.Boards.Any(b => new Vector2(b.X - (float)x, b.Z - (float)z).Length() < 1.3f) ? which + 1 : which, rng); }
                     hook.Hung = null;
                     hook.Pop();
-                    // Dirt gathers in the angle, and paper blows into it.
-                    kit.Decal(Marks.Scorch, new Vector3(0, 0.002f, 0.30f), Vector3.Up, Vector3.Forward, 1.5f, 0.7f, new Color(1, 1, 1, 0.45f), 0, 0.005f);
+                    // Paper blows into the angle.
                     if (rng.NextDouble() < 0.3) kit.Decal(Marks.Paper(rng.Next(3)), new Vector3(0.3f, 0.002f, 0.55f + 0.7f * (float)rng.NextDouble()), Vector3.Up, new Vector3((float)rng.NextDouble() - 0.5f, 0, 1), 0.21f, 0.29f, new Color(0.72f, 0.70f, 0.64f), 0, 0.008f);
                     kit.Pop();
                 }
+        }
+    }
+
+    /// <summary>
+    /// One thing that somebody put down and meant to come back for. It stands askew, its lid is off, something has fallen out of it; none of it is over a knee high,
+    /// so that nobody takes it for cover. Axes: z out from the wall.
+    /// </summary>
+    private static void Leavings(Kit kit, Kit wall, int which, Random rng)
+    {
+        float Any(float much) => much * 2 * ((float)rng.NextDouble() - 0.5f);
+        var tub = new Finish(Stuff.Dark, new Color(0.43f, 0.425f, 0.395f), 0.85f).Darker(0.82f + 0.25f * (float)rng.NextDouble());
+        var cloth = Paints.Blanket.Darker(0.85f);
+        void Shadow(float x, float z, float w, float d) => kit.Blot(new Vector3(x, 0.001f, z), Vector3.Up, Vector3.Forward, w, d, new Color(0.10f, 0.095f, 0.09f, 0.75f), 0.004f);
+        void Boot(float x, float z, float turn, bool fallen)
+        {
+            kit.Push(new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(turn)) * (fallen ? new Basis(Vector3.Back, 1.45f) : Basis.Identity), new Vector3(x, fallen ? 0.05f : 0, z)));
+            kit.Block(new Vector3(0, 0, 0.04f), new Vector3(0.095f, 0.03f, 0.28f), Paints.Rubber, 0.012f);
+            kit.Block(new Vector3(0, 0.025f, 0.075f), new Vector3(0.088f, 0.065f, 0.19f), Paints.Black.Darker(1.25f), 0.032f);
+            kit.Taper(new Vector3(0, 0.03f, -0.035f), new Vector2(0.088f, 0.125f), new Vector2(0.105f, 0.13f), 0.23f, Paints.Black.Darker(1.15f), 0.03f, new Vector2(0, -0.01f));
+            kit.Pop();
+        }
+        // A tub without its lid: four sides, a floor, and whatever is still in it.
+        void Tub(Vector3 at, float turn, bool full)
+        {
+            kit.Push(at, turn);
+            foreach (var s in new[] { -1f, 1f })
+            {
+                kit.Box(new Vector3(s * 0.175f, 0.13f, 0), new Vector3(0.016f, 0.26f, 0.29f), tub, 0.005f);
+                kit.Box(new Vector3(0, 0.13f, s * 0.140f), new Vector3(0.35f, 0.26f, 0.016f), tub, 0.005f);
+                kit.Box(new Vector3(0, 0.25f, s * 0.153f), new Vector3(0.39f, 0.024f, 0.022f), tub.Darker(0.88f), 0.006f);
+                kit.Box(new Vector3(s * 0.188f, 0.25f, 0), new Vector3(0.022f, 0.024f, 0.30f), tub.Darker(0.88f), 0.006f);
+            }
+            kit.Block(Vector3.Zero, new Vector3(0.34f, 0.02f, 0.27f), tub.Darker(0.55f), 0);
+            if (full)
+            {
+                kit.Box(new Vector3(-0.05f, 0.17f, 0.01f), new Vector3(0.21f, 0.10f, 0.20f), cloth, 0.045f);
+                kit.Push(new Transform3D(new Basis(Vector3.Right, 0.5f) * new Basis(Vector3.Back, 0.3f), new Vector3(0.09f, 0.10f, 0)));
+                kit.Drum(Vector3.Zero, 0.032f, 0.25f, Paints.Galvanised, 10, 0.006f);
+                kit.Pop();
+            }
+            kit.Pop();
+        }
+        void Lid(Transform3D on)
+        {
+            kit.Push(on);
+            kit.Box(Vector3.Zero, new Vector3(0.39f, 0.028f, 0.32f), tub.Darker(0.82f), 0.010f);
+            kit.Box(new Vector3(0, 0.014f, 0), new Vector3(0.26f, 0.012f, 0.19f), tub.Darker(0.92f), 0.005f);
+            kit.Pop();
+        }
+        switch (which % 8)
+        {
+            case 0:
+                Shadow(0, 0.25f, 0.75f, 0.62f);
+                Tub(new Vector3(0, 0, 0.26f), 17 + Any(14), true);
+                Lid(new Transform3D(new Basis(Vector3.Right, 1.28f) * new Basis(Vector3.Up, 0.12f), new Vector3(0.44f, 0.155f, 0.075f)));
+                break;
+            case 1:
+                Boot(-0.09f, 0.20f, Any(12), false);
+                Boot(0.07f, 0.27f, 35 + Any(20), true);
+                break;
+            case 2:
+            {
+                // Cable, thrown down in a coil, its end run out across the floor.
+                Shadow(0, 0.30f, 0.80f, 0.70f);
+                var path = new List<Vector3>();
+                for (var i = 0; i < 44; i++) { var a = i * 0.62f; var r = 0.185f + 0.016f * Mathf.Sin(i * 1.9f); path.Add(new Vector3(Mathf.Cos(a) * r, 0.014f + 0.0028f * i % 0.085f, 0.29f + Mathf.Sin(a) * r)); }
+                path.Add(new Vector3(0.36f, 0.014f, 0.36f));
+                path.Add(new Vector3(0.62f, 0.012f, 0.26f));
+                path.Add(new Vector3(0.86f, 0.012f, 0.40f));
+                kit.Pipe(path, 0.013f, Paints.Rubber, 0.05f, 5);
+                kit.Bar(path[^1], path[^1] + new Vector3(0.09f, 0.004f, 0.03f), 0.021f, Paints.Bone.Darker(0.7f), 8);
+                break;
+            }
+            case 3:
+                Shadow(0, 0.26f, 0.85f, 0.65f);
+                Parts.Case(kit, new Vector3(0, 0, 0.27f), new Vector3(0.62f, 0.30f, 0.36f), -21 + Any(10), new Finish(Stuff.Dark, new Color(0.385f, 0.400f, 0.390f), 0.72f));
+                kit.Push(new Transform3D(new Basis(Vector3.Up, 0.7f), new Vector3(0.04f, 0.305f, 0.25f)));
+                kit.Block(Vector3.Zero, new Vector3(0.30f, 0.05f, 0.22f), cloth.Darker(1.1f), 0.022f);
+                kit.Pop();
+                break;
+            case 4:
+                Shadow(0, 0.24f, 0.55f, 0.55f);
+                kit.Scan("jerrycan", new Vector3(-0.08f, 0, 0.19f), null, 31 + Any(12));
+                break;
+            case 5:
+            {
+                // A broom, where it was leant.
+                wall.Hung = 0.6f;
+                wall.Bar(new Vector3(0.04f, 0.09f, 0.27f), new Vector3(0.17f, 1.42f, 0.035f), 0.013f, new Finish(Stuff.Dark, new Color(0.46f, 0.42f, 0.34f), 0.7f), 7);
+                wall.Hung = null;
+                kit.Push(new Transform3D(new Basis(Vector3.Up, 0.25f), new Vector3(0.04f, 0, 0.27f)));
+                kit.Block(new Vector3(0, 0.05f, 0), new Vector3(0.36f, 0.045f, 0.06f), Paints.Slate, 0.012f);
+                kit.Taper(Vector3.Zero, new Vector2(0.39f, 0.085f), new Vector2(0.35f, 0.05f), 0.055f, Paints.Black.Darker(1.5f), 0.01f);
+                kit.Pop();
+                kit.Blot(new Vector3(-0.10f, 0.001f, 0.36f), Vector3.Up, Vector3.Forward, 0.55f, 0.42f, new Color(0.47f, 0.43f, 0.36f, 0.5f), 0.005f);
+                break;
+            }
+            case 6:
+                // A kitbag, slumped against the wall.
+                Shadow(0, 0.22f, 0.90f, 0.60f);
+                kit.Push(new Transform3D(new Basis(Vector3.Up, 0.22f) * new Basis(Vector3.Back, Mathf.Pi / 2), new Vector3(0.33f, 0.155f, 0.21f)));
+                kit.Lathe(new Vector2[] { new(0.02f, 0), new(0.115f, 0.015f), new(0.150f, 0.07f), new(0.155f, 0.26f), new(0.138f, 0.42f), new(0.150f, 0.54f), new(0.095f, 0.635f), new(0.045f, 0.655f), new(0.070f, 0.70f), new(0, 0.695f) }, Paints.Canvas.Darker(0.80f), 14);
+                kit.Pop();
+                break;
+            default:
+                Shadow(-0.05f, 0.27f, 0.75f, 0.65f);
+                Tub(new Vector3(-0.05f, 0, 0.25f), -9 + Any(8), false);
+                kit.Push(new Transform3D(new Basis(Vector3.Up, 0.9f) * new Basis(Vector3.Right, 0.18f), new Vector3(-0.02f, 0.285f, 0.25f)));
+                kit.Block(Vector3.Zero, new Vector3(0.39f, 0.028f, 0.32f), tub.Darker(0.82f), 0.010f);
+                kit.Pop();
+                kit.Drum(new Vector3(0.31f, 0, 0.38f), 0.034f, 0.105f, Paints.Bone.Darker(0.8f), 12, 0.006f);
+                break;
         }
     }
 
@@ -434,14 +705,17 @@ public partial class SiteView : Node3D
                 var home = Site.Buildings.First(b => Plan.Inside(b.Outline, lamp.At)).Id;
                 var light = new OmniLight3D
                 {
-                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.80f, 0.56f), 0.55f), LightEnergy = 3.6f, OmniRange = reach * 1.15f, OmniAttenuation = 1.1f,
+                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.90f, 0.77f), 0.55f), LightEnergy = 4.0f, OmniRange = reach * (lamp.Id.Contains("corridor") ? 0.85f : 1.10f), OmniAttenuation = 1.1f,
                     LightCullMask = MovingLayer | IndoorLayer, Visible = false, LightSpecular = 0.6f,
                 };
                 AddChild(light);
                 light.SetMeta("hue", light.LightColor);
+                // As far as the furthest corner of its own room and hardly further: it goes through walls.
+                light.OmniRange = (float)_plan.Reach(lamp.At) * 1.25f + 0.3f;
+                if (lamp.Id.Contains("corridor")) light.OmniRange = Mathf.Min(light.OmniRange, 7.5f);
                 _powered.Add((light, light.LightEnergy));
-                if (!_indoors.TryGetValue(home, out var list)) _indoors[home] = list = new List<Light3D>();
-                list.Add(light);
+                if (!_indoors.TryGetValue(home, out var list)) _indoors[home] = list = new List<RoomLight>();
+                list.Add(new RoomLight { Light = light, Room = _plan.At(lamp.At), Full = light.LightEnergy });
                 continue;
             }
 
@@ -451,10 +725,16 @@ public partial class SiteView : Node3D
                 continue;
             }
             if (lamp.Colour == "red") continue;
+            // Hung an arm's length off the wall it belongs to, or all that is seen of it is one white spot there.
+            var wall = Site.Walls.Where(w => w.Building is not null).OrderBy(w => Plan.DistanceTo(w.A, w.B, lamp.At)).First();
+            var along = new Vector3((float)(wall.B.X - wall.A.X), 0, (float)(wall.B.Z - wall.A.Z)).Normalized();
+            var off = at - new Vector3((float)wall.A.X, at.Y, (float)wall.A.Z);
+            off -= along * off.Dot(along);
+            if (off.Length() is > 0.01f and < 0.8f) at += off.Normalized() * (0.8f - off.Length());
             Shine(new OmniLight3D
             {
                 Name = lamp.Id, Position = at, LightColor = hue, LightEnergy = 0.7f, OmniRange = Mathf.Min(reach, 5f), OmniAttenuation = 1.2f,
-                LightCullMask = MovingLayer | OutdoorLayer, LightSpecular = 0.5f,
+                LightCullMask = MovingLayer | OutdoorLayer, LightSpecular = 0.12f,
             });
         }
 
@@ -468,13 +748,13 @@ public partial class SiteView : Node3D
             var wide = (float)glass.A.DistanceTo(glass.B);
             var day = new SpotLight3D
             {
-                Name = "day-" + glass.Id, LightColor = new Color(0.86f, 0.93f, 1f), LightEnergy = 1.5f + 0.7f * wide, SpotRange = 5.2f, SpotAngle = 62f, SpotAngleAttenuation = 0.7f, SpotAttenuation = 1.3f,
+                Name = "day-" + glass.Id, LightColor = new Color(0.86f, 0.93f, 1f), LightEnergy = 1.5f + 0.7f * wide, SpotRange = 4.4f, SpotAngle = 62f, SpotAngleAttenuation = 0.7f, SpotAttenuation = 1.3f,
                 LightCullMask = MovingLayer | IndoorLayer, LightSpecular = 0.2f, Visible = false,
             };
             AddChild(day);
             day.LookAtFromPosition(middle - n * 0.25f + Vector3.Up * 0.35f, middle + n * 2f - Vector3.Up * 1.1f, Vector3.Up);
-            if (!_indoors.TryGetValue(home.Id, out var list)) _indoors[home.Id] = list = new List<Light3D>();
-            list.Add(day);
+            if (!_indoors.TryGetValue(home.Id, out var list)) _indoors[home.Id] = list = new List<RoomLight>();
+            list.Add(new RoomLight { Light = day, Room = _plan.At(new Point(middle.X + n.X * 0.5, middle.Z + n.Z * 0.5)), Full = day.LightEnergy, Day = true });
         }
 
         foreach (var (at, reach) in new[] { (Lamp("tower"), 26f), (Lamp("main-front") + new Vector3(0, 1.6f, 0), 22f), (Lamp("gatehouse") + new Vector3(0, 1.0f, 0), 18f) })
@@ -531,7 +811,7 @@ public partial class SiteView : Node3D
         Sun = new DirectionalLight3D
         {
             Name = "sun", LightColor = new Color(1f, 0.915f, 0.80f), LightEnergy = SunEnergy, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
-            DirectionalShadowMaxDistance = 130f, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 3.0f, LightAngularDistance = 0f,
+            DirectionalShadowMaxDistance = ShadowsTo, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 3.0f, LightAngularDistance = 0f,
             DirectionalShadowBlendSplits = false, LightSpecular = 0.8f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         };
         AddChild(Sun);
@@ -554,7 +834,7 @@ public partial class SiteView : Node3D
             GlowEnabled = false,
             // No ambient occlusion pass: what stands on the ground is seated by a baked map (SiteGround.Contact), and the pass cost 1.5 ms to add nothing seen.
             SsaoEnabled = false,
-            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.0009f, FogLightColor = new Color(0.70f, 0.715f, 0.73f), FogAerialPerspective = 0.5f, FogSkyAffect = 0f, FogSunScatter = 0.12f,
+            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.0012f, FogLightColor = new Color(0.70f, 0.715f, 0.73f), FogAerialPerspective = 0.5f, FogSkyAffect = 0f, FogSunScatter = 0.12f,
             AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.0f,
         };
         // Dusk shadows are long and soft-edged anyway; the cheap filter over a smaller map looks the same from where a commander sits.

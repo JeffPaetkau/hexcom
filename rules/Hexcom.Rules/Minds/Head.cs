@@ -49,6 +49,9 @@ internal sealed class Head
     public int Stop;
     public int Pause;
 
+    /// <summary>Rounds he has stood waiting for the other one of the patrol.</summary>
+    public int Waited;
+
     // ---- this turn ----
     public int Round = -1;
     public int Orders;
@@ -63,6 +66,9 @@ internal sealed class Head
     public double Glance;
     public (Order Order, Activity Activity, string Reason, string Detail)? Pending;
     public readonly HashSet<int> Futile = new();
+
+    /// <summary>Where he stood when he found those shots futile. From anywhere else they are worth another look.</summary>
+    public Hex FutileAt;
 
     // ---- what he remembers ----
     public (Activity, string)? Said;
@@ -108,6 +114,26 @@ internal sealed class Head
     public int DidRound = -1;
     public bool Asked;
     public bool Told;
+
+    // ---- the men who are to answer him, if he is the officer ----
+
+    /// <summary>The round in which he next calls round.</summary>
+    public int CallAt = -1;
+
+    /// <summary>How often running each has not answered.</summary>
+    public readonly Dictionary<int, int> Missed = new();
+
+    /// <summary>Whom he sent to look for whom.</summary>
+    public readonly Dictionary<int, int> SentFor = new();
+
+    /// <summary>Those who answered last time.</summary>
+    public readonly HashSet<int> Answered = new();
+
+    /// <summary>Whom he has been sent to look for, and where he has still to look.</summary>
+    public (int Man, List<Hex> Places, int Since)? Seek;
+
+    /// <summary>Since when he has been at the place he is to look at.</summary>
+    public int SeekThere = -1;
 
     public (int Subject, Hex Place, double Blur, int Round)? Trail;
     public Hex? SearchSpot;

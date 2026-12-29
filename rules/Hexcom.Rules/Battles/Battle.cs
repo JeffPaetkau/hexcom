@@ -50,8 +50,9 @@ public sealed partial class Battle
         _glimpses = new Random(seed ^ 0x61b7);
         _views = new[] { new SideView(this, Side.Player), new SideView(this, Side.Hostile) };
 
-        foreach (var entry in roster)
+        foreach (var listed in roster)
         {
+            var entry = listed with { Sidearm = Rules.Quiet.Pistol ? listed.Sidearm : null, Gases = Rules.Quiet.Gas ? listed.Gases : 0 };
             var soldier = new Soldier(_everyone.Count, entry) { Waiting = entry.Relief, Bank = Rules.Turns.OpeningBank };
             _everyone.Add(soldier);
             if (!entry.Relief) Settle(soldier, entry.At);
@@ -63,6 +64,8 @@ public sealed partial class Battle
         for (var j = 0; j < _everyone.Count; j++)
             if (_everyone[i].Side != _everyone[j].Side) _tracks[i, j] = new Track(i, j);
         _damageSeen = new int[_everyone.Count];
+        var lot = new Random(seed ^ 0x2f93);
+        _keys = Enumerable.Range(1, _everyone.Count).OrderBy(_ => lot.Next()).Select(k => -k).ToArray();
 
         SetUpMission();
         BeginRound();
@@ -100,6 +103,18 @@ public sealed partial class Battle
     public SideView View(Side side) => _views[(int)side];
 
     internal IReadOnlyList<Soldier> TurnOrder => _order;
+
+    /// <summary>Whom a side has at some time found, or known somebody to be there: he is no stranger in its turn order after that.</summary>
+    private readonly HashSet<(Side, int)> _met = new();
+
+    /// <summary>Numbers for the turn order, below nought and drawn by lot, since a man's own number goes by his post.</summary>
+    private readonly int[] _keys;
+
+    internal int OrderKey(Soldier soldier) => soldier.Side == Side.Player ? soldier.Id : _keys[soldier.Id];
+
+    internal bool Met(Side side, Soldier soldier) => _met.Contains((side, soldier.Id));
+
+    internal bool Knew(Side side, Soldier soldier) => _everyone.Any(o => o.Side == side && _tracks[o.Id, soldier.Id].Identified);
 
     private IEnumerable<Soldier> InPlay => _everyone.Where(s => s.InPlay);
 
@@ -177,6 +192,7 @@ public sealed partial class Battle
         Round++;
         Note(new RoundBegan(Round), Sides.Both);
         ThinTheSmoke();
+        AirTheGas();
         BringRelief();
 
         foreach (var s in _everyone) s.Acted = false;
@@ -212,7 +228,8 @@ public sealed partial class Battle
 
             Active = next;
             BeginTurn(next);
-            return;
+            if (_running is not null || next.InPlay || Active != next) return;
+            next.Acted = true;
         }
     }
 
@@ -223,6 +240,7 @@ public sealed partial class Battle
         MarkTheUnaware();
         soldier.Ap = Soldier.FullTurn;
         soldier.Bank = 0;
+        soldier.Ran = soldier.Winded = false;
         _shotsOut.Remove(soldier.Id);
         soldier.Heat = Math.Max(0, soldier.Heat - soldier.Weapon.CoolsPerTurn);
         if (soldier.Held is not null)
@@ -232,20 +250,35 @@ public sealed partial class Battle
         }
 
         Note(new TurnBegan(soldier.Id), Audience(soldier));
+        if (Overcome(soldier)) return;
+        LetGo(soldier);
         CoolDown(soldier);
+        FinishWhatHeWasAt(soldier);
+        if (!soldier.InPlay) return;
         Report(soldier);
         PickOut(soldier);
+
+        // Somebody has begun to call, he or the man before him: the others may stop him before this one does anything.
+        if (_due.All(d => d.Asked)) return;
+        var begins = new Running(soldier, Clock, Array.Empty<PathStep>());
+        begins.Asked.UnionWith(_everyone.Select(s => s.Id));
+        Run(begins);
     }
 
     /// <summary>His last look round, the bank, and on to the next man.</summary>
     private void EndTurn()
     {
         var soldier = Active!;
+
+        // The points he has not used are time as well: whatever would be done by then is done.
+        if (soldier.InPlay) Overtake(Clock + soldier.Ap);
         if (soldier.InPlay)
         {
             LookRound(soldier);
             Report(soldier);
-            soldier.Bank = Rules.Turns.Banked(soldier.Ap);
+            soldier.Bank = soldier.Coughs ? 0 : Kept(soldier, soldier.Ap);
+            soldier.Winded = false;
+            CatchHisBreath(soldier);
             soldier.Ap = 0;
             Note(new TurnEnded(soldier.Id, soldier.Bank), soldier.Side.Flag());
         }
@@ -253,6 +286,11 @@ public sealed partial class Battle
         soldier.Acted = true;
         NextTurn();
     }
+
+    /// <summary>What he keeps for acting out of turn of so many points.</summary>
+    /// <param name="runs">He is about to run, if he has not yet.</param>
+    internal int Kept(Soldier soldier, int left, bool runs = false)
+        => Rules.Turns.Banked(soldier.Ran || runs ? (int)(left * Rules.Paces.BankAfterRun) : left);
 
     private void CoolDown(Soldier soldier)
     {
@@ -278,6 +316,7 @@ public sealed partial class Battle
     private void Rouse(Soldier soldier, Alertness least)
     {
         soldier.Dozing = false;
+        if (least >= Alertness.Alert) soldier.Unready = false;
         Stir(soldier, least);
     }
 

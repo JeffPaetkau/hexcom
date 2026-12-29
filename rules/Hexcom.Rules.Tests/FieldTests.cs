@@ -25,7 +25,7 @@ public class FieldTests
         var steps = plan.Move!.Steps;
         Assert.All(steps, s => Assert.Null(s.Squeezes));
         for (var i = 1; i < steps.Count; i++) Assert.True(Plan.DistanceTo(steps[i - 1].Spot.Plan, steps[i].Spot.Plan, friend) >= 0.55);
-        Assert.InRange(plan.Cost, 41, 50);
+        Assert.InRange(plan.Cost, 57, 70);
     }
 
     [Fact]
@@ -33,10 +33,10 @@ public class FieldTests
     {
         var battle = Way(Passage);
         var to = battle.Field.Nearest(new(0, 4))!.Value;
-        var free = battle.Field.Explore(battle.Everyone[0].Hex, 200, new Walker(1, 1, false), Array.Empty<Hex>()).CostOf(to);
+        var free = battle.Field.Explore(battle.Everyone[0].Hex, 200, new Walker(battle.Rules.Moving.Walk, 1, false), Array.Empty<Hex>()).CostOf(to);
         var plan = battle.Commit(new MoveOrder(to));
         Assert.True(plan.Allowed, plan.Refusal);
-        Assert.Equal(free + 4, plan.Cost);
+        Assert.InRange(plan.Cost - free, 4, 5);
 
         var by = plan.Move!.Steps.Where(s => s.Squeezes is not null).ToList();
         Assert.NotEmpty(by);

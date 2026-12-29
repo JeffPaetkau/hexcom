@@ -16,6 +16,7 @@ internal sealed class WallWatch(Solids solids)
         if (++_looks % 2000 == 0) Tell();
         foreach (var a in cast.All)
         {
+            if (a.Down && a.Figure is SoldierFigure { Lies: true } dead && _lies.Add(a)) Lying(a, dead);
             if (a.Down || a.Showing == Showing.Hidden || a.Figure is not SoldierFigure figure) continue;
             _frames++;
             var walks = frame - a.MovedOn <= 1;
@@ -28,13 +29,33 @@ internal sealed class WallWatch(Solids solids)
                 if (worst.In.Depth <= 0.02f) continue;
                 var key = (g.Key, $"{(walks ? over ? "vaulting" : "walking" : "still")} {worst.In.Name}");
                 var was = _found.GetValueOrDefault(key);
-                _found[key] = (was.Frames + 1, Mathf.Max(was.Deepest, worst.In.Depth), worst.In.Depth > was.Deepest ? $"{worst.Part} at {worst.At.X:0.0},{worst.At.Y:0.0},{worst.At.Z:0.0} feet {a.Feet.X:0.00},{a.Feet.Z:0.00}{(a.Crouched ? " crouched" : "")} #{a.Id}" : was.Where);
+                _found[key] = (was.Frames + 1, Mathf.Max(was.Deepest, worst.In.Depth), worst.In.Depth > was.Deepest ? $"{worst.Part} at {worst.At.X:0.0},{worst.At.Y:0.0},{worst.At.Z:0.0} feet {a.Feet.X:0.00},{a.Feet.Z:0.00}{(a.Crouched ? " crouched" : "")} #{a.Id}{(a.Figure is SoldierFigure f ? " " + f.Given() + " " + f.Boots() : "")}" : was.Where);
             }
         }
     }
 
+    private readonly HashSet<Actor> _lies = new();
+    private readonly List<(float Head, string Said)> _heads = new();
+
+    /// <summary>Whoever has come to lie: how far his head is in anything, and whether his trunk goes through something thin.</summary>
+    private void Lying(Actor a, SoldierFigure man)
+    {
+        var at = new Dictionary<string, Vector3>();
+        foreach (var (part, place) in man.Outline()) at.TryAdd(part, place);
+        var skull = at["Head"].Lerp(at["Eye"], 0.5f) + (at["Head"] - at["Neck"]).Normalized() * 0.06f;
+        var head = solids.Inside(skull);
+        var (through, what) = (-1f, "");
+        Vector3[] line = { at["Pelvis"], at["Chest"], at["Neck"], skull };
+        for (var i = 0; i < 3; i++)
+            for (var k = 0; k <= 12; k++) if (solids.Inside(line[i].Lerp(line[i + 1], k / 12f)) is var p && p.Depth > through) (through, what) = (p.Depth, p.Name);
+        var foot = new[] { "Hand.L", "Hand.R", "Shin.L", "Shin.R", "Toes.L", "Toes.R", "LowerArm.L", "LowerArm.R" }.Select(n => (n, In: solids.Inside(at[n]))).MaxBy(p => p.In.Depth);
+        _heads.Add((head.Depth + 0.10f, $"#{a.Id} at {a.Feet.X:0.0},{a.Feet.Z:0.0}: head {(head.Depth + 0.10f) * 100:0} cm in {head.Name}, trunk's middle {through * 100:0} cm in {what}, {foot.n} {foot.In.Depth * 100:0} cm in {foot.In.Name}"));
+    }
+
     public void Tell()
     {
+        GD.Print($"fallen: {_heads.Count} lie, {_heads.Count(h => h.Head > 0.03f)} with the head more than 3 cm in something");
+        foreach (var h in _heads.OrderByDescending(h => h.Head)) GD.Print($"  fallen {h.Said}");
         GD.Print($"wall watch: {_frames} figure-frames, {_moving} on the move");
         foreach (var ((part, what), f) in _found.OrderByDescending(f => f.Value.Frames)) GD.Print($"  {part,-7} {f.Frames,5}  {f.Deepest:0.00} m  {what}: {f.Where}");
     }

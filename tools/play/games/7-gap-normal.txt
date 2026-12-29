@@ -1,0 +1,117 @@
+seed 101 night 101 way gap level normal
+move -36,-19 w
+crouch
+end
+move -37,-19.5 w
+crouch
+end
+move -38.97,-20.50 w
+crouch
+end
+move -38.11,-21.00 w
+crouch
+end
+watch 100 120
+move -32,-12.5 w
+crouch
+move -28,-15 w
+crouch
+end
+move -32,-13 w
+crouch
+end
+move -33,-15 w
+crouch
+end
+move -19,-15 w
+move -20,-17 w
+crouch
+end
+move -29.44,-17.00 w
+crouch
+end
+move -29,-10 w
+crouch
+watch 140 120
+move -29,-13 w
+crouch
+watch 110 120
+use
+move -21,-15 c
+ambush 90 120
+watch 110 120
+end
+answer Mor 2
+answer Oka 2
+answer Lin 2
+end
+move -17,-15 w
+crouch
+watch 110 120
+move -25,-14 w
+crouch
+turn 140
+end
+watch 130 120
+end
+answer Oka 3
+move -18,-14 w
+crouch
+watch 150 120
+move -26,-7 w
+fire E5 standard
+crouch
+end
+move -29,-13 w
+crouch
+watch 130 120
+move -17,-5 w
+fire E5 snap
+end
+watch 150 120
+fire E5 aimed
+move -20,-4 w
+crouch
+end
+answer Rey hold
+move -29,-8 c
+watch 130 120
+end
+move -16,-18 w
+crouch
+watch 100 120
+watch 150 120
+end
+reload
+watch 130 120
+answer Mor 1
+answer Rey 1
+move -17,-17 w
+crouch
+end
+watch 140 120
+end
+watch 130 120
+move -21,-15 w
+crouch
+ambush 90 100
+move -14,-18 w
+end
+move -37.24,-19.50 w
+crouch
+end
+end
+move -5,-17 w
+door main-rear
+move -2,-14 w
+end
+end
+move -44.17,-27.50 w
+crouch
+end
+end
+ambush 90 100
+end
+move 3,-16 w
+use
+withdraw

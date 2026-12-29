@@ -38,19 +38,23 @@ internal sealed record SmokeShape(float[] Inside, int Side, Rect2 Area)
     }
 }
 
-/// <summary>One cloud of smoke: it swells up, stands, thins and goes. It does not drift.</summary>
+/// <summary>One cloud of smoke: it swells up, stands, thins and goes. It does not drift. Or gas, which does the same along the floor.</summary>
 internal sealed partial class SmokeCloud : MeshInstance3D
 {
-    private const float Growing = 1.3f, Thinning = 2.5f, Leaving = 2.8f;
+    private const float Growing = 1.3f, Creeping = 6.5f, Thinning = 2.5f, Leaving = 2.8f;
     private static readonly BoxMesh Unit = new() { Size = Vector3.One };
     private static readonly Lazy<ImageTexture3D> Noise = new(Boil);
 
-    private readonly ShaderMaterial _look = new() { Shader = Projector.Load("fx_smoke"), RenderPriority = -1 };      // under every mark on the ground
+    private readonly ShaderMaterial _look;
+    private readonly float _growing;
     private float _age, _grown, _density = 1f, _wanted = 1f, _going;
     private bool _leaving;
 
-    public SmokeCloud()
+    /// <param name="gas">Not smoke but gas, which lies on the floor and takes its time.</param>
+    public SmokeCloud(bool gas = false)
     {
+        _look = new() { Shader = Projector.Load(gas ? "fx_gas" : "fx_smoke"), RenderPriority = -1 };      // under every mark on the ground
+        _growing = gas ? Creeping : Growing;
         Mesh = Unit;
         MaterialOverride = _look;
         CastShadow = ShadowCastingSetting.Off;
@@ -112,7 +116,7 @@ internal sealed partial class SmokeCloud : MeshInstance3D
     public bool Tick(float delta)
     {
         _age += delta;
-        _grown = Math.Min(1f, _grown + delta / Growing);
+        _grown = Math.Min(1f, _grown + delta / _growing);
         _density = Mathf.MoveToward(_density, _wanted, delta * (1f - SmokeThin) / Thinning);
         if (_leaving) _going += delta / Leaving;
         _look.SetShaderParameter(Param.Age, _age);

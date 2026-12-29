@@ -25,6 +25,7 @@ public partial class TagLayer : HudPart
     {
         public int Seat;
         public Vector2 Off;
+        public Vector2 Last;
         public bool Placed;
         public Mind? Mind;
         public Knowledge Knowledge;
@@ -47,6 +48,9 @@ public partial class TagLayer : HudPart
     private readonly Dictionary<string, Memory> _memory = new();
     private readonly List<Pop_> _pops = new();
     private readonly List<Rect2> _taken = new();
+
+    /// <summary>His own head and shoulder, with the camera behind them.</summary>
+    private readonly List<Rect2> _helmet = new();
     private readonly List<Rect2> _furniture = new();
     private float _clock;
     private bool _settled;
@@ -241,24 +245,27 @@ public partial class TagLayer : HudPart
     private bool See(Vector3 at, out Vector2 on)
     {
         on = default;
-        if (_camera is null || _camera.IsPositionBehind(at)) return false;
-        on = _camera.UnprojectPosition(at);
-        return true;
+        return _camera is not null && BattleHud.Put(_camera, new Rect2(Vector2.Zero, Home.Size), at, out on);
     }
 
     private bool OnScreen(Vector2 at) => at.X > 0 && at.Y > 0 && at.X < Home.Size.X && at.Y < Home.Size.Y;
 
     protected override void Paint()
     {
-        _camera = GetViewport().GetCamera3D();
+        _camera = Hud.Lens;
         if (_camera is null) return;
         _taken.Clear();
         _furniture.Clear();
         _furniture.AddRange(Hud.Furniture());
         _taken.AddRange(_furniture);
+        _helmet.Clear();
+        _helmet.AddRange(Hud.Helmet(Home.Size));
+        _taken.AddRange(_helmet);
 
         Mover = null;
         PaintRings();
+        PaintQuiet();
+        PaintMoments();
         PaintBeliefLines();
         PaintWatchers();
         PaintSquadLines();
@@ -303,7 +310,10 @@ public partial class TagLayer : HudPart
         memory.Seat = best;
         mirrored = best % 2 == 1;
         var goal = SeatOffset(best);
-        memory.Off = memory.Placed && !_settled ? memory.Off.Lerp(goal, 1f - Mathf.Exp(-12f * (float)GetProcessDeltaTime())) : goal;
+        // With a cut of the camera, or a step round the helmet, it is another place and not a move.
+        var cut = memory.Placed && memory.Last.DistanceTo(anchor) > 60;
+        memory.Last = anchor;
+        memory.Off = memory.Placed && !_settled && !cut ? memory.Off.Lerp(goal, 1f - Mathf.Exp(-12f * (float)GetProcessDeltaTime())) : goal;
         memory.Placed = true;
         _taken.Add(Rect(best).Grow(2));
         return anchor + memory.Off;
@@ -351,6 +361,9 @@ public partial class TagLayer : HudPart
             if (!body.Intersects(panel)) continue;
             anchor.Y = panel.GetCenter().Y < Home.Size.Y / 2f ? panel.End.Y - shape.Position.Y + 2 : panel.Position.Y - shape.End.Y - 2;
         }
+        // Whoever stands behind the helmet in the picture has his words beside it, on the side where the room is.
+        foreach (var own in _helmet)
+            if (own.Grow(6).Intersects(new Rect2(anchor.X, anchor.Y + shape.Position.Y, 1, shape.Size.Y))) anchor.X = own.GetCenter().X < Home.Size.X / 2 ? own.End.X - shape.Position.X + 6 : own.Position.X + shape.Position.X - 6;
         return anchor;
     }
 
@@ -503,7 +516,7 @@ public partial class TagLayer : HudPart
             if (mirrored) plate.Position = new Vector2(at.X - shape.End.X, plate.Position.Y);
             DrawRect(plate, new Color(Dark, focus ? 0.8f : 0.66f));
             if (onHim && _crowd) DrawRect(new Rect2(plate.Position.X, plate.End.Y - 1, plate.Size.X, 1), colour.Fade(0.8f));
-            if (Slate) Tie(foot, plate, colour.Fade(strength));
+            if (Slate || Mathf.Abs(Clear(anchor, shape).X - anchor.X) > 1) Tie(foot, plate, colour.Fade(strength));
             else if (from.Y < foot.Y && plate.End.Y < foot.Y) DrawLine(new Vector2(at.X, plate.End.Y), foot, colour.Fade(0.5f * strength), 1f, true);
             var x = mirrored ? at.X - R - 6 - words : at.X + R + 6;
             if (level == 2 && first != "")
@@ -766,7 +779,7 @@ public partial class TagLayer : HudPart
 
     private void Ring(Vector3 at, float radius, Color colour, bool waves)
     {
-        const int parts = 48;
+        var parts = radius > 8 ? 96 : 48;
         for (var ring = 0; ring < (waves ? 2 : 1); ring++)
         {
             Vector2? before = null;
@@ -1005,6 +1018,9 @@ public partial class TagLayer : HudPart
     {
         var middle = Home.Size / 2f;
         var (spot, way) = Edge(at);
+        // What lies behind him would stand on his own shoulder: it goes beside that, and the arrow still says which way.
+        foreach (var own in _helmet)
+            if (own.HasPoint(spot)) spot.X = own.GetCenter().X < middle.X ? own.End.X + 10 : own.Position.X - 10;
 
         // An arrow at the edge and the name inside of it. They step out of the way of tags together: a name by itself says nothing of where.
         var wide = HudStyle.Width(words, Strong, 13);

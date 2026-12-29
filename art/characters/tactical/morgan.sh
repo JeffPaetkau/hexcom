@@ -5,7 +5,9 @@
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd -W 2>/dev/null || pwd)"; GAME="$HERE/../../../game"; TO="$GAME/assets/soldiers/morgan"; FROM="$1"; CACHE="$2"; shift 2
 "$SGT_PYIMG" -I "$HERE/morgan.py" "$FROM" "$CACHE" "$TO" "$@"
+case "$*" in ""|*textures*) "$SGT_PYIMG" -I "$HERE/morgan_tan.py";; esac      # only on new sheets, or it would tan him twice
 "$GODOT" --headless --path "$GAME" --script "$HERE/morgan_mesh.gd" -- "$CACHE" "$FROM" 2>&1 | grep -E "morgan|rror"
+"$GODOT" --headless --path "$GAME" --script "$HERE/morgan_cap.gd" 2>&1 | grep -E "morgan|rror"
 "$GODOT" --headless --path "$GAME" --import > /dev/null 2>&1 || true
 # as the other soldiers' pictures: compressed for the card, with smaller copies for far off
 for f in "$TO"/*.webp.import; do

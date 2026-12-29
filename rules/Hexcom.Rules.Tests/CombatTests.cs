@@ -103,12 +103,29 @@ public class CombatTests
     }
 
     [Fact]
+    public void A_friend_by_the_line_is_said_before_the_glass_in_it()
+    {
+        var pane = new Wall("pane", new Point(10, -5), new Point(10, 5), 3, Matter.Glass, 0.08);
+        var battle = new Battle(Plans.Empty(60, pane), new[] { Rosters.Ours(new(0, 0), initiative: 40), Rosters.Theirs(new(20, 0)), Rosters.Ours(new(5.2, 0), initiative: 1, name: "Mate") }, 1);
+        while (battle.Active!.Id != 0 || (!battle.Plan(new FireOrder(1)).Allowed && battle.Round < 4))
+        {
+            battle.Commit(new EndTurnOrder());
+            battle.AnswerSuggested();
+        }
+
+        var plan = battle.Plan(new FireOrder(1));
+        Assert.True(plan.Shot!.BreaksGlass);
+        Assert.Equal("A friend is close to the line", plan.Warning);
+    }
+
+    [Fact]
     public void The_first_round_through_a_window_only_breaks_it()
     {
         var pane = new Wall("pane", new Point(10, -5), new Point(10, 5), 3, Matter.Glass, 0.08);
         var battle = Seen(20, Armoury.AutoRifle, walls: pane);
         var plan = battle.Plan(new FireOrder(1));
         Assert.True(plan.Shot!.BreaksGlass);
+        Assert.Equal("The first round only breaks the glass", plan.Warning);
         battle.Commit(plan.Order);
         battle.AnswerSuggested();
         Assert.Contains(battle.Log, e => e is GlassBroken { WallId: "pane" });
@@ -147,7 +164,7 @@ public class CombatTests
         }, 2);
         Assert.Equal(1, battle.Active!.Id);
         Assert.True(battle.Commit(new OverwatchOrder(270, 60)).Allowed);
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 9))!.Value));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value, Gait.Run));
 
         Assert.Equal(Phase.Reaction, battle.Phase);
         var offer = Assert.Single(battle.Window!.Offers);
@@ -247,7 +264,7 @@ public class CombatTests
             Rosters.Ours(new(0, -8), initiative: 1), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat, initiative: 20),
         }, 2);
         battle.Commit(new OverwatchOrder(270, 60));
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 9))!.Value));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value, Gait.Run));
         Assert.False(battle.Commit(new EndTurnOrder()).Allowed);
         Assert.Throws<ArgumentException>(() => battle.Answer(0, battle.Window!.Offers[0].Suggested));
     }
@@ -427,7 +444,7 @@ public class CombatTests
             while (battle.Active!.Ap > 73) battle.Commit(new TurnOrder(Bearing.Wrap(battle.Active.Facing + 20)));
             battle.Commit(new TurnOrder(100));
             var bank = battle.Commit(new EndTurnOrder()).BankAfter;
-            battle.Commit(new MoveOrder(battle.Field.Nearest(new(15, -6))!.Value));
+            battle.Commit(new MoveOrder(battle.Field.Nearest(new(15, -6))!.Value, Gait.Run));
             var offer = battle.Window!.Offers.Single();
             Assert.Equal(ReactionKind.Surprise, offer.Kind);
             Assert.Equal(purse == 50 ? bank : bank / 2, offer.Purse);

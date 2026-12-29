@@ -106,16 +106,21 @@ public sealed class Soldier
         Role = entry.Role;
         Title = entry.Title;
         Stats = entry.Stats;
-        Weapon = entry.Weapon;
+        Main = entry.Weapon;
+        Sidearm = entry.Sidearm;
+        SidearmMagazines = entry.SidearmMagazines;
+        _sidearmLoaded = entry.Sidearm?.Magazine ?? 0;
         Assignment = entry.Assignment;
         Facing = Bearing.Wrap(entry.Facing);
         Stance = entry.Stance;
         Alertness = entry.Alertness;
         Activity = entry.Activity;
         HitPoints = entry.Stats.HitPoints;
-        Loaded = entry.Weapon.Magazine;
+        _loaded = entry.Weapon.Magazine;
         Grenades = entry.Grenades;
         Smokes = entry.Smokes;
+        Gases = entry.Gases;
+        Listens = entry.Listens;
         EverAlerted = entry.Alertness >= Alertness.Alert;
     }
 
@@ -133,7 +138,25 @@ public sealed class Soldier
 
     public SoldierStats Stats { get; }
 
-    public Firearm Weapon { get; }
+    /// <summary>What he has in his hands.</summary>
+    public Firearm Weapon => Drawn && Sidearm is { } sidearm ? sidearm : Main;
+
+    /// <summary>What he came with: an opponent who cannot see his hands takes him to have it in them.</summary>
+    public Firearm Main { get; }
+
+    /// <summary>The second weapon, if he has one.</summary>
+    public Firearm? Sidearm { get; }
+
+    /// <summary>He has the second weapon in his hands and the other on its sling.</summary>
+    public bool Drawn { get; internal set; }
+
+    /// <summary>Full magazines he has left for <see cref="Sidearm"/>, beside the one in it.</summary>
+    public int SidearmMagazines { get; internal set; }
+
+    private int _loaded, _sidearmLoaded;
+
+    /// <summary>Rounds left in a weapon of his, whether or not it is in his hands.</summary>
+    public int LoadedIn(Firearm weapon) => ReferenceEquals(weapon, Sidearm) ? _sidearmLoaded : _loaded;
 
     public Assignment Assignment { get; }
 
@@ -152,8 +175,16 @@ public sealed class Soldier
     /// <summary>Points kept from his last turn, for acting out of turn.</summary>
     public int Bank { get; internal set; }
 
-    /// <summary>Rounds left in the magazine of a kinetic weapon.</summary>
-    public int Loaded { get; internal set; }
+    /// <summary>Rounds left in the magazine of a kinetic weapon, the one in his hands.</summary>
+    public int Loaded
+    {
+        get => LoadedIn(Weapon);
+        internal set
+        {
+            if (Drawn && Sidearm is not null) _sidearmLoaded = value;
+            else _loaded = value;
+        }
+    }
 
     /// <summary>Heat in an energy weapon's cell; at its limit it will not fire until it cools.</summary>
     public int Heat { get; internal set; }
@@ -162,6 +193,12 @@ public sealed class Soldier
 
     /// <summary>Smoke grenades left.</summary>
     public int Smokes { get; internal set; }
+
+    /// <summary>Canisters of gas left.</summary>
+    public int Gases { get; internal set; }
+
+    /// <summary>He has a set on the other side's channel.</summary>
+    public bool Listens { get; }
 
     public Alertness Alertness { get; internal set; }
 
@@ -180,7 +217,23 @@ public sealed class Soldier
     /// <summary>Whether he has had his turn this round.</summary>
     public bool Acted { get; internal set; }
 
-    public bool Down => HitPoints <= 0;
+    /// <summary>He has run this turn, and keeps less of what he has left.</summary>
+    public bool Ran { get; internal set; }
+
+    /// <summary>Out of breath: his next shot this turn is worse.</summary>
+    public bool Winded { get; internal set; }
+
+    /// <summary>Hurt too badly to go on, or out cold.</summary>
+    public bool Down => HitPoints <= 0 || OutCold;
+
+    /// <summary>He breathed gas for too long. He is down for the rest of the raid, and alive.</summary>
+    public bool OutCold { get; internal set; }
+
+    /// <summary>He has gas in his lungs: until the end of a turn he began in clean air he cannot call, aim, throw or act out of turn, and has half a turn.</summary>
+    public bool Coughs { get; internal set; }
+
+    /// <summary>He coughed when his turn began, so that it is over with it if he is out in the air by then.</summary>
+    internal bool CoughedAtFirst { get; set; }
 
     /// <summary>He got out by an exit.</summary>
     public bool Left { get; internal set; }
@@ -199,6 +252,9 @@ public sealed class Soldier
 
     /// <summary>He was relaxed when this turn began, and nothing but his own eyes and small sounds has woken him since.</summary>
     internal bool Dozing { get; set; }
+
+    /// <summary>He expected nobody when this turn began, and has had no better reason since to than a noise.</summary>
+    internal bool Unready { get; set; }
 
     public override string ToString() => $"{Name} at {Hex}";
 }

@@ -81,7 +81,7 @@ public sealed partial class Battle
     // ---- looking ----
 
     /// <summary>One soldier looks at one opponent for a while.</summary>
-    private void Look(Soldier observer, Soldier subject, double ticks, bool moving)
+    private void Look(Soldier observer, Soldier subject, double ticks, bool moving, bool runs = false, Gait? pace = null)
     {
         var track = Of(observer, subject);
         var exposure = LookBetween(observer, subject).Eyes;
@@ -89,8 +89,10 @@ public sealed partial class Battle
         {
             var attention = Attention(observer, subject.Hex);
             var gain = Rules.Noticing.Worth(ticks, exposure, Metres(observer.Hex, subject.Hex), attention,
-                Rules.Noticing.Of(subject.Stance, moving), observer.Alertness, observer.Stats.Perception);
+                pace is { } goes ? Rules.Noticing.Of(goes) : Rules.Noticing.Of(subject.Stance, moving), observer.Alertness, observer.Stats.Perception);
             if (observer.Held is { } arc && arc.Covers(Bearing.Of(observer.Hex, subject.Hex) ?? arc.Bearing)) gain *= Rules.Noticing.HeldArc;
+            if (observer.Coughs) gain *= Rules.Quiet.CoughingEyes;
+            if (runs && attention < 1) gain *= Rules.Paces.SidesWhileRunning;
             if (LooksOutOfLight(observer.Hex, subject.Hex, Metres(observer.Hex, subject.Hex))) gain *= Rules.Noticing.LitRoom;
             if (gain > 0.01)
             {
@@ -184,18 +186,18 @@ public sealed partial class Battle
     /// <summary>At the start of every turn: who is half asleep, and of whom nobody has any idea.</summary>
     private void MarkTheUnaware()
     {
-        foreach (var s in _everyone) s.Dozing = s.Alertness == Alertness.Relaxed;
+        foreach (var s in _everyone) (s.Dozing, s.Unready) = (s.Alertness == Alertness.Relaxed, s.Alertness < Alertness.Alert);
         foreach (var track in _tracks)
             if (track is not null) track.New = track.Certainty < Rules.Noticing.Suspicious;
     }
 
     /// <summary>Everybody who could see a soldier takes a look at what he is doing, for as long as it takes, and he at them.</summary>
-    private void Watch(Soldier doer, int ticks, bool moving)
+    private void Watch(Soldier doer, int ticks, bool moving, Gait? pace = null)
     {
         foreach (var other in Opponents(doer))
         {
-            Look(other, doer, ticks, moving);
-            Look(doer, other, ticks, moving: false);
+            Look(other, doer, ticks, moving, pace: pace);
+            Look(doer, other, ticks, moving: false, pace == Gait.Run);
         }
 
         // A place is looked over as well for somebody who has fallen there unseen as for somebody who has walked away.
@@ -233,6 +235,7 @@ public sealed partial class Battle
         LookIntoRooms(observer);
         MissTheCore(observer);
         SeeSmoke(observer);
+        SeeGas(observer);
         foreach (var (body, by) in _downedBy)
         {
             var friend = _everyone[body];
@@ -241,7 +244,7 @@ public sealed partial class Battle
                 if (!_fallKnown.Contains((observer.Side, body)) && SeesBody(observer, friend))
                 {
                     _fallKnown.Add((observer.Side, body));
-                    Note(new WentDown(body, null, FoundSo: true), observer.Side.Flag());
+                    Note(new WentDown(body, null, FoundSo: true) { OutCold = friend.OutCold }, observer.Side.Flag());
                 }
 
                 continue;
@@ -277,7 +280,7 @@ public sealed partial class Battle
         if (how != LearnedBy.Sight) (track.Heading, track.StanceKnown) = (null, false);
 
         // What wakes him is more than his own eyes and ears if he is shot at, or told, or finds a friend dead: then he believes it at once.
-        if (how is LearnedBy.BeingShot or LearnedBy.Flash or LearnedBy.Told or LearnedBy.Body) observer.Dozing = false;
+        if (how is LearnedBy.BeingShot or LearnedBy.Flash or LearnedBy.Told or LearnedBy.Body) observer.Dozing = observer.Unready = false;
         if (track.Certainty >= n.Alerted) Stir(observer, Alertness.Combat);
         else if (track.Certainty >= n.Searching) Stir(observer, Alertness.Alert);
         else if (track.Certainty >= n.Suspicious) Stir(observer, Alertness.Wary);
@@ -329,10 +332,14 @@ public sealed partial class Battle
         var rose = rung > track.ShownRung;
         var before = (track.ShownRung, track.ShownInView);
         (track.ShownRung, track.ShownInView, track.ShownPlace) = (rung, track.InView, track.Place);
+        if (rung >= Rung.Searching) _met.Add((observer.Side, track.Subject));
         Note(new ContactChanged(Contact(track), before.ShownRung, before.ShownInView), observer.Side.Flag());
 
         // A pointed finger costs nothing, but only his own eyes are worth pointing with.
-        if (rose && track.How is LearnedBy.Sight or LearnedBy.Flash) Tell(observer, Channel.Hand, new[] { track });
+        // Somebody who stares has not got as far as that.
+        if (!rose || track.How is not (LearnedBy.Sight or LearnedBy.Flash)) return;
+        if (Dumbstruck(observer, subject)) _unpointed.Add(track);
+        else Tell(observer, Channel.Hand, new[] { track });
     }
 
     private string? CameBetween(Soldier observer, Soldier subject)
@@ -355,6 +362,9 @@ public sealed partial class Battle
 
     // ---- listening ----
 
+    /// <summary>What somebody's ears are worth: a share of how far a small sound carries.</summary>
+    private double Ears(Soldier s) => (s.Alertness == Alertness.Relaxed ? Rules.Noise.RelaxedEars : Rules.Noise.WaryEars) * s.Stats.Perception / 10.0;
+
     private double Earshot(Soldier listener, Hex place)
     {
         var metres = Metres(listener.Hex, place);
@@ -366,7 +376,9 @@ public sealed partial class Battle
     {
         var heard = new List<(Soldier Who, double Far)>();
         var friendly = new List<(Soldier Who, double Far)>();
-        if (shot) LearnNews(source, Topic.Shooting);
+        // A clap is not news of a fight.
+        var fight = shot && kind != NoiseKind.Muffled;
+        if (fight) LearnNews(source, Topic.Shooting);
 
         // A grenade bursts where it was thrown to, and that says nothing about where the thrower is.
         var elsewhere = kind == NoiseKind.Blast;
@@ -377,7 +389,7 @@ public sealed partial class Battle
             var reach = shot ? radius : radius * ears * listener.Stats.Perception / 10.0;
             var far = Earshot(listener, place);
             if (far >= reach) continue;
-            if (shot) LearnNews(listener, Topic.Shooting);
+            if (fight) LearnNews(listener, Topic.Shooting);
             var bang = Rules.Noise.OfShot(far);
 
             if (listener.Side == source.Side)
@@ -525,7 +537,7 @@ public sealed partial class Battle
     /// <summary>Anybody watching him sees that he calls, and no more than that.</summary>
     private void Seen(Soldier caller, Channel channel)
     {
-        if (channel is Channel.Radio or Channel.Shout && InViewOf(caller.Side.Other(), caller)) Note(new SeenCalling(caller.Id, channel), caller.Side.Other().Flag());
+        if (!_announced && channel is Channel.Radio or Channel.Shout && InViewOf(caller.Side.Other(), caller)) Note(new SeenCalling(caller.Id, channel), caller.Side.Other().Flag());
     }
 
     private void Overheard(Soldier caller, Channel channel)
@@ -555,13 +567,14 @@ public sealed partial class Battle
     /// </summary>
     private void Report(Soldier soldier)
     {
-        if (soldier.Held is not null) return;
+        if (soldier.Held is not null || soldier.Coughs) return;
         var news = NewsFor(soldier, soldier.Ap);
         if (news.Count == 0) return;
 
         var cost = RadioCost(soldier);
         soldier.Ap -= cost;
-        Tell(soldier, Channel.Radio, news);
+        if (TakesTime(soldier)) BeginCall(soldier, Channel.Radio, Clock, news, () => Tell(soldier, Channel.Radio, news));
+        else Tell(soldier, Channel.Radio, news);
         Clock += cost;
     }
 

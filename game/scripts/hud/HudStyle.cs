@@ -204,6 +204,10 @@ public static class HudStyle
     public static void Fill(this CanvasItem on, Vector2[] shape, Color colour)
     {
         if (colour.A <= 0.003f || shape.Length < 3) return;
+        // Put very far outside the picture a small shape collapses by rounding, and the renderer complains of it.
+        var twice = 0f;
+        for (var i = 0; i < shape.Length; i++) twice += (shape[i] - shape[0]).Cross(shape[(i + 1) % shape.Length] - shape[0]);
+        if (Mathf.Abs(twice) < 1f) return;
         on.DrawColoredPolygon(shape, colour);
     }
 

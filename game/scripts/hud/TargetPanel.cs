@@ -32,9 +32,9 @@ public partial class TargetPanel : HudPart
         if (_shown is not { } t) return 100;
         var height = 56f;
         if (t.Refusal is not null) return height + 54 + 34;
-        height += 50 + (t.Reasons.Count + (t.Rounds.Count > 1 ? 1 : 0)) * 19 + 14;
-        height += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
-        height += t.GivesAway.Count > 0 ? t.GivesAway.Count * 19 + 10 : 0;
+        height += 50 + (t.Reasons.Count + (t.Rounds.Count > 1 ? 1 : 0) + (t.InTime is null ? 0 : 1)) * 19 + 14;
+        height += t.Drops is not null ? 26 : t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
+        height += t.Stir is not null ? QuietPaint.Lines(t.Stir) * 19 + 10 : t.GivesAway.Count > 0 ? t.GivesAway.Count * 19 + 10 : 0;
         return height + 66;
     }
 
@@ -109,6 +109,11 @@ public partial class TargetPanel : HudPart
             }
             y += 19;
         }
+        if (t.InTime is { } time)
+        {
+            this.Words(new Vector2(pad, y), QuietPaint.OfTime(time), Strong, 15, time ? Good : Red);
+            y += 19;
+        }
         foreach (var reason in t.Reasons)
         {
             this.Words(new Vector2(pad, y), Fit(reason.Label, Body, 15, reason.Points is null ? W - 2 * pad : 200), Body, 15, Soft);
@@ -120,12 +125,13 @@ public partial class TargetPanel : HudPart
             y += 19;
         }
         y += 6;
-        if (t.Hp is not null || t.HitsToDrop is not null) DrawLine(new Vector2(pad, y), new Vector2(W - pad, y), Hair, 1);
+        if (t.Drops is not null || t.Hp is not null || t.HitsToDrop is not null) DrawLine(new Vector2(pad, y), new Vector2(W - pad, y), Hair, 1);
         y += 8;
 
-        if (t.HitsToDrop is { } hits)
+        if (t.Drops is { } drops) this.Words(new Vector2(pad, y + 1), Fit(drops, Strong, 15, W - 2 * pad), Strong, 15, Good);
+        else if (t.HitsToDrop is { } hits)
             this.Words(new Vector2(pad, y + 1), Hits(hits, t.HitsToDropAtWorst), Strong, 15, Ink);
-        if (t.Hp is { } hp && t.HpMax is { } max && max > 0)
+        if (t.Drops is null && t.Hp is { } hp && t.HpMax is { } max && max > 0)
         {
             this.WordsRight(new Vector2(W - pad, y + 2), $"{hp} HP", Body, 15, Soft);
             var bar = new Rect2(pad, y + 24, W - 2 * pad, 4);
@@ -139,9 +145,15 @@ public partial class TargetPanel : HudPart
             DrawRect(new Rect2(bar.Position, Part(most), 4), Red);
             DrawRect(new Rect2(bar.Position.X + Part(least) - 1, bar.Position.Y - 3, 1.5f, 10), Ink);
         }
-        y += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
+        y += t.Drops is not null ? 26 : t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
 
-        if (t.GivesAway.Count > 0)
+        if (t.Stir is { } stir)
+        {
+            DrawLine(new Vector2(pad, y - 3), new Vector2(W - pad, y - 3), Hair, 1);
+            y += 6;
+            this.Stirs(stir, ref y, pad, W);
+        }
+        else if (t.GivesAway.Count > 0)
         {
             DrawLine(new Vector2(pad, y - 3), new Vector2(W - pad, y - 3), Hair, 1);
             y += 6;
@@ -195,7 +207,7 @@ public partial class HexTip : HudPart
     protected override bool Wants(HudState s)
     {
         if (s.Hover is not null) _shown = s.Hover;
-        return s.Hover is not null && s.Target is null && s.Phase == HudPhase.Orders;
+        return s.Hover is not null && s.Step is null && s.Target is null && s.Phase == HudPhase.Orders;
     }
 
     private Vector2[] _hull = Array.Empty<Vector2>();
@@ -206,12 +218,11 @@ public partial class HexTip : HudPart
     {
         _hull = Array.Empty<Vector2>();
         _around = null;
-        if (_shown is not { Thing: { Count: > 2 } corners } || GetViewport().GetCamera3D() is not { } camera) return;
+        if (_shown is not { Thing: { Count: > 2 } corners } || Hud.Lens is not { } camera) return;
         var points = new Vector2[corners.Count];
         for (var i = 0; i < points.Length; i++)
         {
-            if (camera.IsPositionBehind(corners[i])) return;
-            points[i] = camera.UnprojectPosition(corners[i]);
+            if (!BattleHud.Put(camera, new Rect2(Vector2.Zero, Hud.Screen), corners[i], out points[i])) return;
         }
         _hull = Geometry2D.ConvexHull(points);
         var box = new Rect2(_hull[0], Vector2.Zero);

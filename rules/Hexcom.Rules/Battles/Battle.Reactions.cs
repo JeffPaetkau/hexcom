@@ -18,6 +18,9 @@ public sealed partial class Battle
         public readonly Soldier Subject;
 
         public readonly int Began;
+
+        /// <summary>For a move: how he goes.</summary>
+        public Gait Gait;
         public readonly IReadOnlyList<PathStep> Steps;
 
         /// <summary>The step he has reached.</summary>
@@ -28,7 +31,7 @@ public sealed partial class Battle
         /// <summary>He was stopped by somebody he had not seen.</summary>
         public bool Stopped;
 
-        /// <summary>For a move: whom he had in his own view as it began, and whom at any time since. Null for somebody relaxed, who goes his way.</summary>
+        /// <summary>For a move: whom he had in his own view as it began, and whom at any time since. Null for somebody relaxed, who goes his way, or told to keep looking the way he does.</summary>
         public HashSet<int>? Had, Seen;
 
         /// <summary>For an ambush: who gave the signal. The answers are then his own side's.</summary>
@@ -74,12 +77,14 @@ public sealed partial class Battle
         var run = _running!;
 
         if (run.Steps.Count == 0 && run.Subject.InPlay && Offer(run)) return;
+        if (AskToStop()) return;
 
         while (true)
         {
             if (run.Subject.InPlay && run.Walking)
             {
                 var next = run.Steps[run.At + 1];
+                Overtake(run.Began + next.Tick - 1);
                 LandThrough(run, next.Tick - 1);
                 if (!run.Subject.InPlay) continue;
 
@@ -90,8 +95,11 @@ public sealed partial class Battle
                 LandThrough(run, next.Tick);
                 Flush();
                 if (run.Subject.InPlay && Offer(run)) return;
+                if (AskToStop()) return;
             }
             else if (run.Pending.Count > 0) LandThrough(run, run.Pending.Min(p => p.At));
+            else if (_due.Any(d => d.Kind == DueKind.Stop)) Overtake(_due.Where(d => d.Kind == DueKind.Stop).Min(d => d.At));
+            else if (AskToStop()) return;
             else break;
         }
 
@@ -160,18 +168,19 @@ public sealed partial class Battle
 
         s.Hex = to.Hex;
         s.Facing = to.Facing;
+        if (_gas.Values.FirstOrDefault(g => g.Covers.Contains(s.Hex)) is { } gas) Breathe(s, gas, began);
         var metres = from.Hex.Point().DistanceTo(to.Hex.Point());
         s.Record.MetresMoved += metres;
         run.At++;
 
         // Before the last look, so that whoever came up on the way is not lost by it.
         if (!run.Walking) TurnToNewcomer(run);
-        Watch(s, to.Tick - from.Tick, moving: true);
+        Watch(s, to.Tick - from.Tick, moving: true, run.Gait);
         run.Seen?.UnionWith(InHisView(s));
         var after = InViewOf(s.Side.Other(), s);
         var own = new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after)
         {
-            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? Fallen(to.Hex)?.Id,
+            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? Fallen(to.Hex)?.Id, Gait = run.Gait,
         };
 
         // The others are not told of a man they do not see by the way somebody else makes room for him.
@@ -188,7 +197,7 @@ public sealed partial class Battle
             Note(told, others.Flag(), began);
         }
 
-        var carries = (s.Stance == Stance.Standing ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness;
+        var carries = Rules.Noise.Of(run.Gait) * s.Stats.Loudness;
         Sound(s, s.Hex, NoiseKind.Footsteps, carries, Rules.Noise.FootfallGain * metres);
         return true;
     }
@@ -330,11 +339,12 @@ public sealed partial class Battle
 
         // In a fight already, and the man is on top of him or will be by the time he can fire: there is no surprise in it.
         var quickest = costs.Shot(reactor.Weapon.Modes.Min(m => m.Ap));
-        var atHand = reactor.Alertness == Alertness.Combat
+        var dumbstruck = Dumbstruck(reactor, subject);
+        var atHand = !dumbstruck && reactor.Alertness == Alertness.Combat
             && Math.Min(Metres(reactor.Hex, subject.Hex), Metres(reactor.Hex, run.HexAt(run.Tick + quickest))) <= Rules.Reactions.AtHandMetres;
         var purse = atHand ? reactor.Bank : (int)(reactor.Bank * Rules.Reactions.SurpriseShare);
         if (purse <= 0) return null;
-        var start = run.Tick + (atHand ? 0 : Rules.Reactions.SurpriseDelay);
+        var start = run.Tick + (atHand ? 0 : dumbstruck ? Rules.Quiet.Stares : Rules.Reactions.SurpriseDelay);
 
         if (Of(reactor, subject).InView)
             foreach (var mode in reactor.Weapon.Modes)
@@ -369,7 +379,7 @@ public sealed partial class Battle
         if (calling <= purse && Unreported(reactor).Count > 0)
             options.Add(new ReactionOption(ReactionAction.Call, calling, start, start + calling, run.HexAt(start + calling), reactor.Side == Side.Hostile ? 4 : 1, "Call it in"));
 
-        return Made(run, reactor, ReactionKind.Surprise, purse, options, holding: hidden ? keepStill : 0.4, quietly: hidden && Quiet(reactor.Side));
+        return Made(run, reactor, ReactionKind.Surprise, purse, options, holding: hidden ? keepStill : 0.4, quietly: hidden && Quiet(reactor.Side)) is { } offer ? offer with { Dumbstruck = dumbstruck } : null;
     }
 
     /// <summary>The shots each has fired, or begun, out of turn since his own last turn.</summary>
@@ -446,15 +456,31 @@ public sealed partial class Battle
     /// <summary>Pay for an answer and set it on its way.</summary>
     private void Carry(Running run, ReactionOffer offer, ReactionOption chosen)
     {
+        if (offer.Kind == ReactionKind.Interrupt)
+        {
+            CarryStop(offer, chosen);
+            return;
+        }
+
         var who = _everyone[offer.Reactor];
 
         // The trap is sprung for everybody who lay in it, whether or not he fired.
         if (offer.Kind == ReactionKind.Ambush) who.Held = who.Watches = null;
-        if (chosen.Action == ReactionAction.Hold) return;
+        if (chosen.Action == ReactionAction.Hold)
+        {
+            if (offer.Dumbstruck) PutOff(run, offer, chosen);
+            return;
+        }
 
         who.Bank -= chosen.Cost;
         if (chosen.Action == ReactionAction.Fire) _shotsOut[who.Id] = _shotsOut.GetValueOrDefault(who.Id) + 1;
         who.Record.Reactions++;
+        if (offer.Dumbstruck)
+        {
+            PutOff(run, offer, chosen);
+            return;
+        }
+
         run.Pending.Add(new Pending(chosen.Starts, false, offer, chosen));
         run.Pending.Add(new Pending(chosen.Lands, true, offer, chosen));
     }
@@ -504,7 +530,7 @@ public sealed partial class Battle
 
             case ReactionAction.Turn:
                 Face(who, option.Facing!.Value, option.Cost);
-                Look(who, run.Subject, option.Cost, run.Walking);
+                Look(who, run.Subject, option.Cost, run.Walking, pace: run.Walking ? run.Gait : null);
                 break;
 
             case ReactionAction.Crouch:
@@ -512,7 +538,7 @@ public sealed partial class Battle
                 break;
 
             case ReactionAction.Call:
-                Tell(who, Channel.Radio, Unreported(who));
+                CallOutOfTurn(who, Clock - option.Cost);
                 break;
         }
 

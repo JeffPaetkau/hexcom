@@ -108,7 +108,8 @@ public sealed class Audit
         {
             That(_battle.Field.CanStand(s.Hex), what, $"{s} stands where nobody can");
             That(s.Ap is >= 0 and <= 100 && s.Bank is >= 0 and <= 100, what, $"{s} has {s.Ap} and {s.Bank} banked");
-            That(s.Loaded >= 0 && (s.Weapon.HeatLimit == 0 || s.Heat <= s.Weapon.HeatLimit) && s.Grenades >= 0 && s.Smokes >= 0, what, $"{s}: {s.Loaded} loaded, heat {s.Heat}");
+            That(s.Loaded >= 0 && (s.Weapon.HeatLimit == 0 || s.Heat <= s.Weapon.HeatLimit) && s.Grenades >= 0 && s.Smokes >= 0 && s.Gases >= 0 && s.SidearmMagazines >= 0, what, $"{s}: {s.Loaded} loaded, heat {s.Heat}");
+            That(!s.Coughs || s.Bank == 0 && s.Held is null, what, $"{s} coughs with {s.Bank} banked, holding {s.Held}");
             That(here.Count(o => o.Hex == s.Hex) == 1 || _battle.Phase == Phase.Reaction, what, $"{s} shares his hex");
         }
     }
@@ -160,6 +161,7 @@ public sealed class Audit
                 WordPassed x => x.Caller,
                 ContactChanged x => x.Observer,
                 NoiseHeard x => x.Listener,
+                RadioTalk x => x.Listener,
                 _ => null,
             };
             if (own is { } id) That(_battle.Everyone[id].Side == side, what, $"{side} is told {e}");
@@ -176,6 +178,11 @@ public sealed class Audit
                 That(CloudNoticed(side, grew.Cloud), what, $"{side} could not have known {e}");
             if (e is SmokeThinned or SmokeGone)
                 That(_battle.View(side).EventsFrom(0).OfType<SmokeGrew>().Any(s => s.Cloud.Id == (e is SmokeThinned th ? th.Cloud : ((SmokeGone)e).Cloud)), what, $"{side} is told of smoke it never knew: {e}");
+
+            // Gas: let off by one of his own, breathed, or in sight.
+            if (e is GasGrew seen && !fresh.Any(f => f is GrenadeThrown { Kind: GrenadeKind.Gas } t && _battle.Everyone[t.Soldier].Side == side))
+                That(CloudNoticed(side, seen.Cloud) || _battle.View(side).EventsFrom(0).OfType<GasGrew>().Any(g => g.Cloud.Id == seen.Cloud.Id && g != seen), what, $"{side} could not have known {e}");
+            if (e is GasGone past) That(_battle.View(side).EventsFrom(0).OfType<GasGrew>().Any(g => g.Cloud.Id == past.Cloud), what, $"{side} is told of gas it never knew: {e}");
 
             // Doors and panes: his own doing, or in sight or hearing.
             var opening = e switch { DoorMoved d => d.DoorId, GlassBroken g => g.WallId, _ => null };
@@ -207,6 +214,12 @@ public sealed class Audit
             WentDown x => new[] { x.Soldier, x.By },
             Suppressed x => new int?[] { x.Soldier },
             WeaponReadied x => new int?[] { x.Soldier },
+            WeaponDrawn x => new int?[] { x.Soldier },
+            Knifed x => new int?[] { x.By },
+            Coughing x => new int?[] { x.Soldier },
+            Recovered x => new int?[] { x.Soldier },
+            Stared x => new int?[] { x.Soldier },
+            CallCutShort x => new int?[] { x.Caller },
             GrenadeThrown x => new int?[] { x.Soldier },
             Reacted x => new int?[] { x.Soldier },
             DoorMoved x => new[] { x.By },

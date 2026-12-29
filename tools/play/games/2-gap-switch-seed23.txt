@@ -1,0 +1,141 @@
+seed 23 night 23
+move -35.51,11.50 walk
+end
+move -39.84,17.00 walk
+end
+move -42.44,21.50 walk
+end
+move -40.70,20.50 walk
+end
+move -33.77,-11.50 walk
+end
+move -34.64,-1.00 walk
+end
+move -36.37,7.00 walk
+end
+move -36.37,5.00 walk
+crouch
+end
+move -19.5,-16.5 w
+end
+move -27,-9 w
+crouch
+end
+move -33,-9 w
+end
+move -33.77,-6.50 w
+end
+crouch
+watch 120 120
+ambush 100 120
+move -29,-10 w
+crouch
+ambush 105 120
+move -27,-11 w
+crouch
+turn 100
+end
+use
+move -24.5,-12.8 w
+crouch
+end
+ambush 100 120
+answer Mor 2
+answer Oka 2
+answer Lin 1
+watch 110 120
+watch 105 120
+watch 130 120
+watch 110 120
+watch 105 120
+watch 110 120
+answer Rey hold
+answer Rey 3
+answer Oka 3
+answer Rey 1
+move -13.5,-11.5 w
+crouch
+watch 150 120
+move -22.5,-11.5 w
+crouch
+watch 140 120
+move -24.5,-12 w
+fire E3 standard
+crouch
+end
+move -20,-11 w
+watch 160 120
+move -14.5,-9.5 w
+throw -16,1
+crouch
+end
+move -20,-12 w
+turn E1
+move -18.5,-10 w
+crouch
+turn 170
+end
+move -16.5,-8 w
+fire E2 burst
+crouch
+end
+move -10,-13.5 w
+crouch
+watch 140 120
+move -12,-12.3 w
+watch 200 120
+move -13.5,-14.5 w
+watch 170 120
+move -5,-12.7 c
+watch 100 60
+move -7.5,-12 w
+crouch
+watch 200 120
+move -3,-13.5 w
+watch 105 60
+answer Lin 1
+move 2,-14 c
+door main-core
+end
+move 3.3,-14 w
+fire E8 burst
+end
+move -3,-13.5 w
+watch 235 60
+move 3,-16.5 c
+turn 100
+use
+end
+move -5,-17 w
+door main-rear
+crouch
+watch 135 120
+move 4.5,-18.5 w
+turn E9
+fire E9 burst
+end
+move -12.12,-15.00 walk
+end
+move -8.66,-13.00 walk
+move -9.53,-13.50 walk
+end
+move -19.92,-27.50 walk
+end
+move -25.11,-25.50 walk
+end
+move -22.52,-24.00 walk
+end
+move -34.64,-32.00 walk
+end
+move -38.11,-33.00 walk
+end
+move -48.50,-37.00 walk
+leave
+move -32.91,-30.00 walk
+end
+move -48.50,-37.00 walk
+leave
+move -44.17,-34.50 walk
+end
+move -48.50,-37.00 walk
+leave

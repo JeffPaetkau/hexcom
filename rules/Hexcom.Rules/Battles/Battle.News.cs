@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Rules.Grounds;
@@ -27,11 +28,26 @@ public sealed partial class Battle
     /// <summary>Those near enough to see a friend fall, or to hear him go down.</summary>
     private void MissAFriend(Soldier fallen)
     {
-        foreach (var friend in Friends(fallen).Where(f => KnowsOfFall(f, fallen))) LearnNews(friend, Topic.ManDown);
+        foreach (var friend in Friends(fallen).Where(f => KnowsOfFall(f, fallen)))
+        {
+            LearnNews(friend, Topic.ManDown);
+            _sawFall.Add((friend.Id, fallen.Id));
+        }
     }
 
+    /// <summary>Who saw or heard whom go down as it happened. Whoever finds him later is in <see cref="_bodiesFound"/>.</summary>
+    private readonly HashSet<(int Soldier, int Fallen)> _sawFall = new();
+
+    /// <summary>Whether he knows from his own eyes and ears that this friend is down: saw it, heard it from close by, or has come upon him since.</summary>
+    internal bool SawFall(int soldier, int fallen) => _sawFall.Contains((soldier, fallen)) || _bodiesFound.Contains((soldier, fallen));
+
+    /// <summary>Whether he would have seen something happen there: near enough, not behind his back, and with a line to it.</summary>
+    internal bool LooksOn(Soldier soldier, Hex place)
+        => soldier.InPlay && Metres(soldier.Hex, place) <= Rules.Noticing.OpenMetres && Attention(soldier, place) > Rules.Noticing.RearShare
+           && Field.CanStand(place) && Sees(Field, soldier, place, Stance.Standing) >= Rules.Noticing.LeastExposure;
+
     private bool KnowsOfFall(Soldier friend, Soldier fallen)
-        => Metres(friend.Hex, fallen.Hex) <= Rules.Noticing.FallMetres || SeesBody(friend, fallen);
+        => !_fellQuietly.Contains(fallen.Id) && Metres(friend.Hex, fallen.Hex) <= Rules.Noticing.FallMetres || SeesBody(friend, fallen) || _bodiesFound.Contains((friend.Id, fallen.Id));
 
     /// <summary>Whether he can say such a thing from what he has seen and heard himself, or for the core, been told.</summary>
     private bool CanTell(Soldier caller, Topic topic)
@@ -44,12 +60,19 @@ public sealed partial class Battle
             Topic.ManDown => learned || _everyone.Any(s => s.Side == caller.Side && s.Down && KnowsOfFall(caller, s)),
             Topic.Shooting => learned && Round - round <= Rules.Talk.ShootingIsNews,
             Topic.Orders => true,
+            Topic.RollCall or Topic.GoAndSee => Rules.Quiet.RollCall && caller.Role == Role.Officer,
             _ => false,
         };
     }
 
     private void Spread(Soldier caller, CallOrder call)
     {
+        if (call.Topic is Topic.RollCall or Topic.GoAndSee)
+        {
+            CallRound(caller, call);
+            return;
+        }
+
         Seen(caller, call.Channel);
         var reached = Friends(caller).Where(f => Reaches(caller, f, call.Channel)).ToList();
         foreach (var friend in reached)
@@ -60,5 +83,36 @@ public sealed partial class Battle
 
         Note(new WordPassed(caller.Id, call.Channel, -1, call.Place ?? caller.Hex, reached.Select(f => f.Id).ToArray(), call.Topic), caller.Side.Flag());
         Overheard(caller, call.Channel);
+    }
+
+    /// <summary>
+    /// Nothing that anybody would jump up for: a name, and "here". Only the one sent to look, and the officer who sends him, are the warier for it.
+    /// </summary>
+    private void CallRound(Soldier caller, CallOrder call)
+    {
+        var sent = call.Topic == Topic.GoAndSee;
+        var answered = Friends(caller).Where(f => !f.Coughs && (!sent || f.Id == call.Sent)).ToList();
+        Note(new WordPassed(caller.Id, call.Channel, call.About ?? -1, call.Place ?? caller.Hex, answered.Select(f => f.Id).ToArray(), call.Topic), caller.Side.Flag());
+        foreach (var man in answered.Prepend(caller))
+        {
+            if (sent) Rouse(man, Alertness.Wary);
+            if (InViewOf(caller.Side.Other(), man)) Note(new SeenCalling(man.Id, call.Channel, Calmly: true), caller.Side.Other().Flag());
+            Sound(man, man.Hex, NoiseKind.Voice, Rules.Quiet.HandsetHeard, Rules.Noise.SmallGain);
+        }
+
+        // Every handset says it, on the belt of a man who is down too: whoever has just put him there hears him called.
+        var side = caller.Side.Other();
+        var handsets = _everyone.Where(o => o.Side == caller.Side && !o.Left && !o.Waiting).ToList();
+        var best = InPlay.Where(o => o.Side == side && !o.Coughs).Select(o =>
+        {
+            var near = handsets.OrderBy(h => Earshot(o, h.Hex)).ThenBy(h => h.Id).First();
+            return (Who: o, Near: near, Far: o.Listens ? -1 : Earshot(o, near.Hex));
+        }).Where(h => h.Far < Rules.Quiet.HandsetHeard * Ears(h.Who)).OrderBy(h => h.Far).ThenBy(h => h.Who.Id).FirstOrDefault();
+        if (best.Who is null) return;
+
+        var blur = Rules.Noise.BlurPerMetre * Math.Max(0, best.Far);
+        var missing = sent ? _everyone.Where(o => o.Id == call.About).ToList() : handsets.Where(o => o != caller && !answered.Contains(o) && !(o.Down && KnowsOfFall(caller, o))).ToList();
+        Note(new RadioTalk(call.Topic, best.Who.Id, best.Far < 0 ? null : Smear(best.Near.Hex, blur, _echoes), blur, sent ? 0 : answered.Count, missing.Count,
+            missing.Where(o => _fallKnown.Contains((side, o.Id)) || _everyone.Any(m => m.Side == side && Of(m, o).Identified)).Select(o => o.Id).ToArray(), sent ? call.Place : null), side.Flag());
     }
 }

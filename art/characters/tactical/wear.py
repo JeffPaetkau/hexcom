@@ -5,6 +5,7 @@
   kits  -> the coarser levels of helmets, heads and webbing, below what bake.py wrote into kit_*.webp
   men   -> <cache>/man_<outfit>.bin for make_soldiers.gd: the parts in gear.WEARS, his build, at three levels of detail
 """
+import hashlib
 import json
 import os
 import shutil
@@ -167,6 +168,13 @@ def seen(parts, have):
     return keep
 
 
+def looked(parts, level, have):
+    """seen(), or what it said the last time about the very same clothes: it takes a minute."""
+    mark = hashlib.md5(b"".join(have[n][0]["v"].tobytes() + have[n][0]["tri"].tobytes() + have[n][2].tobytes() for n in parts)).hexdigest()[:12]; path = f"{R.CACHE}/seen_{level}_{mark}.npz"
+    if not os.path.exists(path): np.savez(path, **seen(parts, have))
+    return dict(np.load(path))
+
+
 def life(low, W, name):
     """How a point moves by itself: how loosely it hangs, and how much cloth folds there when the left elbow, the right one or a knee is bent. The game's shader does the rest."""
     v = low["v"].astype(float); skin = np.load(f"{R.CACHE}/nude.npz")["v"]; off = cKDTree(skin).query(v)[0]; still = W[:, [R.B[n] for n in ("Neck", "Head", "HandL", "HandR", "FingersL", "FingersR", "ShinL", "ShinR", "FootL", "FootR", "ToesL", "ToesR")]].sum(1)
@@ -194,24 +202,27 @@ def padded(W):
     out = np.zeros((len(W), 55), np.float32); out[:, 53], out[:, 54] = W[:, R.B["ShinL"]], W[:, R.B["ShinR"]]; return out
 
 
+CROWN = 1.790, .72      # the guards' helmet was baked 3 cm taller: above this height it is pressed down to so much
+
+
 def men():
     levels = 0, 1, 2; pieces = G.kit(); have = {}
     for k in levels:
         some = {n: skin(n, k) if n in SKINS and (k or n != "gloves") else part(n) if PARTS[n][1] else sewn(n, k) for n in PARTS}; have[k] = {n: (*x, life(x[0], x[2], n)) for n, x in some.items()}
     kit = {}
     for k in levels:
-        low = dict(np.load(f"{R.CACHE}/low_kit{suffix(k)}.npz")); names = [str(x) for x in low["names"]]; KW = np.zeros((len(low["v"]), 23), np.float32)
+        low = dict(np.load(f"{R.CACHE}/low_kit{suffix(k)}.npz")); names = [str(x) for x in low["names"]]; v = low["v"]; u = np.unique(low["tri"][low["piece"] == names.index("drum")]); y = v[u, 1]; v[u, 1] = np.where(y > CROWN[0], CROWN[0] + (y - CROWN[0]) * CROWN[1], y); KW = np.zeros((len(low["v"]), 55), np.float32)
         for j, n in enumerate(names):
             u = np.unique(low["tri"][low["piece"] == j])
-            if len(u) and n in pieces: KW[u] = pieces[n].weights(low["v"][u].astype(float))
-        kit[k] = low, K.frames(low, False), KW, life(low, KW, "kit"), names
+            if len(u) and n in pieces: w = pieces[n].weights(low["v"][u].astype(float)); KW[u, :w.shape[1]] = w
+        mine = life(low, KW, "kit"); mine[np.unique(low["tri"][np.isin(low["piece"], [names.index(n) for n in G.RIGID])]), 0] = 0; kit[k] = low, K.frames(low, False), KW, mine, names
     sights = {}
     for man, (role, (parts, wears)) in enumerate(G.WEARS.items()):
         out = []; r = np.random.default_rng(100 + man); shift = {n: r.random(2) for n in [*parts, "kit"]}
         for k in levels:
-            sight = sights.get((k, tuple(parts))) or seen(parts, have[k]); sights[k, tuple(parts)] = sight
+            sight = sights.get((k, tuple(parts))) or looked(parts, k, have[k]); sights[k, tuple(parts)] = sight
             for n in parts:
-                l, f, W, mine = have[k][n]; m = l["v"][l["tri"]].mean(1); side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt"); T = np.flatnonzero(sight[n] | side)      # his flank and armpit show between the vest's halves when he lifts an arm
+                l, f, W, mine = have[k][n]; m = l["v"][l["tri"]].mean(1); side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt"); T = np.flatnonzero((sight[n] | side) & ~((n == "sewn_jacket") & ("greatcoat" in wears) & ((m[:, 1] < 1.020) | (m[:, 1] > 1.515) & (np.hypot(m[:, 0], m[:, 2] + .02) < .118))))      # his flank and armpit show between the vest's halves when he lifts an arm
                 his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee")
                 out.append(block(l, f, padded(W) if n == "knees" else W, mine, T, his, FAR[n, k] if k else PARTS[n][0], 0, k, GLOVES if n == "gloves" and not k else len(T), shift[n]))
             low, fr, KW, alive, names = kit[k]; keep = np.zeros(len(low["tri"]), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]

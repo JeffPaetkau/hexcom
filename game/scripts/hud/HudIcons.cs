@@ -74,6 +74,9 @@ public static class HudIcons
         ActionKind.HoldFire => "hold",
         ActionKind.Melee => "melee",
         ActionKind.Leave => "leave",
+        ActionKind.Knife => "knife",
+        ActionKind.Pistol => "pistol",
+        ActionKind.Gas => "gas",
         _ => "use",
     };
 
@@ -145,6 +148,10 @@ public static class HudIcons
         ["radio"] = "<rect x=\"5.4\" y=\"0.8\" width=\"2.2\" height=\"7\"/><path fill-rule=\"evenodd\" d=\"M4 8.600h10.500V23H4zM6.2 11v1.500h6.100V11zM6.2 14v1.500h6.100V14z\"/><path fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" d=\"M16.2 5.600a5.2 5.2 0 0 1 0 6.600M19.2 2.800a9.5 9.5 0 0 1 0 12.2\"/>",
         ["shout"] = "<path d=\"M1.5 9h4.800L14.5 4v15.500l-8.2-5H1.500z\"/><path d=\"M5 16h3.200l1.6 6H6.600z\"/><path fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" d=\"M17 8.300a5 5 0 0 1 0 6.900M19.9 5.300a9.3 9.3 0 0 1 0 12.9\"/>",
         ["hold"] = "<path fill-rule=\"evenodd\" d=\"M7.6 1.500h8.800l6.1 6.100v8.800l-6.1 6.100H7.600l-6.1-6.100V7.600zM8.2 7v10h2.700V7zM13.1 7v10h2.700V7z\"/>",
+        ["knife"] = "<path d=\"M22.8 1.2C17 3 11.2 7.600 7.900 12.100l4 4C16.4 12.8 21 7 22.8 1.200z\"/><path d=\"M4.700 10.500l1.700-1.700 8.800 8.800-1.700 1.700z\"/><path d=\"M5.100 14.300l4.600 4.600-4.300 4.300-4.600-4.600z\"/>",
+        ["pistol"] = "<rect x=\"13.2\" y=\"5.6\" width=\"10.300\" height=\"4.2\"/><rect x=\"1\" y=\"4.6\" width=\"11\" height=\"5.6\"/><path d=\"M1.900 11.200h5.900l-1.500 9.800H.7z\"/><path fill=\"none\" stroke=\"#fff\" stroke-width=\"1.7\" d=\"M8.500 11.600h3.800v1.500c0 1.900-1.100 2.900-2.900 2.900H7.600\"/>",
+        ["gas"] = "<path fill-rule=\"evenodd\" d=\"M1.800 10.400h8.400V23H1.800zM1.800 13.300v1.600h8.400v-1.600zM1.800 18.500v1.600h8.400v-1.600z\"/><path d=\"M3.700 6.800h4.600v2.500H3.700z\"/><path fill=\"none\" stroke=\"#fff\" stroke-width=\"2.2\" d=\"M8.900 4.600c1.900-2.500 3.700-2.500 5.600-.6s3.900 1.900 7.900-1.100M12.600 11c1.500-1.700 2.900-1.700 4.300-.4s2.900 1.300 5.900-.8M12.600 17.400c1.500-1.700 2.900-1.700 4.300-.4s2.900 1.300 5.900-.8\"/>",
+        ["tick"] = "<path fill=\"none\" stroke=\"#fff\" stroke-width=\"2.8\" d=\"M3.500 13l5.600 5.600L20.500 6.200\"/>",
         ["melee"] = "<path d=\"M22.5 1.5 10.3 17.300l-3.5-3.500C11 8.6 16.5 4 22.5 1.500z\"/><path d=\"M5.6 14.600l3.8 3.8-4.7 4.5-3.7-3.700z\"/>",
         ["leave"] = "<path d=\"M2 2h10.500v3H5.200v14h7.300v3H2z\"/><path d=\"M8.5 10.300h7V6L23 12l-7.5 6v-4.300h-7z\"/>",
 

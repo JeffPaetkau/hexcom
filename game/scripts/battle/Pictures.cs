@@ -44,7 +44,8 @@ public sealed class Pictures
 
     public void Save(Node node, string path, string note)
     {
-        if (_asked.Headless) return;
+        // Without a screen it says at least that the moment came, and when.
+        if (_asked.Headless) { GD.Print($"no picture {path}: {note}"); return; }
         var error = node.GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print(error == Error.Ok ? $"picture {path}: {note}" : $"picture {path} failed: {error}");
     }

@@ -199,7 +199,8 @@ public class MindsBehaviourTests
         // He does more than one thing about it, and none of it is leaving the pad, until it has gone on so long that he goes to cut them off.
         Assert.True(sorel.Where(t => t.Round >= 3).Select(t => t.Reason).Distinct().Count() >= 3, "he stares");
         Assert.All(sorel.Where(t => t.Round < 6 || !t.Reason.StartsWith("cutting them off", StringComparison.Ordinal)), t => Assert.True(t.Hex.Point().DistanceTo(Station.Places.First(p => p.Id == "post-pad").At) < 11));
-        Assert.DoesNotContain(sorel, t => t.Mood == "Fighting");
+        // Once he has gone after them he may well come upon them.
+        Assert.DoesNotContain(sorel, t => t.Mood == "Fighting" && !t.Reason.StartsWith("cutting them off", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -338,7 +339,7 @@ public class MindsBehaviourTests
                 foreach (var turn in man.GroupBy(t => t.Round).OrderBy(g => g.Key))
                 {
                     var front = turn.Any(t => t.Reason.StartsWith("holding them", StringComparison.Ordinal) || t.Reason.StartsWith("keeping their heads down", StringComparison.Ordinal));
-                    var did = turn.Any(t => t.Order.StartsWith("walks", StringComparison.Ordinal) || t.Order.StartsWith("fires", StringComparison.Ordinal) || t.Order.StartsWith("throws", StringComparison.Ordinal));
+                    var did = turn.Any(t => (t.Order.StartsWith("walks", StringComparison.Ordinal) || t.Order.StartsWith("runs", StringComparison.Ordinal)) || t.Order.StartsWith("fires", StringComparison.Ordinal) || t.Order.StartsWith("throws", StringComparison.Ordinal));
                     run = front && !did ? run + 1 : 0;
                     if (run == 4) sat++;
                 }

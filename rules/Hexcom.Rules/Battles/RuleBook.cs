@@ -29,7 +29,23 @@ public sealed record RuleBook
 
     public SmokeRules Smoke { get; init; } = new();
 
+    public QuietRules Quiet { get; init; } = new();
+
     public MissionRules Mission { get; init; } = new();
+    public PaceRules Paces { get; init; } = new();
+}
+
+/// <summary>What running costs besides points. What a metre costs is in <see cref="Grounds.MovePrices"/>, how far he is heard in <see cref="NoiseRules"/>.</summary>
+public sealed record PaceRules
+{
+    /// <summary>Taken off the chance of his next shot in the turn he has run in: as much as for a second shot.</summary>
+    public double OutOfBreath { get; init; } = 0.2;
+
+    /// <summary>How much of what he would notice to his sides he notices while he runs.</summary>
+    public double SidesWhileRunning { get; init; } = 0.35;
+
+    /// <summary>The share of his bank he keeps at the end of a turn he has run in.</summary>
+    public double BankAfterRun { get; init; } = 0.5;
 }
 
 public sealed record TurnRules
@@ -45,6 +61,12 @@ public sealed record TurnRules
 
     /// <summary>What everybody has banked before the first round.</summary>
     public int OpeningBank { get; init; } = 35;
+
+    /// <summary>
+    /// The squad's turn order has everybody in it who is up, those it has not found as strangers, and whoever falls leaves it at once, seen or not.
+    /// The one place where the squad is told more than it knows.
+    /// </summary>
+    public bool EveryEnemyInOrder { get; init; } = true;
 
     public int Banked(int left)
     {
@@ -63,7 +85,18 @@ public sealed record PriceList
     public double Overwatch { get; init; } = 5;
     public double ArmAmbush { get; init; } = 10;
     public double Signal { get; init; } = 2;
+    /// <summary>
+    /// The work of freeing the core from its stand, all told: over as many turns and by as many hands as it takes, and what is done stays done. 95 was tried
+    /// so that running in and out would not pay, and cost the careful as much as the runner (docs/design.md, Running), so it is what it was.
+    /// </summary>
     public double TakeCore { get; init; } = 20;
+
+    /// <summary>
+    /// The most of that work that can be done in one round, by all of them together: its locks let go one after the other. Without it four who run in
+    /// have it out in the round they arrive, with the points each has left. 0 for no such limit.
+    /// </summary>
+    public double CoreARound { get; init; }
+
     public double PickUpCore { get; init; } = 8;
     public double RaiseAlarm { get; init; } = 20;
     public double CutAlarm { get; init; } = 25;
@@ -166,7 +199,10 @@ public sealed record NoticeRules
 
     public double PointedOutExposure { get; init; } = 0.4;
 
-    public double WalkingUpright { get; init; } = 1;
+    public double RunningUpright { get; init; } = 1;
+
+    /// <summary>Slower than a run, so that he may go as far before he is noticed as somebody who runs.</summary>
+    public double WalkingUpright { get; init; } = 0.75;
     public double WalkingCrouched { get; init; } = 0.35;
     public double StillUpright { get; init; } = 0.5;
     public double StillCrouched { get; init; } = 0.2;
@@ -228,6 +264,8 @@ public sealed record NoticeRules
         _ => Combat,
     };
 
+    public double Of(Gait gait) => gait switch { Gait.Run => RunningUpright, Gait.Crouched => WalkingCrouched, _ => WalkingUpright };
+
     public double Of(Stance stance, bool moving) => (stance, moving) switch
     {
         (Stance.Standing, true) => WalkingUpright,
@@ -273,9 +311,16 @@ public sealed record NoticeRules
 /// <summary>How far things are heard, metres, and what hearing them is worth.</summary>
 public sealed record NoiseRules
 {
-    public double Walk { get; init; } = 7;
+    public double Run { get; init; } = 12;
+    public double Walk { get; init; } = 6;
     public double CrouchedWalk { get; init; } = 2.5;
+
+    public double Of(Gait gait) => gait switch { Gait.Run => Run, Gait.Crouched => CrouchedWalk, _ => Walk };
     public double Door { get; init; } = 8;
+
+    /// <summary>Working the core loose, each time somebody goes at it.</summary>
+    public double Work { get; init; } = 8;
+
     public double Kick { get; init; } = 45;
 
     /// <summary>How near a sound must be for the ear to know which door or window it was.</summary>
@@ -494,6 +539,12 @@ public sealed record MissionRules
 
     /// <summary>Rounds from the lights going out to the relief team, if no alarm has brought it sooner: the station has stopped answering.</summary>
     public int ReliefAfterPower { get; init; } = 10;
+
+    /// <summary>
+    /// Once the alarm is up the core's stand locks itself: whoever frees it works to the end of his turn and has it at the start of his next. Before
+    /// that it is taken at once. Off: it was meant against running in and out, but who gets there with a few points left gives up only those.
+    /// </summary>
+    public bool StandLocks { get; init; }
 
     /// <summary>How near he must be to a thing to use it.</summary>
     public double Reach { get; init; } = 1.7;

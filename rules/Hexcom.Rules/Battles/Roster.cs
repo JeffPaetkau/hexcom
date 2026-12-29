@@ -37,6 +37,18 @@ public sealed record RosterEntry
     /// <summary>Smoke grenades.</summary>
     public int Smokes { get; init; }
 
+    /// <summary>A second weapon, on his belt: he starts with the other in his hands.</summary>
+    public Firearm? Sidearm { get; init; }
+
+    /// <summary>Magazines for it beside the one in it.</summary>
+    public int SidearmMagazines { get; init; }
+
+    /// <summary>Canisters of gas.</summary>
+    public int Gases { get; init; }
+
+    /// <summary>He has a set on the other side's channel: he hears them call round wherever he is.</summary>
+    public bool Listens { get; init; }
+
     /// <summary>He waits off the map until the alarm brings him.</summary>
     public bool Relief { get; init; }
 }

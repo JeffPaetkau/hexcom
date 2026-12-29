@@ -343,6 +343,16 @@ public partial class Marks : Node3D
         Cover(patch, shape.Area, centre.Y - 5f, centre.Y + 5f);
     }
 
+    /// <summary>The floor gas would fill: a wash with one firm edge, as a way out has, in the colour of the gas. In the open it is thin and so is the wash.</summary>
+    public void ShowGas(string id, Vector3 centre, float radius, Func<float, float, bool> over, bool thin)
+    {
+        ShowPatch(id, centre, SmokeShape.Of(centre, radius, over), thin ? 0.6f : 1.2f);
+        _patches[id].Set("hatched", 0f);
+        _patches[id].Set(Param.Tint, GasSallow);
+    }
+
+    private static readonly Color GasSallow = new(0.80f, 0.82f, 0.36f);
+
     public void HideSmoke(string id) { if (_patches.TryGetValue(id, out var patch)) patch.Fade(); }
 
     private static readonly Color SmokePale = new(0.86f, 0.90f, 0.94f);

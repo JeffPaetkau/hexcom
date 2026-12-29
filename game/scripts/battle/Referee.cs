@@ -15,10 +15,23 @@ namespace Hexcom.Game.Play;
 public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, Hex Hex, float Facing, Stance Stance, int Hp, int HpMax, int Ap, int Bank,
     int Loaded, int Heat, int Grenades, int Smokes, HeldArc? Held, bool CarriesCore, bool Down, bool Left, SoldierRecord Record, string? Title = null)
 {
+    /// <summary>What he shoots with when nothing is said, which need not be what he has in his hands: that is <see cref="Weapon"/>.</summary>
+    public required Firearm Main { get; init; }
+    public int MainLoaded { get; init; }
+
+    /// <summary>His second weapon, what is in it and how many full magazines are left for it. Null when he has none.</summary>
+    public Firearm? Sidearm { get; init; }
+    public int SidearmLoaded { get; init; }
+    public int SidearmMagazines { get; init; }
+    public int Gases { get; init; }
+
     public bool InPlay => !Down && !Left;
 
     public static OwnState Of(Soldier s) => new(s.Id, s.Name, s.Role, s.Weapon, s.Hex, (float)s.Facing, s.Stance, s.HitPoints, s.Stats.HitPoints, s.Ap, s.Bank,
-        s.Loaded, s.Heat, s.Grenades, s.Smokes, s.Held, s.CarriesCore, s.Down, s.Left, s.Record, s.Title);
+        s.Loaded, s.Heat, s.Grenades, s.Smokes, s.Held, s.CarriesCore, s.Down, s.Left, s.Record, s.Title)
+    {
+        Main = s.Main, MainLoaded = s.LoadedIn(s.Main), Sidearm = s.Sidearm, SidearmLoaded = s.Sidearm is { } second ? s.LoadedIn(second) : 0, SidearmMagazines = s.SidearmMagazines, Gases = s.Gases,
+    };
 }
 
 /// <summary>How a man of theirs looked when one of ours had him in view: what he had left, out of how much. Told when he comes into view; how things stand afterwards is in the <see cref="Snapshot"/>.</summary>
@@ -30,6 +43,9 @@ public sealed record HealthSeen(int Soldier, int Left, int Most) : BattleEvent;
 public sealed record Snapshot(int Round, int Clock, int? Active, IReadOnlyList<OwnState> Own, IReadOnlyList<Contact> Contacts,
     IReadOnlyDictionary<int, IReadOnlyList<Contact>> ByObserver, IReadOnlyList<StripEntry> Strip, MissionState Mission,
     IReadOnlyList<Contact> Remembered, IReadOnlyList<HealthSeen> Health);
+
+/// <summary>One of theirs begins his turn, or is through with it. It says no more than the turn order does: not who, and not what he did.</summary>
+public sealed record TurnOfTheirs(bool Over);
 
 /// <summary>
 /// Runs the battle on a thread of its own, so an enemy can think while the last one is still being watched. Everything it lets out is
@@ -127,6 +143,7 @@ public sealed class Referee
                 Hand();
                 while (Battle.Phase != Phase.Over)
                 {
+                    Turns();
                     if (Battle.Phase == Phase.Reaction)
                     {
                         if (Battle.Window!.Asked == Side.Player) return;
@@ -143,6 +160,8 @@ public sealed class Referee
                     }
                     Hand();
                 }
+                if (_theirs is not null) _out.Enqueue(new TurnOfTheirs(true));
+                _theirs = null;
             }
             catch (Exception e)
             {
@@ -151,6 +170,18 @@ public sealed class Referee
                 Note($"{e}");
             }
         });
+    }
+
+    private (int Who, int Round)? _theirs;
+
+    private void Turns()
+    {
+        if (Battle.Phase == Phase.Reaction) return;
+        (int, int)? now = Battle.Active is { } a && a.Side == Side.Hostile ? (a.Id, Battle.Round) : null;
+        if (now == _theirs) return;
+        if (_theirs is not null) _out.Enqueue(new TurnOfTheirs(true));
+        if (now is not null) _out.Enqueue(new TurnOfTheirs(false));
+        _theirs = now;
     }
 
     /// <summary>One order from a mind. A mind that fails, is refused or dithers loses the rest of its turn rather than stopping the game.</summary>

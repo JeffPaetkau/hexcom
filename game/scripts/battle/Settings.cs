@@ -22,8 +22,8 @@ public sealed class Settings
     /// <summary>Whether the camera glides to what happens off screen.</summary>
     public bool Follow { get; set; } = true;
 
-    /// <summary>The camera hangs behind the active soldier instead of over the ground.</summary>
-    public bool Behind { get; set; }
+    /// <summary>The player sees through his soldiers, and looks from above only to plan. Under a new name since that became the rule: what was kept under the old one was a try.</summary>
+    public bool Behind { get; set; } = true;
 
     public int ReachStyle { get; set; }
 
@@ -65,7 +65,7 @@ public sealed class Settings
         settings.Interface = (float)file.GetValue(Section, "interface", settings.Interface).AsDouble();
         settings.EdgePan = file.GetValue(Section, "edge_pan", settings.EdgePan).AsBool();
         settings.Follow = file.GetValue(Section, "follow", settings.Follow).AsBool();
-        settings.Behind = file.GetValue(Section, "behind", settings.Behind).AsBool();
+        settings.Behind = file.GetValue(Section, "through", settings.Behind).AsBool();
         settings.ReachStyle = file.GetValue(Section, "reach_style", settings.ReachStyle).AsInt32();
         settings.Slate = file.GetValue(Section, "slate", settings.Slate).AsBool();
         settings.Difficulty = Mathf.Clamp(file.GetValue(Section, "difficulty", settings.Difficulty).AsInt32(), 0, 2);
@@ -85,7 +85,7 @@ public sealed class Settings
     {
         new("speed", "Battle speed", OptionKind.Choice, Nearest(Speed), new[] { "Real time", "1.5x", "2x", "3x", "4x" }, "How brisk pauses, turns and waits are. Nobody walks faster than people do. Hold Space while things happen to hurry them."),
         new("follow", "Camera follows the action", OptionKind.Toggle, Follow ? 1f : 0f, null, "Glide to what happens off the screen. Your own hand on the camera always comes first."),
-        new("behind", "See with the soldier", OptionKind.Toggle, Behind ? 1f : 0f, null, "The camera stays close behind his head: you see what he sees. Also on M: a tap changes it, held it shows the other view."),
+        new("behind", "See with the soldier", OptionKind.Toggle, Behind ? 1f : 0f, null, "The camera stays close behind his head: you see what he sees, and all four of yours while others act. Off, you look on from above. Also on M: a tap changes it, held it shows the other view."),
         new("screen", "Screen", OptionKind.Choice, HudStyle.Slate ? 1f : 0f, new[] { "Plain", "Slate" }, "How everything on the screen is drawn. The keys are the same."),
         new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
         new("reach", "Movement range drawn as", OptionKind.Choice, ReachStyle, new[] { "Edges", "Contours", "Pool of light" }),
@@ -146,7 +146,7 @@ public sealed class Settings
         file.SetValue(Section, "interface", Interface);
         file.SetValue(Section, "edge_pan", EdgePan);
         file.SetValue(Section, "follow", Follow);
-        file.SetValue(Section, "behind", Behind);
+        file.SetValue(Section, "through", Behind);
         file.SetValue(Section, "reach_style", ReachStyle);
         file.SetValue(Section, "blood", Blood);
         file.SetValue(Section, "slate", Slate);

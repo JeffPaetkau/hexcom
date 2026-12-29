@@ -28,6 +28,8 @@ internal static class Presets
 
     public static readonly Spray SmokeJet = new(Stuff.Puff, 22) { Spread = 0.55f, Speed = new(1.5f, 6f), Life = new(0.5f, 1.2f), Drag = 4f, Gravity = -0.3f, Births = 0.35f, Scatter = 0.05f, Size = new(0.10f, 0.8f), Thick = 0.6f, Tint = new(0.78f, 0.79f, 0.80f) };
 
+    public static readonly Spray GasJet = new(Stuff.Puff, 40) { Ring = true, Speed = new(0.3f, 1.3f), Life = new(1.0f, 2.2f), Drag = 1.6f, Gravity = 0.05f, Births = 3.5f, Scatter = 0.04f, Size = new(0.05f, 0.45f), Thick = 0.13f, Tint = new(0.62f, 0.65f, 0.36f) };
+
     public static readonly Spray Molten = new(Stuff.Spark, 7) { Spread = 0.7f, Speed = new(1f, 4f), Life = new(0.15f, 0.45f), Drag = 1.2f, Size = new(0.004f, 0.008f), Streak = 0.02f, Power = 2f };
     public static readonly Spray Scorched = new(Stuff.Puff, 4) { Spread = 0.05f, Speed = new(0.2f, 0.5f), Life = new(0.2f, 0.5f), Drag = 1f, Gravity = -0.35f, Births = 0.15f, Scatter = 0.02f, Size = new(0.015f, 0.09f), Thick = 0.22f, Tint = new(0.40f, 0.40f, 0.42f) };
 

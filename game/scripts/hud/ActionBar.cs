@@ -12,7 +12,7 @@ public partial class ActionBar : HudPart
     /// <summary>On the slate: what a cell is wide at the least, and the room over the instrument for the line about the one that is lit.</summary>
     private const float Cell = 66f, Over = 34f;
 
-    private const float Least = 64f, Sign = 28f, Tall = 40f + Sign, Head = 28f, Foot = 0f, Between = 12f;
+    private const float Least = 64f, Sign = 28f, Tall = 40f + Sign, Head = 28f, Foot = 0f, Between = 18f;
 
     protected override bool Wants(HudState s) => s.Actions.Count > 0 && s.Phase is HudPhase.Orders or HudPhase.Busy;
 
@@ -25,10 +25,13 @@ public partial class ActionBar : HudPart
         ActionKind.SnapShot => "1",
         ActionKind.StandardShot => "2",
         ActionKind.AimedShot or ActionKind.Burst => "3",
+        ActionKind.Pistol => "P",
+        ActionKind.Knife => "K",
         ActionKind.Overwatch => "4",
         ActionKind.Ambush => "5",
         ActionKind.Grenade => "6",
         ActionKind.Smoke => "7",
+        ActionKind.Gas => "N",
         ActionKind.Reload or ActionKind.Cool => "8",
         ActionKind.Stand or ActionKind.Crouch => "9",
         ActionKind.CallIn => "0",
@@ -36,12 +39,13 @@ public partial class ActionBar : HudPart
         _ => "",
     };
 
-    private static int Group(ActionKind kind) => KeyOf(kind) switch { "" => 0, "1" or "2" or "3" => 1, "4" or "5" => 2, "6" or "7" => 3, "X" => 5, _ => 4 };
+    /// <summary>What belongs together, for the eye to find it by: shots, the quiet ways, waiting, what is thrown, and what he does with body and hands.</summary>
+    private static int Group(ActionKind kind) => KeyOf(kind) switch { "" => 0, "1" or "2" or "3" => 1, "P" or "K" => 2, "4" or "5" => 3, "6" or "7" or "N" => 4, _ => 5 };
 
     /// <summary>In the order of the keys, whatever order they were given in.</summary>
     private List<ActionView> Ordered()
     {
-        static int Rank(ActionKind kind) => KeyOf(kind) switch { "" => -1, "0" => 10, "X" => 11, var k => k[0] - '0' };
+        static float Rank(ActionKind kind) => KeyOf(kind) switch { "" => -1, "P" => 3.3f, "K" => 3.6f, "N" => 7.5f, "0" => 10, "X" => 11, var k => k[0] - '0' };
         return State.Actions.OrderBy(a => Rank(a.Kind)).ToList();
     }
 
@@ -82,9 +86,12 @@ public partial class ActionBar : HudPart
     /// <summary>The same row on the instrument: the sign, the name, the price or the chance, and the key in the corner.</summary>
     private void PaintSlate()
     {
-        const float gap = 8f, top = Over + 14;
+        const float top = Over + 14;
         var actions = Ordered();
-        float Before(int i) => i > 0 && Group(actions[i].Kind) != Group(actions[i - 1].Kind) ? gap : 0;
+        bool Apart(int i) => i > 0 && Group(actions[i].Kind) != Group(actions[i - 1].Kind);
+        // As wide as the row lets them be: with everything in it there is little to spare.
+        var gap = Mathf.Clamp((Home.Size.X - 16 - actions.Sum(SlateWide)) / Mathf.Max(1, Enumerable.Range(0, actions.Count).Count(Apart)), 6, 26);
+        float Before(int i) => Apart(i) ? gap : 0;
         var all = actions.Select((a, i) => SlateWide(a) + Before(i)).Sum();
         var x = Mathf.Round((Home.Size.X - all) / 2);
         ActionView? told = null;
@@ -92,6 +99,7 @@ public partial class ActionBar : HudPart
         {
             var a = actions[i];
             x += Before(i);
+            if (Apart(i)) DrawRect(new Rect2(Mathf.Round(x - gap / 2), top + 4, 1, 48), Hair);
             var cell = new Rect2(x, Over + 2, SlateWide(a), SlateFoot.Tall - 6);
             var (selected, hot, refused) = (a.Id == State.Selected || (State.Selected is null && a.Kind == ActionKind.Move), Hot == a.Id, a.Refusal is not null);
             if (hot || (selected && told is null)) told = a;
@@ -167,12 +175,20 @@ public partial class ActionBar : HudPart
         var w1 = HudStyle.Width(name, Strong, 16);
         var wd = danger is null ? 0 : 14 + HudStyle.Width(danger, Strong, 15);
         var w2 = rest.Length > 0 ? 12 + HudStyle.Width(rest, Body, 15) : 0;
+        var wp = action.Paces.Sum(p => HudStyle.Width(p, Strong, 15) + 14);
         // Beside a danger the detail is the lesser thing, and goes when there is no room for both.
-        if (danger is not null && w1 + wd + w2 > 760) w2 = 0;
-        var at = new Vector2(Mathf.Round((width - w1 - wd - w2) / 2f), 6);
+        if (danger is not null && w1 + wp + wd + w2 > 760) w2 = 0;
+        var at = new Vector2(Mathf.Round((width - w1 - wp - wd - w2) / 2f), 6);
         // A shade behind the words that fades out at both ends, so that they read over anything without a box.
-        this.Shade(new Rect2(at.X - 80, -8, w1 + wd + w2 + 160, Head + 12), 0.8f);
+        this.Shade(new Rect2(at.X - 80, -8, w1 + wp + wd + w2 + 160, Head + 12), 0.8f);
         this.Words(at, name, Strong, 16, action.Refusal is null ? Ink : Soft);
+        foreach (var pace in action.Paces)
+        {
+            var (from, wide, on) = (at.X + w1 + 14, HudStyle.Width(pace, Strong, 15), pace == action.Pace);
+            this.Words(new Vector2(from, at.Y + 1), pace, Strong, 15, on ? Amber : Faint);
+            if (on) DrawRect(new Rect2(from, at.Y + 20, wide, 1.6f), Amber);
+            w1 += wide + 14;
+        }
         if (danger is not null)
         {
             this.Words(at + new Vector2(w1 + 14, 1), danger, Strong, 15, Amber);
@@ -209,7 +225,7 @@ public partial class EndTurnButton : HudPart
         this.Words(new Vector2(16, 14), "End turn", Strong, 19, Ink);
         this.Words(new Vector2(16, 82), "Bksp", Body, 14, Faint);
         var y = 38f;
-        if (State.EndTurnDanger is { } danger) { this.Words(new Vector2(16, y), Fit(danger, Strong, 15, Broad - 22), Strong, 15, Amber); y += 18; }
+        if (State.EndTurnDanger is { } danger) foreach (var line in Break(danger, Strong, 15, Broad - 22)) { this.Words(new Vector2(16, y), line, Strong, 15, Amber); y += 17; }
         if (Kept() is { } kept)
             foreach (var line in Break(kept, Body, 15, Broad - 22)) { if (y < 72) this.Words(new Vector2(16, y), line, Body, 15, State.EndTurnBanks > 0 ? Ours : Faint); y += 18; }
         Zone(new Rect2(Vector2.Zero, Home.Size), "end", () => Hud.RaiseEndTurn());

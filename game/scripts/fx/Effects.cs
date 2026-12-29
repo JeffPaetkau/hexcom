@@ -463,14 +463,17 @@ public partial class Effects : Node3D
     /// </summary>
     /// <param name="centre">Its middle, on the ground.</param>
     /// <param name="over">Whether there is smoke over a point (x, z). It fills exactly that, so walls bound it.</param>
-    public void SetSmoke(string id, Vector3 centre, float radius, float height, Func<float, float, bool> over, bool thin = false, bool grown = false)
+    /// <param name="gas">It is not smoke. It looks like it until it has a look of its own, but it sounds different.</param>
+    public void SetSmoke(string id, Vector3 centre, float radius, float height, Func<float, float, bool> over, bool thin = false, bool grown = false, bool gas = false)
     {
         using var part = Stalls.Of("fx.smoke");
-        if (!_smokes.TryGetValue(id, out var smoke)) { _smokes[id] = smoke = new SmokeCloud(); AddChild(smoke); }
+        if (!_smokes.TryGetValue(id, out var smoke)) { _smokes[id] = smoke = new SmokeCloud(gas); AddChild(smoke); }
         smoke.Place(centre, radius, height, over, GroundAt, thin, grown);
         if (grown) return;
-        Sound?.PlayAt(Cue.SmokePop, centre);
-        Spray(Presets.SmokeJet, centre + Vector3.Up * 0.12f, Vector3.Up);
+        Sound?.PlayAt(gas ? Cue.GasPop : Cue.SmokePop, centre);
+        // Gas is let out of a small can lying on its side, with a hiss and no more.
+        if (gas) Spray(Presets.GasJet, centre + Vector3.Up * 0.06f, Vector3.Up);
+        else Spray(Presets.SmokeJet, centre + Vector3.Up * 0.12f, Vector3.Up);
     }
 
     /// <summary>The smoke wears thin over a couple of seconds, and stays thin.</summary>

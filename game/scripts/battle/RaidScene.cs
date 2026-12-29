@@ -60,7 +60,7 @@ public partial class RaidScene : Node3D
     public override async void _Ready()
     {
         _asked = new CommandLine();
-        _settings = _asked.Unattended ? new Settings { Kept = false } : Settings.Load();
+        _settings = _asked.Unattended ? new Settings { Kept = false, Behind = false } : Settings.Load();
         if (!Interface.HudStyle.LookGiven) Interface.HudStyle.Wear(_settings.Slate);
         _pictures = new Pictures(_asked);
         if (_asked.Stalls) Stalls.Begin(this);
@@ -91,6 +91,7 @@ public partial class RaidScene : Node3D
         _hud.Paused += open => _menu = open;
         _hud.Options = _settings.Pages();
         _hud.LookChanged += () => { if (_started) _feed.Refresh(PhaseNow(), true); };
+        _hud.PaceChosen += id => _intent.SetPace(Enum.Parse<Gait>(id));
         _hud.OptionChanged += (id, value) =>
         {
             if (!_settings.Change(id, value)) return;
@@ -181,6 +182,7 @@ public partial class RaidScene : Node3D
             Hum();
             TestSound(file);
         }
+        else if (_asked.SoundCheck) Hum();
 
         Stalls.Note("may begin");
         _built = true;
@@ -191,8 +193,9 @@ public partial class RaidScene : Node3D
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.NoHud) (_hud.Visible, _marks.Visible) = (false, false);
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
+        if (_asked.FourTest) AddChild(new FourTest(() => _cast.All.Where(a => a.Side == Side.Player).OrderBy(a => a.Id).ToList(), GetTree(), "E:/hexcom/shots/four.png"));
         if (_asked.UnseenTest) TestUnseen();
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback });
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Four = () => _quarters });
     }
 
     private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };
@@ -250,6 +253,7 @@ public partial class RaidScene : Node3D
             if (attempt > 25)
             {
                 GD.Print($"scenario {_asked.Scenario} was not reached");
+                _missed = true;
                 return;
             }
             _seed++;
@@ -316,7 +320,7 @@ public partial class RaidScene : Node3D
     /// <summary>The battle's own part of the picture: done again when the player picks another way in.</summary>
     private void Assemble()
     {
-        foreach (var old in new Node?[] { _cast, _playback, _intent })
+        foreach (var old in new Node?[] { _cast, _playback, _intent, _quarters })
         {
             if (old is null) continue;
             RemoveChild(old);
@@ -347,8 +351,9 @@ public partial class RaidScene : Node3D
             if (!_asked.Unattended && e is not (NoiseHeard or ContactChanged or HealthSeen)) GD.Print($"  {e}");
         };
 
-        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
+        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { WalkLeft = _playback.WalkLeft, Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
+        _playback.Played += _intent.Heed;
         _intent.Aimed += target =>
         {
             // Once the panel is up: what it covers can neither be seen nor clicked.
@@ -356,13 +361,13 @@ public partial class RaidScene : Node3D
         };
         _intent.Given += order =>
         {
-            if (order is MoveOrder) _tips.Done("move");
+            if (order is MoveOrder) _tips.Done(_head.Holding ? "keys" : "move");
             if (order is EndTurnOrder) _tips.Done("end");
             // Held up there by the key it stays until that is let go.
             if (!_tapped) _head.Rise(false);
         };
         _intent.Answered += () => _tips.Done("reaction");
-        _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap, Wardrobe = wardrobe };
+        _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap, Wardrobe = wardrobe, Lies = _playback.Lies };
 
         _playback.Face = id => _stage.OwnOf(id) is { } own ? _feed.Portrait(id, Side.Player, own.Role) : _feed.Portrait(id, Side.Hostile, _stage.Best(id)?.Mind.Role);
 
@@ -384,7 +389,15 @@ public partial class RaidScene : Node3D
         }
         _cast.Settle(true);
         _playback.KnowThem();
-        _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
+        _quarters = new FourViews(_stage, _cast, _head, _camera, _site, _hud) { Asked = () => _intent.Offer?.Reactor, Instant = _playback.Instant, Sharpness = () => _sharpness };
+        AddChild(_quarters);
+        _playback.Four = _quarters;
+        _playback.GoesOn = who => _intent.Walking && _stage.Active == who;
+        _playback.ByKeys = who => _bot is null && _intent.Keyed && _stage.Active == who;
+        if (!_asked.Headless) _quarters.Warm();
+        if (_asked is { AsGas: true, Smoke: not null } && _battle.Active is { } up)
+            _playback.SetSmoke(new[] { Puff(field, new Vector2((float)up.Hex.Centre.X, (float)up.Hex.Centre.Z) + new Vector2(Bearings.Ahead((float)up.Facing).X, Bearings.Ahead((float)up.Facing).Z) * 2.6f) }, true);
+        else _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
         Frame();
         ApplySettings();
     }
@@ -394,8 +407,8 @@ public partial class RaidScene : Node3D
     {
         foreach (var door in _plan.Doors) GD.Print($"door {door.Id} at {(door.A.ToVector() + door.B.ToVector()) / 2f} open {field.IsOpen(door.Id)}");
         var fill = typeof(Field).GetMethod("Fill", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        var cloud = (Cloud)fill.Invoke(field, new object[] { Hex.At(at.X, at.Y), 3.0, 2.6 })!;
-        _marks.ShowSmoke("puff", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
+        var cloud = (Cloud)fill.Invoke(field, _asked.AsGas ? new object[] { Hex.At(at.X, at.Y), 12.0, 2.6, 60.0 } : new object[] { Hex.At(at.X, at.Y), 3.0, 2.6, double.MaxValue })!;
+        if (!_asked.AsGas) _marks.ShowSmoke("puff", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
         return cloud;
     }
 
@@ -511,7 +524,7 @@ public partial class RaidScene : Node3D
         }
         if ((_heardFor += delta) < 5) return;
         _heardFor = 0;
-        GD.Print($"sound: on {string.Join(" ", on.Distinct().OrderBy(n => n))}; started {string.Join(" ", _heard.OrderBy(h => h.Key).Select(h => $"{h.Key}x{h.Value}"))}");
+        GD.Print($"sound: on {string.Join(" ", on.Distinct().OrderBy(n => n))}; started {string.Join(" ", _heard.OrderBy(h => h.Key).Select(h => $"{h.Key}x{h.Value}"))}; {_sound.State}");
         _heard.Clear();
     }
 
@@ -545,6 +558,7 @@ public partial class RaidScene : Node3D
         await Turn();
         if (Gone) return;
         _effects.SetSmoke("warm", at, 3f, 2f, (_, _) => true);
+        _effects.SetSmoke("warm gas", at, 3f, 2f, (_, _) => true, gas: true);
         _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
         await Turn();
         if (Gone) return;
@@ -575,6 +589,7 @@ public partial class RaidScene : Node3D
         foreach (var figure in strangers) figure.Node.QueueFree();
         _effects.Clear();
         _effects.ClearSmoke("warm", true);
+        _effects.ClearSmoke("warm gas", true);
         if (rehearsing && !_started) _feed.Rehearsed();
 
         // Muting put out every loop and the music, so they start from here and not before.
@@ -918,7 +933,7 @@ public partial class RaidScene : Node3D
     {
         if (_asked.Unattended && !_asked.Measure && !_asked.Stalls) return;
         // In the first seconds much is drawn for the first time, and that says nothing about the rest of the raid.
-        if (!_started || (_paced += delta) < 5) return;
+        if (!_started || _quarters.Split || (_paced += delta) < 5) return;
         var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
         _smoothed = Mathf.Lerp(_smoothed, gpu, Math.Min(1, delta * 2));
         _slow = _smoothed > 15.5 ? _slow + delta : 0;
@@ -969,6 +984,9 @@ public partial class RaidScene : Node3D
     /// </summary>
     private void Quit() => Leave(0);
 
+    /// <summary>The scene asked for never came about: a test of it has tested nothing.</summary>
+    private bool _missed;
+
     private async void Leave(int code)
     {
         if (_leaving) return;
@@ -1009,6 +1027,7 @@ public partial class RaidScene : Node3D
         _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null && Time.GetTicksMsec() - _askedAt > 500);
         _playback.Paused = _menu || !_started;
         _camera.Listening = !_hud.PageOpen;
+        (_hud.Shoulder, _hud.Wearer) = (_head.Holding, _head.Whom?.ToString());
         if (_retry) Again();
         _eye.Jolt(_effects.Shake);
         Hang(delta);
@@ -1021,11 +1040,15 @@ public partial class RaidScene : Node3D
         if (_asked.FilmVaults) FilmVaults();
         if (_asked.FilmDucks) FilmDucks();
         if (_asked.FilmKills) FilmKills();
+        if (_asked.FourFall) FourFall(delta);
+        if (_asked.Stage) StageFalls();
+        if (_asked.FilmEyes) FilmBehindHim();
         if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());
         if (_asked.WallWatch)
         {
             (_pairWatch ??= new PairWatch()).Look(_cast, Engine.GetProcessFrames());
             if (Engine.GetProcessFrames() % 2000 == 0) _pairWatch.Tell();
+            if (_asked.FilmPassing) FilmPassing();
         }
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)
@@ -1040,7 +1063,7 @@ public partial class RaidScene : Node3D
         Lap("uncover");
         Listen();
         Overhear(delta);
-        if (_asked.When is { } when && !_pictures.Waiting && (_playback.Sign == when || _feed.State.Soldier?.NoticeWords == when || _feed.State.Hover?.Risks.Any(r => r.Contains(when)) == true || _feed.State.Markers.Any(m => m.Label == when) || when == _feed.State.EndTurnKeepsWhat || _feed.State.Hover?.Shot?.Note?.Contains(when) == true || when == "perhaps" && _feed.State.Hover?.Perhaps.Count > 0 || when == "ago" && (_feed.State.Blast?.Caught.Any(c => c.SeenAgo > 0) == true || _feed.State.Smoke?.Cuts.Any(c => c.SeenAgo > 0) == true) || when == "keeps" && _feed.State.EndTurnKeeps)) _pictures.Ready();
+        if (_asked.When is { } when && !_pictures.Waiting && (_playback.Sign == when || Leaving(when) || _feed.State.Soldier?.NoticeWords == when || _feed.State.Hover?.Risks.Any(r => r.Contains(when)) == true || _feed.State.Markers.Any(m => m.Label == when) || when == _feed.State.EndTurnKeepsWhat || _feed.State.Hover?.Shot?.Note?.Contains(when) == true || when == "perhaps" && _feed.State.Hover?.Perhaps.Count > 0 || when == "ago" && (_feed.State.Blast?.Caught.Any(c => c.SeenAgo > 0) == true || _feed.State.Smoke?.Cuts.Any(c => c.SeenAgo > 0) == true) || when == "keeps" && _feed.State.EndTurnKeeps)) _pictures.Ready();
         Lap("listen");
         if (_asked.Unattended && !_asked.HandTest && !_asked.Headless && _intent.CursorAt is { } at) _hud.PointAt(_camera.Lens.UnprojectPosition(at));
         Lap("point");
@@ -1064,9 +1087,11 @@ public partial class RaidScene : Node3D
         if (!_playback.Idle)
         {
             _still = 0;
-            if (_bot is null && !_intent.Open && _stage.Active is { } walker && _playback.OnlyWalking(walker) && _battle.Phase == Phase.Order && _battle.Active!.Id == walker) Open();
+            if (_bot is null && !_intent.Open && _stage.Active is { } walker && _playback.OnlyWalking(walker, _intent.Walking) && _battle.Phase == Phase.Order && _battle.Active!.Id == walker) Open();
             return;
         }
+
+        if (_quarters.Changing) { _still = 0; return; }
 
         // What a test does with an order that is asked of it is no business of this: it has its own patience.
         if (_asked.HandTest && _intent.Open || _asked.UnseenTest) _still = 0;
@@ -1116,8 +1141,9 @@ public partial class RaidScene : Node3D
         Lap("reopen");
         // Somebody who knows of him has him in view: that is what the smoke is for.
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
-        _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : "move");
-        if (_head.Holding) _tips.Say("aside");
+        _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : _head.Holding ? "keys" : "move");
+        if (_asked.Tip is { } wanted) _tips.Show(wanted);
+        else if (_head.Holding) _tips.Say("aside");
         else if (_battle.Round > 1) _tips.Say("see");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         // For a picture of a text that hangs on where one points: the first place it holds.
@@ -1154,6 +1180,7 @@ public partial class RaidScene : Node3D
             if (_asked.Pin is null && Scenarios.Then(scenario) is { } action) _intent.Choose(action);
             if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target)
                 _intent.CursorAt = scenario == "smoke" ? _footing.At(Smoker.Before(_battle.Active!.Hex, _stage.Best(t)!.Place)) : target.Feet;
+            if (_asked.Hover is null && scenario == "gas" && Scenarios.Roomful(_battle) is { } room) _intent.CursorAt = _footing.At(room.Place);
             if (_asked.Hover is null && scenario == "round" && Scenarios.Round(_battle) is { } hidden) _intent.CursorAt = _footing.At(hidden.Place);
             _pictures.Ready();
         }
@@ -1197,6 +1224,11 @@ public partial class RaidScene : Node3D
         _ = Task.Run(() => GD.Print(told));
         if (_asked.Headless && _asked.Auto)
             foreach (var r in Account.Of(_battle, _referee.Thoughts)) GD.Print($"  {r.Round}. {r.Headline}: {string.Join("; ", r.Lines.Select(l => $"{l.Who}, {l.Words} ({l.Mood})"))}");
+        if (_missed && _asked.HandTest)
+        {
+            Leave(4);
+            return;
+        }
         if (_restarts < _asked.Again)
         {
             _restarts++;
@@ -1289,13 +1321,49 @@ public partial class RaidScene : Node3D
         };
     }
 
+    /// <summary>For the sound test: who hears, written out beforehand.</summary>
+    private Func<Ears>? _script;
+
+    private Actor? _treads;
+
+    /// <summary>
+    /// With whose ears the player hears, or null from above. The one place where that is settled: another view is another number here, and the rest follows, with the fade.
+    /// </summary>
+    private int? Hears => _head.Holding ? _head.Whom : null;
+
+    private Ears EarsOf(Actor him)
+    {
+        // His boots are heard as they come down, and only his: everybody else's go by the hex.
+        if (!ReferenceEquals(_treads, him))
+        {
+            if (_treads?.Figure is SoldierFigure last) last.Trod = null;
+            _treads = him;
+            if (him.Figure is SoldierFigure now) now.Trod = at => _sound.Tread(_playback.Under(at), him.Crouched, Own(him));
+        }
+        // The way his face is turned: as the lens at his head has it, which turns with him, or for whoever has none by how he stands.
+        var lens = _camera.Lens.GlobalTransform;
+        var ahead = _head.Whom == him.Id && _head.Holding ? -lens.Basis.Z : Bearings.Ahead(him.Bearing);
+        var state = _stage.OwnOf(him.Id);
+        // Whoever goes down is heard with from where he stood, as he is seen.
+        var head = him.Down ? lens.Origin : him.Figure.HeadTop + Vector3.Down * 0.13f;
+        return new Ears(him.Id, head, ahead, ((IRoom)_solids).Inside(him.Feet + Vector3.Up), him.Figure is SoldierFigure { Covered: var covered } ? covered : 0f,
+            state is null || him.Down ? 0f : 1f - state.Hp / (float)Math.Max(state.HpMax, 1), Own(him), him.Aiming, him.Crouched) { Silent = him.Down };
+
+        float Own(Actor one) => one.MovedOn + 2 < Engine.GetProcessFrames() ? 0f : one.Pace / Math.Max(_playback.Rate, 0.1f);
+    }
+
     private void Listen()
     {
         using var part = Stalls.Of("raid.listen");
         if (_warming) return;
-        // From behind a soldier the ear is with him, wherever the free camera was left.
-        var at = _head.Holding && _cast.Of(_head.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;
-        _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && (_head.Holding || _openBuildings.Contains(under)) ? under : null));
+        // Who sees with a soldier hears with him, wherever the free camera was left.
+        if (_script is not null) _sound.ListenWith(_script());
+        else if (Hears is { } id && _cast.Of(id) is { } him) _sound.ListenWith(EarsOf(him));
+        else
+        {
+            var at = _camera.Focus;
+            _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && _openBuildings.Contains(under) ? under : null));
+        }
         var mood = !_started ? Mood.Calm : _over ? Mood.Silent : _stage.Fighting || _stage.Mission is { AlarmRaised: true } ? Mood.Combat : Mood.Calm;
         if (mood == _mood) return;
         _mood = mood;
@@ -1312,6 +1380,7 @@ public partial class RaidScene : Node3D
         // The window outlives the battle, and would keep the whole of it in memory after "try again".
         if (!_asked.Headless) GetWindow().SizeChanged -= Sharpen;
         _cameraWatch?.Tell();
+        _pairWatch?.Tell();
         if (_opening.Count > 0) GD.Print("the first frames: " + string.Join(' ', _opening));
         foreach (var line in _measures) GD.Print(line);
     }

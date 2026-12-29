@@ -19,6 +19,7 @@ public sealed class CommandLine
         ShotEvery = Number("--shot-every");
         Read = Number("--read");
         Smoke = Pair("--smoke");
+        AsGas = Has("--as-gas");
         Shots = Text("--shots") ?? "shots";
         Scenario = Text("--scenario");
         Settle = Number("--settle") ?? 1.5f;
@@ -38,7 +39,9 @@ public sealed class CommandLine
         Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
         Way = Text("--way");
+        Tip = Text("--tip");
         SoundTest = Text("--sound-test");
+        WithHim = Has("--with-him");
         SoundCheck = Has("--sound-check") || Has("--unseen-test") || SoundTest is not null;
         Careful = Has("--careful") || Has("--switch");
         Switch = Has("--switch");
@@ -46,15 +49,20 @@ public sealed class CommandLine
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test");
         Trials = Has("--trials");
-        HandTest = Has("--hand-test") || Has("--behind-test");
+        FourTest = Has("--four");
+        HandTest = Has("--hand-test") || Has("--behind-test") || Has("--step-test") || Has("--four-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
         FilmKills = Has("--film-kills");
+        FilmPassing = Has("--film-passing");
+        FourFall = Has("--four-fall");
+        Stage = Has("--stage");
+        FilmEyes = Has("--film-eyes");
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
-        Behind = Has("--behind");
-        CameraWatch = Has("--camera-watch");
+        Behind = Has("--behind") || Has("--step-test") || Has("--four-test");
+        CameraWatch = Has("--camera-watch") || Has("--four-test") && DisplayServer.GetName() == "headless";
         NoHud = Has("--no-hud");
         Msaa = Has("--msaa");
         QuitTest = Text("--quit-test");
@@ -77,6 +85,9 @@ public sealed class CommandLine
     /// <summary>Take the picture when the soldier's panel or a sign over somebody first says this.</summary>
     public string? When { get; }
 
+    /// <summary>A tip to have in the picture, by its name in <see cref="Tips"/>; a scene entered in the middle has none otherwise.</summary>
+    public string? Tip { get; }
+
     /// <summary>Seconds between the pictures of a whole match.</summary>
     public float? ShotEvery { get; }
 
@@ -85,6 +96,9 @@ public sealed class CommandLine
 
     /// <summary>For a picture: smoke let off here, in the shape the rules give it, though nobody in the battle knows of it.</summary>
     public Vector2? Smoke { get; }
+
+    /// <summary>With it: gas and not smoke, before the feet of whoever is up; the place given is not used.</summary>
+    public bool AsGas { get; }
 
     public string Shots { get; }
 
@@ -137,6 +151,9 @@ public sealed class CommandLine
     /// <summary>Write the sounds of a raid to this file, in about a minute, and quit.</summary>
     public string? SoundTest { get; }
 
+    /// <summary>With it: what one of ours hears, and not what is heard from above.</summary>
+    public bool WithHim { get; }
+
     /// <summary>Shots and what they hit, staged and drawn picture by picture.</summary>
     public bool FilmShots { get; }
 
@@ -158,6 +175,9 @@ public sealed class CommandLine
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }
 
+    /// <summary>What four views at once cost: see <see cref="Play.FourTest"/>.</summary>
+    public bool FourTest { get; }
+
     /// <summary>Play part of a turn with made-up mouse and key events and say what came of each.</summary>
     public bool HandTest { get; }
 
@@ -172,6 +192,17 @@ public sealed class CommandLine
 
     /// <summary>Every frame of everybody who is shot down in the picture, from before the shot until he lies still; with Godot's own <c>--fixed-fps 30</c> a film.</summary>
     public bool FilmKills { get; }
+
+    /// <summary>Films two men who pass close by each other, from near by; with <c>--wall-watch</c>.</summary>
+    public bool FilmPassing { get; }
+
+    /// <summary>The four of the squad fall at once, in the picture only, and what that costs is told; then it ends.</summary>
+    public bool FourFall { get; }
+
+    /// <summary>With <c>--scenario</c>: one of the squad goes out of sight and comes back, then they fall one after another, the last is watched for a while and the stains are put off.</summary>
+    public bool Stage { get; }
+    /// <summary>What one of ours does, one thing after another, seen by the camera behind his head.</summary>
+    public bool FilmEyes { get; }
 
     /// <summary>With the camera behind the soldier, whatever the settings say.</summary>
     public bool Behind { get; }

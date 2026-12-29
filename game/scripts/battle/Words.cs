@@ -23,18 +23,27 @@ public static class Words
         Activity.Flanking => "Going round", Activity.FallingBack => "Falling back", Activity.CallingIn => "Calling in", _ => activity.ToString(),
     };
 
+    /// <summary>For after "hears". Behind a shut door there is somebody, for that is what the ear at it was for; what has become of him it does not say.</summary>
+    public static string Of(NoiseKind noise, bool door) => !door ? Of(noise) : noise switch
+    {
+        NoiseKind.Fall => "somebody fall behind the door", NoiseKind.Cough => "somebody cough behind the door", _ => $"{Of(noise)} behind the door",
+    };
+
     /// <summary>For after "hears".</summary>
     public static string Of(NoiseKind noise) => noise switch
     {
         NoiseKind.Footsteps => "footsteps", NoiseKind.Shot => "a shot", NoiseKind.Beam => "a beam weapon", NoiseKind.Blast => "an explosion",
         NoiseKind.Voice => "a voice", NoiseKind.Door => "a door", NoiseKind.Siren => "the siren", NoiseKind.Glass => "glass breaking",
-        NoiseKind.Reload => "somebody reloading", NoiseKind.Pop => "a smoke grenade", NoiseKind.Cry => "a cry of pain", _ => "something",
+        NoiseKind.Reload => "somebody reloading", NoiseKind.Pop => "a smoke grenade", NoiseKind.Cry => "a cry of pain", NoiseKind.Work => "metal on metal",
+        NoiseKind.Muffled => "a muffled clap", NoiseKind.Struggle => "a scuffle", NoiseKind.Fall => "something heavy falling", NoiseKind.Canister => "a dull pop",
+        NoiseKind.Cough => "somebody coughing", _ => "something",
     };
 
     /// <summary>For a label on the map.</summary>
     public static string Label(NoiseKind noise) => noise switch
     {
         NoiseKind.Shot => "Shot", NoiseKind.Beam => "Beam", NoiseKind.Blast => "Explosion", NoiseKind.Voice => "Voice", NoiseKind.Door => "Door",
-        NoiseKind.Siren => "Siren", NoiseKind.Glass => "Glass", NoiseKind.Reload => "Reloading", NoiseKind.Pop => "Smoke", NoiseKind.Cry => "A cry", _ => noise.ToString(),
+        NoiseKind.Siren => "Siren", NoiseKind.Glass => "Glass", NoiseKind.Reload => "Reloading", NoiseKind.Pop => "Smoke", NoiseKind.Cry => "A cry", NoiseKind.Work => "Metal on metal",
+        NoiseKind.Muffled => "A clap", NoiseKind.Struggle => "Scuffle", NoiseKind.Fall => "A thud", NoiseKind.Canister => "A pop", NoiseKind.Cough => "Coughing", _ => noise.ToString(),
     };
 }

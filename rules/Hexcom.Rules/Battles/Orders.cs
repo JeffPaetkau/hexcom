@@ -3,7 +3,14 @@ namespace Hexcom.Rules.Battles;
 /// <summary>How somebody goes. It is also the stance he sets off in and arrives in.</summary>
 public enum Gait
 {
+    /// <summary>At a walk: he sees all round, is ready to shoot, and is heard close by only.</summary>
     Walk,
+
+    /// <summary>
+    /// The quickest. Heard further, sees little to the sides meanwhile, is out of breath for his next shot that turn and keeps less for acting out of turn.
+    /// See <see cref="PaceRules"/>.
+    /// </summary>
+    Run,
 
     /// <summary>Slower, quieter and lower.</summary>
     Crouched,
@@ -23,8 +30,9 @@ public enum Channel
 /// <summary>Something the active soldier is told to do. Ask <see cref="Battle.Plan"/> what it would cost and come to, then <see cref="Battle.Commit"/> it.</summary>
 public abstract record Order;
 
-/// <summary>Go there by the cheapest way, opening unlocked doors on the way. Runs to its end once ordered.</summary>
-public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk) : Order;
+/// <summary>Go there by the cheapest way, opening unlocked doors on the way. Goes to its end once ordered.</summary>
+/// <param name="KeepFacing">He goes on looking the way he does now: a step back or aside. Nobody runs backwards.</param>
+public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk, bool KeepFacing = false) : Order;
 
 /// <summary>Face a compass bearing.</summary>
 public sealed record TurnOrder(double Bearing) : Order;
@@ -32,7 +40,14 @@ public sealed record TurnOrder(double Bearing) : Order;
 public sealed record StanceOrder(Stance Stance) : Order;
 
 /// <summary>Shoot at somebody, in one of the weapon's modes. He turns to fire; the turn is in the price.</summary>
-public sealed record FireOrder(int Target, string Mode = "Standard") : Order;
+/// <param name="Sidearm">With the second weapon, or not with it. If that is not the one in his hands he takes it first, which is in the price too. Null for whichever he has in them.</param>
+public sealed record FireOrder(int Target, string Mode = "Standard", bool? Sidearm = null) : Order;
+
+/// <summary>Take the second weapon in his hands, or the first again, without firing: to lie in wait with it.</summary>
+public sealed record DrawOrder(bool Sidearm) : Order;
+
+/// <summary>Go for somebody in the next hex with a knife: one who has no idea of him, or whom he does not reach from the front.</summary>
+public sealed record KnifeOrder(int Target) : Order;
 
 /// <summary>Change the magazine, or let the cell cool.</summary>
 public sealed record ReadyWeaponOrder : Order;
@@ -54,6 +69,9 @@ public enum GrenadeKind
 
     /// <summary>It hurts nobody and hides what is behind it for some rounds.</summary>
     Smoke,
+
+    /// <summary>Whoever breathes it coughs, and is out cold if he is still in it at his next turn. It fills a room, and is gone in a moment outdoors.</summary>
+    Gas,
 }
 
 /// <summary>Open or shut a door within reach. A locked one is kicked in, loudly, by anybody without the keys.</summary>
@@ -79,15 +97,25 @@ public enum Topic
 
     /// <summary>Whoever is in charge tells the others what to do. Who that is, and what he says, is the mind's affair.</summary>
     Orders,
+
+    /// <summary>The officer calls round, and everybody who can answers. Whoever is not among those reached has not.</summary>
+    RollCall,
+
+    /// <summary>He sends one of them to see what is the matter with another who does not answer.</summary>
+    GoAndSee,
 }
 
 /// <summary>
 /// Tell the others what he knows about somebody, or about everybody he knows of; or, for the garrison, some other news. News puts no contact in
 /// anybody's head: it arrives as a <see cref="WordPassed"/> with its topic, and wakes those it reaches.
 /// </summary>
-/// <param name="About">For contacts: whom.</param>
+/// <param name="About">For contacts: whom. For <see cref="Topic.GoAndSee"/>: who does not answer.</param>
 /// <param name="Place">For other news: where, as the caller would have it. His own hex if left out.</param>
-public sealed record CallOrder(Channel Channel = Channel.Radio, int? About = null, Topic Topic = Topic.Contacts, Hex? Place = null) : Order;
+public sealed record CallOrder(Channel Channel = Channel.Radio, int? About = null, Topic Topic = Topic.Contacts, Hex? Place = null) : Order
+{
+    /// <summary>For <see cref="Topic.GoAndSee"/>: who is to go.</summary>
+    public int? Sent { get; init; }
+}
 
 /// <summary>Go out by the exit he is standing in.</summary>
 public sealed record LeaveOrder : Order;

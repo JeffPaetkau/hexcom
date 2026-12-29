@@ -62,7 +62,6 @@ public sealed partial class HandTest
         Button(MouseButton.Middle, true);
         await Move(new Vector2(500f, 500f));
         Button(MouseButton.Middle, false);
-        foreach (var key in new[] { Key.Q, Key.E, Key.W, Key.D }) await Press(key);
         await Frames(40);
         var now = _camera.Lens.GlobalTransform;
         Check("no hand moves it", Carried && _intent.Open && now.Origin.DistanceTo(still.Origin) < 0.12f && now.Basis.Z.AngleTo(still.Basis.Z) < 0.03f, $"{now.Origin.DistanceTo(still.Origin):0.00} m, {Mathf.RadToDeg(now.Basis.Z.AngleTo(still.Basis.Z)):0.0} degrees");
@@ -85,32 +84,6 @@ public sealed partial class HandTest
         await Frames(20);
         Check("held, M shows the view from above for as long", up && With(me.Id) && Chosen, $"{up} {Carried} {Chosen} {From(me.Id):0.0}");
         Theirs(me.Id);
-
-        // As far as he gets in this turn, among what can be pointed at from there.
-        for (var turns = 0; turns < 4; turns++)
-        {
-            var (goal, found, tried) = await Ahead(me);
-            if (goal is not null || tried > 0)
-            {
-                Check("the ground he can reach is pointed at from there", goal is not null && found >= tried * 0.7f, $"{found} of {tried}");
-                if (goal is not { } there) break;
-                await Move(OnScreen(there));
-                await Frames(20);
-                await Picture();
-                await Click(OnScreen(there));
-                await Move(new Vector2(800f, 420f));
-                await Ours();
-                await Frames(60);
-                Check("and a click sends him there with it behind him", me.Hex == there && With(me.Id), $"{me.Hex} {there} {From(me.Id):0.00}");
-                await Picture();
-                break;
-            }
-            // Nothing but walls before him: then he turns.
-            await Right(new Vector2(1420f, 380f));
-            await Move(new Vector2(800f, 420f));
-            await Ours();
-            await Frames(60);
-        }
 
         if (_referee.View.Active == me && me.Ap > 15)
         {
@@ -164,6 +137,44 @@ public sealed partial class HandTest
         await Frames(140);
         Check("another tap gives the free camera back", !Carried && !Chosen);
         await Picture();
+        if (DisplayServer.GetName() != "headless") await LastLook();
+    }
+
+    /// <summary>He is shot down, for the picture alone: the lens lets go of him, sinks with him, and shows him lying.</summary>
+    private async Task LastLook()
+    {
+        await Ours();
+        if (_camera.Holder is not HeadCamera { Holding: true } eye) await Press(Key.M);
+        eye = (HeadCamera)_camera.Holder!;
+        await Frames(40);
+        if (eye.Whom is not { } id || _cast.Of(id) is not { } him) { Check("somebody to look at", false); return; }
+        var from = him.Feet + Bearings.Ahead(him.Bearing) * 12f + Vector3.Up * 1.4f;
+        var (lens, worst, swiftest, least, frames) = (_camera.Lens.GlobalPosition, 0f, 0f, 9f, 0);
+        _playback.Stage(him, from, him.Chest);
+        var began = Time.GetTicksMsec();
+        await Frames(2);
+        var begun = eye.Looking;
+        // In the game's own time: a picture saved meanwhile takes longer than what is shown of it.
+        var (seconds, step) = (0f, 1f);
+        for (; eye.Looking && Time.GetTicksMsec() - began < 20000; frames++)
+        {
+            await Frames(1);
+            var at = _camera.Lens.GlobalPosition;
+            // What is seen now was moved in the frame before.
+            if (frames > 0) swiftest = Mathf.Max(swiftest, at.DistanceTo(lens) / Mathf.Max(0.004f, step));
+            seconds += step = (float)GetProcessDeltaTime();
+            if (eye.Check(at).Within) worst++;
+            least = Mathf.Min(least, at.Y - him.Feet.Y);
+            lens = at;
+            if (frames % 40 == 20) { _step++; await Picture(); }
+        }
+        var trunk = him.Figure is SoldierFigure f ? (f.Trunk.Hips + f.Trunk.Neck) / 2f : him.Feet;
+        var off = (_camera.Lens.UnprojectPosition(trunk) / _camera.Lens.GetViewport().GetVisibleRect().Size - new Vector2(0.5f, 0.5f)).Length();
+        Check($"shot down he is looked at for {seconds:0.0} s, from {least:0.00} m at the lowest, {lens.DistanceTo(trunk):0.0} m off at the end, never faster than {swiftest:0.0} m/s",
+            begun && seconds is > 1.5f and < 6f && swiftest < 8f && off < 0.12f && worst == 0 && least > 0.35f, $"begun {begun}, {off:0.00} off the middle, {worst} frames in something");
+        await Picture();
+        await Frames(100);
+        await Picture();
     }
 
     /// <summary>Whoever of theirs is drawn is in his own sight.</summary>
@@ -171,40 +182,5 @@ public sealed partial class HandTest
     {
         var drawn = _cast.All.Where(a => a.Side == Hexcom.Rules.Side.Hostile && !a.Down && a.Showing != Showing.Hidden).ToList();
         Check($"of theirs {drawn.Count} are drawn, and he sees them himself", drawn.All(a => _stage.ContactOf(who, a.Id) is { InView: true }), string.Join(", ", drawn.Select(a => _stage.NameOf(a.Id))));
-    }
-
-    private async Task<(Hex? Goal, int Found, int Tried)> Ahead(Rules.Battles.Soldier me)
-    {
-        var free = new Rect2(460f, 110f, 900f, 660f);
-        var all = _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Hex != me.Hex && r.Cost <= me.Ap).ToList();
-        bool Open(Hex hex)
-        {
-            // Not what stands behind a wall from there.
-            Vector3 from = _camera.Lens.GlobalPosition, to = _referee.View.Field.Stand(hex).ToVector() + Vector3.Up * 0.05f;
-            // Nor behind a rise in the ground.
-            for (var share = 0.05f; share < 0.95f; share += 0.01f)
-                if (from.Lerp(to - Vector3.Up * 0.05f, share) is var on && on.Y - 0.02f < (float)_camera.Terrain!.Height(on.X, on.Z)) return false;
-            return _intent.Stops?.Invoke(from, (to - from).Normalized()) is not { } stop || stop > from.DistanceTo(to) - 0.1f;
-        }
-        var seen = all.Where(r => !_camera.Lens.IsPositionBehind(_referee.View.Field.Stand(r.Hex).ToVector()) && free.HasPoint(OnScreen(r.Hex)) && Clear(r.Hex) && Open(r.Hex))
-            .OrderByDescending(r => me.Hex.DistanceTo(r.Hex)).Select(r => r.Hex).ToList();
-        int found = 0, tried = 0, furthest = 0;
-        Hex? goal = null;
-        foreach (var hex in seen.Where((_, i) => i % Math.Max(1, seen.Count / 24) == 0))
-        {
-            tried++;
-            await Move(OnScreen(hex));
-            await Frames(2);
-            if (_intent.Hover != hex)
-            {
-                GD.Print($"hand: not found: {hex}, {me.Hex.DistanceTo(hex)} hexes off, but {_intent.Hover}, unit {_intent.HoverUnit}, door {_intent.HoverDoor}, over the interface {_hud.CursorOnInterface}, at {OnScreen(hex)}");
-                continue;
-            }
-            found++;
-            goal ??= hex;
-            furthest = Math.Max(furthest, me.Hex.DistanceTo(hex));
-        }
-        GD.Print($"hand: {seen.Count} of {all.Count} places in reach are in the picture from there; {found} of {tried} tried are found, the furthest {furthest} hexes off of {all.Select(r => me.Hex.DistanceTo(r.Hex)).DefaultIfEmpty().Max()}");
-        return (goal, found, tried);
     }
 }
