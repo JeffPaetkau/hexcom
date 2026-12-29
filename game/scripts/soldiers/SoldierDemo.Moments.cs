@@ -38,7 +38,7 @@ public partial class SoldierDemo
                 worst[now] = (Mathf.Max(had.Hand, hand), Mathf.Max(had.Boot, foot), Mathf.Max(had.Left, had.Left + 1 / 60f));
             }
 
-            if (!drawn || f % 4 != 0) continue;
+            if (!drawn || f % (int)Number("every", 6) != 0 || f < Number("from", 0) * 60 || f > Number("till", 99) * 60) continue;
             foreach ((string name, Vector3 cam, Vector3 to, float fov) in new[] { ("a", new Vector3(0.7f, 1.75f, 3.5f), new Vector3(0.6f, 1.05f, 0), 58f), ("b", new Vector3(-1.2f, 1.6f, -4.1f), new Vector3(0.55f, 1.0f, -0.2f), 56f) })
             {
                 _camera.Fov = fov; _camera.LookAtFromPosition(cam, to);
