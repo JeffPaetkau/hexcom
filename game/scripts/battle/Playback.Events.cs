@@ -941,8 +941,9 @@ public sealed partial class Playback
                 _laid.Add(k.Soldier);
                 _fell[k.Soldier] = Time.GetTicksMsec();
                 _cast.Taken(other);
+                hand.Grips = true;
                 with = Four is not { Split: true } && _eye.Behind is { Holding: true } behind && behind.Whom == k.By ? behind : null;
-                HoldUntil(() => { Follows(); return !hand.Figure.TakesOne; }, 6 * Rate, () => { if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0); });
+                HoldUntil(() => { Follows(); return !hand.Figure.TakesOne; }, 6 * Rate, () => { hand.Grips = false; if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0); });
                 return;
             }
             hand.Figure.Do(Deed.Use, 0.6f);

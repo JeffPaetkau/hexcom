@@ -53,6 +53,9 @@ public sealed class Actor
     /// <summary>He is getting over something with nothing above it: not through a window, where a lens that rises is in the lintel.</summary>
     public bool Climbs { get; set; }
 
+    /// <summary>He has somebody by the throat: seen with him, his own back would hide it.</summary>
+    public bool Grips { get; set; }
+
     /// <summary>A step has him in the picture whatever the contacts say, until it ends.</summary>
     public bool Held { get; set; }
 
