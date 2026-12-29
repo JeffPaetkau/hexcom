@@ -19,6 +19,8 @@
   <!-- The noise of smoke, dust and stains, read without the engine: see scripts/fx/Baked.cs. -->
   <ItemGroup>
     <EmbeddedResource Include="assets\fx\noise.bin" LogicalName="fx.noise" Condition="Exists('assets\fx\noise.bin')" />
+    <!-- The scanned things' shapes, likewise: scripts/site/Scans.cs. -->
+    <EmbeddedResource Include="assets\site\scans.bin" LogicalName="site.scans" Condition="Exists('assets\site\scans.bin')" />
   </ItemGroup>
 
 </Project>

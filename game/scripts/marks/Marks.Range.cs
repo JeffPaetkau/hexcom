@@ -25,7 +25,7 @@ public partial class Marks
     private readonly Dictionary<object, Image> _rangePictures = new();
     private readonly LinkedList<object> _rangeOrder = new();
     private Projector? _range;
-    private Task<(object Key, RangeGround Ground, Image Picture)>? _ranging;
+    private Task<(object Key, RangeGround Ground, Drawing Drawn)>? _ranging;
     private (object Key, Func<RangeGround> Ground, Func<RangeValues> Values)? _rangeNext;
     private object? _rangeUp, _rangeWanted;
     private RangeGround? _rangeGround;
@@ -99,7 +99,8 @@ public partial class Marks
         if (done.IsFaulted) GD.PushError(done.Exception!.ToString());
         else
         {
-            var (key, ground, picture) = done.Result;
+            var (key, ground, drawn) = done.Result;
+            var picture = drawn.Picture();
             Keep(key, picture);
             if (key.Equals(_rangeWanted)) PutUpRange(key, ground, picture);
         }
@@ -126,7 +127,7 @@ public partial class Marks
         if (!ReferenceEquals(ground, _rangeGround))
         {
             _rangeGround = ground;
-            _range.Set("levels", ImageTexture.CreateFromImage(ground.Levels));
+            _range.Set("levels", ImageTexture.CreateFromImage(ground.Levels.Picture()));
             _range.Set("area", Corner(ground.Area));
             _range.Set("deepest", RangeGround.Deepest);
             _range.Set("arc", _rangeArc);

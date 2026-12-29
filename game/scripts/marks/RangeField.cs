@@ -33,7 +33,7 @@ public sealed class RangeGround
     private readonly int _width, _height;
 
     internal Rect2 Area { get; }
-    internal Image Levels { get; }
+    internal Drawing Levels { get; }
     internal float Lowest { get; }
     internal float Highest { get; }
 
@@ -152,7 +152,7 @@ public sealed class RangeGround
         _open = new float[_width * _height];
         for (var i = 0; i < _open.Length; i++) _open[i] = Mathf.SmoothStep(0.6f, 2f, levels[i * 4 + 2]);
 
-        Levels = Image.CreateFromData(_width, _height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(levels.AsSpan()));
+        Levels = Drawing.Of(_width, _height, levels);
         _under = new int[places.Count];
         for (var i = 0; i < _under.Length; i++)
             _under[i] = Mathf.RoundToInt((places[i].Z - low.Y) * PerMetre) * _width + Mathf.RoundToInt((places[i].X - low.X) * PerMetre);
@@ -162,7 +162,7 @@ public sealed class RangeGround
     /// The picture for one shooter. Red, green, blue: metres inside the edge of good, of poor and of hardly any; alpha: of what he can see.
     /// Half is the edge itself and a whole step either way is <see cref="Deepest"/>.
     /// </summary>
-    internal Image Draw(RangeValues values, float good, float poor)
+    internal Drawing Draw(RangeValues values, float good, float poor)
     {
         var fields = new float[4][];
         Parallel.For(0, 4, ReachField.Few, band =>
@@ -207,7 +207,7 @@ public sealed class RangeGround
             var distance = Outline.Distances(fields[band], _width, _height, 1f / PerMetre);
             for (var i = 0; i < distance.Length; i++) packed[i * 4 + band] = (byte)Math.Clamp(MathF.Round(127.5f + distance[i] / Deepest * 127.5f), 0f, 255f);
         });
-        return Image.CreateFromData(_width, _height, false, Image.Format.Rgba8, packed);
+        return new Drawing(_width, _height, Image.Format.Rgba8, packed);
     }
 
     private float Sum(float[] pull, int at)

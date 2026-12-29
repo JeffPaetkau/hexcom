@@ -190,9 +190,15 @@ internal sealed class Hands
         return lods;
     }
 
+    private static string? _told;
+
+    /// <summary>On the main thread, before anybody is dressed on another: there the numbers are only worked through, and the engine's file is not opened.</summary>
+    public static void Fetch() => _told ??= FileAccess.GetFileAsString("res://assets/soldiers/hand.json");
+
     private static Table Read()
     {
-        using JsonDocument file = JsonDocument.Parse(FileAccess.GetFileAsString("res://assets/soldiers/hand.json"));
+        Fetch();
+        using JsonDocument file = JsonDocument.Parse(_told!);
         JsonElement r = file.RootElement;
         Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
         Quaternion[] Q(JsonElement e) => e.EnumerateArray().Select(q => new Quaternion(q[0].GetSingle(), q[1].GetSingle(), q[2].GetSingle(), q[3].GetSingle()).Normalized()).ToArray();
