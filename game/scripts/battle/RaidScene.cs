@@ -202,6 +202,12 @@ public partial class RaidScene : Node3D
         {
             stood.Feet = new Vector3(spot.X, _site.HeightAt(spot.X, spot.Y), spot.Y);
             stood.Bearing = stood.Wanted = turn;
+            if (_asked.Other is { } there)
+            {
+                // Only for the picture: the battle knows nothing of it, and so nothing hides him again.
+                var guard = _cast.Need(_battle.View(Side.Player).Own.Max(o => o.Id) + 1, new Vector3(there.X, _site.HeightAt(there.X, there.Y), there.Y), turn + 180f);
+                guard.Figure.Show(Showing.Solid, 0f);
+            }
             _head.Settle();
         }
         if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Four = () => _quarters });
