@@ -19,6 +19,14 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Twelve-b (29 December, 3:30 AM, tag `tonight-joined-12b`), not yet judged by Jeff**
+- Balance: relief 11 rounds after the alarm on Easy, 9 on Normal and Hard, 4 more by the gate; walking 6.5 a metre; more than 12 m of running costs 20 points of the next turn, asked
+  before and explained after; the core guard's round; Hard a little less sharp. Bot, careful / runner: Easy 80 / 29, Normal 54 / 23, Hard 17 / about 8.
+- Throw in and shut lands behind the door (in twelve it could land beside the thrower); he faces where he aimed. Sunbeams to be seen; near hits no longer fill the picture.
+- Controls pages and tips as things are now. 413 rules tests.
+- **Known**: one crash in some hundred headless starts, in the smoke's noise on a second thread (mend is being made); the bot hardly ever comes near enough for the knife with the new
+  prices: watch whether Jeff does; crumbs of a hit are little cubes; walking 15 degrees off a hex direction is a little uneven.
+
 **Version twelve (29 December, 2:20 AM, tag `tonight-joined-12`), not yet judged by Jeff**
 - He walks where the mouse looks; a dot in the middle aims and picks; Alt gives the pointer. Even walking and turning, the lens over a wall and through a window behind him.
 - The takedown from behind with the knife; small moments of men who wait; kneeling crouches.
