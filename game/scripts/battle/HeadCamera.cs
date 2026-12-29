@@ -47,7 +47,9 @@ public sealed partial class HeadCamera : ILensHolder
     private float _hurry;
     private Vector2 _shown;
     private float _pace, _climbs;
-    private Glide _over, _threads, _grips, _strides;
+    private Glide _over, _threads, _grips, _strides, _tall;
+    private bool _low;
+    private float _bends;
     private Crossing? _hole;
     private LensPose _pose;
 
@@ -147,7 +149,7 @@ public sealed partial class HeadCamera : ILensHolder
     {
         if (!ReferenceEquals(_him, other._him)) Follow(other._him);
         (_placed, Watch, Aims, Treads, Glance) = (other._placed, other.Watch, other.Aims, other.Treads, other.Glance);
-        (_east, _south, _strides) = (other._east, other._south, other._strides);
+        (_east, _south, _strides, _tall, _low, _bends) = (other._east, other._south, other._strides, other._tall, other._low, other._bends);
         (_x, _y, _z, _yaw, _pitch, _aside, _back, _above) = (other._x, other._y, other._z, other._yaw, other._pitch, other._aside, other._back, other._above);
         (_glance, _neck, _wide, _grips) = (other._glance, other._neck, other._wide, other._grips);
         (_was, _way, _course, _stood, _drift, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._course, other._stood, other._drift, other._within, other._hurry, other._shown, other._pace, other._pose);
@@ -207,6 +209,7 @@ public sealed partial class HeadCamera : ILensHolder
         var off = (head - stands).Rotated(Vector3.Up, _yaw.Now);
         (_east, _south) = (new(stands.X), new(stands.Z));
         (_x, _y, _z, _strides) = (new(off.X), new(head.Y), new(off.Z), new(0));
+        (_tall, _low, _bends) = (new(head.Y - stands.Y), him.Crouched, 0);
         _pitch = new(Tilt(him));
         _above = new(Height());
         (_glance, _neck, _wide) = (new(0), new(0), new(Treading ? Wider : 0));
@@ -242,7 +245,14 @@ public sealed partial class HeadCamera : ILensHolder
         var off = (head - stands).Rotated(Vector3.Up, _yaw.Now);
         _x.To(off.X, loose, quick);
         _z.To(off.Z, loose, quick);
-        _y.To(head.Y, _over.Now > 0.05f ? Mathf.Lerp(0.15f, 0.6f, _over.Now) : walks && Mathf.Abs(head.Y - _y.Now) < 0.12f ? 0.34f : 0.15f, quick);
+        // Up and down as well [Jeff]: a head goes some centimetres up and down with every stride, and nobody sees the world jump by it. So it keeps to the ground under
+        // him and to how tall he is on the whole, which only changes quickly when he bends down or stands up.
+        if (him.Crouched != _low) (_low, _bends) = (him.Crouched, 0.7f);
+        _bends -= quick;
+        var tall = head.Y - stands.Y;
+        _tall.To(tall, _bends > 0 || Mathf.Abs(tall - _tall.Now) > 0.3f ? 0.2f : walks ? 0.9f : 0.5f, quick);
+        if (_over.Now > 0.05f) _y.To(head.Y, Mathf.Lerp(0.15f, 0.6f, _over.Now), quick);
+        else _y.To(stands.Y + _tall.Now, 0.18f, quick);
         // From hex to hex he goes a little to and fro.
         _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), him.Even is not null ? 0.12f : walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
         _neck.To(Watch is null || Aims ? 0 : Mathf.AngleDifference(Mathf.DegToRad(him.Bearing), Wanted(him)), 0.4f, quick);
