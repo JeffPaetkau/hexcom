@@ -240,6 +240,12 @@ public sealed partial class SideView
     /// </summary>
     public OrderPlan BestThrowIn(string doorId, GrenadeKind kind = GrenadeKind.Gas) => _battle.BestThrowIn(doorId, kind);
 
+    /// <summary>
+    /// Points fewer one of ours will have in his next turn, because he has run further than <see cref="PaceRules.LongRun"/> since the last one began. What a move
+    /// would add to that is <see cref="OrderPlan.TiresBy"/>.
+    /// </summary>
+    public int TiresBy(Soldier soldier) => _battle.TiresBy(Ours(soldier.Id));
+
     private Soldier Ours(int id)
     {
         var soldier = _battle.Everyone[id];

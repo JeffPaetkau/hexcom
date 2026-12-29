@@ -371,7 +371,7 @@ public class MindsBehaviourTests
         int walks = 0, held = 0, watches = 0;
         for (var seed = 1; seed <= 5; seed++)
         {
-            var play = MindsPlay.Raid(seed, new[] { "gap", "pad" }[seed % 2], model: MindModel.Normal with { WalksByTheCore = true }, force: Force.Trainees);
+            var play = MindsPlay.Raid(seed, new[] { "gap", "pad" }[seed % 2], force: Force.Trainees);
             var his = play.Hostile.Trace.Thoughts.Where(t => t.Name == "Hale").ToList();
             foreach (var round in his.Where(t => t.Reason.Contains("a turn across the room", StringComparison.Ordinal)).GroupBy(t => t.Round))
             {
@@ -408,11 +408,11 @@ public class MindsBehaviourTests
     }
 
     [Theory]
-    [InlineData("gap", 7, 5)]
-    [InlineData("rear", 7, 5)]
-    [InlineData("pad", 7, 5)]
-    [InlineData("gate", 9, 7)]
-    public void The_relief_gives_somebody_new_to_it_two_rounds_more_and_so_it_does_whoever_comes_up_its_own_road(string way, int easy, int others)
+    [InlineData("gap", 11, 9)]
+    [InlineData("rear", 11, 9)]
+    [InlineData("pad", 11, 9)]
+    [InlineData("gate", 15, 13)]
+    public void The_relief_gives_somebody_new_to_it_two_rounds_more_and_four_to_whoever_comes_up_its_own_road(string way, int easy, int others)
     {
         int After(MindModel model) => model.Rules(RuleBook.Default, way).Mission.ReliefAfter;
         Assert.Equal((easy, others, others), (After(MindModel.Easy), After(MindModel.Normal), After(MindModel.Hard)));

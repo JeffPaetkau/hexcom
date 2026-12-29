@@ -462,10 +462,10 @@ public sealed partial class HostileMind
         return Settle(view, me, head, believed, bearing, activity, why, hold: true, width: 120);
     }
 
-    /// <summary>What he does by the core while nobody shows himself: see <see cref="MindModel.WalksByTheCore"/>. Null if there is something better to do.</summary>
+    /// <summary>What he does by the core while nobody shows himself: see <see cref="MindModel.WalkByTheCoreEvery"/>. Null if there is something better to do.</summary>
     private Act? ByTheCore(SideView view, Soldier me, Head head, List<Threat> believed, Errand errand)
     {
-        if (!Model.WalksByTheCore || errand.Job != Job.GuardCore || _net.Core is not { } core || _net.SmokeBy(view) is not null || me.Coughs) return null;
+        if (Model.WalkByTheCoreEvery <= 0 || errand.Job != Job.GuardCore || _net.Core is not { } core || _net.SmokeBy(view) is not null || me.Coughs) return null;
         // Somebody outside, whom he only hears of, does not change it. Somebody next door or in his sight does.
         if (believed.Any(b => b.Fresh && b.Id >= 0 && (_lay.Metres(b.At, me.Hex) < 9 || _lay.Exposure(me.Hex, Stance.Standing, b.At, b.Stance) > 0.1)) || _lay.Metres(me.Hex, errand.Where) > 9) return null;
         if (me.Hex != errand.Where && head.Strolled != view.Round)
@@ -481,11 +481,12 @@ public sealed partial class HostileMind
             .OrderBy(p => Bearing.Apart(Bearing.Of(errand.Where.Point(), p) ?? 0, head.HomeFacing)).ToList();
         if (doors.Count == 0) return null;
 
-        var turn = view.Round % 4;
-        if (turn < 3)
+        var turn = view.Round % Model.WalkByTheCoreEvery;
+        if (turn < Model.WalkByTheCoreEvery - 1)
         {
-            var door = doors[turn < 2 ? 0 : doors.Count - 1];
-            return Settle(view, me, head, believed, Bearing.Of(me.Hex.Point(), door) ?? head.HomeFacing, Activity.Guarding, $"{errand.Why}, watching {(turn < 2 ? "the one door" : "the other door")}", hold: true, width: 100);
+            var first = turn % 3 < 2;
+            var door = doors[first ? 0 : doors.Count - 1];
+            return Settle(view, me, head, believed, Bearing.Of(me.Hex.Point(), door) ?? head.HomeFacing, Activity.Guarding, $"{errand.Why}, watching {(first ? "the one door" : "the other door")}", hold: true, width: 100);
         }
 
         const string walks = ", a turn across the room";

@@ -48,7 +48,7 @@ public sealed record PaceRules
     public double LongRun { get; init; } = 12;
 
     /// <summary>Points fewer that he has in his next turn after a longer run than that.</summary>
-    public int LongRunCosts { get; init; }
+    public int LongRunCosts { get; init; } = 20;
 
     /// <summary>The share of his bank he keeps at the end of a turn he has run in.</summary>
     public double BankAfterRun { get; init; } = 0.5;

@@ -113,17 +113,18 @@ public class PaceTests
     [InlineData(Gait.Run, 14, 80)]
     [InlineData(Gait.Run, 9, 100)]
     [InlineData(Gait.Walk, 13, 100)]
-    public void A_long_run_costs_points_next_turn_if_the_rules_say_so_and_a_dash_does_not(Gait gait, double metres, int next)
+    public void A_long_run_costs_points_next_turn_and_says_so_before_and_after_and_a_dash_does_not(Gait gait, double metres, int next)
     {
-        var rules = RuleBook.Default with { Paces = new PaceRules { LongRunCosts = 20 } };
-        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(50, 50)) }, 1, rules);
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(50, 50)) }, 1);
         CombatTests.Until(battle, 0);
         var plan = battle.Commit(new MoveOrder(Near(battle, 0, metres), gait));
         Assert.True(plan.Allowed, plan.Refusal);
         Assert.Equal(100 - next, plan.TiresBy);
+        Assert.Equal((100 - next, 0), (battle.View(Side.Player).TiresBy(battle.Active!), battle.Active!.TiredBy));
         CombatTests.Until(battle, 1);
         CombatTests.Until(battle, 0);
-        Assert.Equal(next, battle.Active!.Ap);
+        Assert.Equal((next, 100 - next), (battle.Active!.Ap, battle.Active.TiredBy));
+        Assert.Equal(0, battle.View(Side.Player).TiresBy(battle.Active));
         CombatTests.Until(battle, 1);
         CombatTests.Until(battle, 0);
         Assert.Equal(100, battle.Active!.Ap);

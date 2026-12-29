@@ -223,6 +223,9 @@ public sealed class Soldier
     /// <summary>Metres he has run this turn: see <see cref="PaceRules.LongRun"/>.</summary>
     public double MetresRun { get; internal set; }
 
+    /// <summary>Points fewer he began this turn with, or his last one if it is not his turn, because of a long run in the turn before.</summary>
+    public int TiredBy { get; internal set; }
+
     /// <summary>Out of breath: his next shot this turn is worse.</summary>
     public bool Winded { get; internal set; }
 
