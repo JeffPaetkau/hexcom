@@ -223,7 +223,8 @@ public sealed partial class HandTest
                 before = me.Hex;
             }
             if (_intent.Next is not { Asks: { } asks } next || next.Plan.Move?.Steps[^1].Kind != kind) { Check($"a {kind} is asked about", false, $"from {before} to {over}, facing {me.Facing:0}: {_intent.Next?.To} {_intent.Next?.Asks} {_intent.Next?.Plan.Refusal} {string.Join(",", _intent.Next?.Plan.Move?.Steps.Select(x => x.Kind) ?? [])}"); continue; }
-            await Press(Key.W);
+            // Walked up to it with the key down he is asked already: that was the first of the two presses.
+            if (!next.Armed) await Press(Key.W);
             for (var ms = Time.GetTicksMsec(); Time.GetTicksMsec() - ms < 300;) await Frames(5);
             Check($"the first press only asks: {asks}", me.Hex == before && _intent.Open && _intent.Next is { Armed: true }, $"{me.Hex} open {_intent.Open} busy {_referee.Busy} mode {_intent.Mode} page {_hud.PageOpen} left {_playback.WalkLeft(me.Id):0.00} armed {_intent.Next?.Armed}");
             await Film($"asks-{kind}");

@@ -210,7 +210,9 @@ public sealed partial class HandTest : Node
             await Frames(2);
             Check("another takes it away", _hud.State.Range is null);
             Button(Key.Z, true);
-            await Frames(60);
+            await Frames(20);
+            // Whether it was a tap goes by real time, and without a screen the frames are over sooner.
+            await Really(500);
             var up = _hud.State.Range is not null;
             Button(Key.Z, false);
             await Frames(3);
