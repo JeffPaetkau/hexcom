@@ -6,7 +6,7 @@ namespace Hexcom.Game.Play;
 
 /// <summary>
 /// The mouse looks for him: on our own turn, with the camera behind his head, the pointer is put away and the hand moves the lens. Whatever wants the pointer
-/// gets it back by itself: a page, a question, the end, others who act, another window, and Alt for the bar.
+/// gets it back by itself: a page, a question, the end, others who act, another window, and Alt for the bar (Look.Alt.cs).
 /// </summary>
 public sealed partial class Look : Node
 {
@@ -23,13 +23,16 @@ public sealed partial class Look : Node
     private readonly bool _real;
     private readonly Regard _regard = new();
     private Vector2 _moved;
-    private bool _took, _points;
+    private bool _took;
     private float _turnedAway, _settles;
     private int? _whom, _watched;
 
     /// <param name="real">The pointer is a person's, and is put away. Nothing that runs by itself may ever take it: the desk it lies on is somebody's.</param>
     public Look(Intent intent, HeadCamera head, Cast cast, BattleHud hud, bool real)
-        => (_intent, _head, _cast, _hud, _real) = (intent, head, cast, hud, real);
+    {
+        (_intent, _head, _cast, _hud, _real) = (intent, head, cast, hud, real);
+        Listen(true);
+    }
 
     /// <summary>How far the lens goes for the same way of the hand, 0 to 1.</summary>
     public float Quickness { get; set; } = 0.5f;
@@ -51,7 +54,7 @@ public sealed partial class Look : Node
 
     public override void _Input(InputEvent @event)
     {
-        if (@event is InputEventKey { Keycode: Key.Alt } alt) _points = alt.Pressed;
+        if (Alt(@event)) { GetViewport().SetInputAsHandled(); return; }
         if (Caught && @event is InputEventMouseMotion motion) _moved += motion.ScreenRelative == Vector2.Zero ? motion.Relative : motion.ScreenRelative;
     }
 
@@ -60,23 +63,26 @@ public sealed partial class Look : Node
         if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut)
         {
             // Let go of in another window, a key is never told to have come up.
-            _points = false;
+            Forget();
             Release();
         }
     }
 
-    public override void _ExitTree() => Release();
+    public override void _ExitTree() { Listen(false); Release(); }
 
     /// <param name="his">The turn is one of ours, the battle goes on and nothing lies over it.</param>
     public void Step(float delta, bool his)
     {
         var looks = his && _head.Holding && _intent.Active is { } id && _head.Whom == id && _cast.Of(id) is { Down: false };
-        var catches = looks && _intent.Offer is null && !_hud.PageOpen && !_points && !Elsewhere && (!_real || GetWindow().HasFocus());
+        if (!looks || _intent.Offer is not null || _hud.PageOpen) _kept = false;
+        var catches = looks && _intent.Offer is null && !_hud.PageOpen && !Points && !Elsewhere && (!_real || GetWindow().HasFocus());
+        var asked = Caught && !catches && looks && Points;
         if (catches != Caught) (_moved, Caught) = (Vector2.Zero, catches);
         _hud.Caught = Caught;
         // Only what was taken here is given back: from above the camera takes the pointer for a moment too.
         if (_real && Caught && !_took) (Input.MouseMode, _took) = (Input.MouseModeEnum.Captured, true);
         else if (!Caught) Release();
+        if (asked) Offered();
 
         if (!looks)
         {

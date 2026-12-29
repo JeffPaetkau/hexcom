@@ -19,7 +19,7 @@ public sealed class Tips
         ["smoke"] = ("Smoke breaks their view of you", "7 or T, look at the ground between him and you, and click. For three rounds nobody sees through it, you neither, but bullets still pass. Then move."),
         ["reaction"] = ("Act during his move", "The bar is his move in seconds. Each answer lands where its line ends: quick ones catch him in the open."),
         ["see"] = ("Back to his eyes", "M puts the camera behind his head again: you see what he sees. Hold M for a glance at the other view."),
-        ["look"] = ("The mouse looks for him", "Move it and he turns his head, which costs nothing. Further round his body has to come along, a point at a time. W goes where you look. Hold Alt for the pointer."),
+        ["look"] = ("The mouse looks for him", "Move it and he turns his head, which costs nothing. Further round his body has to come along, a point at a time. W goes where you look. Every button has its key; tap Alt for the pointer."),
         ["core"] = ("Any of the marked exits will do", "Whoever carries the core has to get out. The others should leave too."),
     };
 

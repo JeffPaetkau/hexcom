@@ -118,6 +118,7 @@ public sealed partial class HandTest
         var free = !_look.Caught && !_hud.Caught;
         await Move(new Vector2(700f, 860f));
         var over = _hud.CursorOnInterface;
+        await Really(400);
         Button(Key.Alt, false);
         await Frames(3);
         Check("Alt gives the pointer for the bar, and let go he looks again", free && over && _look.Caught, $"{free} {over} {_look.Caught}");

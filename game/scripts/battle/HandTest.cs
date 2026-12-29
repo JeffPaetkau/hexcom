@@ -62,6 +62,7 @@ public sealed partial class HandTest : Node
             if (_hud.PageOpen)
             {
                 Check("the briefing is up", true);
+                if (OS.GetCmdlineUserArgs().Contains("--keys-test")) await Page("the briefing");
                 for (var i = 0; i < 3; i++) await Press(Key.Up);
                 var (gate, text) = (_hud.Way, _situation());
                 await Frames(90);
@@ -124,6 +125,12 @@ public sealed partial class HandTest : Node
             if (OS.GetCmdlineUserArgs().Contains("--look-test"))
             {
                 await ByMouse();
+                goto Done;
+            }
+
+            if (OS.GetCmdlineUserArgs().Contains("--keys-test"))
+            {
+                await ByKeys();
                 goto Done;
             }
 
@@ -803,6 +810,7 @@ public sealed partial class HandTest : Node
             {
                 await Frames(40);
                 await Picture();
+                if (OS.GetCmdlineUserArgs().Contains("--keys-test")) await Weighed();
                 await Press(Key.Space);
                 await Frames(3);
                 Check("space answers a reaction", _intent.Offer != offer);

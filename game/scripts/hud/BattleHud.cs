@@ -98,7 +98,7 @@ public partial class BattleHud : CanvasLayer
     public bool CursorOnInterface { get; private set; }
 
     /// <summary>The mouse looks and does not point: what is meant is in the middle of the picture, and nothing of the interface is under it.</summary>
-    public bool Caught { get => _caught; set { if (_caught == value) return; _caught = value; _dot.Visible = value; Hover(); } }
+    public bool Caught { get => _caught; set { if (_caught == value) return; _caught = value; _dot.Visible = value; _bar.Dirty(); _end.Dirty(); Hover(); } }
     private bool _caught;
     private readonly LookDot _dot = new();
 
@@ -518,6 +518,7 @@ public partial class BattleHud : CanvasLayer
     {
         using var part = Stalls.Of("hud");
         _sinceTurn += delta;
+        Remember(delta);
         if (_worn != HudStyle.Slate) ChangeLook();
         if (!_pinned) Cursor = GetViewport().GetMousePosition();
         Hover();
@@ -553,6 +554,12 @@ public partial class BattleHud : CanvasLayer
     /// <summary>A panel lies there, and not the map.</summary>
     public bool Covers(Vector2 at) => Under(at) is { } under && under.Part != _tags;
 
+    /// <summary>The middle of what he can do, for the pointer to appear on.</summary>
+    internal Vector2 MiddleOfBar => _bar.Wanted ? _bar.Position + _bar.Cells : new Vector2(Screen.X / 2f, Screen.Y - 60f);
+
+    /// <summary>A click there is for the interface, and not for the picture behind it..</summary>
+    internal bool Meets(Vector2 at) => Under(_pinned ? Cursor : at) is { } under && (under.Part.Solid || under.Zone?.Click is not null);
+
     private void Hover()
     {
         if (_caught) Cursor = Middle;
@@ -561,8 +568,10 @@ public partial class BattleHud : CanvasLayer
         UnderCursor = under is { } what ? $"{what.Part.GetType().Name} {what.Zone?.Id}" : "nothing";
         CursorOnInterface = under is { } on && (on.Part != _tags || on.Zone?.Click is null && !GroundMeant);
         var unit = under is { } v && v.Part is TagLayer or TurnStrip ? under?.Zone?.Id : null;
+        if (_named is not null) _strip.SetHot(unit = _named);
         if (unit != _hovered) UnitHovered?.Invoke(_hovered = unit);
         var react = under is { } w && w.Part == _reaction ? w.Zone?.Id : null;
+        if (_weighed is not null) _reaction.SetHot(react = _weighed);
         if (react != ReactionHot) ReactionPointedAt?.Invoke(ReactionHot = react);
     }
 
@@ -666,6 +675,8 @@ public partial class BattleHud : CanvasLayer
                 else if (n == reaction.Options.Count + 1) RaiseReaction(null);
                 Used();
             }
+            else if (key == Key.Tab) { Weigh(reaction, e.ShiftPressed ? -1 : 1); Used(); }
+            else if (key is Key.Space or Key.Enter or Key.KpEnter && _weighed is { } weighed) { RaiseReaction(weighed == "hold" ? null : weighed); Used(); }
             else if (key is Key.Space or Key.Enter or Key.KpEnter)
             {
                 string? suggested = null;
@@ -679,6 +690,8 @@ public partial class BattleHud : CanvasLayer
 
         switch (key)
         {
+            case Key.O when State.Phase is HudPhase.Orders or HudPhase.Busy: Name(e.ShiftPressed ? -1 : 1); Used(); return;
+            case Key.Escape when _named is not null: _named = null; Hover(); Used(); return;
             case Key.Escape:
                 if (State.Phase == HudPhase.Orders && Backable) Cancelled?.Invoke(); else OpenPause();
                 Used();
@@ -694,6 +707,7 @@ public partial class BattleHud : CanvasLayer
                 break;
             case Key.Backspace: RaiseEndTurn(); Used(); break;
             case Key.Tab: RaiseNext(e.ShiftPressed ? -1 : 1); Used(); break;
+            case Key.H: NextPace(); Used(); break;
             case Key.R: Pick(ActionKind.Reload, ActionKind.Cool); break;
             case Key.G: Pick(ActionKind.Grenade); break;
             case Key.T: Pick(ActionKind.Smoke); break;
