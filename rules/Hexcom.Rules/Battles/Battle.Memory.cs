@@ -38,7 +38,7 @@ public sealed partial class Battle
         var about = Enumerable.Range(0, 6).Select(place.Neighbour).Where(h => blur > 1 && field.CanStand(h)).ToList();
         return _everyone.Any(o => o.Side == side && o.InPlay && Plain(o, place) && about.Count(h => Plain(o, h)) * 3 >= about.Count * 2);
 
-        bool Plain(Soldier o, Hex h) => o.Hex == h || Metres(o.Where, h) <= Rules.Noticing.PlainlyEmpty && Attention(o, h) >= 1 && Sees(field, o, h, Stance.Crouching) >= 0.5;
+        bool Plain(Soldier o, Hex h) => o.Hex == h || (Metres(o.Where, h) is var far && (far <= 1.8 || far <= Rules.Noticing.PlainlyEmpty && Attention(o, h) >= 1)) && Sees(field, o, h, Stance.Crouching) >= 0.5;
     }
 
     private bool LookedOver(Side side, Track last)
