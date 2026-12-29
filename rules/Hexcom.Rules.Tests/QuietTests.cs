@@ -33,7 +33,7 @@ public class QuietTests
     internal static Battle On(Site site, RuleBook? rules, params RosterEntry[] who) => new(site, who, 1, rules);
 
     /// <summary>Has him looked at long enough to be read: the squad knows what he is and how awake.</summary>
-    private static void Study(Battle battle, int him = 1)
+    internal static void Study(Battle battle, int him = 1)
     {
         for (var i = 0; i < 6 && battle.View(Side.Player).ContactOn(him) is not { InView: true, Mind.Alertness: not null }; i++)
         {

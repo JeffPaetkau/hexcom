@@ -201,6 +201,23 @@ public class ThrowInTests
     }
 
     [Fact]
+    public void Past_the_corner_of_the_house_is_not_behind_its_door()
+    {
+        // He stands at the door and to one side of it, somebody is looking at him from there, and smoke outside would hide him best.
+        var battle = On(Hut(open: false), null, Ours(3.6, -1.3, 90) with { Smokes = 1 }, Guard(6, -14, 180));
+        Study(battle);
+        while (battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+        var outside = At(battle, 5, -3.2);
+        Assert.Equal("That is not behind the door", battle.Plan(new ThrowInOrder("d", outside, GrenadeKind.Smoke)).Refusal);
+        foreach (var kind in new[] { GrenadeKind.Smoke, GrenadeKind.Gas })
+        {
+            var best = battle.View(Side.Player).BestThrowIn("d", kind);
+            Assert.True(best.Allowed, best.Refusal);
+            Assert.Equal("hut", battle.Field.BuildingAt(((ThrowInOrder)best.Order).At)?.Id);
+        }
+    }
+
+    [Fact]
     public void A_guard_may_do_it_as_well()
     {
         var battle = On(Hut(open: false), null, Ours(6.5, 0, 90), Guard(2.7, 0, 90, initiative: 40) with { Grenades = 1, Stance = Stance.Standing });
