@@ -43,7 +43,8 @@ public sealed partial class HeadCamera : ILensHolder
     private bool _within;
     private float _hurry;
     private Vector2 _shown;
-    private float _pace;
+    private float _pace, _climbs;
+    private Glide _over;
     private LensPose _pose;
 
     public HeadCamera(TacticalCamera camera, SiteView site) => (_camera, _site, _solids) = (camera, site, new Solids(site, fences: true));
@@ -149,6 +150,13 @@ public sealed partial class HeadCamera : ILensHolder
 
     // ---- every frame -----------------------------------------------------------------------------------------------------------
 
+    /// <summary>So much higher and further back while he gets over something: at the height of his bent head the top of it would push the lens into his neck.</summary>
+    private float Heave => 0.38f * _over.Now;
+    private float Reach => Back + 0.4f * _over.Now;
+
+    /// <summary>For checks: how far aside and back it stands of his head, and how much of a climb it still minds.</summary>
+    internal string Stand => $"{_shown.X:0.00} aside {_shown.Y:0.00} back, wants {_aside.Now:0.00} {_back.Now:0.00}, climbs {_over.Now:0.0}";
+
     public LensPose? Carry(float delta, LensPose free)
     {
         Since += delta;
@@ -210,9 +218,10 @@ public sealed partial class HeadCamera : ILensHolder
         var behind = new Vector2(stands.X - _east.Now, stands.Z - _south.Now);
         if (behind.Length() > MostBehind) (_east, _south) = (_east.Moved(behind.X * (1 - MostBehind / behind.Length())), _south.Moved(behind.Y * (1 - MostBehind / behind.Length())));
         var off = head - stands;
-        _x.To(off.X, 0.24f, quick);
-        _z.To(off.Z, 0.24f, quick);
-        _y.To(head.Y, walks && Mathf.Abs(head.Y - _y.Now) < 0.12f ? 0.34f : 0.15f, quick);
+        var loose = Mathf.Lerp(0.24f, 0.7f, _over.Now);
+        _x.To(off.X, loose, quick);
+        _z.To(off.Z, loose, quick);
+        _y.To(head.Y, _over.Now > 0.05f ? Mathf.Lerp(0.15f, 0.6f, _over.Now) : walks && Mathf.Abs(head.Y - _y.Now) < 0.12f ? 0.34f : 0.15f, quick);
         // From hex to hex he goes a little to and fro.
         _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), him.Even is not null ? 0.12f : walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
         _neck.To(Watch is null || Aims ? 0 : Mathf.AngleDifference(Mathf.DegToRad(him.Bearing), Wanted(him)), 0.4f, quick);
@@ -220,9 +229,12 @@ public sealed partial class HeadCamera : ILensHolder
         _above.To(Height(), 0.4f, quick);
         _pitch.To(Tilt(him), 0.5f, quick);
         _wide.To(Treading ? Wider : 0, 0.5f, quick);
-        _aside.To(Side(false), 0.25f, quick);
+        // Getting over something his head goes up, down and forward within a second: the lens stands back from that, a little higher, and on the side it was.
+        _climbs = him.Climbs ? 0.5f : _climbs - quick;
+        _over.To(_climbs > 0 ? 1f : 0f, 0.35f, quick);
+        if (_climbs <= 0) _aside.To(Side(false), 0.25f, quick);
         // What will be behind him in half a second it draws in for now, and comes out again slowly.
-        var room = Back;
+        var room = Reach;
         var turn = Mathf.AngleDifference(_yaw.Now, Wanted(him));
         for (var ahead = 0f; ahead < 0.5f; ahead += 0.15f)
         {
@@ -290,8 +302,8 @@ public sealed partial class HeadCamera : ILensHolder
         var open = Room(head, aside < 0 ? -right : right, Mathf.Abs(aside));
         if (whole && open < Mathf.Abs(aside) - 0.02f) return 0f;
         aside = Mathf.Sign(aside) * Mathf.Min(open, Mathf.Abs(aside));
-        var beside = head + right * aside + Vector3.Up * Above;
-        return Mathf.Min(Room(beside + right * 0.16f, -Ahead(yaw), Back), Room(beside - right * 0.16f, -Ahead(yaw), Back));
+        var beside = head + right * aside + Vector3.Up * (Above + Heave);
+        return Mathf.Min(Room(beside + right * 0.16f, -Ahead(yaw), Reach), Room(beside - right * 0.16f, -Ahead(yaw), Reach));
     }
 
     private Vector3 Anchor() => new(_east.Now + _x.Now, _y.Now, _south.Now + _z.Now);
@@ -307,14 +319,14 @@ public sealed partial class HeadCamera : ILensHolder
         Vector3 ahead = Ahead(yaw), right = Right(yaw);
         // What is solid is minded at once, however it glides otherwise.
         var aside = _aside.Now >= 0 ? Room(head, right, _aside.Now) : -Room(head, -right, -_aside.Now);
-        var beside = head + right * aside + Vector3.Up * _above.Now;
-        var back = Mathf.Min(_back.Now, Mathf.Min(Room(beside, -ahead, Back), Mathf.Min(Room(beside + right * 0.1f, -ahead, Back), Room(beside - right * 0.1f, -ahead, Back))));
+        var beside = head + right * aside + Vector3.Up * (_above.Now + Heave);
+        var back = Mathf.Min(_back.Now, Mathf.Min(Room(beside, -ahead, Reach), Mathf.Min(Room(beside + right * 0.1f, -ahead, Reach), Room(beside - right * 0.1f, -ahead, Reach))));
         if (back < _back.Now) _back = new(back);
         // Whatever comes between him and the lens, it glides, as fast as a man turns aside: a moment inside a door post is not seen, for it looks away
         // from it, and a jump would be.
         _shown = _hurry <= 0 ? new Vector2(aside, back) : _shown.MoveToward(new Vector2(aside, back), 2.5f * _hurry);
         (aside, back) = (_shown.X, _shown.Y);
-        beside = head + right * aside + Vector3.Up * _above.Now;
+        beside = head + right * aside + Vector3.Up * (_above.Now + Heave);
         var at = beside - ahead * back;
         at.Y = Mathf.Max(at.Y, _site.GroundAt(at.X, at.Z) + 0.15f);
         // So near it is as good as in his head, and he is not in the picture; not in and out on every post he passes.
@@ -322,7 +334,7 @@ public sealed partial class HeadCamera : ILensHolder
         Cover(him, inside);
         // His own head goes with it.
         him.Figure.Looks = Aims ? null : Mathf.RadToDeg(_glance.Now + _neck.Now);
-        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now, FieldOfView + _wide.Now, NearPlane);
+        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now + 0.2f * _over.Now, FieldOfView + _wide.Now, NearPlane);
     }
 
     /// <summary>Seen from his own eyes he is not in the picture.</summary>

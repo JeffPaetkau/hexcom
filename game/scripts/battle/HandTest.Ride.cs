@@ -175,4 +175,24 @@ public sealed partial class HandTest
         await Ridden(him.Id, 60);
         Rode($"E let go on the way, {faced:0} to {him.Facing:0}, {points - him.Ap} points");
     }
+
+    /// <summary>Four seconds of getting over something: how the picture goes, and with --frames his feet by the rules, his body, his head and the lens along the way.</summary>
+    private async Task Over(int id)
+    {
+        var him = _cast.Of(id)!;
+        var from = him.Figure.Node.GlobalPosition;
+        var lines = new List<string>();
+        _ride.Clear();
+        for (var n = 0; n < 240; n++)
+        {
+            await Ridden(id);
+            if (n == 12) Button(Key.W, false);
+            if (Filmed && n % 12 == 6) await Film($"wall-{n / 12:00}");
+            float Far(Vector3 p) => new Vector2(p.X - from.X, p.Z - from.Z).Length();
+            Vector3 body = him.Figure.Node.GlobalPosition, head = him.Figure.HeadTop, lens = _camera.Lens.GlobalPosition;
+            lines.Add($"{n}: feet {Far(him.Feet):0.00} body {Far(body):0.00}/{body.Y - from.Y:0.00} head {Far(head):0.00}/{head.Y - from.Y:0.00} lens {Far(lens):0.00}/{lens.Y - from.Y:0.00} lens-head {lens.DistanceTo(head):0.00}; {(_camera.Holder as HeadCamera)?.Stand}");
+        }
+        Rode("over it");
+        if (OS.GetCmdlineUserArgs().Contains("--frames")) foreach (var line in lines) GD.Print("ride:   " + line);
+    }
 }

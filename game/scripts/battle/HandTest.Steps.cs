@@ -194,7 +194,9 @@ public sealed partial class HandTest
             for (var ms = Time.GetTicksMsec(); Time.GetTicksMsec() - ms < 300;) await Frames(5);
             Check($"the first press only asks: {asks}", me.Hex == before && _intent.Open && _intent.Next is { Armed: true }, $"{me.Hex} open {_intent.Open} busy {_referee.Busy} mode {_intent.Mode} page {_hud.PageOpen} left {_playback.WalkLeft(me.Id):0.00} armed {_intent.Next?.Armed}");
             await Film($"asks-{kind}");
-            await Press(Key.W);
+            Button(Key.W, true);
+            await Over(me.Id);
+            Button(Key.W, false);
             await Told();
             Check("the second does it", me.Hex == next.To, $"{me.Hex} {next.To}");
             await Frames(30);
