@@ -59,10 +59,10 @@ internal static class SiteGround
         // The country beyond, coarser with distance. A patch is half as wide as the hole inside its ring, so that they begin and end at its edge, or a second sheet of land would lie
         // over the first, to be paid for in every pixel and to show through floors.
         Ring(reach, 576, 6, (int)(reach / 6));
-        Ring(576, 2880, 48, 24);
+        Ring(576, 2880, 48, 6);
 
         var made = new Sheet[places.Count];
-        Parallel.For(0, made.Length, k => made[k] = Patch(site, places[k].X, places[k].Z, places[k].Cell, places[k].Quads));
+        Parallel.For(0, made.Length, k => made[k] = Fitted(site, places[k].X, places[k].Z, places[k].Cell, places[k].Quads));
         return made;
     }
 
@@ -71,6 +71,24 @@ internal static class SiteGround
         foreach (var sheet in land.Result)
             into.AddChild(new MeshInstance3D { Name = sheet.Name, Mesh = Mesh(sheet.V, sheet.N, sheet.C, sheet.I, paints.Ground), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     };
+
+    /// <summary>A plain needs few triangles and a wall of rock many, or its ledges are lost: as many as the land there is rough, and as it is near.</summary>
+    private static Sheet Fitted(Site site, float x0, float z0, float cell, int quads)
+    {
+        float side = cell * quads, low = float.MaxValue, high = float.MinValue;
+        if (cell > OutpostGround.Cell)
+        {
+            for (var j = 0; j <= 6; j++)
+            for (var i = 0; i <= 6; i++)
+            {
+                var y = (float)site.Ground.Height(x0 + side * i / 6, z0 + side * j / 6);
+                (low, high) = (Math.Min(low, y), Math.Max(high, y));
+            }
+            var finer = high - low < 13 ? 1 : cell < 10 ? new Vector2(x0 + side / 2, z0 + side / 2).Length() < 330 ? 3 : 2 : new Vector2(x0 + side / 2, z0 + side / 2).Length() < 1300 ? 4 : 2;
+            (cell, quads) = (cell / finer, quads * finer);
+        }
+        return Patch(site, x0, z0, cell, quads);
+    }
 
     private static Sheet Patch(Site site, float x0, float z0, float cell, int quads)
     {
@@ -257,7 +275,7 @@ internal static class SiteGround
                 kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.57f, 0.565f, 0.55f));
                 into.AddChild(Many($"stones_{k}", kit.Build(paints.Outside, paints.Decals), stones[k], null, 90));
             }
-            var tuft = Grass.Tuft(3, 18, 2, 0.42f, 0.08f, 0.011f, 0.9f);
+            var tuft = Grass.Tuft(3, 13, 2, 0.42f, 0.08f, 0.014f, 0.9f);
             tuft.SurfaceSetMaterial(0, paints.Scrub);
             foreach (var ((x, z), bed) in beds) into.AddChild(Many($"scrub_{x}_{z}", tuft, bed.At, bed.Shade, 70));
             var blades = Grass.Tuft(3, 28, 4, 0.42f, 0.085f, 0.0068f, 0.9f);

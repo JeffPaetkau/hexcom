@@ -202,14 +202,22 @@ public sealed class OutpostGround : IGround
         var far = Smooth(120, 260, Math.Sqrt(x * x + z * z));
         if (far > 0)
         {
-            var shape = _relief.Fbm(wx / 330 + 5.2, wz / 330 - 3.7, 3);
-            // The rim is cut into by gullies, with buttresses between them, and what has come down lies against the foot.
-            var cut = shape is > 0.08 and < 0.32 ? 1 - Math.Abs(_warp.Fbm(x / 47 + 3.1, z / 47 - 8.4, 2)) * 3.2 : 0;
+            // Nearer than that there are none: they end in a wall and not in a ramp.
+            var shape = _relief.Fbm(wx / 330 + 5.2, wz / 330 - 3.7, 3) - 0.35 * (1 - far);
+            // The rim is cut into by gullies, with buttresses between them.
+            var cut = shape is > 0.02 and < 0.34 ? 1 - Math.Abs(_warp.Fbm(x / 47 + 3.1, z / 47 - 8.4, 2)) * 3.2 : 0;
             var rim = shape - 0.030 * Math.Max(0, cut) + 0.012;
-            h += far * (12 * Smooth(0.035, 0.115, shape) + 36 * Smooth(0.10, 0.15, rim) + 34 * Smooth(0.24, 0.29, rim) + 26 * _relief.Fbm(wx / 420, wz / 420, 2));
+            var foot = Smooth(0.0, 0.115, shape);
+            h += 13 * foot * foot + 36 * Tier((rim - 0.080) / 0.085) + 34 * Tier((rim - 0.225) / 0.075) + far * 26 * _relief.Fbm(wx / 420, wz / 420, 2);
         }
         return h;
     }
+
+    /// <summary>A wall of rock from its foot to its rim, nought to one either way: three banks of hard stone, each standing back from the one below it behind a ledge.</summary>
+    private static double Tier(double t)
+        => t <= 0 ? 0 : t >= 1 ? 1
+            : t < 0.14 ? 0.40 * t / 0.14 : t < 0.40 ? 0.40 + 0.08 * (t - 0.14) / 0.26
+            : t < 0.54 ? 0.48 + 0.29 * (t - 0.40) / 0.14 : t < 0.84 ? 0.77 + 0.06 * (t - 0.54) / 0.30 : 0.83 + 0.17 * (t - 0.84) / 0.16;
 
     private static double Mound(double x, double z, double cx, double cz, double radius)
         => 1 - Smooth(0, radius, Math.Sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz)));

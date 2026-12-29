@@ -24,6 +24,9 @@ internal sealed class Paints
     /// <summary>What lies at the feet of whoever looks over a soldier's shoulder (<see cref="Underfoot"/>).</summary>
     public ShaderMaterial Turf { get; }
     public ShaderMaterial Grit { get; }
+    /// <summary>The same further off, up the slopes.</summary>
+    public ShaderMaterial TurfFar { get; }
+    public ShaderMaterial GritFar { get; }
 
     /// <summary>What a floor is made of; each building has its own copy (<see cref="FloorOf"/>), with its own plan in it.</summary>
     private ShaderMaterial Floor { get; }
@@ -94,6 +97,15 @@ internal sealed class Paints
         Grit = (ShaderMaterial)Pebble.Duplicate();
         Grit.SetShaderParameter("gone", Underfoot.Gone);
         Grit.SetShaderParameter("full", Underfoot.Full);
+        TurfFar = (ShaderMaterial)Turf.Duplicate();
+        GritFar = (ShaderMaterial)Grit.Duplicate();
+        TurfFar.SetShaderParameter("ends", Underfoot.Furthest);
+        GritFar.SetShaderParameter("gone", Underfoot.Furthest);
+        foreach (var m in new[] { TurfFar, GritFar })
+        {
+            m.SetShaderParameter("low", 1f);
+            m.SetShaderParameter("comes", Underfoot.Gone * 0.85f);
+        }
         Litter = Of("site_litter");
         Field = Of("site_field");
         Field.RenderPriority = 2;

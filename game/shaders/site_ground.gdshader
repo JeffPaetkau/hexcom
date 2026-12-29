@@ -44,14 +44,23 @@ void fragment() {
 		float cover = smoothstep(0.30, 0.62, broad.r * 0.45 + mid.g * 0.35 + fine.g * 0.25);
 		colour = soil * mix(0.82, 1.16, mid.r);
 		colour = mix(colour, mix(straw, green, smoothstep(0.45, 0.75, broad.g + 0.3 * (mid.b - 0.5))) * mix(0.80, 1.15, fine.g), cover * 0.85);
+		// What has come down off the rock lies against its foot, stone on stone, and thins out into the plain.
+		float scree = smoothstep(0.985, 0.90, up.y) * smoothstep(110.0, 170.0, length(p));
+		if (scree > 0.01) {
+			float block = dot(texture(albedo_soft, vec3(p / 13.0, GRAVEL)).rgb, vec3(0.333)) * 0.6 + dot(texture(albedo_soft, vec3(p.yx / 31.0, GRAVEL)).rgb, vec3(0.333)) * 0.4;
+			colour = mix(colour, mix(rock_dark, rock_pale, clamp(0.55 + 3.2 * (block - 0.48), 0.0, 1.0)) * vec3(1.02, 0.97, 0.90), scree * 0.80);
+		}
 	}
 	// As near as a man's own feet and the ground before them, grass and stones stand up by themselves (Underfoot.cs), and the pictures of them give way to bare soil. The
 	// painted picture is a hand's breadth to a point: looked along, a pale stone in it is a smear a metre long, so near by only its broad colours are taken.
 	float close_by = smoothstep(16.0, 6.5, -VERTEX.z);
+	float along = 0.0;
 	if (mapped > 0.0) {
 		vec4 marks = texture(mask_map, uv);
 		vec3 painted = texture(colour_map, uv).rgb;
-		if (close_by > 0.0) painted = mix(painted, textureLod(colour_map, uv, 3.3).rgb, close_by * 0.85 * (1.0 - smoothstep(0.3, 0.7, marks.g)));
+		// The same holds for all of it that is looked along: its stones and tufts lie flat, and flat things seen from the side are streaks. Seen from above it is whole.
+		along = max(close_by * 0.85, smoothstep(0.50, 0.22, dot(up, normalize(CAMERA_POSITION_WORLD - at))) * 0.92) * (1.0 - smoothstep(0.3, 0.7, marks.g));
+		if (along > 0.01) painted = mix(painted, textureLod(colour_map, uv, 3.3).rgb, along);
 		colour = mix(colour, painted, mapped);
 		mask = mix(mask, marks, mapped);
 	}
@@ -88,14 +97,14 @@ void fragment() {
 			if (afar > 0.02) {
 				d += texture(albedo_soft, vec3(p / 3.6, DIRT)).rgb * soil_w;
 				bump += (texture(surface_soft, vec3(p / 3.6, DIRT)).xy * 2.0 - 1.0) * afar * mix(0.55, 1.1, near);
-				much += mix(0.42, 0.7, near) * afar;
+				much += mix(0.42, 0.7, near) * afar * (1.0 + 0.8 * along);
 			} else {
 				d += vec3(0.5) * soil_w;
 			}
 			if (loose > 0.02) {
 				d += texture(albedo_soft, vec3(p / 2.5, GRAVEL)).rgb * loose;
 				bump += (gs.xy * 2.0 - 1.0) * loose * mix(0.85, 1.4, near);
-				much += mix(0.35, 0.8, near) * loose;
+				much += mix(0.35, 0.8, near) * loose * (1.0 + 0.5 * along);
 			}
 			if (mire > 0.02) {
 				vec4 q = texture(surface_soft, vec3(turned / 2.1, MIRE));
@@ -169,37 +178,45 @@ void fragment() {
 		vec3 face = normalize((INV_VIEW_MATRIX * vec4(cross(dFdx(VERTEX), dFdy(VERTEX)), 0.0)).xyz);
 		vec3 w = pow(abs(face), vec3(6.0));
 		w /= w.x + w.y + w.z;
-		vec3 q = at / 34.0;
-		vec2 qx = q.zy * vec2(1.0, -1.0), qy = q.xz, qz = q.xy * vec2(1.0, -1.0);
-		vec3 a = texture(albedo_soft, vec3(qx, BOULDER)).rgb * w.x + texture(albedo_soft, vec3(qy, BOULDER)).rgb * w.y + texture(albedo_soft, vec3(qz, BOULDER)).rgb * w.z;
-		vec3 b = texture(albedo_soft, vec3(qx.yx * 0.23, ROCK)).rgb * w.x + texture(albedo_soft, vec3(qy * 0.23, ROCK)).rgb * w.y + texture(albedo_soft, vec3(qz.yx * 0.23, ROCK)).rgb * w.z;
-		vec3 sx = texture(surface_soft, vec3(qx, BOULDER)).rgb, sy = texture(surface_soft, vec3(qy, BOULDER)).rgb, sz = texture(surface_soft, vec3(qz, BOULDER)).rgb;
-		vec3 nx = vec3(0.0, sx.y * 2.0 - 1.0, sx.x * 2.0 - 1.0), ny = vec3(sy.x * 2.0 - 1.0, 0.0, 1.0 - sy.y * 2.0), nz = vec3(sz.x * 2.0 - 1.0, sz.y * 2.0 - 1.0, 0.0);
-		vec3 rock_n = up + (nx * w.x + ny * w.y + nz * w.z) * 1.5;
-		// It was laid down in beds, some hard, some soft, none quite level: the hard ones stand out as ledges with the light on them, the soft lie back in their shade.
+		w = max(w - 0.10, vec3(0.0));
+		w /= w.x + w.y + w.z;
+		vec3 q = at / 26.0;
+		vec3 a = vec3(0.0), rock_n = vec3(0.0);
+		if (w.x > 0.0) {
+			vec2 u = q.zy * vec2(1.0, -1.0);
+			vec3 s = texture(surface_soft, vec3(u, ROCK)).rgb;
+			a += (texture(albedo_soft, vec3(u, ROCK)).rgb * 0.6 + texture(albedo_soft, vec3(u.yx * 0.31, BOULDER)).rgb * 0.4) * w.x;
+			rock_n += vec3(0.0, s.y * 2.0 - 1.0, s.x * 2.0 - 1.0) * w.x;
+		}
+		if (w.y > 0.0) a += texture(albedo_soft, vec3(q.xz, ROCK)).rgb * w.y;
+		if (w.z > 0.0) {
+			vec2 u = q.xy * vec2(1.0, -1.0);
+			vec3 s = texture(surface_soft, vec3(u, ROCK)).rgb;
+			a += (texture(albedo_soft, vec3(u, ROCK)).rgb * 0.6 + texture(albedo_soft, vec3(u.yx * 0.31, BOULDER)).rgb * 0.4) * w.z;
+			rock_n += vec3(s.x * 2.0 - 1.0, s.y * 2.0 - 1.0, 0.0) * w.z;
+		}
+		rock_n = up + rock_n * 1.3;
+		float tone = dot(a, vec3(0.333)) - 0.46;
+		// It was laid down in beds, some hard and pale, some soft, none quite level. The hard ones stand out and throw their shade on what is under them.
 		vec2 lean = textureLod(noise_map, at.xz * 0.0016, 5.0).rg;
-		// Water has cut it from the rim down, and either side of a cut the beds do not quite meet. Looked up along the face, once for either way it can look: by any one
-		// measure across both, the cuts fold over where it turns.
-		vec2 fall = vec2(0.0125, 0.0016);
-		vec3 cut = mix(texture(noise_map, vec2(at.x, at.y) * fall).rgb, texture(noise_map, vec2(at.z + 37.0, at.y) * fall).rgb, smoothstep(0.35, 0.65, abs(face.x) / (abs(face.x) + abs(face.z) + 0.001)));
-		float level = at.y + 16.0 * lean.x + 9.0 * (cut.g - 0.5);
-		float bed = texture(noise_map, vec2(level * 0.0135, 0.37)).r, thin = texture(noise_map, vec2(level * 0.061, 0.81)).g;
-		float under = texture(noise_map, vec2((level + 1.6) * 0.0135, 0.37)).r * 0.65 + texture(noise_map, vec2((level + 1.6) * 0.061, 0.81)).g * 0.35;
-		// In places it is one thick bank that no bed shows in, in others a stack of thin ones, and rubble hides half of either.
-		float bank = smoothstep(0.42, 0.62, texture(noise_map, vec2(level * 0.0047, 0.13)).b), hidden = smoothstep(0.36, 0.64, texture(noise_map, vec2((at.x + at.z) * 0.0037, at.y * 0.0085)).r);
-		float shows = mix(1.25, 0.30, bank) * mix(1.0, 0.30, hidden);
-		float ledge = mix(0.5, bed * 0.65 + thin * 0.35, shows);
-		under = mix(0.5, under, shows);
-		rock_n = normalize(rock_n + vec3(0.0, clamp((ledge - under) * 6.0, -0.6, 0.6), 0.0));
-		float tone = dot(a, vec3(0.20)) + dot(b, vec3(0.133));
-		vec3 stone = mix(rock_dark, rock_pale, clamp(0.32 + 2.4 * (tone - 0.46) + 0.95 * (ledge - 0.5), 0.0, 1.0));
-		stone *= mix(0.80, 1.10, smoothstep(-0.2, 0.9, up.y));
-		// The cuts themselves: narrow, deep in shade.
-		stone *= mix(0.56, 1.06, smoothstep(0.24, 0.46, cut.r)) * mix(0.82, 1.06, smoothstep(0.35, 0.60, cut.b));
-		// What has come down lies against its foot in fans, the colour of the ground they run out into.
-		float fan = smoothstep(0.10, -0.10, (at.y - 14.0) / 46.0 - 0.75 * (cut.g - 0.42) + 0.25 * (tone - 0.46));
-		stone = mix(stone, soil * mix(0.72, 1.12, clamp(0.5 + 2.6 * (tone - 0.46), 0.0, 1.0)), fan * 0.85);
-		rock_n = normalize(mix(rock_n, up + (rock_n - up) * 0.5, fan));
+		float level = at.y + 16.0 * lean.x + 5.0 * textureLod(noise_map, at.xz * 0.009, 2.0).g;
+		vec2 thick = texture(noise_map, vec2(level * 0.019, 0.37)).rb;
+		float hard = smoothstep(0.40, 0.60, thick.x * 0.62 + texture(noise_map, vec2(level * 0.083, 0.81)).g * 0.38 + tone * 0.16);
+		float over = smoothstep(0.40, 0.60, texture(noise_map, vec2((level + 1.7) * 0.019, 0.37)).r * 0.62 + texture(noise_map, vec2((level + 1.7) * 0.083, 0.81)).g * 0.38);
+		float shade = clamp(over - hard, 0.0, 1.0);
+		// Every bank has cracked by itself, so the joints of one do not run on into the next: long ones through all of them hang like the folds of a curtain.
+		float bank = level / 7.5 + 0.8 * thick.y, which = floor(bank);
+		float moved = fract(sin(which * 91.7) * 4375.5);
+		vec2 jx = vec2(at.z * 0.021 + moved * 3.7, level * 0.014 + moved), jz = vec2(at.x * 0.021 + moved * 5.1, level * 0.014 + moved);
+		float joint = mix(textureLod(noise_map, jz, 1.0).r, textureLod(noise_map, jx, 1.0).r, smoothstep(0.35, 0.65, abs(face.x) / (abs(face.x) + abs(face.z) + 0.001)));
+		float open = smoothstep(0.30, 0.42, joint);
+		vec3 stone = mix(rock_dark, rock_pale, clamp(0.26 + 0.36 * hard + 2.2 * tone, 0.0, 1.0));
+		stone *= mix(vec3(1.07, 0.96, 0.85), vec3(1.0, 0.98, 0.94), hard);
+		stone *= mix(0.66, 1.04, open) * mix(1.0, 0.62, shade) * mix(1.0, 0.84, smoothstep(0.10, 0.0, fract(bank)));
+		rock_n = normalize(rock_n + vec3(0.0, 0.45 * (hard - over), 0.0));
+		// On its ledges and against its foot lies what has come down, the colour of the ground it runs out into.
+		float fan = smoothstep(0.35, 0.62, up.y + 0.5 * tone);
+		stone = mix(stone, soil * mix(0.72, 1.12, clamp(0.5 + 3.0 * tone, 0.0, 1.0)), fan * 0.7);
 		colour = mix(colour, stone, steep);
 		world_n = normalize(mix(world_n, rock_n, steep));
 		rough = mix(rough, 0.92, steep);
