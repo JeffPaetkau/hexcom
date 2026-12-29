@@ -37,7 +37,7 @@ public partial class Soldier
 
     /// <summary>Whether he can take him from where the two stand: the other with his back or a side to him, on his feet or a knee, no more than a high step above or below.</summary>
     public bool CanTake(Soldier him) => !Dead && !him.Dead && Mathf.Abs(ToLocal(him.GlobalPosition).Y) < 0.8f && Flat(him.GlobalPosition - GlobalPosition) is > 0.3f and < 1.6f
-        && Mathf.Abs(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)) < Mathf.DegToRad(125);
+        && Mathf.Abs(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)) < Mathf.DegToRad(145);
 
     private void LowerNow() => _target = null;
 

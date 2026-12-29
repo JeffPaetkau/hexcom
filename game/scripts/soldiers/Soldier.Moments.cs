@@ -121,7 +121,7 @@ public partial class Soldier
                 Edit wipes(float x, float z, float down) => (ref Pose p) =>
                 {
                     held(ref p); p.Head = new(13, p.Chest.Y * 0.5f + x * 40, 0); p.Chest += new Vector3(3, 0, 0);
-                    p.Left(new(x, 0.205f - down, z), new(0.95f, 0.28f, 0.10f), new(0.05f, 0.05f, 1)); p.LeftElbow = new(-0.8f, -0.75f, -0.4f); p.LeftOpen = 0.75f;
+                    p.Left(new(x, 0.285f - down, z), new(0.95f, 0.28f, 0.10f), new(0.05f, 0.05f, 1)); p.LeftElbow = new(-1, -0.25f, -0.5f); p.LeftOpen = 0.75f;
                 };
                 return new Clip().Key(0.24f, wipes(-0.10f, -0.32f, 0.14f)).Key(0.46f, wipes(0.050f, -0.265f, 0)).Key(0.80f, wipes(-0.095f, -0.245f, 0.005f)).Key(1.02f, wipes(0.030f, -0.260f, 0.03f)).Key(1.26f, wipes(-0.10f, -0.255f, 0.035f)).Key(1.48f, wipes(-0.13f, -0.32f, 0.16f)).Key(1.85f, null);
             }
@@ -137,7 +137,7 @@ public partial class Soldier
                 Edit rubs(float x, float y, float down, float over) => (ref Pose p) =>
                 {
                     held(ref p); p.Head = new(down, 6, over); p.Chest += new Vector3(4, 0, 0);
-                    p.Left(new(x, y, 0.085f), new(0.75f, 0.35f, 0.30f), new(0.25f, 0, -1)); p.LeftElbow = new(-1, 0.05f, -0.45f); p.LeftOpen = 0.6f;
+                    p.Left(new(x - 0.015f, y, 0.07f), new(0.75f, 0.35f, 0.30f), new(0.25f, 0, -1)); p.LeftElbow = new(-0.75f, -0.35f, -1); p.LeftOpen = 0.6f;
                 };
                 Edit by = (ref Pose p) => { held(ref p); p.Head += new Vector3(6, 0, 0); p.Left(new(-0.33f, 0.09f, -0.10f), new(0.2f, 0.9f, 0.3f), new(0.8f, 0, -0.5f)); p.LeftElbow = new(-1, -0.4f, -0.3f); p.LeftOpen = 0.6f; };
                 return new Clip().Key(0.50f, by).Key(0.85f, rubs(-0.045f, 0.125f, 17, -6)).Key(1.20f, rubs(-0.030f, 0.095f, 20, 5)).Key(1.55f, rubs(-0.055f, 0.130f, 16, -8)).Key(1.95f, rubs(-0.035f, 0.100f, 12, 3)).Key(2.35f, by).Key(2.95f, null);
