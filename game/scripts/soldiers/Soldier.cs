@@ -741,6 +741,12 @@ public partial class Soldier : Node3D
     }
 
     /// <summary>For the demo's checks: where a boot that bears on the ground is really drawn, in the world; null while it is in the air.</summary>
+    internal float BootYaw(int side) => _feet[side].Yaw;
+
+    internal string Held() => $"gun {_pose.Gun:0.00} L {_pose.LeftOn:0.00} R {_pose.RightOn:0.00} butted {_pose.Butted:0.00} idles {_idles:0.00} guard {_guard:0.00} walks {_walking:0.00}";
+
+    internal string Mid() => $"down {_crouch:0.00} walks {_walking:0.00} {_gait.Mid} push {_push:0.0} tilt {_tilt:0.0}";
+
     internal Vector3? Sole(int side)
     {
         if (_gait.InAir(side) || !_gait.Active && _feet[side].Moving || _shown.Loose > 0 || _shown.Real > 0) return null;

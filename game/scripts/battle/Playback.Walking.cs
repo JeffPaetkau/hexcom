@@ -42,6 +42,8 @@ public sealed partial class Playback
         NoiseHeard n => _stage.Explained(n),
         // A friend on the radio: a hand to the ear and a word over his head, which stop nobody.
         WordPassed w => _stage.IsOurs(w.Caller),
+        // He raises his weapon, and that is all: the shot comes when it comes, wherever the other is by then.
+        Reacted => true,
         _ => false,
     };
 

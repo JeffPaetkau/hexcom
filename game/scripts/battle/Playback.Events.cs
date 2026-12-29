@@ -120,6 +120,7 @@ public sealed partial class Playback
                 break;
 
             case TurnBegan t:
+                _raised.Clear();
                 Turn(t);
                 break;
 
@@ -138,6 +139,7 @@ public sealed partial class Playback
                 break;
 
             case ShotFired s:
+                _raised.RemoveAll(a => a.Id == s.Shooter);
                 Shoot(s);
                 break;
 
@@ -268,6 +270,7 @@ public sealed partial class Playback
 
             case Reacted r when Drawn(r.Soldier) is { } reactor:
                 _reaction = (r.Soldier, r.Kind);
+                if (r.Action == ReactionAction.Fire) Raise(reactor);
                 if (r.Action != ReactionAction.Hold)
                     _hud.Pop(reactor.Figure.HeadTop, r.Kind == ReactionKind.Surprise ? "Reacts" : r.Kind.ToString(), PopKind.Note);
                 break;

@@ -20,6 +20,9 @@ public sealed partial class Intent
     /// </summary>
     private const float Piece = 0.125f, Lead = 0.225f, RunsLead = 0.6f;
 
+    /// <summary>Less than this is not worth an order. The longest frame he comes through without faltering is what is left of the lead then: 70 ms at a walk.</summary>
+    private const float Least = 0.08f;
+
     /// <summary>Up against something with the key down: tried again so often, milliseconds, for he may be turned past it meanwhile.</summary>
     private const ulong Again = 120;
 
@@ -29,6 +32,14 @@ public sealed partial class Intent
     private ulong _triedAt;
     private OrderPlan? _judged;
     private int? _owes;
+    private bool _onward;
+
+    /// <summary>
+    /// It was the game that stopped him, for something the player has to know, and not the player. It stops him just as a guard notices him and brings his weapon
+    /// up: told that he had halted, the rules let every such shot land at him standing in the open. So they are told nothing, no time goes by, and with the key
+    /// pressed again it is the same walk still. Any other order ends it by itself.
+    /// </summary>
+    private bool _paused;
     private StepWay? _asksNext;
     private ulong _longRunAt;
 
@@ -148,13 +159,15 @@ public sealed partial class Intent
     private StepWay Pushed => _down.Contains(StepWay.Ahead) || _down.Count == 0 ? StepWay.Ahead : _down.First();
 
     /// <summary>The first piece of a walk, if there is one.</summary>
-    private bool Goes(Soldier me, float off, bool pressed)
+    /// <param name="on">It is the walk he was on already.</param>
+    private bool Goes(Soldier me, float off, bool pressed, bool on = false)
     {
         var order = Piecewise(me, off);
         if (_survey.Plan(order) is not { Allowed: true }) return false;
         if (pressed) Sound.Instance?.Play(Cue.Tick);
-        (_from, _against, StoppedBy, Strolling, Stepping) = (me.Ap, false, "", true, true);
+        (_from, _against, StoppedBy, Strolling, Stepping) = (on ? _from : me.Ap, false, "", true, true);
         _walking = Keys is not null;
+        _paused = false;
         LongRun = null;
         _survey.Underway = true;
         Shut();
@@ -185,12 +198,14 @@ public sealed partial class Intent
     {
         if (!Strolling)
         {
-            // A question came in between. The rules take the walk for the same one until they are told it is over, and would not ask a guard again about the next.
+            // A question to the player came in between, and in the rules no time has gone by. With the key still down he goes on, and what a guard has begun meanwhile
+            // lands where he is by then; halted he would have to take it standing. Else they are told it is over, or they take the next walk for the same one.
             if (_owes is { } whose && Open && !_referee.Busy && Offer is null)
             {
                 _owes = null;
-                if (Me?.Id == whose)
+                if (Me?.Id == whose && !_paused)
                 {
+                    if (_onward && Mode == Mode.Move && Keys is { } onto && Goes(Me!, onto, false, true)) return;
                     Shut();
                     _referee.Submit(new HaltOrder());
                     return;
@@ -212,13 +227,13 @@ public sealed partial class Intent
 
         if (_stage.Active is not { } id || Offer is not null)
         {
-            (Strolling, _walking, _owes) = (false, false, _stage.Active);
+            Waits(_stage.Active);
             return;
         }
         if (!_referee.Drained) return;
         if (_referee.Battle.Phase != Phase.Order || _referee.Battle.Active?.Id != id)
         {
-            (Strolling, _walking) = (false, false);
+            Waits(id);
             return;
         }
 
@@ -238,7 +253,10 @@ public sealed partial class Intent
             var left = StrollLeft?.Invoke(id) ?? 0;
             // By the pace of this piece: told to run he still walks aside.
             var next = Piecewise(_referee.Battle.Active, off);
-            if (left > (next.Gait == Gait.Run ? RunsLead : Lead) - Piece + 1e-3f) return;
+            var wants = (next.Gait == Gait.Run ? RunsLead : Lead) - left;
+            if (wants < Least) return;
+            // All that is wanting at once: a piece of one length for each time round was too slow as soon as the frames took long.
+            next = next with { Metres = Math.Min(wants, 0.25f) };
             if (Open) Shut();
             _referee.Stride(next, _far);
             return;
@@ -249,8 +267,12 @@ public sealed partial class Intent
         Strolling = false;
         _survey.Underway = false;
         if (Open) Shut();
-        _referee.Submit(new HaltOrder());
+        if (_paused) _referee.Rest();
+        else _referee.Submit(new HaltOrder());
     }
+
+    /// <summary>Somebody is asked something: the walk is left as it is until that is answered.</summary>
+    private void Waits(int? whose) => (_onward, Strolling, _walking, _owes) = (Keys is not null && !_paused, false, false, whose);
 
     /// <summary>The rules would not have him go on.</summary>
     private void Ended(OrderPlan plan)

@@ -120,6 +120,9 @@ public sealed class Referee
 
     public void Submit(Order order) => Run(() => Battle.Commit(order));
 
+    /// <summary>No order, and no time goes by: only all that can be asked about now is worked out.</summary>
+    public void Rest() => Run(() => { });
+
     /// <summary>One more piece of a walk by hand. What comes of it stands in <see cref="Strode"/>; refused, nothing has happened.</summary>
     /// <param name="far">He may run so far that he has less in his next turn.</param>
     public void Stride(StrideOrder order, bool far) => Run(() =>

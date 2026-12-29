@@ -130,7 +130,8 @@ public sealed partial class HandTest : Node
 
             if (OS.GetCmdlineUserArgs().Contains("--free-test"))
             {
-                if (OS.GetCmdlineUserArgs().Contains("--free-film")) await Walkabout();
+                if (OS.GetCmdlineUserArgs().Contains("--under-fire")) await UnderFire();
+                else if (OS.GetCmdlineUserArgs().Contains("--free-film")) await Walkabout();
                 else await ByHand();
                 goto Done;
             }

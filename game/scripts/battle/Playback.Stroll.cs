@@ -54,8 +54,10 @@ public sealed partial class Playback
             var dt = (float)(seconds / Math.Max(0.01, Rate()));
             var on = GoesOn();
             // Let go he comes to a stand where the rules have him, with no more force than that takes.
-            var want = on ? Most() : Mathf.Min(Most(), Mathf.Sqrt(2 * Brakes * Left) + 0.1f);
-            var force = want > Speed ? Gathers : Mathf.Max(Brakes, Speed * Speed / Mathf.Max(0.02f, 2 * Left)) * 1.1f;
+            // Before a corner he slows down: from ahead to back he went at full speed and had to be drawn turned about in one frame.
+            var most = Soldiers.Lead.Allows(Ways(), Most());
+            var want = on ? most : Mathf.Min(most, Mathf.Sqrt(2 * Brakes * Left) + 0.1f);
+            var force = want > Speed ? Gathers : Mathf.Max(most < Most() ? 14.5f : Brakes, Speed * Speed / Mathf.Max(0.02f, 2 * Left)) * 1.1f;
             Speed = Mathf.MoveToward(Speed, want, force * dt);
             var by = Mathf.Min(Speed * dt, Left);
             if (dt > 0 && by < Speed * dt - 1e-4f) Speed = Mathf.Max(by / dt, 0);
@@ -82,10 +84,24 @@ public sealed partial class Playback
             Moved(this);
         }
 
+        private IEnumerable<(Vector3 Way, float Metres)> Ways()
+        {
+            var (from, metres) = (_from, -_on);
+            foreach (var piece in _pieces)
+            {
+                yield return (piece.To - from, metres);
+                (from, metres) = (piece.To, metres + piece.Long);
+            }
+        }
+
         private static float Level(Vector3 by) => new Vector2(by.X, by.Z).Length();
     }
 
     private Stroll? _stroll;
+
+    /// <summary>Something waits to be seen, and he goes no further than to there.</summary>
+    private bool _held;
+    private readonly List<Actor> _raised = new();
     private Snapshot? _later;
     private double _sinceSet;
 
@@ -107,7 +123,7 @@ public sealed partial class Playback
             var (gait, ground) = (s.Gait, 0f);
             _stroll = new Stroll(s.Soldier, actor.Feet)
             {
-                Rate = () => Rate, GoesOn = () => GoesOn(s.Soldier),
+                Rate = () => Rate, GoesOn = () => !_held && GoesOn(s.Soldier),
                 Most = () => Fastest(s.Soldier, actor.Crouched, _gaits.GetValueOrDefault(s.Soldier, gait)) * (Hurrying ? InHaste : 1f),
                 Moved = walk =>
                 {
@@ -115,6 +131,7 @@ public sealed partial class Playback
                     (actor.Feet, actor.Pace, actor.MovedOn) = (walk.At, walk.Speed, Engine.GetProcessFrames());
                     actor.Figure.WillStop(GoesOn(s.Soldier) ? null : walk.End);
                     _clock = Math.Max(_clock, walk.Clock);
+                    foreach (var other in _raised) if (!other.Down) other.Figure.Aim(actor.Chest);
                     if (_stage.Active == s.Soldier) _marks.ShowActive(actor.Figure.Node.GlobalPosition with { Y = actor.Feet.Y });
                     if (ground < 0.75f) return;
                     ground = 0;
@@ -147,6 +164,20 @@ public sealed partial class Playback
     private readonly Dictionary<int, Gait> _gaits = new();
 
     /// <summary>
+    /// Somebody has begun to shoot at him while he walks: he brings his weapon up and keeps it on him until the shot, which may be some metres on. Of a man sent
+    /// a whole way the shot follows at once, and brings the weapon up itself.
+    /// </summary>
+    private void Raise(Actor reactor)
+    {
+        // Also when the game has just stopped him for it: the shot is still to come.
+        if (_stage.Active is not { } who || !ByKeys(who) || _cast.Of(who) is not { } walker || _stage.IsOurs(reactor.Id)) return;
+        reactor.Wanted = Bearings.From(reactor.Feet, walker.Feet, reactor.Bearing);
+        reactor.Figure.Aim(walker.Chest);
+        (reactor.Aiming, reactor.Aims) = (true, reactor.Aims + 1);
+        if (!_raised.Contains(reactor)) _raised.Add(reactor);
+    }
+
+    /// <summary>
     /// The next pieces of his walk, taken out of what waits as soon as they are there; and how things stand after each, which the panel shows while he goes. It
     /// ends at whatever has to be seen first: that is for its own time, and he goes no further than to there.
     /// </summary>
@@ -164,6 +195,7 @@ public sealed partial class Playback
                 Played?.Invoke(e);
             }
         }
+        _held = false;
         if (_stroll is not { } walk) return;
         for (var i = 0; i < _waiting.Count;)
         {
@@ -181,7 +213,11 @@ public sealed partial class Playback
                 _later = shot;
             }
             else if (NothingNew(item)) i++;
-            else break;
+            else
+            {
+                _held = true;
+                break;
+            }
         }
         // The whole interface is made anew for it: often enough to see the points run, and no oftener.
         if (_sinceSet > 0.1) Catch(false);
