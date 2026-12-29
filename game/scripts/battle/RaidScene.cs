@@ -335,7 +335,7 @@ public partial class RaidScene : Node3D
     /// <summary>The battle's own part of the picture: done again when the player picks another way in.</summary>
     private void Assemble()
     {
-        foreach (var old in new Node?[] { _cast, _playback, _intent, _quarters })
+        foreach (var old in new Node?[] { _cast, _playback, _intent, _quarters, _look })
         {
             if (old is null) continue;
             RemoveChild(old);

@@ -90,7 +90,7 @@ public sealed class Settings
         new("speed", "Battle speed", OptionKind.Choice, Nearest(Speed), new[] { "Real time", "1.5x", "2x", "3x", "4x" }, "How brisk pauses, turns and waits are. Nobody walks faster than people do. Hold Space while things happen to hurry them."),
         new("follow", "Camera follows the action", OptionKind.Toggle, Follow ? 1f : 0f, null, "Glide to what happens off the screen. Your own hand on the camera always comes first."),
         new("behind", "See with the soldier", OptionKind.Toggle, Behind ? 1f : 0f, null, "The camera stays close behind his head: you see what he sees, and all four of yours while others act. Off, you look on from above. Also on M: a tap changes it, held it shows the other view."),
-        new("look", "Mouse speed", OptionKind.Slider, Look, null, "How far he looks round for the same movement of the mouse, while you see with him. Alt gives you the pointer."),
+        new("look", "Mouse speed", OptionKind.Slider, Look, null, "How far he looks round for the same movement of the mouse, while you see with him. Tap Alt for the pointer."),
         new("screen", "Screen", OptionKind.Choice, HudStyle.Slate ? 1f : 0f, new[] { "Plain", "Slate" }, "How everything on the screen is drawn. The keys are the same."),
         new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
         new("reach", "Movement range drawn as", OptionKind.Choice, ReachStyle, new[] { "Edges", "Contours", "Pool of light" }),

@@ -19,6 +19,14 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Jeff on version thirteen (29 December, 11:20 AM)**: "much better. However movement still jerky. I think it is a fundamental issue of the hex being too big. Thoughts on making them significantly
+smaller? Maybe lots smaller? We can then calculate AP based on actual distance moved over the turn. Also the buttons are now impossible to click. Not sure how we fix this. Might just have to rely on
+keyboard."
+- **Decided** (Jeff: "Yes let's try free movement"): no hexes in the player's walking, points by metres; the hexes stay underneath as the guards' map. Being built on branch `free-walk`.
+- **Decided** (Jeff: "Do we need a grid at all?", then "perfect" to this order): the grid is no rule of the game, only a hidden tool of the computer (ways, the guards' choice of places, reach,
+  remembered places, gas). Out of sight in this order: 1. his own walking; 2. a click on the map: he stops exactly there and goes straight; 3. guards plan on it and walk smooth straight lines.
+- In their copy, tag `tonight-joined-13b`: a tap on Alt keeps the pointer; the keys large on the bar; every action has a key (new: H pace, O order of play). The real pointer untried.
+
 **Version thirteen (29 December, 9:25 AM, tag `tonight-joined-13`), not yet judged by Jeff**
 - Slopes beyond 15 m with standing tufts and stones instead of a painted picture that smeared; mesas in layers with ledges. Card +0.7 to 0.9 ms at 4K.
 - Cloth with a weave and creases, the helmet cover as cloth with seams, finer camouflage, duller skin; the fine layer only within 4 to 5 m of the main camera.
