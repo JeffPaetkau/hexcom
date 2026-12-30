@@ -35,6 +35,7 @@ public sealed partial class Battle
     private IEnumerable<Spot> EyesToward(Soldier observer, Where place)
     {
         var own = Body.Eye(Field.Stand(observer.Where), observer.Stance);
+        if (observer.Lean is { } eyes) return new[] { eyes };
         return Leans(observer, place) ? Field.LeansFrom(observer.Where, observer.Stance).Prepend(own) : new[] { own };
     }
 

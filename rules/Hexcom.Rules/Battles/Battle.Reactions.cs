@@ -188,7 +188,7 @@ public sealed partial class Battle
                 var price = s.Stats.Costs.Handle(Rules.Prices.Door);
                 back = Math.Max(0, back - price);
                 Clock += price;
-                MoveDoor(s, between, true, Clock);
+                MoveDoor(s, between, DoorState.Open, Clock);
             }
 
             GiveBack(run, back);
@@ -229,7 +229,7 @@ public sealed partial class Battle
                 return false;
             }
 
-            MoveDoor(s, shut, true, began);
+            MoveDoor(s, shut, DoorState.Open, began);
         }
 
         s.Where = to.Where;

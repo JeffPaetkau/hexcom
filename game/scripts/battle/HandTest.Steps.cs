@@ -32,18 +32,26 @@ public sealed partial class HandTest
         await Frames(20);
     }
 
+    /// <summary>A slice to the right or left, as the mouse does it when his head goes no further.</summary>
+    private async Task Round(int by)
+    {
+        _intent.ComesRound(by);
+        await Frames(2);
+        _intent.ComesRound(0);
+    }
+
     private async Task BySteps()
     {
         var me = _referee.View.Active!;
         await Frames(60);
-        for (var i = 0; i < 24 && _intent.Next is null; i++) { await Press(Key.E); await Told(); await Frames(20); }
+        for (var i = 0; i < 24 && _intent.Next is null; i++) { await Round(1); await Told(); await Frames(20); }
         Check("it is with him and shows the next step", With(me.Id) && _intent.Next is { Way: StepWay.Ahead }, $"{Carried} {_intent.Next}");
         await Film("standing");
         if (_intent.Next is not { } first) return;
 
         var (hex, ap) = (me.Hex, me.Ap);
         // He may stand before something: then he turns until he does not.
-        for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
+        for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Round(1); await Told(); await Frames(20); }
         (hex, ap, first) = (me.Hex, me.Ap, _intent.Next!);
         var shown = _hud.State.Hover?.Cost;
         var stood0 = Drawn(me.Id);
@@ -66,13 +74,13 @@ public sealed partial class HandTest
             await Frames(30);
         }
 
-        foreach (var (key, off) in new[] { (Key.Q, -15), (Key.E, 15) })
+        foreach (var (key, off) in new[] { (-1, -15), (1, 15) })
         {
             var (at, faced) = (me.Hex, me.Facing);
-            await Press(key);
+            await Round(key);
             await Told();
             await Frames(60);
-            Check($"{key} turns him fifteen degrees on the spot, and the camera with him", me.Hex == at && Math.Abs(Bearings.Difference((float)faced + off, (float)me.Facing)) < 8 && Off(me.Id) < 8, $"{faced:0} to {me.Facing:0}, {Off(me.Id):0} off");
+            Check($"turned by a slice he comes round fifteen degrees on the spot, and the camera with him", me.Hex == at && Math.Abs(Bearings.Difference((float)faced + off, (float)me.Facing)) < 8 && Off(me.Id) < 8, $"{faced:0} to {me.Facing:0}, {Off(me.Id):0} off");
         }
 
         var (back, was) = (Drawn(me.Id), me.Facing);
@@ -104,7 +112,7 @@ public sealed partial class HandTest
         {
             me = _referee.View.Active!;
             // Towards where there is the most room.
-            for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(30); }
+            for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Round(1); await Told(); await Frames(30); }
             // Each pace once: that it is the pace he is seen at, and does not stop between two hexes.
             await Wheel(-3);
             await Wheel(turns % 3);
@@ -164,7 +172,7 @@ public sealed partial class HandTest
                  })
         {
             if (e is null) { GD.Print("hand: nobody is known who could notice"); continue; }
-            for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
+            for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Round(1); await Told(); await Frames(20); }
             Button(Key.W, true);
             for (var i = 0; i < 60 && !_intent.Walking; i++) await Frames(1);
             var walking = _intent.Walking;

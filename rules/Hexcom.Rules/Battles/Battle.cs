@@ -282,6 +282,7 @@ public sealed partial class Battle
     private void EndTurn()
     {
         var soldier = Active!;
+        LeanBack(soldier);
 
         // The points he has not used are time as well: whatever would be done by then is done.
         if (soldier.InPlay) Overtake(Clock + soldier.Ap);

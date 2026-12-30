@@ -237,11 +237,15 @@ public partial class SiteView : Node3D
     }
 
     /// <summary>Open or shut a door, sliding over about half a second or at once. A speed of 2 is twice as fast.</summary>
-    public void SetDoor(string id, bool open, bool animated = true, float speed = 1f)
+    /// <param name="crack">Not open, but so far that one can look through between the leaves.</param>
+    public void SetDoor(string id, bool open, bool animated = true, float speed = 1f, bool crack = false)
     {
         if (!_doors.TryGetValue(id, out var door)) return;
-        door.OpenTo = open ? 1 : 0;
-        door.Speed = (id == "gate" ? 0.45f : 2.2f) * speed;
+        // Slowly, whoever does not want to be heard.
+        var quiet = crack || door.Cracked && !open;
+        door.Cracked = crack && !open;
+        door.OpenTo = open ? 1 : crack ? door.Crack : 0;
+        door.Speed = (id == "gate" ? 0.45f : quiet ? 0.7f : 2.2f) * speed;
         if (animated) return;
         door.Open = door.OpenTo;
         door.Settle();
@@ -255,8 +259,10 @@ public partial class SiteView : Node3D
         if (_doors.TryGetValue(id, out var door) && door.Bar is { } bar) bar.Visible = locked && door.OpenTo == 0;
     }
 
-    /// <summary>Whether it is drawn standing open, or on its way there.</summary>
-    public bool DoorOpen(string id) => _doors.TryGetValue(id, out var door) && door.OpenTo > 0;
+    /// <summary>Whether it is drawn standing open, or on its way there. A crack is not open.</summary>
+    public bool DoorOpen(string id) => _doors.TryGetValue(id, out var door) && door is { OpenTo: > 0, Cracked: false };
+
+    public bool DoorCracked(string id) => _doors.TryGetValue(id, out var door) && door.Cracked;
 
     /// <summary>Whether a pane is still in its frame.</summary>
     public bool GlassWhole(string id) => _buildings.Panes.ContainsKey(id);

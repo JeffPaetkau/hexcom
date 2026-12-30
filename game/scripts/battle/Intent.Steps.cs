@@ -108,6 +108,8 @@ public sealed partial class Intent
 
     private void Wheel(int by)
     {
+        // With his head round a corner it is how far.
+        if (Me is { Lean: not null, PeeksAt: null }) { LeansFurther(by); return; }
         // Turned while he is on his way, it counts from his next step.
         _wheel += by;
     }
@@ -121,6 +123,7 @@ public sealed partial class Intent
     private void StepKey(InputEventKey key)
     {
         if (key.Echo || WayOf(key) is not { } way) return;
+        if (way is StepWay.TurnLeft or StepWay.TurnRight) { PeekKey(way == StepWay.TurnLeft ? Hand.Left : Hand.Right, key); return; }
         var goes = way is not (StepWay.TurnLeft or StepWay.TurnRight);
         if (!key.Pressed)
         {
@@ -141,6 +144,7 @@ public sealed partial class Intent
         if (!Keyed || _hud.PageOpen || Offer is not null) (_pressed, _walking, _against, _wheel, _turning) = (null, false, false, 0, 0);
         if (!Keyed || _hud.PageOpen) _down.Clear();
         Stroll();
+        Peeks();
         Round();
         _survey.Underway = _walking || Strolling && !_referee.Drained;
         if (Open && !Strolling && !_referee.Busy && Me is { } me && (WalkLeft?.Invoke(me.Id) ?? 0) < Ahead)
@@ -229,7 +233,7 @@ public sealed partial class Intent
     /// <summary>Whether he is on his way round still; when he has come to rest he turns as everybody does.</summary>
     private void Round()
     {
-        if (Open && !_referee.Busy) MayTurn = Me is { Ap: > 0, Watches: null } who && Mode == Mode.Move && !_walking && _pressed is null;
+        if (Open && !_referee.Busy) MayTurn = Me is { Ap: > 0, Watches: null } who && Mode == Mode.Move && !_walking && _pressed is null && who.PeeksAt is null;
         else if (_walking || Active is null) MayTurn = false;
         if (Me is not { } me || _cast.Of(me.Id) is not { Even: not null } him) return;
         him.TurnsOn = (_turning != 0 || Urge != 0) && me.Ap > 0;
