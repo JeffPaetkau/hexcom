@@ -92,7 +92,11 @@ public sealed record ArmAmbushOrder(double Bearing, double Degrees = 120, bool? 
 /// <summary>Give the signal: everybody of the side who is armed and can see the target may fire, at once.</summary>
 public sealed record SpringAmbushOrder(int Target) : Order;
 
-public sealed record ThrowOrder(Hex At, GrenadeKind Kind = GrenadeKind.Frag) : Order;
+public sealed record ThrowOrder(Hex At, GrenadeKind Kind = GrenadeKind.Frag) : Order
+{
+    /// <summary>How far it is to rise above the straight line, one of <see cref="SideView.ThrowPeaks"/>: flat under a roof, or high over a wall. Null: the first way that goes.</summary>
+    public double? Peak { get; init; }
+}
 
 /// <summary>
 /// One movement at a door within reach: open it, throw something in, pull it shut before it goes off. A door that stands open already is only pulled shut

@@ -429,7 +429,7 @@ public partial class Soldier
     private void Curb(ref Pose p, float dt)
     {
         bool cramped = false;
-        if (Barrier is { } barrier && _motion is Clip && _fallen == null && barrier(GlobalPosition + Vector3.Up * 0.9f) > -0.59f)
+        if (Barrier is { } barrier && (_motion is Clip or Throwing) && _fallen == null && barrier(GlobalPosition + Vector3.Up * 0.9f) > -0.59f)
         {
             _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
             foreach (int i in stackalloc[] { Rig.Head, Rig.Chest, Rig.HandL, Rig.HandR, Rig.FingersL, Rig.FingersR, Rig.ThighL, Rig.ThighR, Rig.ShinL, Rig.ShinR })

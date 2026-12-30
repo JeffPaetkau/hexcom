@@ -306,18 +306,30 @@ public sealed partial class HandTest
             Check($"{name} in his hand, the mouse still looks", _intent.Mode == Mode.Grenade && _look.Caught, $"{_intent.Mode} {_intent.Selected}");
             var feet = _cast.Of(me.Id)!.Feet;
             var body = _cast.Of(me.Id)!.Bearing;
-            foreach (var far in from metres in new[] { 9f, 12f, 7f, 15f } from side in new[] { 0f, 25f, -25f, 45f, -45f } select feet + Bearings.Ahead(body + side) * metres)
-            {
-                await LookAt(far with { Y = _intent.PlaceOf(Hex.At(far.X, far.Z)).Y });
-                if (_intent.Cursor is { } c && battle.Plan(_intent.ThrowAt(c)).Allowed) break;
-            }
             // Before a shut door the first press is for that.
             if (_intent.ThrowsIn is not null) { await Press(key); await Frames(10); }
+            foreach (var (metres, side) in from metres in new[] { 9f, 12f, 7f, 15f } from side in new[] { 0f, 25f, -25f, 45f, -45f } select (metres, side))
+            {
+                var far = feet + Bearings.Ahead(body + side) * metres;
+                if (_referee.View.ThrowPeaks(Hex.At(far.X, far.Z)).Count == 0) continue;
+                await LookAt(far);
+                // How far it is to go is for the mouse, up or down.
+                for (var i = 0; i < 40 && metres - (_intent.Far ?? metres) is var by && Math.Abs(by) > 0.05f; i++)
+                {
+                    var way = new Vector2(0, -Mathf.Clamp(by, -1.5f, 1.5f)) / _look.Degrees;
+                    GetViewport().PushInput(new InputEventMouseMotion { Position = _hud.Cursor, GlobalPosition = _hud.Cursor, Relative = way, ScreenRelative = way });
+                    await Frames(1);
+                }
+                await Frames(5);
+                if (_intent.Cursor is { } c && battle.Plan(_intent.ThrowAt(c)).Allowed) break;
+            }
             var where = _intent.Cursor;
             Check($"and the {name} goes where the dot is", where is { } w && battle.Plan(_intent.ThrowAt(w)).Allowed, $"{where}");
             await Film($"dot-{name}");
             var thrown = battle.Log.OfType<GrenadeThrown>().Count();
             await Press1();
+            await Frames(8);
+            if (_intent.AsksToThrow) await Press1();
             await Told();
             Check("at a click", battle.Log.OfType<GrenadeThrown>().Count() == thrown + 1);
             if (_intent.Mode != Mode.Move) await Press(Key.Escape);

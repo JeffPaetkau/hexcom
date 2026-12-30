@@ -262,7 +262,7 @@ public partial class SlateTape : HudPart
 public partial class SlatePlot : HudPart
 {
     internal const float Broad = 248f, Tall = 242f;
-    private const float Metres = 52f;
+    private const float Metres = 52f, MetresToThrow = 16f;
 
     private (string File, Rect2 Of)? _ground;
     private Texture2D? _above;
@@ -279,11 +279,13 @@ public partial class SlatePlot : HudPart
         }
     }
 
-    protected override bool Wants(HudState s) => Slate && s.Soldier is not null && s.Phase != HudPhase.Reaction && s.Target is null && s.Blast is null && s.Smoke is null && s.Knife is null && s.Gas is null && !Hud.LogOpen;
+    protected override bool Wants(HudState s) 
+        => s.Soldier is not null && s.Phase != HudPhase.Reaction && s.Target is null && s.Knife is null && !Hud.LogOpen
+            && (s.Lands is { Unseen: true } || Slate && s.Blast is null && s.Smoke is null && s.Gas is null) && !(s.Lands is not null && Input.IsKeyPressed(Key.Ctrl));
 
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(screen.X - 20 - Broad, screen.Y - SlateFoot.Tall - 14 - Tall, Broad, Tall);
+        Home = new Rect2(screen.X - 20 - Broad, screen.Y - (Slate ? SlateFoot.Tall : 20 + EndTurnButton.TallOf(State)) - 14 - Tall, Broad, Tall);
         Glass.Place(new Rect2(Vector2.Zero, Home.Size));
         Glass.Edge = new Color(0, 0, 0, 0);
     }
@@ -299,8 +301,10 @@ public partial class SlatePlot : HudPart
         if (State.Squad.Count == 0) return;
         Vector3 Now(string id, Vector3 at) => Hud.Locate?.Invoke(id) ?? at;
         var active = State.Squad.FirstOrDefault(s => s.Active) ?? State.Squad[0];
-        var me = Now(active.Id, active.At);
-        const float scale = Broad / Metres;
+        // Where he throws to is what is wanted, and nearer: whom it would catch there.
+        var lands = State.Lands is { Unseen: true } to ? to : null;
+        var me = lands is not null ? lands.At : Now(active.Id, active.At);
+        var scale = Broad / (lands is not null ? MetresToThrow : Metres);
         var all = new Rect2(Vector2.Zero, Home.Size);
         var mid = all.GetCenter();
         Vector2 On(Vector3 p) => mid + new Vector2(p.X - me.X, p.Z - me.Z) * scale;
@@ -310,13 +314,24 @@ public partial class SlatePlot : HudPart
             var part = new Rect2(new Vector2(me.X, me.Z) - all.Size / scale / 2, all.Size / scale).Intersection(g.Of);
             if (part.HasArea()) DrawTextureRectRegion(_above, new Rect2(mid + (part.Position - new Vector2(me.X, me.Z)) * scale, part.Size * scale), new Rect2((part.Position - g.Of.Position) * per, part.Size * per), new Color(0.44f, 0.54f, 0.57f));
         }
-        foreach (var r in new[] { 10, 20 })
+        if (lands is not null)
+        {
+            var ink = lands.Goes ? Amber : Red;
+            var hand = On(lands.From);
+            var off = hand - mid;
+            // No further than the edge of it.
+            hand = mid + off * Mathf.Min(1, Mathf.Min((all.Size.X / 2 - 4) / Mathf.Max(Mathf.Abs(off.X), 0.01f), (all.Size.Y / 2 - 4) / Mathf.Max(Mathf.Abs(off.Y), 0.01f)));
+            this.Dashes(hand, mid, ink.Fade(0.8f), 1.5f, 5, 4);
+            DrawCircle(mid, lands.Radius * scale, ink.Fade(0.16f));
+            DrawArc(mid, lands.Radius * scale, 0, Mathf.Tau, 64, ink, 2, true);
+        }
+        else foreach (var r in new[] { 10, 20 })
         {
             DrawArc(mid, r * scale, 0, Mathf.Tau, 64, Ours.Fade(0.4f), 1, true);
             this.WordsOver(new Vector2(mid.X + r * scale * 0.71f + 3, mid.Y + r * scale * 0.71f - 5), $"{r}", Body, 13, Ours);
         }
         // Where the picture on the screen looks.
-        if (GetViewport().GetCamera3D() is { } eye)
+        if (lands is null && GetViewport().GetCamera3D() is { } eye)
             foreach (var side in new[] { -1, 1 })
             {
                 var a = Mathf.DegToRad(SlateHand.Bearing(-eye.GlobalTransform.Basis.Z) + side * eye.Fov * 0.8f);

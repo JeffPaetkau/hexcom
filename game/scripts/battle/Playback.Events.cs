@@ -1057,6 +1057,7 @@ public sealed partial class Playback
         var to = g.To.ToVector();
         Reveal(to);
         var peak = (float)g.Peak;
+        // From his hand, where that is, and not from where the rules had it: the arc comes to theirs by and by.
         Task Fly() => smoke ? _effects.SmokeGrenade(from, to, peak) : _effects.Grenade(from, to, 4f, peak);
         if (Drawn(g.Soldier) is not { } thrower)
         {
@@ -1077,13 +1078,27 @@ public sealed partial class Playback
 
         void Toss()
         {
-            thrower.Figure.Do(Deed.Throw, 0.8f);
-            HoldUntil(() => thrower.Figure.Threw, 2, () => HoldFor(Fly(), 6, () =>
+            thrower.Figure.Throw(to, smoke ? Fx.Effects.SmokeShell : Fx.Effects.FragShell, peak);
+            HoldUntil(() => thrower.Figure.Threw, 4, () =>
             {
-                Hold(smoke ? 0 : 0.3);
-                if (g.Leaning) LowerLater(0.4, thrower);
-            }));
+                if (thrower.Figure.Hand is { } hand && hand.DistanceTo(from) < 1.5f) from = hand;
+                HoldFor(Fly(), 6, () =>
+                {
+                    Hold(smoke ? 0 : 0.3);
+                    if (g.Leaning) LowerLater(0.4, thrower);
+                });
+            });
         }
+    }
+
+    /// <summary>About where it leaves his hand, for the line that is drawn before.</summary>
+    /// <param name="rules">Where the rules have it begin: at his eyes.</param>
+    public static Vector3 LetsGo(Vector3 rules, Vector3 to, bool kneels)
+    {
+        var ahead = ((to - rules) with { Y = 0 }).Normalized();
+        // As measured at the moment he lets go.
+        var (fore, right, up) = kneels ? (0.03f, 0.52f, -0.12f) : (0.29f, 0.47f, 0.20f);
+        return rules + ahead * fore + new Vector3(-ahead.Z, 0, ahead.X) * right + Vector3.Up * up;
     }
 
     /// <summary>What he looks at who leans out to throw something somewhere.</summary>

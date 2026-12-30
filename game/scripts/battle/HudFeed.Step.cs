@@ -16,6 +16,7 @@ public sealed partial class HudFeed
             {
                 At = At(walker), Cost = tally.Spent, Left = tally.Left, Heard = (float)_survey.HeardAt(_intent.Pace), Paces = Paces(), Pace = _intent.Pace.ToString(),
             };
+        if (TossOf() is { } toss) return toss;
         // With his head out it is not the next step that he thinks of.
         if (_intent.Back is { } back && _stage.OwnOf(_stage.Active) is { } leans)
             return new StepView { At = At(leans), Refusal = back, Middle = true, Looks = _intent.Looks, Paces = Array.Empty<(string, string)>(), Pace = "" };

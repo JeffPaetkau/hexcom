@@ -435,17 +435,35 @@ public partial class Marks : Node3D
 
     public void HideSightLines() => _sights?.Fade();
 
+    private static readonly Color Bright = new(1f, 0.80f, 0.38f);
+    private static readonly Color Blocked = new(0.96f, 0.24f, 0.18f);
+
+    /// <summary>For checks: the throw as it was drawn last.</summary>
+    internal (Vector3 From, Vector3 To, float Peak) Thrown { get; private set; }
+
     /// <summary>Show a throw from the hand to the ground, and what it would hurt there. No blast, no ring: smoke hurts nobody.</summary>
-    public void ShowThrow(Vector3 from, Vector3 to, float blast, bool allowed = true, float peak = Lob.Usual)
+    /// <param name="stopped">What it runs into on the way: there the arc ends, with a cross.</param>
+    /// <param name="near">Seen from close behind him who throws: wider and brighter.</param>
+    public void ShowThrow(Vector3 from, Vector3 to, float blast, bool allowed = true, float peak = Lob.Usual, Vector3? stopped = null, bool near = false)
     {
-        var tint = allowed ? Spent : new Color(0.62f, 0.62f, 0.66f);
+        Thrown = (from, to, peak);
+        var tint = allowed ? near ? Bright : Spent : near ? Blocked : new Color(0.62f, 0.62f, 0.66f);
         var ribbon = new Ribbon();
         var points = new List<Vector3>();
-        for (var i = 0; i <= 40; i++) points.Add(Lob.At(from, to, i / 40f, peak));
-        ribbon.Line(points, tint, allowed ? 1f : 2f, 0.5f);
+        var whole = new Vector2(to.X - from.X, to.Z - from.Z).Length();
+        var until = stopped is { } end_ && whole > 0.1f ? Mathf.Clamp(new Vector2(end_.X - from.X, end_.Z - from.Z).Length() / whole, 0.05f, 1f) : 1f;
+        for (var i = 0; i <= 40; i++) points.Add(Lob.At(from, to, i / 40f * until, peak));
+        ribbon.Line(points, tint, allowed || near ? 1f : 2f, near ? 1f : 0.5f);
+        if (stopped is not null)
+        {
+            var end = points[^1];
+            var across = (to - from).Cross(Vector3.Up).Normalized() * 0.18f;
+            foreach (var side in new[] { across + Vector3.Up * 0.18f, across - Vector3.Up * 0.18f }) ribbon.Line(new List<Vector3> { end - side, end + side }, tint, 1f, 1f);
+        }
 
         _throw ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
-        _throw.Set("half_width", 0.03f);
+        _throw.Set("half_width", near ? 0.05f : 0.03f);
+        _throw.Stout = near ? 3.5f : 1f;
         _throw.Mesh = ribbon.Build();
         _throw.GlobalTransform = Transform3D.Identity;
         _throw.Show();

@@ -213,7 +213,7 @@ public partial class GasPanel : ThrowPanel
     protected override bool Wants(HudState s)
     {
         if (s.Gas is not null) _shown = s.Gas;
-        return s.Gas is not null && s.Target is null && s.Phase == HudPhase.Orders;
+        return s.Gas is not null && Asked(s) && s.Target is null && s.Phase == HudPhase.Orders;
     }
 
     private static List<(string Words, Color Colour)> Lines(GasView v)

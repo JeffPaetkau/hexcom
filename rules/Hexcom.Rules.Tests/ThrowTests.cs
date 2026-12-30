@@ -99,6 +99,51 @@ public sealed class ThrowTests
     }
 
     [Fact]
+    public void He_can_be_told_how_high_to_throw_of_the_ways_that_go_and_it_flies_so()
+    {
+        var at = At(12, -4);
+        Assert.Equal(new[] { 0.4, 1, 2, 3, 5, 7 }, Thrower(Plans.Empty(40)).View(Side.Player).ThrowPeaks(at));
+        var over = Thrower(Plans.Empty(40, Corner(3))).View(Side.Player).ThrowPeaks(at);
+        Assert.True(over.Count > 0 && over.All(p => p > 3));
+
+        foreach (var peak in new[] { 0.4, 7 })
+        {
+            var battle = Thrower(Plans.Empty(40));
+            var plan = battle.Plan(new ThrowOrder(at) { Peak = peak });
+            Assert.Equal(peak, plan.Throw!.Peak);
+            battle.Commit(plan.Order);
+            Assert.Equal(peak, battle.Log.OfType<GrenadeThrown>().Single().Peak);
+        }
+    }
+
+    [Fact]
+    public void How_high_he_throws_draws_no_other_dice()
+    {
+        for (var seed = 1; seed <= 25; seed++)
+        {
+            Spot Lands(double? peak)
+            {
+                var battle = Thrower(Plans.Empty(40), seed: seed);
+                battle.Commit(new ThrowOrder(At(12, -4)) { Peak = peak });
+                return battle.Log.OfType<GrenadeThrown>().Single().To;
+            }
+            Assert.Equal(Lands(null), Lands(3));
+            Assert.Equal(Lands(null), Lands(7));
+        }
+    }
+
+    [Fact]
+    public void A_throw_that_is_stopped_says_where_and_one_that_goes_does_not()
+    {
+        var shut = Thrower(Plans.Empty(40, new Wall("w", new(4, -30), new(4, 30), 9))).Plan(new ThrowOrder(At(12, -4)));
+        Assert.Equal("A wall is in the way", shut.Refusal);
+        Assert.InRange(shut.Stopped!.At.X, 3.6, 4.1);
+        Assert.InRange(shut.Stopped.At.Y, 1, 9);
+        Assert.Empty(Thrower(Plans.Empty(40, new Wall("w", new(4, -30), new(4, 30), 9))).View(Side.Player).ThrowPeaks(At(12, -4)));
+        Assert.Null(Thrower(Plans.Empty(40)).Plan(new ThrowOrder(At(12, -4))).Stopped);
+    }
+
+    [Fact]
     public void Half_a_man_past_the_end_of_a_wall_can_be_thrown_at()
     {
         // The middle of where he stands is just behind it, seen from here.

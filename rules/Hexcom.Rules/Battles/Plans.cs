@@ -80,6 +80,9 @@ public sealed record OrderPlan(
     /// <summary>For something thrown, when it can be: how it goes.</summary>
     public ThrowPlan? Throw { get; init; }
 
+    /// <summary>For something thrown that does not get there: how it would have gone, and what stops it. Only as far as his side knows what stands there.</summary>
+    public ThrowStop? Stopped { get; init; }
+
     /// <summary>For something thrown in at a door: when what happens, how far it is heard, and who is known to be in there.</summary>
     public ThrowInPlan? In { get; init; }
 
@@ -287,6 +290,10 @@ public sealed record Pressing(int Soldier, PressingKind Kind, int Ticks);
 /// <param name="Peak">How far it rises above the straight line between the two, in the middle.</param>
 /// <param name="Leans">He has to lean out past something for it, and <paramref name="From"/> is out there.</param>
 public sealed record ThrowPlan(Spot From, double Peak, bool Leans);
+
+/// <summary>A throw that is stopped on its way, for the picture to end it there.</summary>
+/// <param name="At">Where it strikes something.</param>
+public sealed record ThrowStop(Spot From, double Peak, Spot At);
 
 /// <summary>Where a cloud would stand, thrown straight, and what it would hide.</summary>
 /// <param name="Cloud">Its shape on the ground as the thrower's side knows it.</param>

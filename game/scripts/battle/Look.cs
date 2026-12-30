@@ -128,7 +128,9 @@ public sealed partial class Look : Node
         // With him it begins looking at the ground before his feet, unless the hand is quicker.
         if ((_settles -= delta) > 0 && hand == Vector2.Zero) _regard.Hand(0, Mathf.Clamp(Treads - _regard.Tilt, -25f * delta, 25f * delta));
         else if (hand != Vector2.Zero) _settles = 0;
-        _regard.Hand(hand.X, hand.Y);
+        // With something to throw in his hand up and down is how far, and the lens keeps to where that comes down.
+        if (_intent.Throws) _intent.Reaches(-hand.Y);
+        _regard.Hand(hand.X, _intent.Throws ? ToTheLanding(delta) : hand.Y);
         _regard.Carried(_intent.TurnsByKey);
         _regard.Step(delta, him.Bearing, _intent.Faces ?? him.Wanted, _intent.MayTurn);
         (Heading, _head.Heading, _head.Tilting) = (_regard.Bearing, _regard.Bearing, _regard.Tilt);
@@ -147,6 +149,17 @@ public sealed partial class Look : Node
     }
 
     private float _inFor;
+
+    /// <summary>So far under the middle of the picture it comes down, degrees: above it there is the room for the arc, and below the row of orders.</summary>
+    private const float Under = 9f;
+
+    private float ToTheLanding(float delta)
+    {
+        if (_intent.Landing is not { } at || GetViewport().GetCamera3D() is not { } lens) return 0;
+        var by = lens.GlobalPosition - at;
+        var wants = Mathf.RadToDeg(Mathf.Atan2(by.Y, Mathf.Max(1f, new Vector2(by.X, by.Z).Length()))) - Under;
+        return (wants - _regard.Tilt) * (1 - Mathf.Exp(-delta / 0.12f));
+    }
 
     private void Release()
     {

@@ -21,8 +21,7 @@ public sealed partial class Intent
 
     private Hand? _out, _asked;
     private int _askedFor, _further;
-    private ulong _hintAt;
-    private double _rests;
+    private double _rests, _hints;
     private double _refusedAt = double.NaN;
 
     /// <summary>He has put his head to a gap, and is to look straight in: the bearing for that, until the look has it.</summary>
@@ -141,6 +140,14 @@ public sealed partial class Intent
         _refusedAt = Submits(order) ? double.NaN : to;
     }
 
+    /// <summary>What it costs to throw something in, wherever it goes in there: the best place is only looked for when he has it in his hand.</summary>
+    private OrderPlan Inside(string door, GrenadeKind kind)
+    {
+        var (a, b) = _field.Site.Doors.First(d => d.Id == door) is var d ? (d.A.ToVector(), d.B.ToVector()) : default;
+        var way = Bearings.Ahead(Into(door)) * 2;
+        return _survey.Plan(new ThrowInOrder(door, Hex.At((a.X + b.X) / 2 + way.X, (a.Y + b.Y) / 2 + way.Z), kind));
+    }
+
     private bool Submits(Order order)
     {
         if (!_survey.Plan(order).Allowed) return false;
@@ -152,15 +159,16 @@ public sealed partial class Intent
 
     private void Hints(Soldier me)
     {
-        if (!Keyed || Mode != Mode.Move || Time.GetTicksMsec() - _hintAt < 150) return;
-        _hintAt = Time.GetTicksMsec();
+        if (!Keyed || Mode != Mode.Move || (_hints -= GetProcessDeltaTime()) > 0) return;
+        _hints = 0.15;
         var says = new List<string>();
         if (me.PeeksAt is { } door)
         {
             Says(ActionBar.KeyOf(ActionKind.Door) + ": open", _survey.Plan(new DoorOrder(door)));
             Says(_out == Hand.Left ? "E: shut" : "Q: shut", _survey.Plan(new DoorOrder(door, DoorState.Shut)));
-            var throws = new[] { (me.Grenades, ActionKind.Grenade), (me.Smokes, ActionKind.Smoke), (me.Gases, ActionKind.Gas) }.Where(t => t.Item1 > 0).Select(t => ActionBar.KeyOf(t.Item2));
-            if (throws.Any()) says.Add($"{string.Join(", ", throws)}: throw in");
+            var throws = new[] { (me.Grenades, ActionKind.Grenade, GrenadeKind.Frag), (me.Smokes, ActionKind.Smoke, GrenadeKind.Smoke), (me.Gases, ActionKind.Gas, GrenadeKind.Gas) }.Where(t => t.Item1 > 0)
+                .Select(t => (Key: ActionBar.KeyOf(t.Item2), Plan: Inside(door, t.Item3))).Where(t => t.Plan.Cost > 0).ToList();
+            if (throws.Count > 0) says.Add("Throw in, " + string.Join("; ", throws.Select(t => $"{t.Key}: {t.Plan.Cost} AP{(t.Plan.Allowed ? "" : ", too few")}")));
         }
         else if (me.Lean is null)
         {

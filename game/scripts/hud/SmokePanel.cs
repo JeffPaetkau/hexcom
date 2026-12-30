@@ -56,7 +56,7 @@ public partial class SmokePanel : ThrowPanel
     protected override bool Wants(HudState s)
     {
         if (s.Smoke is not null) _shown = s.Smoke; // keeps what it said while it slides away
-        return s.Smoke is not null && s.Target is null && s.Phase == HudPhase.Orders;
+        return s.Smoke is not null && Asked(s) && s.Target is null && s.Phase == HudPhase.Orders;
     }
 
     private static List<SmokeCut> Order(SmokeView v) => v.Cuts.OrderByDescending(c => c.Hidden).ThenByDescending(c => c.Before - c.After).Take(Rows).ToList();

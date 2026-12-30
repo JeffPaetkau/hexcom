@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Rules.Grounds;
@@ -13,12 +14,31 @@ public sealed partial class Battle
     /// whichever arc clears; only when none does, leaning. The throw turns him, so it does not matter which way he faces, nor, as with a shot, how
     /// awake he was.
     /// </summary>
-    internal ThrowPlan? ThrowAt(Field field, Where thrower, Stance stance, Where at)
+    /// <param name="wanted">So high and no other way.</param>
+    internal ThrowPlan? ThrowAt(Field field, Where thrower, Stance stance, Where at, double? wanted = null)
     {
         foreach (var (from, leans) in Releases(field, thrower, stance))
-            foreach (var peak in Rules.Grenades.Peaks)
+            foreach (var peak in wanted is { } one ? new[] { one } : Rules.Grenades.Peaks)
                 if (Stops(field, from, at, peak) is null) return new ThrowPlan(from, peak, leans);
         return null;
+    }
+
+    /// <summary>See <see cref="SideView.ThrowPeaks"/>. Leaning only counts when nothing goes from over his own feet, as for the throw itself.</summary>
+    internal IReadOnlyList<double> ThrowPeaks(Hex at)
+    {
+        if (Active is not { } s || Metres(s.Where, at) > Rules.Grenades.Reach) return Array.Empty<double>();
+        var field = FieldOf(s.Side);
+        if (!field.CanStand(at)) return Array.Empty<double>();
+        foreach (var (from, _) in Releases(field, s.Where, s.Stance))
+            if (Rules.Grenades.Peaks.Where(p => Stops(field, from, at, p) is null).OrderBy(p => p).ToList() is { Count: > 0 } goes) return goes;
+        return Array.Empty<double>();
+    }
+
+    /// <summary>The usual throw from where he stands, or the one that was asked for, and where it is stopped: what <see cref="ThrowRefusal"/> puts into words.</summary>
+    private ThrowStop? StoppedAt(Field field, Where thrower, Where at, double peak)
+    {
+        var from = Body.Eye(field.Stand(thrower), Stance.Standing);
+        return field.LobStops(from, field.Stand(at), peak) is { } strikes ? new ThrowStop(from, peak, strikes) : null;
     }
 
     /// <summary>
@@ -47,9 +67,9 @@ public sealed partial class Battle
     }
 
     /// <summary>What to say when there is no throw: what the usual one from where he stands runs into.</summary>
-    private string ThrowRefusal(Field field, Where thrower, Where at)
+    private string ThrowRefusal(Field field, Where thrower, Where at, double peak)
     {
-        var hit = field.LobHits(Body.Eye(field.Stand(thrower), Stance.Standing), field.Stand(at), Rules.Grenades.Peaks[0]);
+        var hit = field.LobHits(Body.Eye(field.Stand(thrower), Stance.Standing), field.Stand(at), peak);
         return hit switch
         {
             { Id: { } id } when Site.Buildings.Any(b => b.Id == id) => "The roof is in the way",

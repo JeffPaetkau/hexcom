@@ -320,7 +320,7 @@ public partial class LogPanel : HudPart
     {
         var height = Open ? Mathf.Min(screen.Y - 330, 420) : 150f;
         // On the slate the last few things stand over the picture from above; the long list takes its place.
-        var foot = screen.Y - 20 - EndTurnButton.TallOf(State) - 18 - (Slate && !Open ? SlatePlot.Tall + 8 : 0);
+        var foot = screen.Y - 20 - EndTurnButton.TallOf(State) - 18 - ((Slate || State.Lands is { Unseen: true }) && !Open ? SlatePlot.Tall + 8 : 0);
         Home = new Rect2(screen.X - 20 - 300, foot - height, 300, height);
         Glass.Visible = Open;
         Glass.Place(new Rect2(0, 0, 300, height));

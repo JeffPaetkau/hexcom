@@ -77,6 +77,9 @@ public sealed record HudState
     /// <summary>While a grenade is in hand and the cursor is on a place: what it would do there.</summary>
     public BlastView? Blast { get; init; }
 
+    /// <summary>Where what he throws comes down, when it is seen with him. The card says then what the panel would, and the panel comes with Ctrl.</summary>
+    public LandView? Lands { get; init; }
+
     /// <summary>The same for smoke.</summary>
     public SmokeView? Smoke { get; init; }
 

@@ -178,7 +178,7 @@ public sealed partial class Battle
     }
 
     /// <summary>It leaves his hand and comes down somewhere.</summary>
-    private Hex LetsFly(Soldier s, Hex at, GrenadeKind kind, int tick)
+    private Hex LetsFly(Soldier s, Hex at, GrenadeKind kind, int tick, double? peak = null)
     {
         switch (kind)
         {
@@ -187,7 +187,7 @@ public sealed partial class Battle
             default: s.Grenades--; break;
         }
 
-        return Fling(s, at, kind, tick);
+        return Fling(s, at, kind, tick, peak);
     }
 
     private void GoesOff(Soldier thrower, GrenadeKind kind, Hex landed, int tick)

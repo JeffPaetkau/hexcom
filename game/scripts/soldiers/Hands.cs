@@ -26,14 +26,20 @@ internal sealed class Hands
     private readonly Hold _hold;
     private readonly float[] _open = { -1, -1 };
     private float _press = -1;
+    private bool _round;
 
     public Hands(WeaponSpec weapon) => _hold = Data.Holds.GetValueOrDefault(weapon.Fingers) ?? Data.Holds["service_rifle"];
 
     private static Table Data => Known.Value;
 
+    /// <summary>His right hand is round something like a ball: the forefinger lies on it as its neighbour does, and not on a trigger.</summary>
+    public bool Round { get; set; }
+
     /// <summary>One finger bone against the wrist. Open is 0 on the weapon, half is a hand that hangs, 1 is flat.</summary>
     public Quaternion Turn(int side, int bone, float open, float press)
     {
+        if (side == 1 && Round && bone is >= 3 and < 6) bone += 3;
+        if (side == 1 && Round && bone >= 12) bone -= 3;
         Quaternion on = (side == 0 ? _hold.Left : _hold.Right)[bone];
         if (side == 1 && press > 0) on = on.Slerp(_hold.Press[bone], press);
         open = Mathf.Clamp(open, 0, 1);
@@ -62,6 +68,7 @@ internal sealed class Hands
         for (int side = 0; side < 2; side++)
         {
             float open = side == 0 ? left : right;
+            if (side == 1 && Round != _round) { _round = Round; _open[1] = -1; }
             if (Mathf.Abs(open - _open[side]) < 0.002f && (side == 0 || Mathf.Abs(press - _press) < 0.002f)) continue;
             _open[side] = open;
             if (side == 1) _press = press;
@@ -76,6 +83,26 @@ internal sealed class Hands
     }
 
     private static int Bone(int side, int i) => Rig.Count + side * PerHand + i;
+
+    /// <summary>For checks: the joints of the right hand's fingers when it is open so far, thumb to little finger and root to tip, the tips after each, from the middle of the palm.</summary>
+    internal Vector3[] Fingers(float open)
+    {
+        var at = new Vector3[20];
+        Transform3D palm = Rig.PalmR.AffineInverse();
+        for (int f = 0; f < 5; f++)
+        {
+            Vector3 p = Data.Joints[1][f * 3];
+            for (int k = 0; k < 4; k++)
+            {
+                at[f * 4 + k] = palm * p;
+                if (k == 3) break;
+                int i = f * 3 + k;
+                p += Turn(1, i, open, 0) * (k < 2 ? Data.Joints[1][i + 1] - Data.Joints[1][i] : (Data.Joints[1][i] - Data.Joints[1][i - 1]) * 0.85f);
+            }
+        }
+
+        return at;
+    }
 
     private static readonly Vector3[]?[] ClosedAt = new Vector3[2][];
 

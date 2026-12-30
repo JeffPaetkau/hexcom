@@ -35,6 +35,9 @@ public sealed record StepView
     /// <summary>Why there is none that way. It stands where the price would.</summary>
     public string? Refusal { get; init; }
 
+    /// <summary>The key before the price; empty for a click.</summary>
+    public string Key { get; init; } = "W";
+
     /// <summary>It belongs to no place on the ground, for the lens is at his eyes: it keeps below the middle of the picture.</summary>
     public bool Middle { get; init; }
 
@@ -101,8 +104,8 @@ public partial class StepPart : HudPart
         if (v.Refusal is { } no) this.Words(new Vector2(Pad, y + 1), no, Body, 15, Soft);
         else
         {
-            this.Key(new Vector2(Pad, y + 1), "W", Soft);
-            var x = Pad + 26;
+            if (v.Key != "") this.Key(new Vector2(Pad, y + 1), v.Key, Soft);
+            var x = Pad + (v.Key != "" ? 26 : 0);
             this.Words(new Vector2(x, y - 1), $"{v.Cost} AP", Strong, 18, Ink);
             x += HudStyle.Width($"{v.Cost} AP", Strong, 18) + 18;
             if (v.Left is { } left)
