@@ -191,6 +191,15 @@ public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Ran
     /// </summary>
     public bool Unsuspecting { get; init; }
 
+    /// <summary>How much of what he can get at of the target is covered by others who stand between, as far as his side knows of them. It is out of every chance here already.</summary>
+    public double Covered { get; init; }
+
+    /// <summary>Those of his own whom the burst may hit, the likeliest first: in the line, or near enough to it for a round that misses. Empty when it is nobody.</summary>
+    public IReadOnlyList<FriendRisk> Risks { get; init; } = System.Array.Empty<FriendRisk>();
+
+    /// <summary>The worst of those risks, 0 to 1.</summary>
+    public double Risk => Risks.Count > 0 ? Risks[0].Chance : 0;
+
     /// <summary>He takes it leaning past a corner or over the top of something: where his head would be. Null if he shoots from where he stands.</summary>
     public Spot? LeansTo { get; init; }
 

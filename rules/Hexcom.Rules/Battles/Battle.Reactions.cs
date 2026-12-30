@@ -500,7 +500,7 @@ public sealed partial class Battle
         if (shot.Chance < 0.03) return null;
 
         var worth = shot.ExpectedDamage + 12 * shot.DownChance - 0.05 * cost;
-        var words = $"{mode.Name}, {shot.Chance:P0}{(mode.Rounds > 1 ? $" a round, {mode.Rounds} rounds" : "")}";
+        var words = $"{mode.Name}, {shot.Chance:P0}{(mode.Rounds > 1 ? $" a round, {mode.Rounds} rounds" : "")}" + (shot.Risk >= 0.01 ? $", may hit {shot.Risks[0].Name} {100 * shot.Risk:0}%" : "");
         return new ReactionOption(ReactionAction.Fire, cost, start, lands, hex.Hex, worth, words, shot);
     }
 
@@ -510,7 +510,7 @@ public sealed partial class Battle
         options.Add(new ReactionOption(ReactionAction.Hold, 0, run.Tick, run.Tick, run.Subject.Hex, holding, "Hold"));
 
         // The advice is what a new player takes without thinking, so it never gives the squad away. The shots are there for whoever wants them.
-        var suggested = options.Where(o => !quietly || o.Action != ReactionAction.Fire).OrderByDescending(o => o.Worth).First();
+        var suggested = options.Where(o => o.Action != ReactionAction.Fire || !quietly && !(o.Shot?.Risk > Rules.Reactions.FriendRisk)).OrderByDescending(o => o.Worth).First();
         return new ReactionOffer(reactor.Id, run.Subject.Id, kind, purse, options, suggested, Stretches(run, reactor));
     }
 

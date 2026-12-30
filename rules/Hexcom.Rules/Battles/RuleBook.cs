@@ -472,6 +472,9 @@ public sealed record ReactionRules
     /// <summary>The player is stopped for a shot at least this good; for less his soldiers use their heads. A trap closes on no less either.</summary>
     public double AskChance { get; init; } = 0.15;
 
+    /// <summary>Nobody fires of his own accord, on either side, when it is likelier than this that he hits one of his own. The player may still tell his people to.</summary>
+    public double FriendRisk { get; init; } = 0.1;
+
     /// <summary>Having let one go, he is asked about the same man again in the same turn only for a shot this much better.</summary>
     public double AskAgain { get; init; } = 0.15;
 

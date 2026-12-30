@@ -26,12 +26,14 @@ public partial class SoldierDemo
             ("low", 1.8f, new (float?, float, float, bool)[] { (0, 1.2f, 0, true), (null, 0.8f, 0, true), (180, 1.4f, 0, true), (null, 0.9f, 0, true), (180, 0.5f, 0, true), (null, 0.9f, 0, true), (90, 1.0f, 0, true), (null, 0.8f, 0, true), (-90, 1.0f, 0, true), (0, 0.6f, 0, true), (180, 0.9f, 0, true), (null, 0.9f, 0, true) }),
             ("rises", 2f, new (float?, float, float, bool)[] { (null, 0.2f, 0, true), (0, 1.2f, 0, false), (180, 1.2f, 0, true), (null, 0.9f, 0, true), (180, 1.2f, 0, false), (null, 0.9f, 0, false) }),
             ("spin", 2f, new (float?, float, float, bool)[] { (null, 0.8f, 90, false), (null, 0.5f, 0, false), (null, 0.8f, -160, false), (90, 1.2f, 60, false), (-90, 1.2f, 60, false), (null, 0.8f, 0, false) }),
+            ("bobwalk", 2f, new (float?, float, float, bool)[] { (0, 5f, 0, false), (null, 0.5f, 0, false) }), ("bobturn", 2f, new (float?, float, float, bool)[] { (0, 5f, 40, false), (null, 0.5f, 0, false) }), ("bobspin", 2f, new (float?, float, float, bool)[] { (0, 5f, 90, false), (null, 0.5f, 0, false) }),
+            ("boblow", 1.8f, new (float?, float, float, bool)[] { (0, 5f, 0, true), (null, 0.5f, 0, true) }), ("boblowturn", 1.8f, new (float?, float, float, bool)[] { (0, 5f, 60, true), (null, 0.5f, 0, true) }), ("bobaside", 2f, new (float?, float, float, bool)[] { (90, 5f, 0, false), (null, 0.5f, 0, false) }), ("bobback", 2f, new (float?, float, float, bool)[] { (180, 5f, 0, false), (null, 0.5f, 0, false) }), ("bobrun", 3.3f, new (float?, float, float, bool)[] { (0, 5f, 0, false), (null, 0.5f, 0, false) }),
             ("run", 3.3f, new (float?, float, float, bool)[] { (0, 1.6f, 0, false), (0, 1.0f, 60, false), (null, 0.9f, 0, false) }),
         };
         foreach ((string what, float most, var parts) in walks)
         {
             if (only != "" && !only.Split(',').Contains(what)) continue;
-            Soldier s = Soldier.Create(SoldierLook.Squad(SoldierRole.Scout));
+            Soldier s = Soldier.Create(_args.ContainsKey("guard") ? new SoldierLook(Faction.Enemy, SoldierRole.Trooper) { Seed = 1, Variant = 1 } : SoldierLook.Squad(SoldierRole.Scout));
             _stage.AddChild(s); s.ByHand = true; s.SetMood(SoldierMood.Alert); s.PlaceAt(Vector3.Zero, 0); s.Looks = 0;
             bool low = parts[0].Low;
             if (low) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
@@ -49,6 +51,7 @@ public partial class SoldierDemo
             foreach ((float? way, float lasts, float spin, bool down) in parts)
             {
                 float slid = 0, off = 0, most0 = 0, stretched = 0, hands = 0, top = -9, bottom = 9, fall = 0, narrow = 9, crosses = 0; string jumps = "", falls = ""; int landed = 0; var wrong = new List<float>();
+                var bobs = new List<(Vector3 Head, Vector3 Pelvis, Vector3 Gun, Vector3 Look, float Pulled)>();
                 var worst = new float[bones.Length]; var when = new float[bones.Length]; string slides = "";
                 for (int f = 0; f < lasts * 60; f++, n++)
                 {
@@ -92,6 +95,15 @@ public partial class SoldierDemo
                         (was[b], goes[b]) = (now, v);
                     }
 
+                    if (lasts > 4)
+                    {
+                        // As he sees it himself: aside, up, ahead of where he stands.
+                        Vector3 on = new(Mathf.Sin(Mathf.DegToRad(bearing)), 0, -Mathf.Cos(Mathf.DegToRad(bearing))), side = new(-on.Z, 0, on.X), here = s.GlobalPosition;
+                        Vector3 Own(Vector3 v) => new((v - here).Dot(side), v.Y - here.Y, (v - here).Dot(on));
+                        Vector3 gaze = s.At(Rig.Head, new Vector3(0, 0, -1)) - s.At(Rig.Head, Vector3.Zero);
+                        bobs.Add((Own(s.HeadTop), Own(s.At(Rig.Pelvis, Vector3.Zero)), Own(s.Barrel.Muzzle.Lerp(s.Barrel.Butt, 0.5f)), new(Mathf.RadToDeg(Mathf.Atan2(gaze.Dot(side), gaze.Dot(on))), Mathf.RadToDeg(Mathf.Asin(gaze.Y)), 0), s.Pulled));
+                    }
+
                     float head = s.HeadTop.Y; top = Mathf.Max(top, head); bottom = Mathf.Min(bottom, head);
                     if (Mathf.Abs(goes[2].Y) > fall) (fall, falls) = (Mathf.Abs(goes[2].Y), $"{f * dt:0.00}");
                     (float foot, float hand, float _) = s.Errors();
@@ -112,9 +124,9 @@ public partial class SoldierDemo
                         set[side] = (first.At, far);
                     }
 
-                    if (tell) GD.Print($"   {what} {(way is { } y ? $"{y:0}" : "-")} {f * dt:0.00}: at {speed:0.0}, head {head:0.00} hips {was[0].Y:0.00} chest {was[1].Y:0.00}, {(s.Sole(0) is null ? "up" : "L")} {(s.Sole(1) is null ? "up" : "R")} L {l.X:0.00},{l.Y:0.00},{l.Z:0.00} R {r.X:0.00},{r.Y:0.00},{r.Z:0.00}{(s.Walks ? "" : " stands")} {s.Mid()} hands {s.At(Rig.HandL, Vector3.Zero).DistanceTo(s.At(Rig.HandR, Vector3.Zero)):0.00} {s.At(Rig.HandL, Vector3.Zero) - was[0]:0.00} {s.Held()}");
+                    if (tell) GD.Print($"   {what} {(way is { } y ? $"{y:0}" : "-")} {f * dt:0.00}: at {speed:0.0}, head {head:0.00} hips {was[0].Y:0.00} chest {was[1].Y:0.00}, {(s.Sole(0) is null ? "up" : "L")} {(s.Sole(1) is null ? "up" : "R")} L {l.X:0.00},{l.Y:0.00},{l.Z:0.00} R {r.X:0.00},{r.Y:0.00},{r.Z:0.00}{(s.Walks ? "" : " stands")} {s.Mid()} pulled {s.Pulled * 100:0.0}, boots from him {Soldier.Flat(s.At(Rig.FootL, Vector3.Zero) - s.GlobalPosition):0.00} {Soldier.Flat(s.At(Rig.FootR, Vector3.Zero) - s.GlobalPosition):0.00}");
                     Vector3 body = s.GlobalPosition, looks = new(Mathf.Sin(Mathf.DegToRad(bearing)), 0, -Mathf.Cos(Mathf.DegToRad(bearing))), right = new(-looks.Z, 0, looks.X);
-                    follows = follows.Lerp(body, 1 - Mathf.Exp(-dt / 0.08f)); eyes = eyes.Lerp(s.EyePosition - body, 1 - Mathf.Exp(-dt / 0.25f));
+                    follows = follows.Lerp(body, 1 - Mathf.Exp(-dt / 0.08f)); eyes = eyes.Lerp(s.EyePosition - body, 1 - Mathf.Exp(-dt / (lasts > 4 ? 2f : 0.25f)));
                     if (!drawn || n % 2 != 0) continue;
                     Vector3 eye = follows + eyes, beside = Vector3.Right;
                     foreach ((string name, Vector3 cam, Vector3 to, float fov) in new[]
@@ -131,6 +143,7 @@ public partial class SoldierDemo
                     }
                 }
 
+                if (bobs.Count > 0) Bobs(what, bobs);
                 for (int b = 0; b < bones.Length; b++) if (worst[b] > (b < 3 ? 0.8f : b < 5 ? 1.5f : 3.5f)) jumps += $" {names[b]} {worst[b]:0.0} at {when[b]:0.00},";
                 GD.Print($"STROLL {what,-8} {(way is { } q ? $"{q,4:0}" : "   -")}{(spin != 0 ? $" turning {spin:0}" : "")}{(down ? " low" : "")}: slides {slid * 1000:0} mm {(slid > 0.004f ? slides : "")}, boots {stretched * 100:0.0} cm off, hands {hands * 100:0.0}, "
                     + $"head {bottom:0.00} to {top:0.00}, fastest {fall:0.00} m/s at {falls}, {landed} steps, boots {(wrong.Count > 0 ? wrong.Max() : 0):0} off the way, {narrow:0.00} at {crosses:0.00} apart; jumps, m/s in a frame:{jumps}");
@@ -138,5 +151,21 @@ public partial class SoldierDemo
 
             s.Free();
         }
+    }
+
+    /// <summary>What of him goes up and down and to and fro with his stride: from his own mean over six tenths of a second, highest less lowest, and how unlike each other the steps are.</summary>
+    private static void Bobs(string what, List<(Vector3 Head, Vector3 Pelvis, Vector3 Gun, Vector3 Look, float Pulled)> all)
+    {
+        var late = all.Skip(60).ToList();
+        string Wave(System.Func<(Vector3 Head, Vector3 Pelvis, Vector3 Gun, Vector3 Look, float Pulled), float> of, float k = 100)
+        {
+            float[] v = late.Select(of).ToArray();
+            var off = Enumerable.Range(18, v.Length - 36).Select(i => v[i] - v[(i - 18)..(i + 19)].Average()).ToArray();
+            // Every half second by itself: a regular stride has the same swing in each.
+            var parts = off.Chunk(33).Where(c => c.Length == 33).Select(c => c.Max() - c.Min()).ToArray();
+            return $"{(off.Max() - off.Min()) * k:0.0} ({parts.Min() * k:0.0}-{parts.Max() * k:0.0})";
+        }
+
+        GD.Print($"BOB {what,-10} head up {Wave(b => b.Head.Y)} aside {Wave(b => b.Head.X)} ahead {Wave(b => b.Head.Z)} | hips up {Wave(b => b.Pelvis.Y)} aside {Wave(b => b.Pelvis.X)} | rifle up {Wave(b => b.Gun.Y)} aside {Wave(b => b.Gun.X)} | look aside {Wave(b => b.Look.X, 1)} up {Wave(b => b.Look.Y, 1)} deg | hips pulled down {late.Max(b => b.Pulled) * 100:0.0} most, {late.Average(b => b.Pulled) * 100:0.0} on the whole, head at {late.Average(b => b.Head.Y):0.00}");
     }
 }

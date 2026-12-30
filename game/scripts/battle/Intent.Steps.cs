@@ -90,7 +90,7 @@ public sealed partial class Intent
     private float Way(Soldier me) => Heading ?? (float)me.Facing;
 
     /// <summary>What it costs to come round by the next slice, while he is turning; for the card at his feet.</summary>
-    public int? Turns => Me is { } me && (_turning != 0 || Urge != 0) && _survey.Plan(new TurnOrder(Slice(me, _turning != 0 ? _turning : Urge))) is { Allowed: true } plan ? plan.Cost : null;
+    public int? Turns => !_referee.Busy && Me is { } me && (_turning != 0 || Urge != 0) && _survey.Plan(new TurnOrder(Slice(me, _turning != 0 ? _turning : Urge))) is { Allowed: true } plan ? plan.Cost : null;
 
     // ---- the pace ----
 
@@ -242,6 +242,7 @@ public sealed partial class Intent
     private bool Going(NextStep step)
     {
         var from = Me!;
+        if (OpensTo(step) is { } door) return Enters(from, door);
         var (heading, at) = (Way(from) + Aside(step.Way), Level(from.Hex));
         if (!Give(step.Plan.Order)) return false;
         Stepping = true;
@@ -261,8 +262,9 @@ public sealed partial class Intent
 
     private void Stop(string why)
     {
-        if (_walking || _onward) StoppedBy = why;
+        if (_walking || _onward || _enters is not null) StoppedBy = why;
         _walking = _against = _onward = false;
+        _enters = null;
         _turning = 0;
         _pressed = null;
     }
@@ -281,7 +283,7 @@ public sealed partial class Intent
         {
             case TurnBegan or TurnEnded:
                 _stoppedFor.Clear();
-                (_pressed, _walking, _armed, _turning, _against, LongRun, _asksNext) = (null, false, null, 0, false, null, null);
+                (_pressed, _walking, _armed, _turning, _against, LongRun, _asksNext, _enters) = (null, false, null, 0, false, null, null, null);
                 _course.Forget();
                 foreach (var own in _stage.Own) if (_cast.Of(own.Id) is { } man) (man.Even, man.TurnsOn) = (null, false);
                 break;
@@ -331,7 +333,7 @@ public sealed partial class Intent
         if (way != StepWay.Back && (round || !plan.Allowed || Math.Abs(Astray(me, me.Hex, to, off)) > 15) && Across(me, way, off, round || !plan.Allowed ? 45 : 15) is var (over, by)) (to, plan, round) = (over, by, false);
         if (round) return null;
         string? asks = null;
-        if (plan.Move is { Steps: [_, var last] }) asks = last.Kind switch { StepKind.Doorway => "open the door", StepKind.Vault => "climb over", StepKind.Ladder => "climb", _ => null };
+        if (plan.Move is { Steps: [_, var last] }) asks = last.Kind switch { StepKind.Doorway => StandsOpen(me.Hex, to) ? null : "open the door", StepKind.Vault => "climb over", StepKind.Ladder => "climb", _ => null };
         else if (!plan.Allowed)
         {
             // A lock is in the way: with the second press he kicks it in, and then he can go.
@@ -371,9 +373,11 @@ public sealed partial class Intent
     private static Vector3 Flat(Hex hex) => hex.Centre is var (x, z) ? new Vector3((float)x, 0, (float)z) : default;
 
     /// <summary>The locked door between two hexes.</summary>
-    private string? Barred(Hex from, Hex to)
+    private string? Barred(Hex from, Hex to) => DoorsBetween(from, to).FirstOrDefault(d => _field.IsLocked(d.Id))?.Id;
+
+    private IEnumerable<Rules.Sites.Door> DoorsBetween(Hex from, Hex to)
     {
         Vector2 a = new((float)from.Centre.X, (float)from.Centre.Z), b = new((float)to.Centre.X, (float)to.Centre.Z);
-        return _site.Site.Doors.FirstOrDefault(d => _field.IsLocked(d.Id) && Geometry2D.SegmentIntersectsSegment(a, b, d.A.ToVector(), d.B.ToVector()).VariantType == Variant.Type.Vector2)?.Id;
+        return _site.Site.Doors.Where(d => Geometry2D.SegmentIntersectsSegment(a, b, d.A.ToVector(), d.B.ToVector()).VariantType == Variant.Type.Vector2);
     }
 }

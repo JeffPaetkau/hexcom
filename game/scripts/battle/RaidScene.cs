@@ -74,6 +74,7 @@ public partial class RaidScene : Node3D
         _again = null;
         _plan = Outpost.Build();
         // Nothing is locked in this outpost, and what is said at a lock wants looking at all the same.
+        if (OS.GetCmdlineUserArgs().Contains("--doors")) _plan = Opened(_plan);
         if (_asked.Scenario == "door-locked") _plan = _plan with { Doors = _plan.Doors.Select(d => d.Open ? d : d with { Locked = true }).ToList() };
         if (_asked.Behind) _settings.Behind = true;
         if (_asked.Way is { } way) _settings.Way = way;
@@ -211,7 +212,7 @@ public partial class RaidScene : Node3D
             }
             _head.Settle();
         }
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Four = () => _quarters });
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Four = () => _quarters, Place = () => _site });
     }
 
     private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };
@@ -249,10 +250,11 @@ public partial class RaidScene : Node3D
 
         _madeFor = Wanted;
         _roster = OutpostRoster.Build(_plan, _seed, Way, Model, Force);
+        if (OS.GetCmdlineUserArgs().Contains("--doors")) _roster = BeforeDoors(_plan, _roster);
         var again = false;
         for (var attempt = 0; ; attempt++)
         {
-            _battle = new Battle(_plan, _roster, _seed, Book, start: Way);
+            _battle = new Battle(_plan, _roster, _seed, Book, start: OS.GetCmdlineUserArgs().Contains("--doors") ? null : Way);
             _referee = new Referee(_battle, Opponent());
             if (reached is null)
             {
@@ -333,7 +335,7 @@ public partial class RaidScene : Node3D
             HoldsPointer = !_asked.Unattended,
         };
         AddChild(_camera);
-        _head = new HeadCamera(_camera, _site);
+        _head = new HeadCamera(_camera, _site) { Others = () => _cast.All.Where(a => !a.Down && a.Showing != Showing.Hidden).Select(a => (a, a.Figure is SoldierFigure f ? f.Trunk.Hips : a.Figure.Node.GlobalPosition)) };
         _camera.Holder = _head;
         _eye = new CameraWork(_camera) { Behind = _head };
         _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
@@ -377,7 +379,7 @@ public partial class RaidScene : Node3D
                 Diary.Write($"  {e}");
         };
 
-        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { WalkLeft = _playback.WalkLeft, StrollLeft = _playback.StrollLeft, MayGoOn = who => _playback.OnlyWalking(who, true), Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
+        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { WalkLeft = _playback.WalkLeft, StrollLeft = _playback.StrollLeft, MayGoOn = who => _playback.OnlyWalking(who, true), Hands = !_asked.Unattended || _asked.HandTest, ToWall = solids.ToWall, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
         _playback.Played += _intent.Heed;
         _playback.WouldStop = _intent.WouldStop;
