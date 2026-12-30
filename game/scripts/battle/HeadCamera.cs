@@ -47,6 +47,7 @@ public sealed partial class HeadCamera : ILensHolder
     private float _hurry;
     private Vector2 _shown;
     private float _pace, _climbs;
+    private Vector3? _at;
     private Glide _over, _threads, _grips, _strides, _tall;
     private bool _low;
     private float _bends;
@@ -274,7 +275,10 @@ public sealed partial class HeadCamera : ILensHolder
         _threads.To(him.Through is not null ? 1f : 0f, 0.35f, quick);
         // And while he has somebody before him it goes further to its side, a little higher, and looks past him at that one.
         _grips.To(him.Grips ? 1f : 0f, him.Grips ? 0.3f : 0.6f, quick);
-        if (_climbs <= 0 && him.Through is null) _aside.To(Side(false), walks ? 0.35f : 0.25f, quick);
+        if (!ByHand) _slim = false;
+        var byHand = ByHand && _climbs <= 0 && him.Through is null;
+        if (byHand) _aside.To(_keeps = Shoulder(), 0.22f, quick, Sidles);
+        else if (_climbs <= 0 && him.Through is null) _aside.To(Side(false), walks ? 0.35f : 0.25f, quick);
         // What will be behind him soon it draws in for beforehand, so early that it need not hurry, and comes out again slowly: all that it moves by itself is
         // added to his pace or taken from it, and at a walk a lens that hurries past every crate is a jerk.
         var (room, now) = (Reach, Reach);
@@ -298,7 +302,7 @@ public sealed partial class HeadCamera : ILensHolder
             var six = Mathf.Floor(Mathf.RadToDeg(_yaw.Now) / 60f + 0.02f) * 60f;
             for (var to = 0; to < 2; to++) room = Mathf.Min(room, Soon(Ahead(Mathf.DegToRad(six + 60f * to)) * _way.Length(), ahead < 0.8f));
 
-            float Soon(Vector3 goes, bool so) => so ? Behind(Anchor() + goes * ahead, Right(yaw), yaw, _aside.Now, false) + (walks ? DrawsIn * Mathf.Max(0, ahead - 0.15f) : 0) : Reach;
+            float Soon(Vector3 goes, bool so) => so ? Behind(Will(goes, ahead, byHand), Right(yaw), yaw, byHand ? Mathf.MoveToward(_aside.Now, _keeps, Sidles * ahead) : _aside.Now, false) + (walks ? DrawsIn * Mathf.Max(0, ahead - 0.15f) : 0) : Reach;
         }
         // Not into his head for what only may come: that is for when it is there.
         room = Mathf.Min(now, Mathf.Max(room, 0.42f));
@@ -365,7 +369,7 @@ public sealed partial class HeadCamera : ILensHolder
         if (whole && open < Mathf.Abs(aside) - 0.02f) return 0f;
         aside = Mathf.Sign(aside) * Mathf.Min(open, Mathf.Abs(aside));
         var beside = head + right * aside + Vector3.Up * (Above + Heave);
-        return Mathf.Min(Room(beside + right * 0.16f, -Ahead(yaw), Reach), Room(beside - right * 0.16f, -Ahead(yaw), Reach));
+        return Mathf.Min(Room(beside + right * (_slim ? 0.07f : 0.16f), -Ahead(yaw), Reach), Room(beside - right * (_slim ? 0.07f : 0.16f), -Ahead(yaw), Reach));
     }
 
     private Vector3 Anchor() => new Vector3(_east.Now, _y.Now, _south.Now) + new Vector3(_x.Now, 0, _z.Now).Rotated(Vector3.Up, -_yaw.Now);
@@ -382,7 +386,7 @@ public sealed partial class HeadCamera : ILensHolder
         // What is solid is minded at once, however it glides otherwise.
         var aside = _aside.Now >= 0 ? Room(head, right, _aside.Now) : -Room(head, -right, -_aside.Now);
         var beside = head + right * aside + Vector3.Up * (_above.Now + Heave);
-        var back = Mathf.Min(_back.Now, Mathf.Min(Room(beside, -ahead, Reach), Mathf.Min(Room(beside + right * 0.1f, -ahead, Reach), Room(beside - right * 0.1f, -ahead, Reach))));
+        var back = Mathf.Min(_back.Now, Mathf.Min(Room(beside, -ahead, Reach), Mathf.Min(Room(beside + right * (_slim ? 0.05f : 0.1f), -ahead, Reach), Room(beside - right * (_slim ? 0.05f : 0.1f), -ahead, Reach))));
         if (back < _back.Now) _back = new(back);
         // Whatever comes between him and the lens, it glides, as fast as a man turns aside: a moment inside a door post is not seen, for it looks away
         // from it, and a jump would be.
@@ -392,6 +396,9 @@ public sealed partial class HeadCamera : ILensHolder
         var at = beside - ahead * back;
         var threads = _hole is not null && _threads.Now > 0.01f;
         if (threads) at = at.Lerp(Thread(him, _hole!, at.Y), Mathf.Clamp(_threads.Now, 0f, 1f));
+        // Coming nearer, going aside and he himself going round somebody can fall together: never faster than half as fast again as he goes.
+        if (ByHand && _hurry > 0 && _at is { } was) at = was.MoveToward(at, 1.4f * Mathf.Max(2f, _pace) * _hurry) with { Y = at.Y };
+        _at = _hurry > 0 || ByHand ? at : null;
         at.Y = Mathf.Max(at.Y, _site.GroundAt(at.X, at.Z) + 0.15f);
         // So near it is as good as in his head, and he is not in the picture; not in and out on every post he passes.
         var inside = _within = !(threads && _threads.Now > 0.3f) && new Vector2(aside, back).Length() < (_within ? 0.38f : 0.27f);

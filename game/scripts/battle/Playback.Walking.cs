@@ -24,6 +24,7 @@ public sealed partial class Playback
     {
         Snapshot or MoveEnded => true,
         Stepped s => s.Soldier == soldier,
+        MadeRoom m => m.For == soldier,
         Turned t => t.Soldier == soldier,
         StanceChanged c => c.Soldier == soldier,
         _ => false,
