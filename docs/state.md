@@ -19,6 +19,17 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Version fourteen-g (29 December, 10:40 PM, tag `tonight-joined-14g`)**, from what Jeff said while playing fourteen-f
+- **Peeking** [Jeff: "How do I peek out?"]: Q or E held. Round a corner 3 points, in at a shut door by a crack 6 points, heard 3 m; let go and he is back. From the crack X opens, the other key shuts, 6, 7, N
+  throw in. Guards notice a crack from within 6 m if they look at it, within 3 m anyhow. Q and E no longer turn him in his own view; from above they turn the camera still.
+- **"Might see him"** and never a halt for it [Jeff: "the warning is fine though maybe "would" should be "might". Shouldn't stop movement though."]: neither a man coming in sight nor one who notices stops him now.
+  Shots, a grenade, a wound, the alarm and a question do. What a guard has noticed is said over his head.
+- **Overwatch and ambush with the silenced pistol** [Jeff: "Can I do a silenced/pistol overwatch?"]: P, then 4 or 5; 10 points with the draw. To be judged: is it too strong?
+- **Friendly fire** as decided: "May hit Morgan 33%" in the aiming panel, out of the chance to hit already; nobody fires by himself above a tenth. 200 raids: 109 won for 112.
+- 482 rules tests; raids 41, 21, 7 won; look 17, keys 23, step 18, four 21, free 24, in-sight 4, friends 17 without a failure. Doors 1 of 77 (the lens 7 cm from a wall's end, as before).
+  `--free-test --doors --peek` (both flags): 1 of 29 or 30 by seed: with 3 and 5 the guard was known before; drawn, seed 7, the lens comes back 12 to 16 cm beside where it was.
+- Known: at a corner he steps out instead of bending from the hips; no rifle or hands to be seen from his eyes; shooting from a lean, throwing in from a crack and peeking crouched not tried in the game.
+
 **Version fourteen-f (29 December, 6 PM, tag `tonight-joined-14f`)**
 - **Door frames**: he is led round them from 1.5 m before and keeps his pace; opening is unchanged. An open door's frame no longer stops him.
 - **Past one's own people** (`get-by`): 4 points, no question; in narrow places the friend makes room, a standing man leans over a kneeling one. The rules tell the picture beforehand on which side. Enemies stay solid.
@@ -32,7 +43,7 @@ Time must be felt to pass when others act unseen.
   and in a turn his boots were planned straight ahead instead of on the curve. `--nodding` shows the old walk; film `shots/steady_head.mp4`.
 - 436 rules tests, raids 41, 21, 7 won, look 17, keys 23, step 18, four 21, free 24, all without a failure: the late first step of fourteen-d was the busy computer.
 - Known: while the mouse turns him his head still goes 110 to 210 pixels to and fro in the picture (the lens behind the turn? not looked into); walking backwards 4.5 cm.
-- Waiting for the usage bar: `friend-in-line` (f9d07823) and the corner lean of `peek` (07fbb467), built, not fully tested; `throw-wip`; `throws`.
+- Next: `throw-wip` (the throw itself) and `throws` (aiming it).
 
 **Version fourteen-d (29 December, 4 PM, tag `tonight-joined-14d`)**
 - The lens keeps to the ground and to how tall he is; it no longer follows his head up and down. A sound marker goes once its place, or an enemy near it, is plainly seen.
