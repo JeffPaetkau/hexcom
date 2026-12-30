@@ -47,13 +47,16 @@ public sealed partial class Field
             for (var again = 0; again < 6 && Pushed(ref p, ref stopped); again++) { }
             if (blocks == Blocks.Nothing) blocks = stopped;
 
-            double gone = a.DistanceTo(p), headway = (p.X - a.X) * bx + (p.Z - a.Z) * bz;
-            if (gone > metres + 1e-6)
+            // An edge he has nearly passed pushes him on as well as out. Drawn back to his piece's length he would be too near to it again, by a hair: so out and back
+            // by turns, until it is only a hair that he goes too far, and pays for.
+            for (var again = 0; again < 8 && a.DistanceTo(p) is var far && far > metres * 1.02; again++)
             {
-                p = new Point(a.X + (p.X - a.X) * metres / gone, a.Z + (p.Z - a.Z) * metres / gone);
-                (gone, headway) = (metres, headway * metres / gone);
+                p = new Point(a.X + (p.X - a.X) * metres / far, a.Z + (p.Z - a.Z) * metres / far);
+                Pushed(ref p, ref stopped);
             }
 
+            double gone = a.DistanceTo(p), headway = (p.X - a.X) * bx + (p.Z - a.Z) * bz;
+            if (gone > metres * 1.1) continue;
             if (headway < metres * (off == 0 ? LeastHeadway : 0.4) || !Room(p)) continue;
             if (p.X < _minX || p.X > _maxX || p.Z < _minZ || p.Z > _maxZ) continue;
 

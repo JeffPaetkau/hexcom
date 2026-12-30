@@ -1,3 +1,5 @@
+using Hexcom.Rules.Grounds;
+
 namespace Hexcom.Rules.Battles;
 
 /// <summary>How somebody goes. It is also the stance he sets off in and arrives in.</summary>
@@ -39,6 +41,8 @@ public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk, bool KeepFacing = 
 /// Walk so far toward a bearing, from wherever he stands to wherever that takes him: for whoever is walked by hand. He slides along what is in his way and round
 /// whoever stands there, and pays for the metres he goes, exactly over the whole turn, so that many short orders cost what one long one does. One after the
 /// other they are one movement, which <see cref="HaltOrder"/> or any other order ends. Shut doors, low walls and ladders are for <see cref="MoveOrder"/>.
+/// Friends are no obstacle: he goes round them, and where there is no room they make some. Getting by like that is one movement, longer than what was asked, that ends where both
+/// have room again.
 /// </summary>
 /// <param name="Metres">Up to <see cref="Longest"/>. If something stops him, or his points do, he goes less far.</param>
 /// <param name="KeepFacing">He goes on looking the way he does now; otherwise he looks where he was told to go, also while he slides.</param>
@@ -50,6 +54,15 @@ public sealed record StrideOrder(double Bearing, double Metres = 0.25, Gait Gait
 
 /// <summary>The end of a walk by hand, for nothing. Refused when he is on none.</summary>
 public sealed record HaltOrder : Order;
+
+/// <summary>
+/// Lean out to one side and look: past the corner he is beside, or, where there is none, a little aside. As long as he leans he sees and shoots from there, whichever way
+/// he turns, and shows his head there. It has its price each time he goes out; staying, going further out or less far, and going back are free. Walking, crouching or getting
+/// up, going at anything with his hands, and the end of his turn take him back first.
+/// </summary>
+/// <param name="Side">As he looks now.</param>
+/// <param name="Far">How much of the way, to the nearest quarter. 0 is back.</param>
+public sealed record LeanOrder(Hand Side, double Far = 1) : Order;
 
 /// <summary>Face a compass bearing.</summary>
 public sealed record TurnOrder(double Bearing) : Order;
@@ -70,10 +83,11 @@ public sealed record KnifeOrder(int Target) : Order;
 public sealed record ReadyWeaponOrder : Order;
 
 /// <summary>Hold an arc with everything left in the bank. Ends the turn.</summary>
-public sealed record OverwatchOrder(double Bearing, double Degrees = 90) : Order;
+/// <param name="Sidearm">As for a <see cref="FireOrder"/>: with the second weapon or not with it, taking it in hand first at the price of that. Null for whichever he has in his hands.</param>
+public sealed record OverwatchOrder(double Bearing, double Degrees = 90, bool? Sidearm = null) : Order;
 
 /// <summary>Hold for a signal: nobody armed fires until one of them springs it or somebody walks into an arc. Ends the turn.</summary>
-public sealed record ArmAmbushOrder(double Bearing, double Degrees = 120) : Order;
+public sealed record ArmAmbushOrder(double Bearing, double Degrees = 120, bool? Sidearm = null) : Order;
 
 /// <summary>Give the signal: everybody of the side who is armed and can see the target may fire, at once.</summary>
 public sealed record SpringAmbushOrder(int Target) : Order;
@@ -98,8 +112,12 @@ public enum GrenadeKind
     Gas,
 }
 
-/// <summary>Open or shut a door within reach. A locked one is kicked in, loudly, by anybody without the keys.</summary>
-public sealed record DoorOrder(string DoorId) : Order;
+/// <summary>
+/// Open or shut a door within reach. A locked one is kicked in, loudly, by anybody without the keys. Or open it a crack and look through: he puts his eyes to the gap
+/// and holds them there as with a <see cref="LeanOrder"/>, which now moves his head beside the gap, for nothing, and with 0 takes it away. The door stays as he leaves it.
+/// </summary>
+/// <param name="To">How it is to stand. Null opens it, or shuts it if it stands open.</param>
+public sealed record DoorOrder(string DoorId, DoorState? To = null) : Order;
 
 /// <summary>Use the thing in reach: take the core, throw the generator switch, cut an alarm panel (the squad), or raise the alarm at one (hostile). Null picks the nearest.</summary>
 public sealed record UseOrder(string? PlaceId = null) : Order;

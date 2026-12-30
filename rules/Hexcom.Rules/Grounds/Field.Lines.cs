@@ -86,6 +86,9 @@ public sealed partial class Field
     private Dictionary<long, Look> _looks = new();
     private readonly List<Box> _path = new();
 
+    /// <summary>The doors standing a crack open near the line last gathered for.</summary>
+    private readonly List<Box> _gaps = new();
+
     /// <summary>How many looks have been worked out rather than remembered.</summary>
     public int Traced { get; private set; }
 
@@ -104,7 +107,7 @@ public sealed partial class Field
         var look = InClearAir(eye, eyeStance, body, bodyStance, eyeLeans, bodyLeans);
         if (_clouds.Count == 0 || eye == body || look is { Eyes: 0, Rounds: 0, Beams: 0 }) return look;
 
-        if (eye.Free is not null || body.Free is not null) return Through(look, (float)Clear(Body.Eye(Stand(eye), eyeStance), Body.Chest(Stand(body), bodyStance)));
+        if (eye.Loose || body.Loose) return Through(look, (float)Clear(Body.Eye(Stand(eye), eyeStance), Body.Chest(Stand(body), bodyStance)));
 
         var key = KeyOf(IndexOf(eye.Hex), eyeStance, IndexOf(body.Hex), bodyStance);
         if (!_airs.TryGetValue(key, out var clear))
@@ -122,7 +125,7 @@ public sealed partial class Field
         door.Gone = _supposing = true;
         try
         {
-            var look = LeaningLook(i, eye, eyeStance, eyeLeans ? LeansAt(i, eye, eyeStance) : Nowhere, j, body, bodyStance, bodyLeans ? LeansAt(j, body, bodyStance) : Nowhere);
+            var look = LeaningLook(i, eye, eyeStance, eyeLeans || eye.Head is not null ? LeansAt(i, eye, eyeStance) : Nowhere, j, body, bodyStance, bodyLeans || body.Head is not null ? LeansAt(j, body, bodyStance) : Nowhere);
             return _clouds.Count == 0 ? look : Through(look, (float)Clear(Body.Eye(Stand(eye), eyeStance), Body.Chest(Stand(body), bodyStance)));
         }
         finally
@@ -138,12 +141,15 @@ public sealed partial class Field
     internal T Suppose<T>(string doorId, bool open, Func<T> what)
     {
         var door = _openings[doorId];
-        if (door.Gone == open) return what();
+        var ajar = door.Ajar is not null;
+        if (door.Gone == open && !ajar) return what();
 
-        var (was, looks) = (Version, _looks);
+        var (was, looks, stood) = (Version, _looks, door.Gone);
         Version = --_supposed;
         _looks = new Dictionary<long, Look>();
         door.Gone = open;
+        door.SetAjar(false);
+        _loose.Clear();
         _supposing = true;
         try
         {
@@ -151,7 +157,8 @@ public sealed partial class Field
         }
         finally
         {
-            door.Gone = !open;
+            door.Gone = stood;
+            door.SetAjar(ajar);
             _supposing = false;
             (Version, _looks) = (was, looks);
         }
@@ -191,9 +198,9 @@ public sealed partial class Field
         if (i < 0 || j < 0) return Look.None;
 
         // Most places have nothing to lean past, and then it is the plain look that is remembered.
-        var mine = eyeLeans ? LeansAt(i, eye, eyeStance) : Nowhere;
-        var theirs = bodyLeans ? LeansAt(j, body, bodyStance) : Nowhere;
-        if (eye.Free is not null || body.Free is not null) return Loose(i, eye, eyeStance, mine, j, body, bodyStance, theirs);
+        var mine = eyeLeans || eye.Head is not null ? LeansAt(i, eye, eyeStance) : Nowhere;
+        var theirs = bodyLeans || body.Head is not null ? LeansAt(j, body, bodyStance) : Nowhere;
+        if (eye.Loose || body.Loose) return Loose(i, eye, eyeStance, mine, j, body, bodyStance, theirs);
 
         var key = KeyOf(i, eyeStance, j, bodyStance) | (mine.Length > 0 ? 1L << 62 : 0) | (theirs.Length > 0 ? 1L << 61 : 0);
         if (_looks.TryGetValue(key, out var known)) return known;
@@ -273,7 +280,8 @@ public sealed partial class Field
             parts?.Add((new Spot(x, y, z), share, round, beam ? 1 : 0, seen));
         }
 
-        return new Look((float)eyes, (float)rounds, (float)beams, glass);
+        var strip = _gaps.Count > 0 ? Strip(eye, feet) : 1;
+        return new Look((float)(eyes * strip), (float)(rounds * strip), (float)(beams * strip), glass);
     }
 
     /// <summary>What gets from an eye to one point, past the boxes just gathered for it. False if ground, a roof or a raised floor is in the way.</summary>
@@ -457,6 +465,7 @@ public sealed partial class Field
     private void Gather(double x0, double z0, double x1, double z1)
     {
         _path.Clear();
+        _gaps.Clear();
         _stamp++;
         double dx = x1 - x0, dz = z1 - z0;
 
@@ -476,7 +485,13 @@ public sealed partial class Field
                 {
                     if (box.Stamp == _stamp || box.Gone) continue;
                     box.Stamp = _stamp;
-                    if (box.Crosses(x0, z0, x1, z1, Body.Shoulder + 0.03, out _, out _)) _path.Add(box);
+                    if (!box.Crosses(x0, z0, x1, z1, Body.Shoulder + 0.03, out _, out _)) continue;
+                    if (box.Ajar is { } leaves)
+                    {
+                        _path.AddRange(leaves);
+                        _gaps.Add(box);
+                    }
+                    else _path.Add(box);
                 }
 
             if (i == iEnd && j == jEnd) break;

@@ -162,6 +162,12 @@ public partial class Soldier
             float left = Mathf.AngleDifference(WillFace is { } will ? -Mathf.DegToRad(will) : _drivenYaw, Route.Heading(dir)), feet = _gait.Goes(left);
             _setsOff = left;
             if (Led) _gait.Turns(at + aside, dir);
+            // Turned by the mouse as he goes he is on a curve, and his next boot comes down on that and not straight on.
+            float went = Flat(at - GlobalPosition);
+            if (!Led || ends0() || _gait.Phase < 0.05f) _curve = 0;
+            else if (went > 1e-3f && _curveFrom != Vector3.Zero) _curve = Mathf.Lerp(_curve, Mathf.Clamp(Mathf.AngleDifference(Route.Heading(_curveFrom), Route.Heading(dir)) / went, -1.1f, 1.1f), 1 - Mathf.Exp(-life / 0.10f));
+            _curveFrom = dir;
+            bool ends0() => !_drivenMoving;
             Vector3 goal = _drivenMoving && WillStop is { } stop && Flat(stop - _trail[^1]) < 1.6f ? stop : _trail[^1];
             bool ends = !_drivenMoving || WillStop is { } known && known == goal;
             float further = ends ? Flat(goal - end) : 0;
@@ -187,7 +193,9 @@ public partial class Soldier
                     // Further than anybody has told him yet: straight on, but not into a wall. He turns off before it, or stops.
                     float on1 = ends ? Mathf.Min(further, ahead - _behind) : ahead - _behind;
                     for (int tries = 0; tries < 4 && Barrier is { } wall && wall(end + dir * on1 + Vector3.Up * 0.35f) > -0.22f; tries++) on1 *= 0.6f;
-                    there = end + dir * on1 + Vector3.Up * (slope * on1);
+                    float bends = Mathf.Clamp(_curve * Steadied * on1, -1.2f, 1.2f);
+                    Vector3 arc = Mathf.Abs(bends) < 0.01f ? dir * on1 : dir.Rotated(Vector3.Up, bends / 2) * (on1 * Mathf.Sin(bends / 2) / (bends / 2));
+                    there = end + arc + Vector3.Up * (slope * on1);
                 }
 
                 Vector3 on = ahead < 0.05f ? dir : (there - at) with { Y = 0 };
@@ -203,7 +211,8 @@ public partial class Soldier
         if (!_drivenMoving || _drivenIdle > 0.12f) StopWalking();
     }
 
-    private float _seen, _setsOff;
+    private float _seen, _setsOff, _curve;
+    private Vector3 _curveFrom;
 
     internal void Stride(Vector3 at, float covered, float life, Gait.Ahead ahead)
     {
@@ -371,12 +380,14 @@ public partial class Soldier
             p.Chest += new Vector3(7, 0, 3.5f * bad) * hurt; p.Hip.X += 3 * hurt; p.Pelvis += new Vector3(0.022f * bad, -0.014f, 0) * hurt * (1 - _crouch);
         }
 
+        _strides = walks;
         if (walks <= 0) return;
         // His hips open to the way he goes; his chest stays with what is before him.
         _opens = Mathf.Lerp(_opens, _gait.Active ? Mathf.RadToDeg(_gait.Turned0) : 0, 1 - Mathf.Exp(-life / 0.12f));
         p.Hip.Y += _opens * 0.62f * walks;
         BodyShift stride = _gait.Body().Times(walks);
         stride.AddTo(ref p);
+        _stride = stride;
         // Two hands on it and a sling: the weapon goes with the chest, late, and does not follow the hips at all.
         p.Gun += new Vector3(stride.Place.X * -0.30f, stride.Place.Y * -0.30f, 0);
         if (_sprint <= 0) return;

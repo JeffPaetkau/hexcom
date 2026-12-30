@@ -24,7 +24,8 @@ public partial class Soldier
     /// <param name="Slack">How far it stays behind.</param>
     /// <param name="Mirror">The right leg is the one in front, and kneeling the left knee is down.</param>
     /// <param name="Back">How far both boots are drawn back from the wall.</param>
-    private sealed record Lean(Vector3 Eye, Vector3 Shift, float Yaw, float Rise, float Tilt, int Inner, float Slack, bool Mirror, float Back);
+    /// <param name="Upright">He looks through a gap: his head goes there, and the weapon stays up against him.</param>
+    private sealed record Lean(Vector3 Eye, Vector3 Shift, float Yaw, float Rise, float Tilt, int Inner, float Slack, bool Mirror, float Back, bool Upright);
 
     private readonly PoseSolver _trial = new();
     private Lean? _lean;
@@ -43,10 +44,11 @@ public partial class Soldier
     /// Leans out until his eye is at a place, and takes aim from there. He stays until <see cref="LowerWeapon"/>, a walk or an aim taken from where
     /// he stands. False when the place is too far from him to be a lean.
     /// </summary>
-    public bool LeanAt(Vector3 target, Vector3 eye)
+    /// <param name="upright">He only puts his eye there, close before something: the weapon stays up.</param>
+    public bool LeanAt(Vector3 target, Vector3 eye, bool upright = false)
     {
         if (Dead) return false;
-        Lean lean = PlanLean(target, eye);
+        Lean lean = PlanLean(target, eye, upright);
         if ((lean.Shift with { Y = 0 }).Length() > Furthest) return false;
 
         // Whatever turn or lowering was still to come would only take him back.
@@ -81,7 +83,7 @@ public partial class Soldier
     public System.Func<Vector3, float>? Solid { get; set; }
 
     /// <summary>Where the ground under him has to go for the weapon to lie on the line from the eye's place to the target, and how he sets his feet.</summary>
-    private Lean PlanLean(Vector3 target, Vector3 eye)
+    private Lean PlanLean(Vector3 target, Vector3 eye, bool upright)
     {
         bool down = Stance == SoldierStance.Crouched;
         Vector3 feet = Post, along = target - eye, by = (eye - feet) with { Y = 0 };
@@ -103,10 +105,11 @@ public partial class Soldier
         {
             // Drawn back a little along the line of fire he is still on it.
             float draw = way / 12 * (above ? 0.13f : 0.08f), short_ = 0;
-            var plan = new Lean(eye, Vector3.Zero, yaw, 0, tilt, inner, way % 4 >= 2 ? 0 : down ? StraddleKneeling : Straddle, inner == 0 ^ way % 2 == 1, way / 4 % 3 * 0.13f + (above ? 0.08f : 0));
+            var plan = new Lean(eye, Vector3.Zero, yaw, 0, tilt, inner, way % 4 >= 2 ? 0 : down ? StraddleKneeling : Straddle, inner == 0 ^ way % 2 == 1, way / 4 % 3 * 0.13f + (above ? 0.08f : 0), upright);
             for (int turn = 0; turn < 3; turn++)
             {
                 Pose p = Postures.Aiming(down, up, _weapon);
+                if (upright) Upright(ref p);
                 Tilted(ref p, plan, 1);
                 LeanLegs(ref p, plan, 1);
                 Vector3 back = facing.Inverse() * plan.Shift / size;
@@ -114,9 +117,9 @@ public partial class Soldier
                 Vector3 head = _trial.Joints[Rig.Head] + _trial.Turns[Rig.Head] * PoseSolver.Eye, muzzle = _trial.Gun * _weapon.Muzzle;
                 // Aside the weapon counts, so that the round leaves on the line the rules drew; along the line the eye does. Out to the right his
                 // head and his left arm are on the wall's side of the weapon, and need a hand's breadth more.
-                Vector3 from = facing * (new Vector3(muzzle.X - (inner == 0 ? ArmRoom : 0), 0, head.Z) * size);
-                short_ = Mathf.Abs(barrel - (_trial.Gun * (_weapon.Muzzle with { Z = 0 })).Y);
-                float rise = plan.Rise + barrel - (_trial.Gun * (_weapon.Muzzle with { Z = 0 })).Y;
+                Vector3 from = facing * (upright ? head with { Y = 0 } : new Vector3(muzzle.X - (inner == 0 ? ArmRoom : 0), 0, head.Z)) * size;
+                float low = upright ? (eye.Y - feet.Y) / size - head.Y : barrel - (_trial.Gun * (_weapon.Muzzle with { Z = 0 })).Y, rise = plan.Rise + low;
+                short_ = Mathf.Abs(low);
                 plan = plan with { Shift = by - from + facing * new Vector3(0, 0, draw), Rise = above ? Mathf.Max(0, rise) : Mathf.Clamp(rise, -0.12f, 0.15f) };
 
                 FootState On(Vector3 foot, float heel, int side)
@@ -205,15 +208,20 @@ public partial class Soldier
             float k = Ease(_out);
             Tilted(ref p, lean, k);
             LeanLegs(ref p, lean, k);
-            raised = Mathf.SmoothStep(0, 0.38f, _out) * (1 - Mathf.SmoothStep(0.55f, 0.95f, _out));
+            raised = Mathf.SmoothStep(0, 0.38f, _out) * (lean.Upright ? 1 : 1 - Mathf.SmoothStep(0.55f, 0.95f, _out));
         }
 
         // The weapon stays upright against him until he is past the edge, and comes down on the target then.
         if (raised <= 0 || Dead) return;
         Pose q = p;
-        q.Aiming = 0; q.RightOn = q.LeftOn = 1;
-        HoldUpright(ref q);
+        Upright(ref q);
         p = Pose.Lerp(p, q, raised);
+    }
+
+    private static void Upright(ref Pose p)
+    {
+        p.Aiming = 0; p.RightOn = p.LeftOn = 1;
+        HoldUpright(ref p);
     }
 
     private static void Tilted(ref Pose p, Lean lean, float k)

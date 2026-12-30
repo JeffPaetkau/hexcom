@@ -103,10 +103,10 @@ public class CombatTests
     }
 
     [Fact]
-    public void A_friend_by_the_line_is_said_before_the_glass_in_it()
+    public void A_friend_who_would_take_the_round_for_the_glass_is_said_before_the_glass()
     {
         var pane = new Wall("pane", new Point(10, -5), new Point(10, 5), 3, Matter.Glass, 0.08);
-        var battle = new Battle(Plans.Empty(60, pane), new[] { Rosters.Ours(new(0, 0), initiative: 40), Rosters.Theirs(new(20, 0)), Rosters.Ours(new(5.2, 0), initiative: 1, name: "Mate") }, 1);
+        var battle = new Battle(Plans.Empty(60, pane), new[] { Rosters.Ours(new(0, 0), initiative: 40), Rosters.Theirs(new(20.78, 0)), Rosters.Ours(new(5.2, 0), initiative: 1, name: "Mate") }, 1);
         while (battle.Active!.Id != 0 || (!battle.Plan(new FireOrder(1)).Allowed && battle.Round < 4))
         {
             battle.Commit(new EndTurnOrder());
@@ -115,7 +115,7 @@ public class CombatTests
 
         var plan = battle.Plan(new FireOrder(1));
         Assert.True(plan.Shot!.BreaksGlass);
-        Assert.Equal("A friend is close to the line", plan.Warning);
+        Assert.Equal("May hit Mate 100%", plan.Warning);
     }
 
     [Fact]

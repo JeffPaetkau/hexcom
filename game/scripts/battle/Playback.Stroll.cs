@@ -40,6 +40,9 @@ public sealed partial class Playback
 
         public required Action<Stroll> Moved { get; init; }
 
+        /// <summary>He gets by somebody: he goes aside with his face where it was, and need not brake for that as for a corner.</summary>
+        public Func<bool>? Sidles { get; init; }
+
         public void Add(Vector3 to, double at, double ticks)
         {
             var far = Level(to - _end);
@@ -56,6 +59,7 @@ public sealed partial class Playback
             // Let go he comes to a stand where the rules have him, with no more force than that takes.
             // Before a corner he slows down: from ahead to back he went at full speed and had to be drawn turned about in one frame.
             var most = Soldiers.Lead.Allows(Ways(), Most());
+            if (Sidles?.Invoke() == true) most = Mathf.Max(most, 0.7f * Most());
             var want = on ? most : Mathf.Min(most, Mathf.Sqrt(2 * Brakes * Left) + 0.1f);
             var force = want > Speed ? Gathers : Mathf.Max(most < Most() ? 14.5f : Brakes, Speed * Speed / Mathf.Max(0.02f, 2 * Left)) * 1.1f;
             Speed = Mathf.MoveToward(Speed, want, force * dt);
@@ -125,6 +129,7 @@ public sealed partial class Playback
             {
                 Rate = () => Rate, GoesOn = () => !_held && GoesOn(s.Soldier),
                 Most = () => Fastest(s.Soldier, actor.Crouched, _gaits.GetValueOrDefault(s.Soldier, gait)) * (Hurrying ? InHaste : 1f),
+                Sidles = () => actor.Passes is not null || actor.Meets is not null,
                 Moved = walk =>
                 {
                     ground += actor.Feet.DistanceTo(walk.At);
@@ -140,6 +145,7 @@ public sealed partial class Playback
                 Finish = () =>
                 {
                     actor.Figure.Led(actor.Led = false);
+                    (actor.Passes, actor.Meets) = (null, null);
                     actor.Pace = 0;
                     _strode = s.Soldier;
                     _afoot.Remove(s.Soldier);
@@ -151,6 +157,7 @@ public sealed partial class Playback
             actor.Passes = null;
             _begun.Add(_stroll);
         }
+        (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Rules.Grounds.Hand.Right);
         actor.Crouched = s.Stance == Stance.Crouching;
         actor.Wanted = (float)s.Facing;
         actor.Figure.Runs(s.Gait == Gait.Run);
@@ -207,6 +214,12 @@ public sealed partial class Playback
                 Stride(s);
                 Played?.Invoke(s);
             }
+            else if (item is MadeRoom made && made.For == walk.Who)
+            {
+                _waiting.RemoveAt(i);
+                Yield(made);
+                Played?.Invoke(made);
+            }
             else if (item is Snapshot shot)
             {
                 _waiting.RemoveAt(i);
@@ -228,6 +241,7 @@ public sealed partial class Playback
         if (_later is not { } shot) return;
         (_later, _sinceSet) = (null, 0);
         using (Stalls.Of("stage")) _stage.Set(shot);
+        Minds();
         if (over && _waiting.Count == 0) _cast.Settle();
     }
 }

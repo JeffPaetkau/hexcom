@@ -133,6 +133,14 @@ public sealed partial class Playback
                 Along(t.At, t.Ticks, _ => { });
                 break;
 
+            case MadeRoom m:
+                Yield(m);
+                break;
+
+            case Leaned l:
+                Lean(l);
+                break;
+
             case StanceChanged c:
                 if (_cast.Of(c.Soldier) is { } bender) bender.Crouched = c.Stance == Stance.Crouching;
                 Along(c.At, c.Ticks, _ => { });
@@ -217,7 +225,7 @@ public sealed partial class Playback
                 Ear?.PlayAt(Cue.Gasp, startled.Chest + Vector3.Up * 0.4f);
                 Ear?.Still(s.Ticks / 10f / Mathf.Max(ClockRate, 0.5f) + 0.6f);
                 _hud.AddLog(new LogLine($"{Capital(NameOf(s.Soldier))} has just seen {NameOf(s.Whom)} and stares.", LogKind.Theirs));
-                Hold(0.4);
+                if (!OnFoot) Hold(0.4);
                 break;
 
             case RadioTalk t:
@@ -392,7 +400,7 @@ public sealed partial class Playback
         // Out of a handset near by, or out of our own.
         if (t.Place is { } near) Ear?.Heard(cue, At(near) + Vector3.Up, (float)t.Blur, 0f, id => id == t.Listener);
         else if (_cast.Of(Ear?.With ?? t.Listener) is { } set) Ear?.PlayAt(cue, set.Chest, -6f);
-        Hold(0.5);
+        if (!OnFoot) Hold(0.5);
     }
 
     private void Turn(TurnBegan t)
@@ -753,7 +761,11 @@ public sealed partial class Playback
     private (int Soldier, ReactionKind Kind)? _reaction;
 
     /// <summary>Whoever is in view already when the picture opens is no news.</summary>
-    public void KnowThem() => _announced.UnionWith(_stage.Contacts.Where(Cast.Drawn).Select(c => c.Subject));
+    public void KnowThem()
+    {
+        _announced.UnionWith(_stage.Contacts.Where(Cast.Drawn).Select(c => c.Subject));
+        foreach (var c in _stage.Contacts) if (c.Mind.Noticed is { } noticed) _knewUs[c.Subject] = noticed;
+    }
 
     /// <summary>What one pull of the trigger comes to in words, once the rounds have landed. What they did is next in the line of events.</summary>
     private Exchange Tell(ShotFired first, List<ShotFired> rounds, bool landed)
@@ -1118,7 +1130,7 @@ public sealed partial class Playback
             if (_told != (line, _stage.Round)) _hud.AddLog(new LogLine(line, LogKind.Warning));
             _told = (line, _stage.Round);
         }
-        if (n.Noise is not NoiseKind.Siren && !Quiet) Hold(0.2);
+        if (n.Noise is not NoiseKind.Siren && !Quiet && !OnFoot) Hold(0.2);
     }
 
     private void Notice(ContactChanged c, Contact? knew)
@@ -1151,33 +1163,58 @@ public sealed partial class Playback
             _hud.AddLog(new LogLine($"{observer?.Name ?? "Somebody"} sees {NameOf(c.Subject)}.", LogKind.Ours));
 
             // Long enough to find him, whatever the speed of play: the camera goes back to the walk straight after.
-            Hold(worth ? 1.1 * Rate : 0.1);
+            // Seen with him who has just put his head out he is before the player's eyes already, and to draw back must not have to wait.
+            if (!OnFoot) Hold(worth && _cast.Of(c.Observer) is not { Out: not null } ? 1.1 * Rate : 0.1);
         }
 
-        // What he makes of us has gone up: the one change in him the player must not miss.
-        if (contact.Mind.Noticed is not { } noticed) return;
-        var before = _knewUs.GetValueOrDefault(c.Subject, Rung.Unaware);
-        _knewUs[c.Subject] = noticed;
-        if (noticed <= before || Drawn(c.Subject) is not { } him) return;
-        _hud.Pop(him.Figure.HeadTop, noticed switch { Rung.Suspicious => "Heard something?", Rung.Searching => "Searching", _ => "Knows we are here" }, PopKind.Note);
-        _hud.AddLog(new LogLine($"{Capital(NameOf(c.Subject))} {(noticed switch { Rung.Suspicious => "is suspicious", Rung.Searching => "is looking for us", _ => "knows we are here" })}.", LogKind.Theirs));
-        Hold(0.3);
+        Thinks(contact);
     }
+
+    /// <summary>What he makes of us has gone up: the one change in him the player must not miss.</summary>
+    private void Thinks(Contact contact)
+    {
+        if (contact.Mind.Noticed is not { } noticed) return;
+        var before = _knewUs.GetValueOrDefault(contact.Subject, Rung.Unaware);
+        _knewUs[contact.Subject] = noticed;
+        if (noticed <= before || Drawn(contact.Subject) is not { } him) return;
+        Noticed++;
+        _hud.Pop(him.Figure.HeadTop, noticed switch { Rung.Suspicious => "Noticed something", Rung.Searching => "Searching", _ => "Knows we are here" }, PopKind.Note);
+        _hud.AddLog(new LogLine($"{Capital(NameOf(contact.Subject))} {(noticed switch { Rung.Suspicious => "has noticed something", Rung.Searching => "is looking for us", _ => "knows we are here" })}.", LogKind.Theirs));
+        if (!OnFoot) Hold(0.3);
+    }
+
+    /// <summary>
+    /// The same by how things stand after an order. What ours know of a man brings an event only when they see him better or worse, and none when it is he who
+    /// comes to notice them: so it stood on his tag, and nobody said it. Whoever is not drawn yet waits for the event that brings him.
+    /// </summary>
+    private void Minds()
+    {
+        foreach (var contact in _stage.Contacts.ToList())
+            if (contact.InView && _announced.Contains(contact.Subject) && Drawn(contact.Subject) is not null) Thinks(contact);
+    }
+
+    /// <summary>How often it was said that one of theirs had noticed more, for the tests.</summary>
+    public int Noticed { get; private set; }
+
+    /// <summary>A crack is heard three metres off and a door eight: so much less, decibels.</summary>
+    private const float Softly = -8.5f;
 
     private void Door(DoorMoved d)
     {
         if (d.FoundSo)
         {
-            _site.SetDoor(d.DoorId, d.Open, false);
+            _site.SetDoor(d.DoorId, d.Open, false, crack: d.Crack);
             return;
         }
-        _site.SetDoor(d.DoorId, d.Open, true, Rate);
+        var quiet = d.Crack || !d.Open && _site.DoorCracked(d.DoorId);
+        _site.SetDoor(d.DoorId, d.Open, true, Rate, d.Crack);
         if (_site.Site.Doors.FirstOrDefault(x => x.Id == d.DoorId) is not { } door) return;
         var middle = (door.A.ToVector() + door.B.ToVector()) / 2f;
         var at = new Vector3(middle.X, _site.GroundAt(middle.X, middle.Y) + 1f, middle.Y);
-        Ear?.PlayAt(d.Open ? Cue.DoorOpen : Cue.DoorShut, at, d.Forced ? 6f : 0f);
+        Ear?.PlayAt(d.Open || d.Crack ? Cue.DoorOpen : Cue.DoorShut, at, d.Forced ? 6f : quiet ? Softly : 0f);
         if (d.By is { } by && Drawn(by) is { } opener) opener.Figure.Do(Deed.Use, 0.5f);
         if (d.Forced) _hud.AddLog(new LogLine("A door is kicked in.", LogKind.Plain));
-        Hold(0.25);
+        // His eyes go to the gap while the leaves are still parting.
+        if (!d.Crack) Hold(0.25);
     }
 }

@@ -44,8 +44,6 @@ public sealed partial class Intent
     private bool _walking;
     private (Hex To, StepWay Way, ulong At)? _armed;
     private int _wheel;
-    private readonly HashSet<(int Subject, bool Noticed)> _stoppedFor = new();
-    private readonly Dictionary<int, Rung> _knew = new();
 
     /// <summary>He is moved by keys and not by clicks: the camera is behind his head.</summary>
     public bool Keyed => _camera.Holder is { Holding: true };
@@ -90,7 +88,7 @@ public sealed partial class Intent
     private float Way(Soldier me) => Heading ?? (float)me.Facing;
 
     /// <summary>What it costs to come round by the next slice, while he is turning; for the card at his feet.</summary>
-    public int? Turns => Me is { } me && (_turning != 0 || Urge != 0) && _survey.Plan(new TurnOrder(Slice(me, _turning != 0 ? _turning : Urge))) is { Allowed: true } plan ? plan.Cost : null;
+    public int? Turns => !_referee.Busy && Me is { } me && (_turning != 0 || Urge != 0) && _survey.Plan(new TurnOrder(Slice(me, _turning != 0 ? _turning : Urge))) is { Allowed: true } plan ? plan.Cost : null;
 
     // ---- the pace ----
 
@@ -110,6 +108,8 @@ public sealed partial class Intent
 
     private void Wheel(int by)
     {
+        // With his head round a corner it is how far.
+        if (Me is { Lean: not null, PeeksAt: null }) { LeansFurther(by); return; }
         // Turned while he is on his way, it counts from his next step.
         _wheel += by;
     }
@@ -123,6 +123,7 @@ public sealed partial class Intent
     private void StepKey(InputEventKey key)
     {
         if (key.Echo || WayOf(key) is not { } way) return;
+        if (way is StepWay.TurnLeft or StepWay.TurnRight) { PeekKey(way == StepWay.TurnLeft ? Hand.Left : Hand.Right, key); return; }
         var goes = way is not (StepWay.TurnLeft or StepWay.TurnRight);
         if (!key.Pressed)
         {
@@ -143,6 +144,7 @@ public sealed partial class Intent
         if (!Keyed || _hud.PageOpen || Offer is not null) (_pressed, _walking, _against, _wheel, _turning) = (null, false, false, 0, 0);
         if (!Keyed || _hud.PageOpen) _down.Clear();
         Stroll();
+        Peeks();
         Round();
         _survey.Underway = _walking || Strolling && !_referee.Drained;
         if (Open && !Strolling && !_referee.Busy && Me is { } me && (WalkLeft?.Invoke(me.Id) ?? 0) < Ahead)
@@ -231,7 +233,7 @@ public sealed partial class Intent
     /// <summary>Whether he is on his way round still; when he has come to rest he turns as everybody does.</summary>
     private void Round()
     {
-        if (Open && !_referee.Busy) MayTurn = Me is { Ap: > 0, Watches: null } who && Mode == Mode.Move && !_walking && _pressed is null;
+        if (Open && !_referee.Busy) MayTurn = Me is { Ap: > 0, Watches: null } who && Mode == Mode.Move && !_walking && _pressed is null && who.PeeksAt is null;
         else if (_walking || Active is null) MayTurn = false;
         if (Me is not { } me || _cast.Of(me.Id) is not { Even: not null } him) return;
         him.TurnsOn = (_turning != 0 || Urge != 0) && me.Ap > 0;
@@ -242,6 +244,7 @@ public sealed partial class Intent
     private bool Going(NextStep step)
     {
         var from = Me!;
+        if (OpensTo(step) is { } door) return Enters(from, door);
         var (heading, at) = (Way(from) + Aside(step.Way), Level(from.Hex));
         if (!Give(step.Plan.Order)) return false;
         Stepping = true;
@@ -261,35 +264,25 @@ public sealed partial class Intent
 
     private void Stop(string why)
     {
-        if (_walking || _onward) StoppedBy = why;
+        if (_walking || _onward || _enters is not null) StoppedBy = why;
         _walking = _against = _onward = false;
+        _enters = null;
         _turning = 0;
         _pressed = null;
     }
 
-    /// <summary>Whether <see cref="Heed"/> will let him stand still for it when it is shown. Until then nothing more is to be ordered.</summary>
-    public bool WouldStop(ContactChanged c)
-        => InSight(c) && !_stoppedFor.Contains((c.Subject, false))
-            || c.Contact.Mind.Noticed > _knew.GetValueOrDefault(c.Subject, Rung.Unaware) && !_stoppedFor.Contains((c.Subject, true));
-
-    private static bool InSight(ContactChanged c) => Cast.Drawn(c.Contact) && !(c.WasInView && c.Before >= Rung.Alerted);
-
-    /// <summary>Something was shown to happen: is it a reason to stand still? Each man only once in a turn, or he who comes and goes behind a row of crates would stop every step.</summary>
+    /// <summary>
+    /// Something was shown to happen: is it a reason to stand still? Only what is fired or thrown at them, a wound and the alarm. Somebody coming in sight, or
+    /// noticing him, is shown and stops nobody [Jeff]: whether he goes on is for the hand on the key.
+    /// </summary>
     public void Heed(BattleEvent e)
     {
         switch (e)
         {
             case TurnBegan or TurnEnded:
-                _stoppedFor.Clear();
-                (_pressed, _walking, _armed, _turning, _against, LongRun, _asksNext) = (null, false, null, 0, false, null, null);
+                (_pressed, _walking, _armed, _turning, _against, LongRun, _asksNext, _enters) = (null, false, null, 0, false, null, null, null);
                 _course.Forget();
                 foreach (var own in _stage.Own) if (_cast.Of(own.Id) is { } man) (man.Even, man.TurnsOn) = (null, false);
-                break;
-            case ContactChanged c when _stage.IsOurs(c.Observer):
-                if (InSight(c) && _stoppedFor.Add((c.Subject, false))) Pause("somebody in sight");
-                var noticed = c.Contact.Mind.Noticed ?? Rung.Unaware;
-                if (noticed > _knew.GetValueOrDefault(c.Subject, Rung.Unaware) && _stoppedFor.Add((c.Subject, true))) Pause("somebody noticed");
-                _knew[c.Subject] = noticed;
                 break;
             case ShotFired s when !_stage.IsOurs(s.Shooter):
             case ShotGlimpsed:
@@ -331,7 +324,7 @@ public sealed partial class Intent
         if (way != StepWay.Back && (round || !plan.Allowed || Math.Abs(Astray(me, me.Hex, to, off)) > 15) && Across(me, way, off, round || !plan.Allowed ? 45 : 15) is var (over, by)) (to, plan, round) = (over, by, false);
         if (round) return null;
         string? asks = null;
-        if (plan.Move is { Steps: [_, var last] }) asks = last.Kind switch { StepKind.Doorway => "open the door", StepKind.Vault => "climb over", StepKind.Ladder => "climb", _ => null };
+        if (plan.Move is { Steps: [_, var last] }) asks = last.Kind switch { StepKind.Doorway => StandsOpen(me.Hex, to) ? null : "open the door", StepKind.Vault => "climb over", StepKind.Ladder => "climb", _ => null };
         else if (!plan.Allowed)
         {
             // A lock is in the way: with the second press he kicks it in, and then he can go.
@@ -371,9 +364,11 @@ public sealed partial class Intent
     private static Vector3 Flat(Hex hex) => hex.Centre is var (x, z) ? new Vector3((float)x, 0, (float)z) : default;
 
     /// <summary>The locked door between two hexes.</summary>
-    private string? Barred(Hex from, Hex to)
+    private string? Barred(Hex from, Hex to) => DoorsBetween(from, to).FirstOrDefault(d => _field.IsLocked(d.Id))?.Id;
+
+    private IEnumerable<Rules.Sites.Door> DoorsBetween(Hex from, Hex to)
     {
         Vector2 a = new((float)from.Centre.X, (float)from.Centre.Z), b = new((float)to.Centre.X, (float)to.Centre.Z);
-        return _site.Site.Doors.FirstOrDefault(d => _field.IsLocked(d.Id) && Geometry2D.SegmentIntersectsSegment(a, b, d.A.ToVector(), d.B.ToVector()).VariantType == Variant.Type.Vector2)?.Id;
+        return _site.Site.Doors.Where(d => Geometry2D.SegmentIntersectsSegment(a, b, d.A.ToVector(), d.B.ToVector()).VariantType == Variant.Type.Vector2);
     }
 }

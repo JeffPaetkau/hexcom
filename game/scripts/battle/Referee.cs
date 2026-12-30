@@ -46,7 +46,11 @@ public sealed record HealthSeen(int Soldier, int Left, int Most) : BattleEvent;
 /// <param name="Health">Of those of theirs in view now, and of nobody else.</param>
 public sealed record Snapshot(int Round, int Clock, int? Active, IReadOnlyList<OwnState> Own, IReadOnlyList<Contact> Contacts,
     IReadOnlyDictionary<int, IReadOnlyList<Contact>> ByObserver, IReadOnlyList<StripEntry> Strip, MissionState Mission,
-    IReadOnlyList<Contact> Remembered, IReadOnlyList<HealthSeen> Health);
+    IReadOnlyList<Contact> Remembered, IReadOnlyList<HealthSeen> Health)
+{
+    /// <summary>Where something was heard of late and one of ours is looking now.</summary>
+    public IReadOnlyCollection<Hex> LookedAt { get; init; } = System.Array.Empty<Hex>();
+}
 
 /// <summary>One of theirs begins his turn, or is through with it. It says no more than the turn order does: not who, and not what he did.</summary>
 public sealed record TurnOfTheirs(bool Over);
@@ -300,6 +304,17 @@ public sealed class Referee
         var own = View.Own.ToList();
         return new Snapshot(View.Round, View.Clock, View.Active?.Id, own.Select(OwnState.Of).ToList(), View.Contacts.ToList(),
             own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), View.Strip.ToList(), View.Mission, View.Remembered.ToList(),
-            View.Contacts.Where(c => c.InView).Select(c => HealthAt(c.Subject, null)).ToList());
+            View.Contacts.Where(c => c.InView).Select(c => HealthAt(c.Subject, null)).ToList()) { LookedAt = LookedAt() };
+    }
+
+    private readonly List<(NoiseHeard Heard, int Round)> _heard = new();
+    private int _listened;
+
+    private IReadOnlyCollection<Hex> LookedAt()
+    {
+        foreach (var e in View.EventsFrom(_listened)) if (e is NoiseHeard { Friendly: false } n) _heard.Add((n, View.Round));
+        _listened = View.LogLength;
+        _heard.RemoveAll(h => View.Round - h.Round >= Stage.NoiseRounds);
+        return _heard.Select(h => (h.Heard.Place, h.Heard.Blur)).Distinct().Where(h => View.HasBeforeThem(h.Place, h.Blur)).Select(h => h.Place).ToHashSet();
     }
 }

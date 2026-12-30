@@ -35,9 +35,9 @@ public sealed partial class Intent
     private bool _onward;
 
     /// <summary>
-    /// It was the game that stopped him, for something the player has to know, and not the player. It stops him just as a guard notices him and brings his weapon
-    /// up: told that he had halted, the rules let every such shot land at him standing in the open. So they are told nothing, no time goes by, and with the key
-    /// pressed again it is the same walk still. Any other order ends it by itself.
+    /// It was the game that stopped him, for a shot, a wound or the alarm, and not the player. Other shots may be on their way to him by then: told that he had
+    /// halted, the rules let every such shot land at him standing in the open. So they are told nothing, no time goes by, and with the key pressed again it is
+    /// the same walk still. Any other order ends it by itself.
     /// </summary>
     private bool _paused;
     private StepWay? _asksNext;
@@ -75,11 +75,57 @@ public sealed partial class Intent
         return new StrideOrder(Mathf.PosMod(Way(me) + off, 360f), metres, gait, Facing: Way(me));
     }
 
+    /// <summary>The door he has just opened with the key, to go in at as long as it is held.</summary>
+    private (int Who, string Door, int From)? _enters;
+
+    /// <summary>The shut door a step would take him through, if he can open it from where he is.</summary>
+    private string? OpensTo(NextStep step)
+        => step.Plan is { Door.DoorId: var door, Move.Steps: [.., { Kind: StepKind.Doorway }] } && !_field.IsOpen(door) && _survey.Plan(new DoorOrder(door)).Allowed ? door : null;
+
+    /// <summary>
+    /// The same door for the same key, and then on by hand: sent to the hex behind it he was walked to its middle, wherever he had looked, and stood there with
+    /// the key still down.
+    /// </summary>
+    private bool Enters(Soldier me, string door)
+    {
+        var had = me.Ap;
+        if (!Give(new DoorOrder(door))) return false;
+        _enters = (me.Id, door, had);
+        return true;
+    }
+
+    /// <summary>The door is open and nothing has come of it that he should stand still for: on, if the key is still down.</summary>
+    private void GoesIn()
+    {
+        if (_enters is not { } to) return;
+        if (Keys is not { } off) { _enters = null; return; }
+        if (!Open || _referee.Busy || Offer is not null) return;
+        _enters = null;
+        if (Me is not { } me || me.Id != to.Who || Mode != Mode.Move || !_field.IsOpen(to.Door)) return;
+        _edges.Forget();
+        _from = to.From;
+        Goes(me, off, false, true);
+    }
+
+    private readonly Edges _edges = new();
+
+    /// <summary>How far the nearest wall is from his feet when he stands at a place; what he could climb over is none, nor a door.</summary>
+    public Func<Vector3, float>? ToWall { get; init; }
+
+    /// <summary>The same piece, led past an edge he would touch. The price is that of the metres he walks, wherever they take him.</summary>
+    private StrideOrder Past(Soldier me, StrideOrder piece)
+    {
+        if (ToWall is not { } wall) return piece;
+        var at = _field.Stand(me.Where);
+        return piece with { Bearing = _edges.Lead(at.X, at.Z, piece.Bearing, piece.Metres, (x, z) => wall(new Vector3((float)x, (float)at.Y, (float)z))) };
+    }
+
     /// <summary>The window has lost the keys. Let go of in another one, a key is never told to have come up, and he would walk until his points were gone.</summary>
     public void LetGo()
     {
         _down.Clear();
         (_pressed, _walking, _against, _turning) = (null, false, false, 0);
+        (_out, _asked) = (null, null);
     }
 
     /// <summary>A key was pressed that is a way to go. True when he goes, or it was seen to that he cannot.</summary>
@@ -148,6 +194,8 @@ public sealed partial class Intent
         {
             if (_survey.Plan(new MoveOrder(h, gait)) is not { Allowed: true, Move.Steps: [.., var before, var last] } plan || last.Kind == StepKind.Walk) continue;
             if (plan.Move.Steps.Count > 4 || Flat(before.Spot.ToVector() - feet) > Nears || plan.Move.Steps.Take(plan.Move.Steps.Count - 1).Any(s => s.Kind != StepKind.Walk)) continue;
+            // The rules call it a doorway also when it stands open: then he only has to go in, and touching its frame he was stopped and asked to open it.
+            if (last.Kind == StepKind.Doorway && StandsOpen(before.Hex, last.Hex)) continue;
             var asks = last.Kind switch { StepKind.Doorway => "open the door", StepKind.Vault => "climb over", _ => "climb" };
             if (plan.TiresBy > 0) asks += $", long run, {plan.TiresBy} AP fewer next turn";
             return new NextStep(h, way, plan, $"{KeyOf(way)} again: {asks}", _armed is { } a && a.To == h && a.Way == way);
@@ -156,13 +204,21 @@ public sealed partial class Intent
         return Of(way) is { } step && (step.Asks is not null || !step.Plan.Allowed) ? step : null;
     }
 
+    /// <summary>The door between two hexes is there, and open.</summary>
+    private bool StandsOpen(Hex from, Hex to) => DoorsBetween(from, to).Any(d => _field.IsOpen(d.Id)) && DoorsBetween(from, to).All(d => _field.IsOpen(d.Id));
+
     private StepWay Pushed => _down.Contains(StepWay.Ahead) || _down.Count == 0 ? StepWay.Ahead : _down.First();
 
     /// <summary>The first piece of a walk, if there is one.</summary>
     /// <param name="on">It is the walk he was on already.</param>
     private bool Goes(Soldier me, float off, bool pressed, bool on = false)
     {
-        var order = Piecewise(me, off);
+        if (!on)
+        {
+            _edges.Forget();
+            _squeezes = false;
+        }
+        var order = Past(me, Piecewise(me, off));
         if (_survey.Plan(order) is not { Allowed: true }) return false;
         if (pressed) Sound.Instance?.Play(Cue.Tick);
         (_from, _against, StoppedBy, Strolling, Stepping) = (on ? _from : me.Ap, false, "", true, true);
@@ -198,6 +254,8 @@ public sealed partial class Intent
     {
         if (!Strolling)
         {
+            GoesIn();
+            if (Strolling) return;
             // A question to the player came in between, and in the rules no time has gone by. With the key still down he goes on, and what a guard has begun meanwhile
             // lands where he is by then; halted he would have to take it standing. Else they are told it is over, or they take the next walk for the same one.
             if (_owes is { } whose && Open && !_referee.Busy && Offer is null)
@@ -253,10 +311,12 @@ public sealed partial class Intent
             var left = StrollLeft?.Invoke(id) ?? 0;
             // By the pace of this piece: told to run he still walks aside.
             var next = Piecewise(_referee.Battle.Active, off);
-            var wants = (next.Gait == Gait.Run ? RunsLead : Lead) - left;
+            // How he gets by a friend takes the rules longer to find than any other piece: ordered as late as those he stood there until it came.
+            var wants = (next.Gait == Gait.Run || _squeezes ? RunsLead : Lead) - left;
             if (wants < Least) return;
             // All that is wanting at once: a piece of one length for each time round was too slow as soon as the frames took long.
-            next = next with { Metres = Math.Min(wants, 0.25f) };
+            next = Past(_referee.Battle.Active, next with { Metres = Math.Min(wants, 0.25f) });
+            Foresees(_referee.Battle.Active, next);
             if (Open) Shut();
             _referee.Stride(next, _far);
             return;

@@ -22,7 +22,7 @@ public sealed record StepView
     /// <summary>How far off it is heard, metres.</summary>
     public float? Heard { get; init; }
 
-    /// <summary>Who would see him there, in words: "Sentry 1 would see him". And whether that is certain and not only possible.</summary>
+    /// <summary>Who would see him there, in words: "Sentry 1 might see him". And whether that is certain and not only possible.</summary>
     public string? Danger { get; init; }
     public bool Sure { get; init; }
 
@@ -34,6 +34,12 @@ public sealed record StepView
 
     /// <summary>Why there is none that way. It stands where the price would.</summary>
     public string? Refusal { get; init; }
+
+    /// <summary>It belongs to no place on the ground, for the lens is at his eyes: it keeps below the middle of the picture.</summary>
+    public bool Middle { get; init; }
+
+    /// <summary>What he could look round or into from here, and with which key, a line each.</summary>
+    public IReadOnlyList<string> Looks { get; init; } = Array.Empty<string>();
 
     /// <summary>The paces he has, from the slowest, by the ids <see cref="BattleHud.PaceChosen"/> gives back, and the one that is on.</summary>
     public IReadOnlyList<(string Id, string Name)> Paces { get; init; } = Array.Empty<(string, string)>();
@@ -71,11 +77,11 @@ public partial class StepPart : HudPart
     {
         if (_shown is not { } v) return;
         var both = v.Asks is not null && v.Danger is not null;
-        var wide = Pad * 2 + new[] { PaceWide, FirstWide, HudStyle.Width(v.Danger ?? "", Strong, 15), HudStyle.Width(v.Asks ?? "", Strong, 15) }.Max();
-        var tall = 8 + Row * ((v.Paces.Count > 1 ? 2 : 1) + (Word is null ? 0 : both ? 2 : 1));
+        var wide = Pad * 2 + new[] { PaceWide, FirstWide, HudStyle.Width(v.Danger ?? "", Strong, 15), HudStyle.Width(v.Asks ?? "", Strong, 15) }.Concat(v.Looks.Select(l => HudStyle.Width(l, Body, 15))).Max();
+        var tall = 8 + Row * ((v.Paces.Count > 1 ? 2 : 1) + (Word is null ? 0 : both ? 2 : 1) + v.Looks.Count);
         var spot = new Vector2(screen.X / 2, screen.Y);
         // On his way it keeps its place: with the ground going by under it nobody could read it.
-        if (v.Left is null && Hud.Lens is { } camera && BattleHud.Put(camera, new Rect2(Vector2.Zero, screen), v.At, out var on)) spot = on;
+        if (v.Left is null && !v.Middle && Hud.Lens is { } camera && BattleHud.Put(camera, new Rect2(Vector2.Zero, screen), v.At, out var on)) spot = on;
         var floor = screen.Y - (Slate ? SlateFoot.Tall + 42 : 128) - tall;
         // Beside the hex and not on it: the ring on the ground is what he steps into.
         var (from, to) = (20f, screen.X - 370 - wide);
@@ -118,6 +124,7 @@ public partial class StepPart : HudPart
         y += Row;
         if (v.Danger is { } danger) { this.Words(new Vector2(Pad, y), danger, Strong, 15, v.Sure ? Red : Amber); y += Row; }
         if (v.Asks is { } asks) { this.Words(new Vector2(Pad, y), asks, Strong, 15, v.Armed ? Amber : Ink); y += Row; }
+        foreach (var look in v.Looks) { this.Words(new Vector2(Pad, y), look, Body, 15, Ink); y += Row; }
         if (v.Paces.Count < 2) return;
         // A wheel, for it is the wheel that does it.
         var wheel = new Rect2(Pad, y + 2, 11, 16);

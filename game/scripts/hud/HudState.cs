@@ -160,6 +160,9 @@ public sealed record SoldierView
     public int? OverwatchArc { get; init; }
 
     public bool AmbushSet { get; init; }
+
+    /// <summary>He holds the arc or lies in wait with the pistol, and not with the rifle.</summary>
+    public bool WithPistol { get; init; }
     public bool CarryingCore { get; init; }
 
     /// <summary>Whether they know about him, the same as on his <see cref="SquadTag"/>.</summary>
@@ -317,6 +320,10 @@ public sealed record TargetView
 
     /// <summary>A hit puts him down, and why, in place of how many it takes: "One hit is enough: he suspects nothing".</summary>
     public string? Drops { get; init; }
+
+    /// <summary>Whom of ours it may hit, by name and how likely: "May hit Reyes 35%". Null hides the line. And whether it is likely enough for red.</summary>
+    public string? Mates { get; init; }
+    public bool MatesGrave { get; init; }
 
     /// <summary>Metres to which a quiet shot is heard, drawn on the ground. Null or 0 for one that everybody hears.</summary>
     public float? Heard { get; init; }
@@ -508,6 +515,9 @@ public sealed record SquadTag
     public IReadOnlyList<string> By { get; init; } = Array.Empty<string>();
     public bool Overwatch { get; init; }
     public bool AmbushSet { get; init; }
+
+    /// <summary>As in <see cref="SoldierView.WithPistol"/>.</summary>
+    public bool WithPistol { get; init; }
     public bool CarryingCore { get; init; }
 
     /// <summary>He has had his shot out of turn and gets no other before his own next turn.</summary>

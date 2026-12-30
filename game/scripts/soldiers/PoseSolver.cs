@@ -57,6 +57,9 @@ public sealed class PoseSolver
     public readonly Vector3[] Joints = new Vector3[Rig.Count];
 
     /// <summary>The weapon, in the soldier's space.</summary>
+    /// <summary>For checks: how far his hips had to come down because a leg does not reach.</summary>
+    public float Pulled { get; private set; }
+
     public Transform3D Gun { get; private set; } = Transform3D.Identity;
 
     /// <summary>How open each hand is: 0 round a grip, 1 flat.</summary>
@@ -105,9 +108,11 @@ public sealed class PoseSolver
 
         // The hips come down until both boots can be reached; a leg is never stretched.
         Vector3 pelvis = body != null ? p.Pelvis.Lerp(body.Pelvis, real) : p.Pelvis;
+        float meant = pelvis.Y;
         if (body == null || real < 0.5f)
         pelvis.Y = Mathf.Min(pelvis.Y, Mathf.Min(Reachable(pelvis, hip, ankleL.Origin, false), Reachable(pelvis, hip, ankleR.Origin, true)));
 
+        Pulled = meant - pelvis.Y;
         Joints[Rig.Pelvis] = pelvis; Turns[Rig.Pelvis] = hip;
         Turns[Rig.Spine] = new Basis(hipQ.Slerp(chestQ, 0.45f));
         Turns[Rig.Chest] = chest;
@@ -337,6 +342,27 @@ public sealed class PoseSolver
         }
 
         return new Transform3D(tilt, pivot + tilt * arm);
+    }
+
+    /// <summary>How high his hips may be for both boots to be reached.</summary>
+    internal float Reaches(in Pose p, in FootState left, in FootState right)
+    {
+        Basis hip = Rig.Turn(p.Hip);
+        return Mathf.Min(Reachable(p.Pelvis, hip, Ankle(left).Origin, false), Reachable(p.Pelvis, hip, Ankle(right).Origin, true));
+    }
+
+    /// <summary>Where the middle of his head and the weapon's grip are with a pose, from the hips up, with the hips at that height.</summary>
+    internal static (Vector3 Head, Vector3 Gun) Above(in Pose p, float high)
+    {
+        Basis hip = Rig.Turn(p.Hip), chest = Rig.Turn(p.Chest);
+        Quaternion chestQ = chest.GetRotationQuaternion(), headQ = Rig.Turn(p.Head).GetRotationQuaternion();
+        Vector3 at = p.Pelvis with { Y = high };
+        at += hip * Rig.Offset(Rig.Spine);
+        at += new Basis(hip.GetRotationQuaternion().Slerp(chestQ, 0.45f)) * Rig.Offset(Rig.Chest);
+        Vector3 shoulders = at + chest * (Rig.Shoulders - Rig.Rest[Rig.Chest]);
+        at += chest * Rig.Offset(Rig.Neck);
+        at += new Basis(chestQ.Slerp(headQ, 0.45f)) * Rig.Offset(Rig.Head);
+        return (at + new Basis(headQ) * new Vector3(0, 0.15f, 0), shoulders + chest * p.Gun);
     }
 
     private static readonly float ThighLength = (Rig.Rest[Rig.ShinR] - Rig.Rest[Rig.ThighR]).Length(), ShinLength = (Rig.Rest[Rig.FootR] - Rig.Rest[Rig.ShinR]).Length();

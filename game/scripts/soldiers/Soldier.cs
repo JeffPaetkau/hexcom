@@ -715,6 +715,7 @@ public partial class Soldier : Node3D
         Pose calm = p;
         Springs(ref p, act, life);
         Spare(calm, ref p, life);
+        Steadies(ref p, life);
 
         if (!_gait.Active && _fallen == null)
         {
@@ -768,6 +769,8 @@ public partial class Soldier : Node3D
 
     /// <summary>For the demo's checks: where a boot that bears on the ground is really drawn, in the world; null while it is in the air.</summary>
     internal float BootYaw(int side) => _feet[side].Yaw;
+
+    internal float Pulled => _solver.Pulled;
 
     internal string Held() => $"gun {_pose.Gun:0.00} L {_pose.LeftOn:0.00} R {_pose.RightOn:0.00} butted {_pose.Butted:0.00} idles {_idles:0.00} guard {_guard:0.00} walks {_walking:0.00}";
 

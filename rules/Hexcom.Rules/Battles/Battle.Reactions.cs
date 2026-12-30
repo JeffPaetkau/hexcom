@@ -55,6 +55,9 @@ public sealed partial class Battle
         /// <summary>He has halted: those who were asked before and had no shot, because he was as good as gone, are asked once more if they have one now.</summary>
         public HashSet<int>? Again;
 
+        /// <summary>The friends who make room for him on this piece.</summary>
+        public IReadOnlyList<MakesRoom> Room = Array.Empty<MakesRoom>();
+
         /// <summary>What comes after it, if he is still up.</summary>
         public Action? Then;
 
@@ -185,7 +188,7 @@ public sealed partial class Battle
                 var price = s.Stats.Costs.Handle(Rules.Prices.Door);
                 back = Math.Max(0, back - price);
                 Clock += price;
-                MoveDoor(s, between, true, Clock);
+                MoveDoor(s, between, DoorState.Open, Clock);
             }
 
             GiveBack(run, back);
@@ -226,7 +229,7 @@ public sealed partial class Battle
                 return false;
             }
 
-            MoveDoor(s, shut, true, began);
+            MoveDoor(s, shut, DoorState.Open, began);
         }
 
         s.Where = to.Where;
@@ -244,7 +247,7 @@ public sealed partial class Battle
         var after = InViewOf(s.Side.Other(), s);
         var own = new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after)
         {
-            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? (to.Free ? LiesAt(to.Spot) : Fallen(to.Hex))?.Id, Gait = run.Gait, Free = run.ByHand,
+            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? (to.Free ? LiesAt(to.Spot) : Fallen(to.Hex))?.Id, Gait = run.Gait, Free = run.ByHand, Passing = to.Passing,
         };
 
         // The others are not told of a man they do not see by the way somebody else makes room for him.
@@ -261,6 +264,8 @@ public sealed partial class Battle
             Note(told, others.Flag(), began);
         }
 
+        foreach (var makes in run.Room.Where(m => m.Leaves >= from.Tick && m.Leaves < to.Tick))
+            Note(new MadeRoom(makes.Soldier, makes.For, makes.Passing, makes.Home, makes.Aside, makes.There - makes.Leaves, makes.Returns - makes.Leaves, makes.Back - makes.Leaves), s.Side.Flag(), run.Began + makes.Leaves);
         if (run.ByHand) Tread(s, run.Gait, metres);
         else Footfall(s, run.Gait, metres);
         return true;
@@ -287,7 +292,13 @@ public sealed partial class Battle
     /// <summary>Stopped while passing a friend or stepping over somebody, he does not end up standing on him.</summary>
     private void StepAside(Soldier s)
     {
-        if (s.Free is not null || _everyone.FirstOrDefault(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex) is not { } there) return;
+        if (s.Free is not null)
+        {
+            BackToRoom(s);
+            return;
+        }
+
+        if (_everyone.FirstOrDefault(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex) is not { } there) return;
         if (Field.Nearest(Field.Stand(s.Where).Plan, h => Standing(h) is not null || Fallen(h) is not null) is not { } free) return;
 
         // It costs him nothing, but it is a step like any other to whoever watches.
@@ -485,11 +496,11 @@ public sealed partial class Battle
         var hex = run.WhereAt(lands);
         var moving = run.Steps.Count > 0 && lands <= run.Way[^1].Tick;
         var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Where, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving,
-            Leans(run.Subject.Alertness, run.FacingAt(lands), hex, reactor.Where));
+            Leans(run.Subject.Alertness, run.FacingAt(lands), hex, reactor.Where), off: OffHisGuard(run, reactor, lands));
         if (shot.Chance < 0.03) return null;
 
         var worth = shot.ExpectedDamage + 12 * shot.DownChance - 0.05 * cost;
-        var words = $"{mode.Name}, {shot.Chance:P0}{(mode.Rounds > 1 ? $" a round, {mode.Rounds} rounds" : "")}";
+        var words = $"{mode.Name}, {shot.Chance:P0}{(mode.Rounds > 1 ? $" a round, {mode.Rounds} rounds" : "")}" + (shot.Risk >= 0.01 ? $", may hit {shot.Risks[0].Name} {100 * shot.Risk:0}%" : "");
         return new ReactionOption(ReactionAction.Fire, cost, start, lands, hex.Hex, worth, words, shot);
     }
 
@@ -499,7 +510,7 @@ public sealed partial class Battle
         options.Add(new ReactionOption(ReactionAction.Hold, 0, run.Tick, run.Tick, run.Subject.Hex, holding, "Hold"));
 
         // The advice is what a new player takes without thinking, so it never gives the squad away. The shots are there for whoever wants them.
-        var suggested = options.Where(o => !quietly || o.Action != ReactionAction.Fire).OrderByDescending(o => o.Worth).First();
+        var suggested = options.Where(o => o.Action != ReactionAction.Fire || !quietly && !(o.Shot?.Risk > Rules.Reactions.FriendRisk)).OrderByDescending(o => o.Worth).First();
         return new ReactionOffer(reactor.Id, run.Subject.Id, kind, purse, options, suggested, Stretches(run, reactor));
     }
 

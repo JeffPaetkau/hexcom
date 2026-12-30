@@ -81,7 +81,7 @@ public sealed partial class SquadBot : IMind
     {
         Wake(view);
         Hear(view);
-        var fire = offer.Options.Where(o => o.Action == ReactionAction.Fire && o.Shot is not null).OrderByDescending(o => o.Shot!.ExpectedDamage - o.Cost * 0.03).FirstOrDefault();
+        var fire = offer.Options.Where(o => o.Action == ReactionAction.Fire && o.Shot is { } s && s.Risk <= RuleBook.Default.Reactions.FriendRisk).OrderByDescending(o => o.Shot!.ExpectedDamage - o.Cost * 0.03).FirstOrDefault();
         var hold = offer.Options.FirstOrDefault(o => o.Action == ReactionAction.Hold) ?? offer.Suggested;
         var about = view.ContactOn(offer.Subject);
         if (offer.Kind == ReactionKind.Interrupt) return (offer.Suggested.Shot?.Chance ?? offer.Suggested.Knife?.Chance ?? 1) >= 0.3 ? offer.Suggested : hold;
