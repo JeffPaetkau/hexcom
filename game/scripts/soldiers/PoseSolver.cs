@@ -200,11 +200,11 @@ public sealed class PoseSolver
     public void Settle()
     {
         for (int i = 0; i < 4; i++) _bent[i] = _bend[i];
-        for (int i = 0; i < 2; i++) { _palmed[i] = _palm[i]; _twisted[i] = _twist[i]; _turned[i] = _turning[i]; }
+        for (int i = 0; i < 2; i++) { _palmed[i] = _palm[i]; _fisted[i] = _fist[i]; _twisted[i] = _twist[i]; _turned[i] = _turning[i]; }
     }
 
     /// <summary>He is somewhere else or somebody else: nothing to go on from.</summary>
-    public void Forget() { _palmed[0] = _palmed[1] = null; System.Array.Clear(_bent); System.Array.Clear(_turned); }
+    public void Forget() { _fisted[0] = _fisted[1] = null; _palmed[0] = _palmed[1] = null; System.Array.Clear(_bent); System.Array.Clear(_turned); }
 
     private readonly (Quaternion Free, Quaternion Grip, bool On)[] _turning = new (Quaternion, Quaternion, bool)[2], _turned = new (Quaternion, Quaternion, bool)[2];
 
@@ -398,6 +398,7 @@ public sealed class PoseSolver
     internal static Vector3 Shrugged(Vector3 bone, Vector3 span) => Goes(bone, span, span.Y, 1);
 
     private float _supple;
+    private readonly Quaternion?[] _fist = new Quaternion?[2], _fisted = new Quaternion?[2];
 
     private void Arm(bool right, Transform3D palm, Vector3 pole, float open)
     {
@@ -428,6 +429,13 @@ public sealed class PoseSolver
             Vector3 fore = Joints[hand] - Joints[lower], fist = handTurn * (Rig.Rest[hand] - Rig.Rest[lower]);
             float bent = fist.AngleTo(fore), most = Mathf.DegToRad(Mathf.Lerp(90, 50, _supple));
             if (bent > most) handTurn = Between(fist, fist.Slerp2(fore, bent - most)) * handTurn;
+            // Nor does it turn over in one frame, though both ways round were as short.
+            if (_fisted[right ? 1 : 0] is { } last)
+            {
+                Quaternion wanted = handTurn.Orthonormalized().GetRotationQuaternion();
+                float by = last.AngleTo(wanted);
+                if (by > 1.6f * _swing) handTurn = new Basis(last.Slerp(wanted, 1.6f * _swing / by).Normalized());
+            }
         }
 
         // Half the hand's turn about the forearm is the forearm's own.
@@ -442,7 +450,7 @@ public sealed class PoseSolver
         if (_bent[2 + arm] != Vector3.Zero) on = Mathf.MoveToward(_twisted[arm], on, 1.5f * _swing);
         _twist[arm] = twist = on;
         Turns[lower] *= new Basis(axis, twist * 0.5f);
-        Turns[hand] = handTurn;
+        Turns[hand] = handTurn; _fist[right ? 1 : 0] = handTurn.Orthonormalized().GetRotationQuaternion();
         Place(fingers);
         Turns[fingers] = handTurn * new Basis(rest.Basis.Y, (right ? 1 : 1) * Mathf.DegToRad(open * 55));
     }

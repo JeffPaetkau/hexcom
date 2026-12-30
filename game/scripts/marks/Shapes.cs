@@ -13,8 +13,11 @@ public static class Lob
     /// <param name="peak">How far it rises above the straight line between the two, in the middle.</param>
     public static Vector3 At(Vector3 from, Vector3 to, float t, float peak) => from.Lerp(to, t) + Vector3.Up * (4f * peak * t * (1f - t));
 
-    /// <summary>Seconds in the air.</summary>
-    public static float Seconds(Vector3 from, Vector3 to, float peak) => 0.35f + from.DistanceTo(to) * 0.035f + peak * 0.07f;
+    /// <summary>Seconds in the air: as long as a thing takes that falls as things fall; and flat over a long way no longer than an arm can make it.</summary>
+    public static float Seconds(Vector3 from, Vector3 to, float peak) => Mathf.Max(Mathf.Sqrt(8 * Mathf.Max(peak, 0.1f) / 9.81f), from.DistanceTo(to) / 22f);
+
+    /// <summary>How it sets off, m/s: so the hand has to go that lets go of it.</summary>
+    public static Vector3 Leaves(Vector3 from, Vector3 to, float peak) => (to - from + Vector3.Up * (4 * peak)) / Seconds(from, to, peak);
 }
 
 /// <summary>A path as a person walks it, with the length along it at every point.</summary>

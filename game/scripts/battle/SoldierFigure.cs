@@ -193,10 +193,10 @@ public sealed class SoldierFigure : IFigure
     /// <summary>For checks: he has come to rest.</summary>
     public bool Lies => _soldier.LiesStill;
 
-    public void Throw(Vector3 at, Color shell)
+    public void Throw(Vector3 at, Color shell, float peak)
     {
         Threw = false;
-        _soldier.Throw(at, shell);
+        _soldier.Throw(at, shell, peak);
     }
 
     public Vector3? Hand => _soldier.GrenadeAt;

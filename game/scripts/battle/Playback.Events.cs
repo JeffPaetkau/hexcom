@@ -1078,7 +1078,7 @@ public sealed partial class Playback
 
         void Toss()
         {
-            thrower.Figure.Throw(to, smoke ? Fx.Effects.SmokeShell : Fx.Effects.FragShell);
+            thrower.Figure.Throw(to, smoke ? Fx.Effects.SmokeShell : Fx.Effects.FragShell, peak);
             HoldUntil(() => thrower.Figure.Threw, 4, () =>
             {
                 if (thrower.Figure.Hand is { } hand && hand.DistanceTo(from) < 1.5f) from = hand;

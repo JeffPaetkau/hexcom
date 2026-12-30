@@ -129,20 +129,22 @@ internal sealed class Throwing : Motion
     private readonly List<(float At, Action<Soldier> Do)> _events = new();
     private int _fired;
     private float _rate;
+    private readonly float _swing;
 
     /// <summary>When it leaves his hand, and when he is done, in seconds.</summary>
     public float Leaves { get; }
 
     public float Over { get; }
 
-    /// <param name="far">How far it has to go: with less he winds up less.</param>
+    /// <param name="fast">How fast it has to leave his hand, m/s: the swing is as quick as that wants.</param>
     /// <param name="over">What he kneels behind he throws over: he comes up off his heel for it.</param>
-    public Throwing(ThrowKind kind, Vector3 toward, float far, bool kneels, bool over, Color shell)
+    public Throwing(ThrowKind kind, Vector3 toward, float fast, bool kneels, bool over, Color shell)
     {
         (_kind, _toward, _kneels, _shell) = (kind, toward, kneels, shell);
-        (Leaves, Over) = kind == ThrowKind.Toss ? (1.32f, 2.05f) : (1.40f, 2.25f);
+        (Leaves, Over) = kind == ThrowKind.Toss ? (1.32f, 2.05f) : (1.375f, 2.25f);
         Ready();
-        if (kind == ThrowKind.Toss) Underhand(); else Overarm(Mathf.Lerp(0.8f, 1, Mathf.Clamp((far - 8) / 14, 0, 1)), over ? 0.15f : 0);
+        if (kind == ThrowKind.Toss) Underhand(); else Overarm(over ? 0.15f : 0);
+        _swing = Mathf.Clamp(fast / (kind == ThrowKind.Toss ? 7.3f : 13.2f), 0.6f, 1.3f);
         On(0.38f, s => s.ShowGrenade(_shell));
         On(Leaves, s => { s.ShowGrenade(null); s.LetGo(_toward, 1); });
     }
@@ -156,9 +158,9 @@ internal sealed class Throwing : Motion
     {
         Vector3 outward = new(0.75f, -0.35f, 0.75f), low = new(0.55f, -0.95f, 0.15f), lowL = new(-0.6f, -0.9f, 0.1f);
         _right.Reach(0, new(0.225f, -0.40f, -0.13f), outward, In, 6, 0.5f)
-            .Reach(0.28f, new(0.215f, -0.455f, -0.10f), outward, In, 14, 0.62f, true).Reach(0.40f, new(0.215f, -0.445f, -0.10f), outward, In, 18, 0.34f, true)
-            .Reach(0.62f, new(0.045f, -0.185f, -0.335f), low, new(-0.85f, 0.15f, 0.5f), 12, 0.34f, true)
-            .Reach(0.80f, new(0.075f, -0.180f, -0.330f), low, new(-0.85f, 0.15f, 0.5f), 12, 0.34f);
+            .Reach(0.28f, new(0.215f, -0.455f, -0.10f), outward, In, 14, 0.62f, true).Reach(0.40f, new(0.215f, -0.445f, -0.10f), outward, In, 18, 0.24f, true)
+            .Reach(0.62f, new(0.045f, -0.185f, -0.335f), low, new(-0.85f, 0.15f, 0.5f), 12, 0.24f, true)
+            .Reach(0.80f, new(0.075f, -0.180f, -0.330f), low, new(-0.85f, 0.15f, 0.5f), 12, 0.24f);
         _left.Reach(0, new(-0.05f, -0.33f, -0.32f), lowL, new(0.7f, 0.1f, 0.7f), 5, 0.4f, true).Reach(0.36f, new(-0.05f, -0.33f, -0.32f), lowL, new(0.7f, 0.1f, 0.7f), 5, 0.4f)
             .Reach(0.60f, new(-0.045f, -0.135f, -0.350f), lowL, new(0.85f, -0.35f, 0.4f), 14, 0.35f, true).Reach(0.68f, new(-0.045f, -0.135f, -0.350f), lowL, new(0.85f, -0.35f, 0.4f), 14, 0.15f, true)
             .Reach(0.82f, new(-0.250f, -0.095f, -0.345f), lowL, new(0.85f, -0.35f, 0.4f), 6, 0.15f);
@@ -170,10 +172,10 @@ internal sealed class Throwing : Motion
         _head.Key(0, 8, 0, 0).Key(0.26f, 20, -12, 0).Key(0.58f, 25, 0, 0).Key(0.72f, 21, 0, 0).Key(0.92f, -1, 0, 0);
     }
 
-    private void Overarm(float hard, float rises)
+    private void Overarm(float rises)
     {
         bool knee = _kneels;
-        float turns = hard * (knee ? 0.8f : 1), down = knee ? 0.3f : 1, moves = knee ? 0.45f : 1;
+        float turns = knee ? 0.8f : 1, down = knee ? 0.3f : 1, moves = knee ? 0.45f : 1;
         void Pelvis(float at, float x, float y, float z, float up = 0) => _pelvis.Key(at, x * moves, y * down + up * rises, z * moves);
         void Hip(float at, float fore, float left, float lean) => _hip.Key(at, fore, left * turns * (knee ? 0.7f : 1), lean);
         void Chest(float at, float fore, float left, float lean) => _chest.Key(at, fore, left * turns, lean);
@@ -186,10 +188,10 @@ internal sealed class Throwing : Motion
         _head.Key(1.18f, -4, 3, 0).Key(1.42f, 3, 0, 0).Key(1.62f, 8, 0, 0).Key(1.88f, 14, 0, 0).Key(2.25f, 8, 0, 0);
 
         // Worked out so that the hand gets faster all the way to the release, goes at the target there, and passes well clear of whoever looks over his shoulder.
-        _right.Key(0.95f, new(0.43f, -0.88f, 0.22f), new(0.49f, 0.01f, -0.87f), new(-0.9f, 0.1f, -0.3f), 84, 4, 0.34f)
-            .Key(1.08f, new(0.75f, -0.65f, 0.12f), new(0.62f, 0.62f, -0.49f), new(-0.45f, 0.1f, -0.9f), 91, -4, 0.34f)
-            .Key(1.19f, new(0.74f, -0.64f, 0.21f), new(0.44f, 0.69f, 0.58f), new(-0.10f, 0.35f, -1), 101, -18, 0.34f)
-            .Key(1.285f, new(0.98f, 0.18f, 0.04f), new(-0.09f, 0.26f, 0.96f), new(0, 0.90f, -0.40f), 92, -32, 0.34f)
+        _right.Key(0.95f, new(0.43f, -0.88f, 0.22f), new(0.49f, 0.01f, -0.87f), new(-0.9f, 0.1f, -0.3f), 84, 4, 0.24f)
+            .Key(1.08f, new(0.75f, -0.65f, 0.12f), new(0.62f, 0.62f, -0.49f), new(-0.45f, 0.1f, -0.9f), 91, -4, 0.24f)
+            .Key(1.19f, new(0.74f, -0.64f, 0.21f), new(0.44f, 0.69f, 0.58f), new(-0.10f, 0.35f, -1), 101, -18, 0.24f)
+            .Key(1.285f, new(0.98f, 0.18f, 0.04f), new(-0.09f, 0.26f, 0.96f), new(0, 0.90f, -0.40f), 92, -32, 0.24f)
             .Key(1.345f, new(0.87f, 0.47f, 0.12f), new(-0.44f, 0.68f, 0.58f), new(0, 0.50f, -0.87f), 72, -30, 0.36f)
             .Key(1.40f, new(0.79f, 0.50f, -0.36f), new(-0.32f, 0.84f, 0.44f), new(0, -0.10f, -0.99f), 37, -6, 0.55f)
             .Key(1.47f, new(0.54f, 0.10f, -0.84f), new(-0.74f, 0.53f, -0.41f), new(-0.25f, -0.95f, -0.10f), 20, 24, 0.80f)
@@ -215,16 +217,19 @@ internal sealed class Throwing : Motion
     {
         float down = _kneels ? 0.25f : 1, moves = _kneels ? 0.4f : 1;
         void Pelvis(float at, float x, float y, float z) => _pelvis.Key(at, x * moves, y * down, z * moves);
-        Pelvis(1.03f, 0.03f, -0.09f, 0.05f); Pelvis(1.18f, 0.01f, -0.13f, -0.03f); Pelvis(1.32f, -0.01f, -0.12f, -0.12f); Pelvis(1.50f, -0.01f, -0.09f, -0.13f); Pelvis(2.05f, 0, -0.03f, 0);
-        _hip.Key(1.03f, 8, -17, 2).Key(1.18f, 11, -7, 1).Key(1.32f, 9, 5, 0).Key(1.50f, 8, 8, 0).Key(2.05f, 4, 0, 0);
-        _chest.Key(1.03f, 17, -23, 4).Key(1.18f, 22, -11, 3).Key(1.32f, 18, 5, 0).Key(1.50f, 12, 10, -1).Key(2.05f, 10, 0, 0);
+        Pelvis(1.03f, 0.03f, -0.09f, 0.05f); Pelvis(1.18f, 0.01f, -0.115f, -0.03f); Pelvis(1.32f, -0.01f, -0.104f, -0.12f); Pelvis(1.50f, -0.01f, -0.046f, -0.13f); Pelvis(2.05f, 0, -0.03f, 0);
+        _hip.Key(1.03f, 8, -17, 2).Key(1.18f, 11, -7, 1).Key(1.32f, 9, 5, 0).Key(1.50f, 7, 8, 0).Key(2.05f, 4, 0, 0);
+        _chest.Key(1.03f, 17, -23, 4).Key(1.18f, 22, -11, 3).Key(1.32f, 14, 5, 0).Key(1.50f, 7, 10, -1).Key(2.05f, 10, 0, 0);
         _head.Key(1.18f, 1, 0, 0).Key(1.32f, 0, 0, 0).Key(1.60f, 1, 0, 0).Key(2.05f, 4, 0, 0);
-        _right.Key(0.92f, new(0.34f, -0.92f, 0.18f), new(0.1f, -0.1f, -1), new(-0.8f, 0, -0.6f), 50, 2, 0.34f)
-            .Key(1.05f, new(0.30f, -0.80f, 0.52f), new(0.05f, -0.5f, -0.85f), new(-0.25f, -0.50f, -0.85f), 20, -10, 0.34f)
-            .Key(1.19f, new(0.22f, -0.96f, 0.14f), new(0, -0.1f, -1), new(-0.15f, -0.10f, -1), 14, -18, 0.34f)
-            .Key(1.32f, new(0.14f, -0.76f, -0.63f), new(0, 0.63f, -0.76f), new(-0.05f, 0.62f, -0.78f), 16, 6, 0.70f)
-            .Key(1.44f, new(0.08f, -0.42f, -0.90f), new(0, 0.90f, -0.42f), new(-0.10f, 0.90f, -0.35f), 26, 16, 0.80f)
-            .Key(1.64f, new(0.15f, -0.82f, -0.52f), new(-0.3f, 0.5f, -0.8f), new(-0.6f, 0.5f, 0.3f), 68, 6, 0.50f)
+        // Worked out as the other: faster all the way from behind him to the release, and up there as steeply as a short lob goes.
+        _right.Key(0.89f, new(0.34f, -0.92f, 0.18f), new(0.12f, -0.15f, -0.98f), new(-0.8f, 0, -0.6f), 50, 2, 0.24f)
+            .Key(1.01f, new(0.22f, -0.91f, 0.36f), new(-0.18f, -0.40f, -0.90f), new(-0.35f, -0.35f, -0.85f), 30, -8, 0.24f)
+            .Key(1.17f, new(0.01f, -1, -0.01f), new(0.18f, 0.01f, -0.98f), new(-0.20f, 0.05f, -1), 18, -18, 0.24f)
+            .Key(1.26f, new(0.03f, -0.90f, -0.44f), new(-0.29f, 0.41f, -0.86f), new(-0.10f, 0.40f, -0.90f), 12, -14, 0.24f)
+            .Key(1.32f, new(0.17f, -0.75f, -0.64f), new(-0.10f, 0.64f, -0.76f), new(-0.05f, 0.65f, -0.75f), 28, 0, 0.60f)
+            .Key(1.40f, new(0.16f, -0.33f, -0.93f), new(0.19f, 0.93f, -0.30f), new(-0.10f, 0.92f, -0.35f), 41, 10, 0.80f)
+            .Key(1.50f, new(0.03f, -0.22f, -0.98f), new(0, 0.98f, -0.22f), new(-0.20f, 0.95f, -0.20f), 42, 12, 0.75f)
+            .Key(1.64f, new(0.15f, -0.62f, -0.77f), new(-0.31f, 0.71f, -0.63f), new(-0.6f, 0.5f, 0.3f), 66, 6, 0.50f)
             .Reach(1.90f, new(0.10f, -0.27f, -0.27f), new(0.5f, -1, 0.3f), new(-0.8f, 0, 0.5f), 4, 0.35f);
         _left.Key(1.05f, new(-0.42f, -0.62f, -0.66f), new(0.35f, 0.5f, -0.7f), new(0.7f, -0.6f, 0.2f), 62, 0, 0.55f)
             .Key(1.32f, new(-0.52f, -0.82f, -0.18f), new(0.45f, 0.3f, -0.85f), new(0.85f, -0.4f, 0.2f), 88, 2, 0.5f)
@@ -238,7 +243,8 @@ internal sealed class Throwing : Motion
     public override bool Step(Soldier s, float dt)
     {
         if (_rate == 0) _rate = s.AboutOne(0.04f);
-        Time += dt * _rate;
+        // Only the swing is quicker or slower; the rest takes what it takes.
+        Time += dt * _rate * Mathf.Lerp(1, _swing, Mathf.SmoothStep(1.0f, 1.22f, Time) * (1 - Mathf.SmoothStep(Leaves + 0.04f, Leaves + 0.24f, Time)));
         while (_fired < _events.Count && Due() is var next && _events[next].At <= Time) { Action<Soldier> what = _events[next].Do; (_events[next], _events[_fired]) = (_events[_fired], _events[next]); _fired++; what(s); }
         return Time >= Over;
     }

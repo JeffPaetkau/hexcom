@@ -15,9 +15,9 @@ public partial class SoldierDemo
         string only = _args.GetValueOrDefault("only", "");
         if (only == "grip") { Grips(); return; }
         bool drawn = _view != null && DisplayServer.GetName() != "headless", tell = _args.ContainsKey("tell");
-        foreach ((string what, float far, bool low, bool old) in new[]
+        foreach ((string what, float far, bool low) in new[]
         {
-            ("long", 18f, false, false), ("toss", 5f, false, false), ("knee", 16f, true, false), ("wall", 16f, true, false), ("kneetoss", 5f, true, false), ("before", 18f, false, true), ("beforeknee", 16f, true, true),
+            ("long", 18f, false), ("toss", 5f, false), ("knee", 16f, true), ("wall", 16f, true), ("kneetoss", 5f, true),
         })
         {
             if (only != "" && !only.Split(',').Contains(what)) continue;
@@ -40,13 +40,16 @@ public partial class SoldierDemo
             for (int f = 0; f < 90; f++) s.Advance(1 / 60f);
             Vector3 eyes = s.EyePosition, was = Vector3.Zero;
             float lens = 9, lensAt = 0, wrist = 0, wristAt = 0, wristL = 0, wristLAt = 0, fastest = 0, fastestAt = 0, leaves = 0, speed = 0, dips = 0, dipsAt = 0, foot = 0, head = 9, headAt = 0, pin = 9, jerk = 0, jerkAt = 0, before = 0, high = 0;
-            bool gone = false;
+            bool gone = false; Vector3 let = Vector3.Zero;
+            int[] ends = { Rig.HandR, Rig.HandL, Rig.FootR, Rig.FootL }; var at0 = new Vector3[4]; var v0 = new Vector3[4]; var leap = new float[4]; var leapAt = new float[4];
             s.Cue += (cue, _) => { if (cue == SoldierCue.Released) gone = true; };
-            var line = new System.Text.StringBuilder();
+            string says = "";
+            static float Up(Vector3 v) => Mathf.RadToDeg(Mathf.Asin(v.Normalized().Y));
+            static float Aside(Vector3 v) => Mathf.RadToDeg(Mathf.Atan2(v.X, -v.Z));
             for (int f = 0; f < 192; f++)
             {
                 float t = (f - 12) / 60f;
-                if (f == 12) _ = old ? s.ThrowAsBefore(new Vector3(0, 0, -far)) : s.Throw(new Vector3(0, 0, -far));
+                if (f == 12) _ = s.Throw(new Vector3(0, 0, -far));
                 s.Advance(1 / 60f);
                 eyes = eyes.Lerp(s.EyePosition, 1 - Mathf.Exp(-1 / 60f / 0.25f));
                 Vector3 cam = eyes + new Vector3(0.31f, 0.07f, 0.74f), ball = s.GrenadeAt;
@@ -82,14 +85,23 @@ public partial class SoldierDemo
                     if (t is > 0.55f and < 0.8f) pin = Mathf.Min(pin, s.At(Rig.HandL, Vector3.Zero).DistanceTo(ball));
                 }
 
+                for (int e = 0; e < 4; e++)
+                {
+                    Vector3 now = Joint(ends[e]), v = (now - at0[e]) * 60;
+                    if (f > 11 && (v - v0[e]).Length() > leap[e]) (leap[e], leapAt[e]) = ((v - v0[e]).Length(), t);
+                    (at0[e], v0[e]) = (now, v);
+                }
+
+                if (gone && let == Vector3.Zero) { let = (ball - was) * 60; Vector3 arc = Fx.Lob.Leaves(ball, new Vector3(0, 0, -far), 3); says = $"hand {let.Length():0.0} m/s {Up(let):0} deg up, {Aside(let):0} aside; arc {arc.Length():0.0} m/s {Up(arc):0} deg up"; }
                 was = ball;
                 if (tell && t > -0.02f) GD.Print($"   {what} {t:0.00}: hand {goes:0.0} m/s at {ball.X:0.00},{ball.Y:0.00},{ball.Z:0.00} wrist {Bent(Rig.HandR):0} left {Bent(Rig.HandL):0} elbow {Mathf.RadToDeg((Joint(Rig.LowerArmR) - Joint(Rig.UpperArmR)).AngleTo(Joint(Rig.HandR) - Joint(Rig.LowerArmR))):0} lens {near:0.00} hips {Joint(Rig.Pelvis).Y:0.00} boots {(s.Sole(0) is null ? "up" : "L")} {(s.Sole(1) is null ? "up" : "R")}{(gone ? " gone" : "")}");
                 if (!drawn || f % 2 != 0) continue;
                 foreach ((string name, Vector3 from, Vector3 to, float fov) in new[]
                 {
-                    ("a", cam, cam + new Vector3(0, -0.123f, -1), 50f), ("b", new Vector3(3.6f, 1.45f, -0.75f), new Vector3(0, low ? 0.8f : 1.0f, -0.35f), 40f),
+                    ("a", cam, cam + new Vector3(0, -0.123f, -1), 50f), ("b", new Vector3(3.6f, 1.45f, -0.75f), new Vector3(0, low ? 0.8f : 1.0f, -0.35f), 40f), ("c", ball + new Vector3(0.40f, 0.16f, -0.28f), ball, 30f),
                 })
                 {
+                    if (name == "c" && f is not (54 or 84 or 94)) continue;
                     _camera.Fov = fov; _camera.LookAtFromPosition(from, to);
                     for (int k = 0; k < 2; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     string folder = System.IO.Path.Combine(_args["throws"], what + name);
@@ -98,6 +110,7 @@ public partial class SoldierDemo
                 }
             }
 
+            GD.Print($"THROW {what,-10}: {says}; greatest change of speed in a frame: right hand {leap[0]:0.0} at {leapAt[0]:0.00}, left {leap[1]:0.0} at {leapAt[1]:0.00}, right boot {leap[2]:0.0} at {leapAt[2]:0.00}, left {leap[3]:0.0} at {leapAt[3]:0.00}");
             GD.Print($"THROW {what,-10}: leaves the hand at {leaves:0.00} s, {speed:0.0} m/s, {high:0.00} up; loses {dips:0.0} m/s on the way at {dipsAt:0.00}, most in a frame {jerk:0.0} at {jerkAt:0.00}; wrist {wrist:0} at {wristAt:0.00}, left {wristL:0} at {wristLAt:0.00}; "
                 + $"lens {lens:0.00} m at {lensAt:0.00}; head {head:0.00} at {headAt:0.00}; left wrist to the ball at the pin {pin:0.00}; boots {foot * 100:0.0} cm off");
             s.Free(); wall?.QueueFree();
@@ -107,7 +120,7 @@ public partial class SoldierDemo
     /// <summary>How far the hand has to be open, and where the ball lies in it, for the fingers to be on it: a finger is about a centimetre thick from its bone.</summary>
     private static void Grips()
     {
-        var hands = new Hands(WeaponSpec.Of(SoldierLook.Squad(SoldierRole.Scout).WeaponOrDefault));
+        var hands = new Hands(WeaponSpec.Of(SoldierLook.Squad(SoldierRole.Scout).WeaponOrDefault)) { Round = true };
         float best = 99; string says = "";
         for (float open = 0; open < 0.8f; open += 0.03f)
         {

@@ -107,7 +107,8 @@ public interface IFigure
 
     /// <summary>Throws what is in his hand there.</summary>
     /// <param name="shell">What it looks like.</param>
-    void Throw(Vector3 at, Color shell) => Do(Deed.Throw, 0.8f);
+    /// <param name="peak">How far it rises.</param>
+    void Throw(Vector3 at, Color shell, float peak) => Do(Deed.Throw, 0.8f);
 
     /// <summary>Where the hand is that throws, if he has one.</summary>
     Vector3? Hand => null;

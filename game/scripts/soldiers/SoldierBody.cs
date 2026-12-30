@@ -94,6 +94,7 @@ internal sealed class SoldierBody
 
     /// <summary>His clothes and all, for measuring.</summary>
     internal MeshInstance3D Figure => _figure;
+    internal void Round(bool on) => _hands.Round = on;
     internal MeshInstance3D Gun => _gun;
     internal MeshInstance3D Face => _morgan == null ? _figure : _morgan.Solid[0];
 

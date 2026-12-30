@@ -26,14 +26,20 @@ internal sealed class Hands
     private readonly Hold _hold;
     private readonly float[] _open = { -1, -1 };
     private float _press = -1;
+    private bool _round;
 
     public Hands(WeaponSpec weapon) => _hold = Data.Holds.GetValueOrDefault(weapon.Fingers) ?? Data.Holds["service_rifle"];
 
     private static Table Data => Known.Value;
 
+    /// <summary>His right hand is round something like a ball: the forefinger lies on it as its neighbour does, and not on a trigger.</summary>
+    public bool Round { get; set; }
+
     /// <summary>One finger bone against the wrist. Open is 0 on the weapon, half is a hand that hangs, 1 is flat.</summary>
     public Quaternion Turn(int side, int bone, float open, float press)
     {
+        if (side == 1 && Round && bone is >= 3 and < 6) bone += 3;
+        if (side == 1 && Round && bone >= 12) bone -= 3;
         Quaternion on = (side == 0 ? _hold.Left : _hold.Right)[bone];
         if (side == 1 && press > 0) on = on.Slerp(_hold.Press[bone], press);
         open = Mathf.Clamp(open, 0, 1);
@@ -62,6 +68,7 @@ internal sealed class Hands
         for (int side = 0; side < 2; side++)
         {
             float open = side == 0 ? left : right;
+            if (side == 1 && Round != _round) { _round = Round; _open[1] = -1; }
             if (Mathf.Abs(open - _open[side]) < 0.002f && (side == 0 || Mathf.Abs(press - _press) < 0.002f)) continue;
             _open[side] = open;
             if (side == 1) _press = press;

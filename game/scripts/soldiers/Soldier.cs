@@ -252,15 +252,14 @@ public partial class Soldier : Node3D
     /// until he is told to come back.
     /// </summary>
     /// <param name="shell">What it looks like in his hand.</param>
-    public Task Throw(Vector3 target, Color? shell = null)
+    /// <param name="peak">How far it rises above the straight line, in the middle.</param>
+    public Task Throw(Vector3 target, Color? shell = null, float peak = 3)
     {
         if (!Leaning) Do(new FaceMotion(s => s.YawTo(target)), lower: true);
         bool kneels = Stance == SoldierStance.Crouched;
-        float far = Flat(target - GlobalPosition);
-        return Do(new Throwing(far < TossUnder ? ThrowKind.Toss : kneels ? ThrowKind.Knee : ThrowKind.Long, target, far, kneels, kneels && BehindSomethingLow(target), shell ?? new Color(0.12f, 0.14f, 0.13f)));
+        bool over = kneels && BehindSomethingLow(target);
+        return Do(new Throwing(!over && Flat(target - GlobalPosition) < TossUnder ? ThrowKind.Toss : kneels ? ThrowKind.Knee : ThrowKind.Long, target, Fx.Lob.Leaves(GlobalPosition + Vector3.Up * 1.6f, target, peak).Length(), kneels, over, shell ?? new Color(0.12f, 0.14f, 0.13f)));
     }
-
-    internal Task ThrowAsBefore(Vector3 target) => Do(Actions.Throw(target, 1)); // TEMP, for the film
 
     /// <summary>Nearer than this he throws underhand.</summary>
     private const float TossUnder = 8;

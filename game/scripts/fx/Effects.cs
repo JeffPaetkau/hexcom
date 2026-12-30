@@ -423,7 +423,9 @@ public partial class Effects : Node3D
             After(air * t, () =>
             {
                 if (!IsInstanceValid(ball)) return;
-                ball.GlobalPosition = Lob.At(from, to, t, peak) + Vector3.Up * 0.05f;
+                ball.GlobalPosition = Lob.At(from, to, t, peak) + Vector3.Up * (0.05f * t);
+                // As big as it was in his hand, and then so that one sees it.
+                ball.Scale = Vector3.One * Mathf.Lerp(0.7f, 1, Mathf.Min(1, 4 * t));
                 ball.Rotation = new Vector3(t * 14f, t * 9f, 0f);
             });
         }
