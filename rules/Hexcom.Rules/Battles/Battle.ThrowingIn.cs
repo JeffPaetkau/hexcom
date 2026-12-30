@@ -30,7 +30,7 @@ public sealed partial class Battle
 
         var costs = s.Stats.Costs;
         var opens = !field.IsOpen(id);
-        var open = opens ? costs.Handle(Rules.Prices.Door) : 0;
+        var open = opens ? costs.Handle(field.IsCracked(id) ? Rules.Prices.Door - Rules.Prices.Crack : Rules.Prices.Door) : 0;
         var thrown = open + throws.Cost;
         var shut = thrown + costs.Handle(Rules.Prices.PullShut);
         var heard = toss.Kind switch { GrenadeKind.Frag => Rules.Noise.Blast, GrenadeKind.Gas => Rules.Quiet.CanisterHeard, _ => Rules.Smoke.PopMetres };
@@ -129,7 +129,7 @@ public sealed partial class Battle
                 if (Field.IsLocked(id) && s.Side == Side.Player) FindItShut();
                 else
                 {
-                    MoveDoor(s, id, true, Clock);
+                    MoveDoor(s, id, DoorState.Open, Clock);
                     Watch(s, plan.OpenAt, moving: false);
                     PickOut(s);
                 }
@@ -150,7 +150,7 @@ public sealed partial class Battle
         Then(plan.ShutAt, true, () =>
         {
             Watch(s, plan.ShutAt - plan.ThrownAt, moving: false);
-            if (InDoorway(id, _ => true) is null) MoveDoor(s, id, false, Clock);
+            if (InDoorway(id, _ => true) is null) MoveDoor(s, id, DoorState.Shut, Clock);
         });
         Then(plan.ShutAt, false, () => GoesOff(s, toss.Kind, landed, Clock));
         Run(run);

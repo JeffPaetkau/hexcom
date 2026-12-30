@@ -241,6 +241,7 @@ public sealed partial class Playback
         if (_later is not { } shot) return;
         (_later, _sinceSet) = (null, 0);
         using (Stalls.Of("stage")) _stage.Set(shot);
+        Minds();
         if (over && _waiting.Count == 0) _cast.Settle();
     }
 }

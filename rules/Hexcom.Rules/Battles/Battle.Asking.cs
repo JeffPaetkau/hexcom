@@ -68,21 +68,22 @@ public sealed partial class Battle
         if (mind.Noticed >= Rung.Searching && mind.ThinksOf == reactor.Id) return Danger.Knows;
 
         // The way still to go is on the bar the player is shown; what he would make of it is judged as for any guard on his toes.
+        var awake = mind.Alertness ?? Alertness.Wary;
         var gain = 0.0;
         for (var i = run.At + 1; i < run.Way.Count; i++)
-            gain += Glimpse(run.Way[i].Where, run.Way[i].Facing, run.Way[i].Tick - run.Way[i - 1].Tick);
-        gain += run.Steps.Count > 0 ? Glimpse(run.Way[^1].Where, run.Way[^1].Facing, Rules.Noticing.LeastLook) : Glimpse(subject.Where, subject.Facing, Rules.Noticing.LeastLook);
+            gain += Glimpse(subject, reactor, awake, run.Way[i].Where, run.Way[i].Facing, run.Way[i].Tick - run.Way[i - 1].Tick);
+        gain += run.Steps.Count > 0 ? Glimpse(subject, reactor, awake, run.Way[^1].Where, run.Way[^1].Facing, Rules.Noticing.LeastLook) : Glimpse(subject, reactor, awake, subject.Where, subject.Facing, Rules.Noticing.LeastLook);
         return gain >= Rules.Noticing.Suspicious ? Danger.WillSee : Danger.None;
+    }
 
-        double Glimpse(Where from, double facing, int ticks)
-        {
-            var metres = Metres(from, reactor.Where);
-            var attention = Attention(from, facing, reactor.Where, mind.Alertness ?? Alertness.Wary);
-            if (attention <= 0) return 0;
-            return Rules.Noticing.Worth(ticks, FieldOf(reactor.Side).Exposure(from, subject.Stance, reactor.Where, reactor.Stance,
-                    Leans(mind.Alertness ?? Alertness.Wary, facing, from, reactor.Where), Leans(reactor, from)), metres, attention,
-                Rules.Noticing.Of(reactor.Stance, moving: false), mind.Alertness ?? Alertness.Wary, SoldierStats.Default.Perception) * (LooksOutOfLight(from, reactor.Where, metres) ? Rules.Noticing.LitRoom : 1);
-        }
+    /// <summary>What the mover makes of one who lies in wait for him, from one place on his way.</summary>
+    private double Glimpse(Soldier subject, Soldier reactor, Alertness awake, Where from, double facing, int ticks)
+    {
+        var metres = Metres(from, reactor.Where);
+        var attention = Attention(from, facing, reactor.Where, awake);
+        if (attention <= 0) return 0;
+        return Rules.Noticing.Worth(ticks, FieldOf(reactor.Side).Exposure(from, subject.Stance, reactor.Where, reactor.Stance, Leans(awake, facing, from, reactor.Where), Leans(reactor, from)), metres, attention,
+            Rules.Noticing.Of(reactor.Stance, moving: false), awake, SoldierStats.Default.Perception) * (LooksOutOfLight(from, reactor.Where, metres) ? Rules.Noticing.LitRoom : 1);
     }
 
     /// <summary>Low, he is harder to notice anywhere; once he is known of, only something to get down behind is any use.</summary>

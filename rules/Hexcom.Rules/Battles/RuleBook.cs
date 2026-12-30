@@ -86,8 +86,14 @@ public sealed record PriceList
 {
     public double TurnPerSixth { get; init; } = 4;
     public double Stance { get; init; } = 8;
+
+    /// <summary>Leaning out, each time.</summary>
+    public double Lean { get; init; } = 3;
     public double Door { get; init; } = 8;
     public double KickDoor { get; init; } = 35;
+
+    /// <summary>To open a door a crack and look through. To open it the rest of the way costs what is left of <see cref="Door"/>, and to shut it again as much.</summary>
+    public double Crack { get; init; } = 6;
 
     /// <summary>To pull a door shut after something thrown in, all in one movement: half of what it is by itself.</summary>
     public double PullShut { get; init; } = 4;
@@ -241,6 +247,9 @@ public sealed record NoticeRules
     /// <summary>The same for a door between two rooms: from further off, through a window, it is nobody's business.</summary>
     public double InnerOpeningMetres { get; init; } = 15;
 
+    /// <summary>How near somebody must be, and looking that way, to see that a door stands a crack open.</summary>
+    public double CrackMetres { get; init; } = 6;
+
     /// <summary>Certainty that somebody has been by, from a door that should be shut or a pane that should be whole.</summary>
     public double SignWorth { get; init; } = 35;
 
@@ -330,6 +339,9 @@ public sealed record NoiseRules
 
     public double Of(Gait gait) => gait switch { Gait.Run => Run, Gait.Crouched => CrouchedWalk, _ => Walk };
     public double Door { get; init; } = 8;
+
+    /// <summary>A door opened a crack, or shut again from there.</summary>
+    public double Crack { get; init; } = 3;
 
     /// <summary>Working the core loose, each time somebody goes at it.</summary>
     public double Work { get; init; } = 8;
@@ -468,6 +480,9 @@ public sealed record ReactionRules
 
     /// <summary>The player is stopped for a shot at least this good; for less his soldiers use their heads. A trap closes on no less either.</summary>
     public double AskChance { get; init; } = 0.15;
+
+    /// <summary>Nobody fires of his own accord, on either side, when it is likelier than this that he hits one of his own. The player may still tell his people to.</summary>
+    public double FriendRisk { get; init; } = 0.1;
 
     /// <summary>Having let one go, he is asked about the same man again in the same turn only for a shot this much better.</summary>
     public double AskAgain { get; init; } = 0.15;

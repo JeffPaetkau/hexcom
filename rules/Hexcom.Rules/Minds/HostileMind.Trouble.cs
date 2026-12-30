@@ -176,7 +176,7 @@ public sealed partial class HostileMind
                     return Again(head, new StanceOrder(intent.ShootStance), activity, words, intent.Detail);
                 var fire = new FireOrder(target, intent.Mode);
                 var plan = view.Plan(fire);
-                if (plan.Allowed && !FriendInTheWay(plan) && !MateOnTheLine(view, me, threats.First(t => t.Id == target).At) && plan.Shot is { } shot && (shot.Chance >= Model.PoorShot * 0.7 || (want.Suppress && shot.Mode.Rounds > 1 && shot.Chance > 0.04)))
+                if (plan.Allowed && !FriendInTheWay(plan) && plan.Shot is { } shot && (shot.Chance >= Model.PoorShot * 0.7 || (want.Suppress && shot.Mode.Rounds > 1 && shot.Chance > 0.04)))
                     return Again(head, fire, activity, $"firing at the one {_marks.Of(threats.First(t => t.Id == target).At)}{(want.Suppress ? " to keep his head down" : "")}", $"{shot.Chance:P0}, {intent.Detail}");
                 head.Futile.Add(target);
                 continue;
@@ -201,7 +201,8 @@ public sealed partial class HostileMind
             width: best.Blur < 3 ? 60 : 90, stance: intent.End == me.Hex ? intent.EndStance : null);
     }
 
-    internal static bool FriendInTheWay(OrderPlan plan) => plan.Warning?.Contains("friend", StringComparison.OrdinalIgnoreCase) == true;
+    /// <summary>It would be likely enough to hit one of his own.</summary>
+    internal static bool FriendInTheWay(OrderPlan plan) => plan.Shot is { } shot ? shot.Risk > RuleBook.Default.Reactions.FriendRisk : plan.Warning?.Contains("friend", StringComparison.OrdinalIgnoreCase) == true;
 
     private static Act Again(Head head, Order order, Activity activity, string reason, string detail)
     {

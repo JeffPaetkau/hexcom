@@ -7,8 +7,8 @@ namespace Hexcom.Game.Play;
 // What of all that is still to be shown lets one of ours have his next order while he is still on his way.
 public sealed partial class Playback
 {
-    /// <summary>Whether a change in what one of ours knows of somebody would make him stand still if he walks by a key held down.</summary>
-    public Func<ContactChanged, bool> WouldStop { get; set; } = _ => true;
+    /// <summary>One of ours is up and walked by keys. Then nothing that only wants to be seen holds up the picture, or he would falter with the key down.</summary>
+    private bool OnFoot => _stage.Active is { } who && ByKeys(who);
 
     /// <summary>All that is left to show is one of ours finishing his walk, so his next order can be asked for already.</summary>
     /// <param name="on">He is walking on by a key held down: then also with somebody about, for whatever is new is waited for all the same.</param>
@@ -31,16 +31,15 @@ public sealed partial class Playback
     };
 
     /// <summary>
-    /// An update the player loses nothing by, whenever he gets it: a man known already seen a little better or worse, or gone from view. It comes after every
-    /// fifth step with somebody about, and he who waited for it stood still on that hex. It is shown at its own time all the same.
+    /// What he need not wait for: it is shown at its own time, while he walks on. Somebody comes in sight, or notices him, or is heard, or gives a start and
+    /// calls. Only what stops him in <see cref="Intent.Heed"/> has to be seen first, and whatever changes the ground under him.
     /// </summary>
     private bool NothingNew(object item) => item switch
     {
-        HealthSeen => true,
-        ContactChanged c when !_stage.IsOurs(c.Observer) => true,
-        ContactChanged c => !(Cast.Drawn(c.Contact) && (!_announced.Contains(c.Subject) || Four is not null && !c.WasInView))
-            && !(c.Contact.Mind.Noticed > _knewUs.GetValueOrDefault(c.Subject, Rung.Unaware)) && !WouldStop(c),
-        NoiseHeard n => _stage.Explained(n),
+        HealthSeen or ContactChanged or NoiseHeard or Stared or SeenCalling or CallCutShort or RadioTalk or AlertnessChanged or ActivityDeclared or WeaponDrawn => true,
+        // One of theirs turns to him, or gets down.
+        Turned t => !_stage.IsOurs(t.Soldier),
+        StanceChanged c => !_stage.IsOurs(c.Soldier),
         // A friend on the radio: a hand to the ear and a word over his head, which stop nobody.
         WordPassed w => _stage.IsOurs(w.Caller),
         // He raises his weapon, and that is all: the shot comes when it comes, wherever the other is by then.

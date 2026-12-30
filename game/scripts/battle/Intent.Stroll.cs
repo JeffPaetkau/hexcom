@@ -35,9 +35,9 @@ public sealed partial class Intent
     private bool _onward;
 
     /// <summary>
-    /// It was the game that stopped him, for something the player has to know, and not the player. It stops him just as a guard notices him and brings his weapon
-    /// up: told that he had halted, the rules let every such shot land at him standing in the open. So they are told nothing, no time goes by, and with the key
-    /// pressed again it is the same walk still. Any other order ends it by itself.
+    /// It was the game that stopped him, for a shot, a wound or the alarm, and not the player. Other shots may be on their way to him by then: told that he had
+    /// halted, the rules let every such shot land at him standing in the open. So they are told nothing, no time goes by, and with the key pressed again it is
+    /// the same walk still. Any other order ends it by itself.
     /// </summary>
     private bool _paused;
     private StepWay? _asksNext;
@@ -125,6 +125,7 @@ public sealed partial class Intent
     {
         _down.Clear();
         (_pressed, _walking, _against, _turning) = (null, false, false, 0);
+        (_out, _asked) = (null, null);
     }
 
     /// <summary>A key was pressed that is a way to go. True when he goes, or it was seen to that he cannot.</summary>

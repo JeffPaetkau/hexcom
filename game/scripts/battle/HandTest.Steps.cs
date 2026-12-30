@@ -32,18 +32,26 @@ public sealed partial class HandTest
         await Frames(20);
     }
 
+    /// <summary>A slice to the right or left, as the mouse does it when his head goes no further.</summary>
+    private async Task Round(int by)
+    {
+        _intent.ComesRound(by);
+        await Frames(2);
+        _intent.ComesRound(0);
+    }
+
     private async Task BySteps()
     {
         var me = _referee.View.Active!;
         await Frames(60);
-        for (var i = 0; i < 24 && _intent.Next is null; i++) { await Press(Key.E); await Told(); await Frames(20); }
+        for (var i = 0; i < 24 && _intent.Next is null; i++) { await Round(1); await Told(); await Frames(20); }
         Check("it is with him and shows the next step", With(me.Id) && _intent.Next is { Way: StepWay.Ahead }, $"{Carried} {_intent.Next}");
         await Film("standing");
         if (_intent.Next is not { } first) return;
 
         var (hex, ap) = (me.Hex, me.Ap);
         // He may stand before something: then he turns until he does not.
-        for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
+        for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Round(1); await Told(); await Frames(20); }
         (hex, ap, first) = (me.Hex, me.Ap, _intent.Next!);
         var shown = _hud.State.Hover?.Cost;
         var stood0 = Drawn(me.Id);
@@ -66,13 +74,13 @@ public sealed partial class HandTest
             await Frames(30);
         }
 
-        foreach (var (key, off) in new[] { (Key.Q, -15), (Key.E, 15) })
+        foreach (var (key, off) in new[] { (-1, -15), (1, 15) })
         {
             var (at, faced) = (me.Hex, me.Facing);
-            await Press(key);
+            await Round(key);
             await Told();
             await Frames(60);
-            Check($"{key} turns him fifteen degrees on the spot, and the camera with him", me.Hex == at && Math.Abs(Bearings.Difference((float)faced + off, (float)me.Facing)) < 8 && Off(me.Id) < 8, $"{faced:0} to {me.Facing:0}, {Off(me.Id):0} off");
+            Check($"turned by a slice he comes round fifteen degrees on the spot, and the camera with him", me.Hex == at && Math.Abs(Bearings.Difference((float)faced + off, (float)me.Facing)) < 8 && Off(me.Id) < 8, $"{faced:0} to {me.Facing:0}, {Off(me.Id):0} off");
         }
 
         var (back, was) = (Drawn(me.Id), me.Facing);
@@ -104,7 +112,7 @@ public sealed partial class HandTest
         {
             me = _referee.View.Active!;
             // Towards where there is the most room.
-            for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(30); }
+            for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Round(1); await Told(); await Frames(30); }
             // Each pace once: that it is the pace he is seen at, and does not stop between two hexes.
             await Wheel(-3);
             await Wheel(turns % 3);
@@ -150,13 +158,12 @@ public sealed partial class HandTest
         }
     }
 
-    /// <summary>What stops him, told as the playback tells it: he stands at the end of the step he is on, though the key stays down.</summary>
+    /// <summary>What stops him, and what does not, told as the playback tells it: he stands at the end of the step he is on, though the key stays down.</summary>
     private async Task Stopped()
     {
         var me = _referee.View.Active!;
-        var guard = _referee.Battle.Everyone.First(s => s.Side == Side.Hostile && s.InPlay);
         // One of theirs who notices him as he goes, though he has been in sight for long.
-        var seen = _stage.Own.SelectMany(o => _referee.Battle.View(Side.Player).ContactsOf(o.Id)).FirstOrDefault(c => c.Subject == guard.Id);
+        var seen = _stage.Own.SelectMany(o => _referee.Battle.View(Side.Player).ContactsOf(o.Id)).OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).FirstOrDefault();
         foreach (var (what, e) in new (string, BattleEvent)[]
                  {
                      ("a shot nobody saw fired", new ShotGlimpsed(default, default, default, default, null)),
@@ -165,7 +172,7 @@ public sealed partial class HandTest
                  })
         {
             if (e is null) { GD.Print("hand: nobody is known who could notice"); continue; }
-            for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
+            for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Round(1); await Told(); await Frames(20); }
             Button(Key.W, true);
             for (var i = 0; i < 60 && !_intent.Walking; i++) await Frames(1);
             var walking = _intent.Walking;
@@ -175,7 +182,9 @@ public sealed partial class HandTest
             await Frames(30);
             var at = me.Hex;
             await Frames(60);
-            Check($"{what} stops him, and the key held down does not send him on", walking && !_intent.Walking && me.Hex == at, $"{walking} {_intent.Walking} {at} {me.Hex}");
+            // Whoever comes in sight or notices him does not [Jeff].
+            if (e is ContactChanged) Check($"{what} does not stop him with the key held down", walking && _intent.StoppedBy is not ("somebody in sight" or "somebody noticed" or "shots") && (_intent.Walking || _intent.StoppedBy != ""), $"{walking} {_intent.Walking} {_intent.StoppedBy}");
+            else Check($"{what} stops him, and the key held down does not send him on", walking && !_intent.Walking && me.Hex == at, $"{walking} {_intent.Walking} {at} {me.Hex}");
             Button(Key.W, false);
             await Frames(10);
         }

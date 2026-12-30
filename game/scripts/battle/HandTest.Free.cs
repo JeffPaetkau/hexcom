@@ -173,8 +173,8 @@ public sealed partial class HandTest
                 var took = GetProcessDeltaTime();
                 time += took;
                 stood = _intent.Walking || _playback.Walks(me.Id) || _intent.Offer is not null ? 0 : stood + took;
-                // Somebody in sight stops him, as it should; and he who wants to go on presses once more.
-                if (stood > 0.3 && again < 6 && _intent.Open && _intent.StoppedBy is "somebody in sight" or "somebody noticed" or "shots" or "")
+                // A shot stops him, as it should; and he who wants to go on presses once more.
+                if (stood > 0.3 && again < 6 && _intent.Open && _intent.StoppedBy is "shots" or "")
                 {
                     again++;
                     GD.Print($"fire: {time:0.00} s: stopped by {_intent.StoppedBy}, and W again");
@@ -276,6 +276,9 @@ public sealed partial class HandTest
         foreach (var (keys, name, aside) in new[] { (new[] { Key.A }, "A", -90f), (new[] { Key.S }, "S", 180f), (new[] { Key.W, Key.D }, "W and D", 45f), (new[] { Key.S, Key.A }, "S and A", -135f) })
         {
             var me = _referee.View.Active!;
+            // He may be one who was made to run before.
+            _intent.SetPace(Gait.Walk);
+            await Frames(3);
             await Facing(me, Roomy(me, 0).Bearing - aside);
             var (from, looks) = (Drawn(me.Id), _look.Heading ?? 0);
             var (_, _, _, _, rest, _, went) = await Goes(me.Id, keys, 1.2, 0, name);

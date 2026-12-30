@@ -64,14 +64,14 @@ public sealed class SoldierFigure : IFigure
     private Vector3? _eye, _at;
     private bool _refused;
 
-    public void Aim(Vector3? at, Vector3? eye = null)
+    public void Aim(Vector3? at, Vector3? eye = null, bool upright = false)
     {
         // Asked for every frame while the player has the shot in hand.
         if (eye is { } same && (_soldier.Leaning || _refused) && _eye is { } was && was.DistanceTo(same) < 0.02f && _at is { } on && on.DistanceTo(at!.Value) < 0.05f) return;
         (_at, _eye, _refused) = (at, eye, false);
         if (at is not { } target) _soldier.LowerWeapon();
         else if (eye is not { } place) _soldier.AimAt(target);
-        else if (!_soldier.LeanAt(target, place))
+        else if (!_soldier.LeanAt(target, place, upright))
         {
             _refused = true;
             _soldier.AimAt(target);

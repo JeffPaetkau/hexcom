@@ -68,6 +68,29 @@ public sealed partial class Battle
     internal OffGuard OffHisGuard(Contact him, Soldier attacker, int after)
         => SeemsToHaveNoIdeaOf(him, attacker) ? OffGuard.Unsuspecting : SeemsNotToHaveNoticed(him, attacker, Rung.Alerted) || him.InView && Startled(_everyone[him.Subject], after) ? OffGuard.Unready : OffGuard.No;
 
+    /// <summary>
+    /// The same for a shot out of turn at somebody on his way, at the moment it would land: by then he may have seen enough of the one who waits for him to be
+    /// on his guard, and what would have put him down is a scratch.
+    /// </summary>
+    private OffGuard OffHisGuard(Running run, Soldier reactor, int lands)
+    {
+        // Only for a silenced weapon does it matter.
+        if (!reactor.Weapon.Silenced || ContactOf(reactor.Side, run.Subject) is not { } him) return OffGuard.No;
+        var off = OffHisGuard(him, reactor, lands - run.Tick);
+        if (off == OffGuard.No || Startled(run.Subject, lands - run.Tick)) return off;
+
+        // What he has seen of him since he set out counts as well, and once he is wary he looks harder.
+        var (awake, sure, n) = (him.Mind.Alertness ?? Alertness.Wary, off == OffGuard.Unready ? Rules.Noticing.Suspicious : 0.0, Rules.Noticing);
+        for (var i = 1; i < run.Way.Count && run.Way[i].Tick <= lands; i++)
+        {
+            sure += Glimpse(run.Subject, reactor, awake, run.Way[i].Where, run.Way[i].Facing, run.Way[i].Tick - run.Way[i - 1].Tick);
+            if (sure >= n.Searching) return OffGuard.No;
+            if (sure >= n.Suspicious && awake < Alertness.Wary) awake = Alertness.Wary;
+        }
+
+        return sure >= n.Suspicious ? OffGuard.Unready : off;
+    }
+
     /// <summary>The same as it is.</summary>
     private OffGuard OffHisGuard(Soldier him, Soldier attacker)
         => NoIdeaOf(him, attacker) ? OffGuard.Unsuspecting

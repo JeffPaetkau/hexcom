@@ -111,6 +111,12 @@ public sealed partial class SideView
     public OrderPlan Plan(Order order)
         => _battle.Phase == Phase.Order && Active is null ? new OrderPlan(order, "Not our turn", 0, 0, 0, Array.Empty<Witness>()) : _battle.Plan(order);
 
+    /// <summary>
+    /// What it would come to if he looked out to one side of the way he looks: through the shut door right before him, opened a crack, or else past the corner beside him.
+    /// Commit the plan's own order. <see cref="PeekPlan.Round"/> says whether there is anything to look round, and the refusal why not at all.
+    /// </summary>
+    public OrderPlan Peek(Hand side) => Plan(_battle.PeekBy(side));
+
     // ---- knowing ----
 
     /// <summary>What most of the others carry: a stranger is taken to have one until it is known what he is.</summary>

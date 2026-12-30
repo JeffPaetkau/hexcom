@@ -93,6 +93,7 @@ public sealed partial class Look : Node
         var him = _cast.Of(_intent.Active!.Value)!;
         var hand = _moved * Degrees;
         _moved = Vector2.Zero;
+        hand.X += ToTheGap(delta, hand.X);
 
         // Told to aim at somebody he looks there by himself, until the hand goes elsewhere.
         var aims = _intent.Mode == Mode.Aim ? _intent.Target : null;
@@ -133,6 +134,19 @@ public sealed partial class Look : Node
         (Heading, _head.Heading, _head.Tilting) = (_regard.Bearing, _regard.Bearing, _regard.Tilt);
         (_intent.Heading, _intent.Urge) = (_regard.Bearing, _regard.Way);
     }
+
+    /// <summary>With his eye to a gap he looks straight in at first, wherever he looked before. The hand may take over at any time.</summary>
+    private float ToTheGap(float delta, float hand)
+    {
+        if (_intent.LooksIn is not { } at) { _inFor = 0.35f; return 0; }
+        var off = Bearings.Difference(_regard.Bearing, at);
+        if (hand != 0 || _inFor <= 0 || Mathf.Abs(off) < 0.3f) { _intent.LooksIn = null; return 0; }
+        var by = off * Mathf.Min(1, delta / _inFor);
+        _inFor -= delta;
+        return by;
+    }
+
+    private float _inFor;
 
     private void Release()
     {

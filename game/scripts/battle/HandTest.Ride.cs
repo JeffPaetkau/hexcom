@@ -170,31 +170,31 @@ public sealed partial class HandTest
         him = _referee.View.Active!;
         var (faced, points) = (him.Facing, him.Ap);
         _ride.Clear();
-        Button(Key.E, true);
+        _intent.ComesRound(1);
         for (var n = 0; n < 400 && Math.Abs(Bearings.Difference((float)faced, (float)him.Facing)) < 89; n++)
         {
             await Ridden(him.Id);
             if (n % 15 == 7 && Filmed) await Film($"turn-{n / 15}");
         }
-        Button(Key.E, false);
+        _intent.ComesRound(0);
         await Ridden(him.Id, 60);
-        Rode($"E held for a quarter, {faced:0} to {him.Facing:0}, {points - him.Ap} points");
+        Rode($"turning right for a quarter, {faced:0} to {him.Facing:0}, {points - him.Ap} points");
         await Told();
         (faced, points) = (him.Facing, him.Ap);
         _ride.Clear();
-        Button(Key.Q, true);
+        _intent.ComesRound(-1);
         await Ridden(him.Id, 3);
-        Button(Key.Q, false);
+        _intent.ComesRound(0);
         await Ridden(him.Id, 60);
-        Rode($"Q tapped, {faced:0} to {him.Facing:0}, {points - him.Ap} points");
+        Rode($"turned left once, {faced:0} to {him.Facing:0}, {points - him.Ap} points");
         await Told();
         (faced, points) = (him.Facing, him.Ap);
         _ride.Clear();
-        Button(Key.E, true);
+        _intent.ComesRound(1);
         await Ridden(him.Id, 24);
-        Button(Key.E, false);
+        _intent.ComesRound(0);
         await Ridden(him.Id, 60);
-        Rode($"E let go on the way, {faced:0} to {him.Facing:0}, {points - him.Ap} points");
+        Rode($"turning left off on the way, {faced:0} to {him.Facing:0}, {points - him.Ap} points");
     }
 
     /// <summary>Four seconds of getting over something: how the picture goes, and with --frames his feet by the rules, his body, his head and the lens along the way.</summary>

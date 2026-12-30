@@ -14,7 +14,7 @@ Everything is in `Hexcom.Rules.Battles` (the battle), `Hexcom.Rules.Grounds` (he
 | `Soldier` | one of your own, read only: hex, facing (compass degrees, any angle), stance, HP, `Ap`, `Bank`, weapon, `Alertness`, `Activity`, `Record` |
 | `Contact`, `Rung`, `MindReading` | what is known of an opponent, and of his mind |
 | `Where` | where somebody stands: his `Hex`, and `Free`, the spot, when that is not the hex's own place. A hex is one by itself |
-| `Order` and its kinds | `MoveOrder StrideOrder HaltOrder TurnOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder ThrowInOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder EndTurnOrder` |
+| `Order` and its kinds | `MoveOrder StrideOrder HaltOrder TurnOrder LeanOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder ThrowInOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder EndTurnOrder` |
 | `OrderPlan` | cost, points and bank left, refusal in the player's words, witnesses, and the move, shot or blast in detail |
 | `ReactionWindow`, `ReactionOffer`, `ReactionOption` | a moment waiting for answers |
 | `BattleEvent` and its kinds | what happened (Events.cs) |
@@ -100,6 +100,22 @@ further one lengthens it, `HaltOrder` (0 points) or any other order ends it.
 - **Where he is**: `Field.Stand(soldier.Where)`, never `Field.Stand(soldier.Hex)`. A `MoveOrder` begins at his spot and costs what it takes him to get to the hexes; one to his
   own hex puts him in its middle. `SideView.Report` and `ShotFrom` take a `Where`. What anybody remembers of an opponent stays a hex.
 
+## Looking out
+
+`SideView.Peek(Hand side)` plans the one that fits where he stands and looks: a shut door right before him opened a crack, otherwise a lean to that side. Commit the plan's own `Order`.
+
+- **`LeanOrder(Side, Far = 1)`**: out past the corner beside him, on the side as he looks now, or, without one, up to 0.3 m aside. 3 points each time he goes out; `Far` in quarters, and changing it
+  while he is out is free; `Far: 0` is back, free. Any step, a change of stance, overwatch and the end of his turn take him back first.
+- **`DoorOrder(id, DoorState.Crack)`**: opens a shut door a hand's breadth and puts his eyes to the gap. 6 points, heard 3 m. He sees a slice of about 30°, straight in; a `LeanOrder` to the right then
+  moves his head beside the gap, and what he sees to the left, by quarters and free. `Far: 0` takes his head away and leaves the door as it is; to look again costs 3 and is not heard.
+- **From a crack**: `DoorOrder(id, DoorState.Shut)` 2 points, 3 m; `DoorOrder(id)` opens it for the other 2, 8 m; `ThrowInOrder` as from a shut door, for that much less.
+- **The plan**: `Cost`; `Heard` in metres (every `DoorOrder` has it, 0 is not at all); `Witnesses`; `Peek.Eyes`, where his eyes would be, `Peek.Round`, false when there is nothing to look round
+  here and he only leans aside, and `Peek.DoorId`. A `DoorOrder` to `Open` has `Door` as before.
+- **Refusals**: "Locked", "It stands open", "He has to stand closer, before the middle of it", "Too far away", "Too big to open a crack", "He is looking through it already"; "There is no room to lean",
+  "He is there already", "He is not leaning".
+- **While he is out**: `Soldier.Lean` is the place of his eyes, not of his feet; `Leans` side and share; `PeeksAt` the door. He sees, shoots, throws and calls from there, whichever way he turns, and shows
+  0.2 there. The log has `Leaned` (`Eyes` null when he is back) and `DoorMoved` with `Crack`; `Field.StateOf` and `IsCracked` say how a door stands.
+
 ## Events
 
 In order, with `At` in battle ticks (when it begins) and `KnownTo`. `View.EventsFrom` has already filtered them. Rules for the picture:
@@ -158,7 +174,8 @@ All on trial, each with a switch in `RuleBook.Quiet`: `Knife`, `Pistol`, `Gas`, 
 
 - **Second weapon.** `Soldier.Main`, `Sidearm`, `Drawn`; `Weapon` and `Loaded` are what is in his hands, `LoadedIn(weapon)` either, `SidearmMagazines` what is
   left for it. `FireOrder(target, mode, Sidearm)`: true or false picks the weapon and has the drawing in its price; null is what he holds. A mode's name is looked
-  up in the weapon picked. `DrawOrder(bool)` only takes it in hand, to go on overwatch with. `ShotFrom` takes `sidearm` too. `ShotPlan.Weapon` says which, and
+  up in the weapon picked. `DrawOrder(bool)` only takes it in hand. `OverwatchOrder` and `ArmAmbushOrder` take `Sidearm` as well, the drawing in their price; whether a shot out of turn
+  puts a man down is said for the moment it lands, by what he will have seen of the one who waits. `ShotFrom` takes `sidearm` too. `ShotPlan.Weapon` says which, and
   `Unsuspecting` that he is off his guard (suspects nothing; or, within 8 m, has just been startled or only heard something) and a hit puts him down: show `DownChance` beside `Chance`. Refusals: "He has no second weapon", "No magazine left for it".
 - **Knife.** `KnifeOrder(target)`, `OrderPlan.Knife`: `Chance`, `Sure`, `From` (`Unawares Behind TheSide InFront`), `StepsTo` if he takes a last step for it (a
   `Stepped` before `Knifed`). Refusals: "He has to be right beside him",
@@ -229,6 +246,12 @@ side by side.
 - Whoever stands off his hex's middle can keep the next hex from others as well: nobody comes nearer to him than 0.55 m. A door is not shut on somebody in it.
 - A friend makes room by up to 0.4 m to the wall, and out of a doorway by up to 0.75 m, for he has to be clear of the frame. In the rules he has not moved at all: he sees, covers,
   aims and is hit where he stands, so nobody gets a look or a shot by it. The two are never nearer than 0.37 m, or 0.30 m leaning over (`MovePrices.Near`, `NearLow`).
+- One look out counts for him as long as a look at the start of a turn (`Noticing.LeastLook`), however few ticks it took; for those who may see him only those ticks count.
+- A crack lets looks, rounds and beams through, but nobody, no gas and no more sound than a shut door. Opponents learn of it if they look at it from within 6 m (`Noticing.CrackMetres`) or
+  are within 3 m; then it is a sign like an open door. Of somebody behind it shows from far off a strip no wider than the gap; of him who has his eye to it, his head.
+- A move through a door that stands a crack open pays for the whole door. By `DoorOrder` first it is the rest only.
+- **Somebody in the line of a shot** stops the round. `ShotPlan.Covered` is how much of the target he hides, and is out of the chances; `Risks` whom of one's own the burst may hit, by name and chance,
+  also in `Warning` ("May hit Reyes 35%"). Nobody fires unasked above `Reactions.FriendRisk`, a tenth; the player may tell him to. Those within 2 m of the shooter are hit only if they stand right in the way.
 - `Minds.ByHand(mind)` walks another mind's squad by strides (or, with `hexes: true`, a hex an order), to compare raids. It is not a player of its own.
 - `MoveOrder.KeepFacing`: he goes with his eyes where they were, and does not turn to somebody he comes upon either. At a run only forward and aside, "He cannot run backwards".
 - The squad's turn order has every enemy in it who is on the ground and up (`TurnRules.EveryEnemyInOrder`, `SideView.StripComplete`). One never found is

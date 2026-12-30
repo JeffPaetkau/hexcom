@@ -36,7 +36,7 @@ public sealed partial class HostileMind
         if (fire is not null && view.ContactsOf(me.Id).FirstOrDefault(c => c.Subject == offer.Subject) is { } aim)
         {
             at = _lay.Metres(me.Hex, aim.Place);
-            if (MateOnTheLine(view, me, aim.Place)) (fire, no) = (null, "one of his own is in the way");
+            if (fire.Shot!.Risk > view.Rules.Reactions.FriendRisk) (fire, no) = (null, "one of his own is in the way");
         }
 
         var close = at < Model.ArmsLength;
@@ -65,26 +65,5 @@ public sealed partial class HostileMind
             && Bearing.Apart(Bearing.Of(me.Hex, on.Place) ?? me.Facing, me.Facing) > 50) return (turn, "swings round");
         if (chance >= Model.PoorShot) return (fire!, $"snaps one off, {chance:P0}");
         return crouch is not null && me.Stance == Stance.Standing ? (crouch, "gets low") : (hold, fire is null ? no : $"waits for a better moment than {chance:P0}");
-    }
-
-    /// <summary>Whether one of his own is between him and somebody, or as good as.</summary>
-    private static bool MateOnTheLine(SideView view, Soldier me, Hex at)
-    {
-        var (a, b) = (me.Hex.Point(), at.Point());
-        var (dx, dz) = (b.X - a.X, b.Z - a.Z);
-        var length = Math.Sqrt(dx * dx + dz * dz);
-        if (length < 1.8) return false;
-        foreach (var m in view.Own)
-        {
-            if (!m.InPlay || m.Id == me.Id) continue;
-            var p = m.Hex.Point();
-            var along = ((p.X - a.X) * dx + (p.Z - a.Z) * dz) / length;
-            if (along <= 0.5 || along > length + 3) continue;
-            var off = Math.Abs((p.X - a.X) * dz - (p.Z - a.Z) * dx) / length;
-            // Rounds spread the farther they go.
-            if (off < 0.7 + along * 0.06) return true;
-        }
-
-        return false;
     }
 }

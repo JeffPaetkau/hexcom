@@ -45,7 +45,7 @@ public sealed partial class SquadBot
         if (view.Plan(new KnifeOrder(him)) is { Allowed: true, InTime: not false } stab) ways.Add((stab, stab.Knife!.Chance));
         foreach (var sidearm in new[] { true, false })
         foreach (var mode in new[] { "Snap", "Standard", "Aimed" })
-            if (view.Plan(new FireOrder(him, mode, sidearm)) is { Allowed: true, InTime: not false, Shot: { } shot } fire) ways.Add((fire, Math.Max(shot.DownChance, 0.6 * shot.Chance) - (sidearm ? 0 : 0.25)));
+            if (view.Plan(new FireOrder(him, mode, sidearm)) is { Allowed: true, InTime: not false, Shot: { } shot } fire && !HostileMind.FriendInTheWay(fire)) ways.Add((fire, Math.Max(shot.DownChance, 0.6 * shot.Chance) - (sidearm ? 0 : 0.25)));
         var best = ways.OrderByDescending(w => w.Chance).FirstOrDefault();
         return best.Chance >= 0.3 ? (best.Plan.Order, $"stops him, {best.Chance:P0}") : null;
     }

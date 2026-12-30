@@ -74,7 +74,7 @@ public partial class RaidScene : Node3D
         _again = null;
         _plan = Outpost.Build();
         // Nothing is locked in this outpost, and what is said at a lock wants looking at all the same.
-        if (OS.GetCmdlineUserArgs().Contains("--doors")) _plan = Opened(_plan);
+        if (OS.GetCmdlineUserArgs().Contains("--doors") && !OS.GetCmdlineUserArgs().Contains("--peek")) _plan = Opened(_plan);
         if (_asked.Scenario == "door-locked") _plan = _plan with { Doors = _plan.Doors.Select(d => d.Open ? d : d with { Locked = true }).ToList() };
         if (_asked.Behind) _settings.Behind = true;
         if (_asked.Way is { } way) _settings.Way = way;
@@ -251,10 +251,11 @@ public partial class RaidScene : Node3D
         _madeFor = Wanted;
         _roster = OutpostRoster.Build(_plan, _seed, Way, Model, Force);
         if (OS.GetCmdlineUserArgs().Contains("--doors")) _roster = BeforeDoors(_plan, _roster);
+        if (OS.GetCmdlineUserArgs().Contains("--in-sight")) _roster = RoundTheCorner(_plan, _roster);
         var again = false;
         for (var attempt = 0; ; attempt++)
         {
-            _battle = new Battle(_plan, _roster, _seed, Book, start: OS.GetCmdlineUserArgs().Contains("--doors") ? null : Way);
+            _battle = new Battle(_plan, _roster, _seed, Book, start: OS.GetCmdlineUserArgs().Any(a => a is "--doors" or "--in-sight") ? null : Way);
             _referee = new Referee(_battle, Opponent());
             if (reached is null)
             {
@@ -382,7 +383,6 @@ public partial class RaidScene : Node3D
         _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { WalkLeft = _playback.WalkLeft, StrollLeft = _playback.StrollLeft, MayGoOn = who => _playback.OnlyWalking(who, true), Hands = !_asked.Unattended || _asked.HandTest, ToWall = solids.ToWall, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
         _playback.Played += _intent.Heed;
-        _playback.WouldStop = _intent.WouldStop;
         _intent.Aimed += target =>
         {
             // Once the panel is up: what it covers can neither be seen nor clicked.
