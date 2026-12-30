@@ -39,47 +39,6 @@ public sealed partial class Battle
         return Leans(observer, place) ? Field.LeansFrom(observer.Where, observer.Stance).Prepend(own) : new[] { own };
     }
 
-    // ---- leaning out by order ----
-
-    private OrderPlan PlanLean(Soldier s, LeanOrder lean)
-    {
-        var far = Math.Clamp(Math.Round(lean.Far * 4, MidpointRounding.AwayFromZero) / 4, 0, 1);
-        if (far <= 0) return s.Lean is null ? No(lean, "He is not leaning") : Priced(s, lean, 0, Nobody);
-        var same = s.Lean is not null && s.Leans.Side == lean.Side;
-        if (same && s.Leans.Far == far) return No(lean, "He is there already");
-        if (FieldOf(s.Side).LeanTo(s.Where, s.Stance, s.Facing, lean.Side, far) is not { } eyes) return No(lean, "There is no room to lean");
-        return Priced(s, lean, same ? 0 : s.Stats.Costs.Turn(Rules.Prices.Lean), Nobody) with { Eyes = eyes };
-    }
-
-    private void LeanOut(Soldier s, LeanOrder lean, OrderPlan plan)
-    {
-        if (plan.Eyes is not { } eyes)
-        {
-            LeanBack(s);
-            return;
-        }
-
-        s.Lean = eyes;
-        s.Leans = (lean.Side, Math.Round(Math.Min(1, lean.Far) * 4, MidpointRounding.AwayFromZero) / 4);
-        Note(new Leaned(s.Id, eyes, s.Leans.Side, s.Leans.Far, plan.Cost), Audience(s));
-        LooksAnew(s);
-    }
-
-    private void LeanBack(Soldier s)
-    {
-        if (s.Lean is null) return;
-        s.Lean = null;
-        Note(new Leaned(s.Id, null, s.Leans.Side, 0, 0), Audience(s));
-        if (s.InPlay) LooksAnew(s);
-    }
-
-    private void LooksAnew(Soldier s)
-    {
-        SeeOpenings(s);
-        SeeSmoke(s);
-        SettleAll(s);
-    }
-
     private void SettleTheWoken()
     {
         while (_unsettled.Count > 0)

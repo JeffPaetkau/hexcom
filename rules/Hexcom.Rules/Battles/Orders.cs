@@ -111,8 +111,12 @@ public enum GrenadeKind
     Gas,
 }
 
-/// <summary>Open or shut a door within reach. A locked one is kicked in, loudly, by anybody without the keys.</summary>
-public sealed record DoorOrder(string DoorId) : Order;
+/// <summary>
+/// Open or shut a door within reach. A locked one is kicked in, loudly, by anybody without the keys. Or open it a crack and look through: he puts his eyes to the gap
+/// and holds them there as with a <see cref="LeanOrder"/>, which now moves his head beside the gap, for nothing, and with 0 takes it away. The door stays as he leaves it.
+/// </summary>
+/// <param name="To">How it is to stand. Null opens it, or shuts it if it stands open.</param>
+public sealed record DoorOrder(string DoorId, DoorState? To = null) : Order;
 
 /// <summary>Use the thing in reach: take the core, throw the generator switch, cut an alarm panel (the squad), or raise the alarm at one (hostile). Null picks the nearest.</summary>
 public sealed record UseOrder(string? PlaceId = null) : Order;

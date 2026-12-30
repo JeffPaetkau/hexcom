@@ -27,8 +27,11 @@ public sealed record OrderPlan(
     HeldArc? Keeps = null,
     SmokePlan? Smoke = null)
 {
-    /// <summary>For a <see cref="LeanOrder"/>: where his eyes would be.</summary>
-    public Spot? Eyes { get; init; }
+    /// <summary>For a <see cref="LeanOrder"/> and for looking through the crack of a door: where his eyes would be and what for.</summary>
+    public PeekPlan? Peek { get; init; }
+
+    /// <summary>For a door and a lean: how far it is heard, metres. 0 is not at all.</summary>
+    public double Heard { get; init; }
 
     /// <summary>For a canister of gas: how it would lie and who is believed to be in there.</summary>
     public GasPlan? Gas { get; init; }
@@ -218,6 +221,12 @@ public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Ran
     /// <summary>The same in words, "Second attack this turn: 20 points worse", or null when it takes nothing.</summary>
     public string? Worse { get; init; }
 }
+
+/// <summary>Somebody puts his head out to look.</summary>
+/// <param name="Eyes">Where he would hold his eyes. His feet stay.</param>
+/// <param name="Round">There is something there to look round or through. If not he only leans a little aside: "nothing to look round here".</param>
+/// <param name="DoorId">The door whose gap he would look through.</param>
+public sealed record PeekPlan(Spot Eyes, bool Round, string? DoorId = null);
 
 /// <summary>From where somebody goes for another with a knife, and what the other knows of it.</summary>
 public enum KnifeFrom

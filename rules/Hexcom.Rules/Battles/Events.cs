@@ -96,7 +96,8 @@ public sealed record Turned(int Soldier, double From, double To, int Ticks) : Ba
 
 /// <summary>He leans out by order, or goes back.</summary>
 /// <param name="Eyes">Where his eyes are now; null when he is back.</param>
-public sealed record Leaned(int Soldier, Spot? Eyes, Hand Side, double Far, int Ticks) : BattleEvent;
+/// <param name="DoorId">He looks through the gap of this door.</param>
+public sealed record Leaned(int Soldier, Spot? Eyes, Hand Side, double Far, int Ticks, string? DoorId = null) : BattleEvent;
 
 public sealed record StanceChanged(int Soldier, Stance Stance, int Ticks) : BattleEvent;
 
@@ -313,7 +314,11 @@ public sealed record Reacted(int Soldier, ReactionKind Kind, ReactionAction Acti
 /// </summary>
 /// <param name="By">Who moved it, if that was seen.</param>
 /// <param name="FoundSo">Nobody of this side knew when it happened: somebody has just noticed. No movement and no sound to play.</param>
-public sealed record DoorMoved(string DoorId, bool Open, bool Forced, int? By, bool FoundSo = false) : BattleEvent;
+public sealed record DoorMoved(string DoorId, bool Open, bool Forced, int? By, bool FoundSo = false) : BattleEvent
+{
+    /// <summary>It stands a crack open. <see cref="Open"/> is false then: nobody gets through.</summary>
+    public bool Crack { get; init; }
+}
 
 /// <summary>The siren goes. Which panel, and whose hand, only if the squad saw it done.</summary>
 /// <param name="From">The way the relief will come, by its place's name: "The south road".</param>

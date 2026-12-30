@@ -37,7 +37,7 @@ public class PeekTests
         var plan = battle.Commit(new LeanOrder(Hand.Right));
         Assert.True(plan.Allowed, plan.Refusal);
         Assert.Equal(3, plan.Cost);
-        Assert.Equal(plan.Eyes, battle.Everyone[0].Lean);
+        Assert.Equal(plan.Peek!.Eyes, battle.Everyone[0].Lean);
         Assert.InRange(battle.Everyone[0].Lean!.Value.Y, 1.6, 1.7);
         Assert.True(Seen(battle, 0, 1) > 0.9);
         Assert.Equal(Leaning.Shows, Seen(battle, 1, 0), 3);
@@ -135,5 +135,162 @@ public class PeekTests
         him.Commit(new FireOrder(1, him.Everyone[0].Weapon.Modes[0].Name));
         Assert.NotNull(him.Everyone[0].Lean);
         Assert.All(him.Log.OfType<ShotFired>().Where(s => s.Shooter == 0), s => Assert.True(s.Leaning));
+    }
+
+    // ---- through a door ----
+
+    /// <summary>He stands before a shut door in the south wall of a room and looks north at it; whoever is given is in there, or anywhere.</summary>
+    private static Battle Room(Door? door = null, params RosterEntry[] others)
+    {
+        var walls = new[]
+        {
+            new Wall("s1", new(-10, -0.7), new(-0.7, -0.7), 3), new Wall("s2", new(0.7, -0.7), new(10, -0.7), 3), new Wall("n", new(-10, -14), new(10, -14), 3),
+            new Wall("w", new(-10, -14), new(-10, -0.7), 3), new Wall("e", new(10, -14), new(10, -0.7), 3),
+        };
+        var site = Plans.Empty(30, walls) with
+        {
+            Doors = new[] { door ?? new Door("d", new(-0.7, -0.7), new(0.7, -0.7), Building: "b") },
+            Buildings = new[] { new Building("b", "Hut", new Point[] { new(-10, -14), new(10, -14), new(10, -0.7), new(-10, -0.7) }, 3) },
+        };
+        return new(site, new[] { Rosters.Ours(new(0, 0), 0, initiative: 40) }.Concat(others.Length > 0 ? others : new[] { Rosters.Theirs(new(0, -7), 0) }).ToArray(), 1);
+    }
+
+    private static readonly DoorOrder Crack = new("d", DoorState.Crack);
+
+    private static OrderPlan Do(Battle battle, Order order)
+    {
+        var plan = battle.Commit(order);
+        Assert.True(plan.Allowed, plan.Refusal);
+        while (battle.Phase == Phase.Reaction)
+            foreach (var o in battle.Window!.Open.ToList()) battle.Answer(o.Reactor, o.Options.First(x => x.Action == ReactionAction.Hold));
+        return plan;
+    }
+
+    [Fact]
+    public void Through_a_crack_he_sees_a_narrow_slice_of_the_room_and_moves_it_with_his_head()
+    {
+        // One straight in, and one as deep but well to the left.
+        var battle = Room(null, Rosters.Theirs(new(0, -7), 0), Rosters.Theirs(new(-5.2, -5), 0, name: "Left"));
+        Assert.Equal((0, 0), (Seen(battle, 0, 1), Seen(battle, 0, 2)));
+        var before = battle.Plan(Crack);
+        Assert.Equal((6, 3, "d", true), (before.Cost, before.Heard, before.Peek!.DoorId, before.Peek.Round));
+        Assert.False(battle.Field.IsCracked("d"));
+
+        Do(battle, Crack);
+        Assert.Equal(DoorState.Crack, battle.Field.StateOf("d"));
+        Assert.False(battle.Field.IsOpen("d"));
+        Assert.True(Seen(battle, 0, 1) > 0.9);
+        Assert.Equal(0, Seen(battle, 0, 2));
+        Assert.Equal(Leaning.Shows, Seen(battle, 1, 0), 3);
+        Assert.Equal(0, Seen(battle, 2, 0));
+        Assert.Contains(battle.View(Side.Player).ContactsOf(0), c => c.Subject == 1 && c.InView);
+        Assert.Equal("He is looking through it already", battle.Plan(Crack).Refusal);
+
+        // With his head to the right of the gap he looks to the left.
+        Assert.Equal(0, Do(battle, new LeanOrder(Hand.Right)).Cost);
+        Assert.Equal(0, Seen(battle, 0, 1));
+        Assert.True(Seen(battle, 0, 2) > 0.5, $"{Seen(battle, 0, 2)}");
+        Assert.Equal(0, Do(battle, Crack).Cost);
+        Assert.True(Seen(battle, 0, 1) > 0.9);
+    }
+
+    [Fact]
+    public void A_crack_stays_as_he_leaves_it_and_looking_again_costs_no_more_than_a_lean()
+    {
+        var battle = Room();
+        Do(battle, Crack);
+        Do(battle, new LeanOrder(Hand.Right, 0));
+        Assert.Null(battle.Everyone[0].Lean);
+
+        // As he still stands before it, a strip of him shows in there.
+        Assert.InRange(Seen(battle, 1, 0), 0.05, 0.35);
+        var again = battle.Plan(Crack);
+        Assert.Equal((3, 0), (again.Cost, again.Heard));
+
+        // Nobody gets through it, and he goes away.
+        Do(battle, new StrideOrder(0));
+        Assert.True(battle.Everyone[0].Where.Plan.Z > -0.7);
+        Do(battle, new MoveOrder(new Point(3.46, 3).Hex()));
+        Assert.True(battle.Field.IsCracked("d"));
+        Assert.Equal(0, Seen(battle, 0, 1));
+    }
+
+    [Fact]
+    public void From_a_crack_he_shuts_it_quietly_or_opens_it_for_the_rest_of_the_price()
+    {
+        var battle = Room();
+        Do(battle, Crack);
+        var shut = battle.Plan(new DoorOrder("d", DoorState.Shut));
+        Assert.Equal((2, 3), (shut.Cost, shut.Heard));
+        var open = battle.Plan(new DoorOrder("d"));
+        Assert.Equal((2, 8, "d"), (open.Cost, open.Heard, open.Door!.DoorId));
+
+        Do(battle, shut.Order);
+        Assert.Equal(DoorState.Shut, battle.Field.StateOf("d"));
+        Assert.Null(battle.Everyone[0].Lean);
+        Assert.Equal("It is shut", battle.Plan(shut.Order).Refusal);
+        Do(battle, Crack);
+        Do(battle, open.Order);
+        Assert.Equal(DoorState.Open, battle.Field.StateOf("d"));
+        Assert.Equal("It stands open", battle.Plan(Crack).Refusal);
+    }
+
+    [Fact]
+    public void From_a_crack_he_can_throw_something_in_and_shut_it()
+    {
+        var battle = Room();
+        Do(battle, Crack);
+        var toss = battle.View(Side.Player).BestThrowIn("d", GrenadeKind.Frag);
+        Assert.True(toss.Allowed, toss.Refusal);
+        Assert.Equal((true, 2), (toss.In!.Opens, toss.In.OpenAt));
+        Do(battle, toss.Order);
+        Assert.Equal(DoorState.Shut, battle.Field.StateOf("d"));
+        Assert.Contains(battle.Log, e => e is Hurt { Soldier: 1 });
+    }
+
+    [Theory]
+    [InlineData(-5, 180, true)]
+    [InlineData(-5, 0, false)]
+    [InlineData(-10, 180, false)]
+    [InlineData(-3, 0, true)]
+    public void Those_inside_notice_the_door_if_they_look_at_it_from_near_or_are_close_enough_to_hear_it(double z, double faces, bool notices)
+    {
+        var battle = Room(null, Rosters.Theirs(new(0, z), faces));
+        Do(battle, Crack);
+        Do(battle, new LeanOrder(Hand.Right, 0));
+        Assert.Equal(notices, battle.View(Side.Hostile).Field.IsCracked("d"));
+        Assert.Equal(notices, battle.Log.Any(e => e.KnownTo.Includes(Side.Hostile) && e is DoorMoved { Crack: true, Open: false }));
+        Assert.True(battle.View(Side.Player).Field.IsCracked("d"));
+    }
+
+    [Fact]
+    public void The_plan_says_beforehand_why_not_and_the_one_key_finds_what_there_is_to_look_round()
+    {
+        OrderPlan Peek(Battle b, Hand side = Hand.Right) => b.View(Side.Player).Peek(side);
+        Door Hung(bool open = false, bool locked = false) => new("d", new(-0.7, -0.7), new(0.7, -0.7), Open: open, Locked: locked, Building: "b");
+
+        Assert.Equal("Locked", Room(Hung(locked: true)).Plan(Crack).Refusal);
+        Assert.Equal("Locked", Peek(Room(Hung(locked: true))).Refusal);
+        Assert.Equal("Too big to open a crack", Room(new Door("d", new(-2, -0.7), new(2, -0.7))).Plan(Crack).Refusal);
+
+        var shut = Room();
+        Assert.Equal(Crack, Peek(shut).Order);
+        Do(shut, Crack);
+        Assert.IsType<LeanOrder>(Peek(shut).Order);
+
+        // Before an open door it is a lean, and beside its frame one with something to look round.
+        Assert.IsType<LeanOrder>(Peek(Room(Hung(open: true))).Order);
+        var beside = Room(Hung(open: true), Rosters.Theirs(new(-3.46, -5), 0));
+        Do(beside, new StrideOrder(90, 1, KeepFacing: true));
+        var round = Peek(beside, Hand.Left);
+        Assert.True(round is { Allowed: true, Peek.Round: true, Cost: 3 }, round.Refusal);
+        Do(beside, round.Order);
+
+        // In the open he leans a little, and is told that there is nothing to look round.
+        var open = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(15, 15), 90) }, 1);
+        Assert.True(Peek(open) is { Allowed: true, Peek.Round: false });
+        Do(shut, new MoveOrder(new Point(0, 1).Hex()));
+        Do(shut, new TurnOrder(0));
+        Assert.Equal("He has to stand closer, before the middle of it", shut.Plan(Crack).Refusal);
     }
 }

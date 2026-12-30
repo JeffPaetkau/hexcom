@@ -177,6 +177,9 @@ public sealed class Soldier
         internal set => _where = _where with { Head = value };
     }
 
+    /// <summary>The door whose gap he holds his eyes to, while he does.</summary>
+    public string? PeeksAt { get; internal set; }
+
     /// <summary>To which side he leans, and how much of the way. Nothing to go by while <see cref="Lean"/> is null.</summary>
     public (Hand Side, double Far) Leans { get; internal set; }
 

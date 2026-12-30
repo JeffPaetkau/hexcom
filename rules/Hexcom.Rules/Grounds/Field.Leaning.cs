@@ -137,9 +137,10 @@ public sealed partial class Field
     private Look Best(int i, Where eye, Stance eyeStance, Spot[] mine, int j, Where body, Stance bodyStance, Spot[] heads, int headsFrom)
     {
         var feet = Stand(body);
-        if (eye.Head is { } put) return OrHead(put, Trace(put, feet, bodyStance)) with { By = 1 };
+        if (eye.Head is { } put) return OrHead(put, body.Head is not null && ThroughAGap(put, feet) ? Look.None : Trace(put, feet, bodyStance)) with { By = 1 };
+        var beside = body.Head is not null && ThroughAGap(Body.Eye(Stand(eye), eyeStance), feet);
         body = body with { Head = null };
-        var plain = _supposing ? Trace(Body.Eye(Stand(eye), eyeStance), feet, bodyStance) : InClearAir(eye, eyeStance, body, bodyStance);
+        var plain = beside ? Look.None : _supposing ? Trace(Body.Eye(Stand(eye), eyeStance), feet, bodyStance) : InClearAir(eye, eyeStance, body, bodyStance);
         if (plain is { Eyes: > 0.95f, Rounds: > 0.95f, Beams: > 0.95f, Glass: false }) return plain;
 
         var best = OrHead(Body.Eye(Stand(eye), eyeStance), plain);
@@ -173,7 +174,7 @@ public sealed partial class Field
     /// Where somebody puts his eyes who is told to lean out to one side of the way he looks: past the corner he is beside, or a share of the way there; and
     /// where there is none, a little to that side, as far as there is room for his head. Null if there is no room at all.
     /// </summary>
-    internal Spot? LeanTo(Where at, Stance stance, double facing, Hand side, double share)
+    internal Spot? LeanTo(Where at, Stance stance, double facing, Hand side, double share, out bool round)
     {
         at = at with { Head = null };
         var eye = Body.Eye(Stand(at), stance);
@@ -181,6 +182,7 @@ public sealed partial class Field
         var hand = side == Hand.Right ? 1 : -1;
         double Aside(Spot to) => (-(to.X - eye.X) * fz + (to.Z - eye.Z) * fx) * hand;
         var corner = LeansFrom(at, stance).Where(to => Aside(to) > 0.1).OrderByDescending(to => Aside(to) / Math.Max(0.3, to.DistanceTo(eye))).Cast<Spot?>().FirstOrDefault();
+        round = corner is not null;
         if (corner is { } past) return eye.Towards(past, share);
         for (var far = Leaning.InTheOpen * share; far > 0.04; far -= 0.05)
             if (new Spot(eye.X - fz * hand * far, eye.Y, eye.Z + fx * hand * far) is var to && HeadFits(eye, to)) return to;

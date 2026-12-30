@@ -110,7 +110,7 @@ public class StressTests
                 < 3 when contacts.Count > 0 => new FireOrder(contacts[dice.Next(contacts.Count)].Subject, me.Weapon.Modes[dice.Next(me.Weapon.Modes.Count)].Name),
                 3 when contacts.Count > 0 => new SpringAmbushOrder(contacts[dice.Next(contacts.Count)].Subject),
                 4 when contacts.Count > 0 => new ThrowOrder(contacts[dice.Next(contacts.Count)].Place),
-                < 7 when doors.Count > 0 => new DoorOrder(doors[dice.Next(doors.Count)].Id),
+                < 7 when doors.Count > 0 => new DoorOrder(doors[dice.Next(doors.Count)].Id, dice.Next(2) == 0 ? null : (DoorState)dice.Next(3)),
                 7 => new UseOrder(),
                 8 => dice.Next(4) == 0 ? new OverwatchOrder(dice.Next(360), 60 * dice.Next(1, 4)) : new TurnOrder(dice.Next(360)),
                 9 when byHand && dice.Next(2) == 0 => new LeanOrder((Hand)dice.Next(2), 0.25 * dice.Next(0, 5)),

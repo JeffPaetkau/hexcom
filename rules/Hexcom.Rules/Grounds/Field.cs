@@ -213,10 +213,11 @@ public sealed partial class Field
     internal bool IsPane(string openingId) => _openings[openingId].Kind == BoxKind.Wall;
 
     /// <summary>Open or shut a door, or break a pane: the sill under one stays, and can now be climbed over.</summary>
-    internal void SetOpening(string id, bool open, bool locked = false)
+    internal void SetOpening(string id, bool open, bool locked = false, bool crack = false)
     {
         var box = _openings[id];
         (box.Gone, box.Locked) = (open, locked);
+        box.SetAjar(crack && !open);
         if (box.Kind == BoxKind.Wall) ForgetSteps(box);
         Changed();
     }
@@ -224,7 +225,7 @@ public sealed partial class Field
     internal bool HasLock(string id) => _openings[id].Locked;
 
     /// <summary>Whether two fields over one site have a door or a pane alike.</summary>
-    internal bool Agrees(Field other, string id) => _openings[id].Gone == other._openings[id].Gone && _openings[id].Locked == other._openings[id].Locked;
+    internal bool Agrees(Field other, string id) => _openings[id].Gone == other._openings[id].Gone && _openings[id].Locked == other._openings[id].Locked && IsCracked(id) == other.IsCracked(id);
 
     /// <summary>Take down everything that stands only while there is power.</summary>
     /// <summary>How often the power has gone: whoever keeps ways of his own has to work them out again.</summary>

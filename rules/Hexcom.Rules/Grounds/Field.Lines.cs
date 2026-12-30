@@ -86,6 +86,9 @@ public sealed partial class Field
     private Dictionary<long, Look> _looks = new();
     private readonly List<Box> _path = new();
 
+    /// <summary>The doors standing a crack open near the line last gathered for.</summary>
+    private readonly List<Box> _gaps = new();
+
     /// <summary>How many looks have been worked out rather than remembered.</summary>
     public int Traced { get; private set; }
 
@@ -138,12 +141,15 @@ public sealed partial class Field
     internal T Suppose<T>(string doorId, bool open, Func<T> what)
     {
         var door = _openings[doorId];
-        if (door.Gone == open) return what();
+        var ajar = door.Ajar is not null;
+        if (door.Gone == open && !ajar) return what();
 
-        var (was, looks) = (Version, _looks);
+        var (was, looks, stood) = (Version, _looks, door.Gone);
         Version = --_supposed;
         _looks = new Dictionary<long, Look>();
         door.Gone = open;
+        door.SetAjar(false);
+        _loose.Clear();
         _supposing = true;
         try
         {
@@ -151,7 +157,8 @@ public sealed partial class Field
         }
         finally
         {
-            door.Gone = !open;
+            door.Gone = stood;
+            door.SetAjar(ajar);
             _supposing = false;
             (Version, _looks) = (was, looks);
         }
@@ -273,7 +280,8 @@ public sealed partial class Field
             parts?.Add((new Spot(x, y, z), share, round, beam ? 1 : 0, seen));
         }
 
-        return new Look((float)eyes, (float)rounds, (float)beams, glass);
+        var strip = _gaps.Count > 0 ? Strip(eye, feet) : 1;
+        return new Look((float)(eyes * strip), (float)(rounds * strip), (float)(beams * strip), glass);
     }
 
     /// <summary>What gets from an eye to one point, past the boxes just gathered for it. False if ground, a roof or a raised floor is in the way.</summary>
@@ -457,6 +465,7 @@ public sealed partial class Field
     private void Gather(double x0, double z0, double x1, double z1)
     {
         _path.Clear();
+        _gaps.Clear();
         _stamp++;
         double dx = x1 - x0, dz = z1 - z0;
 
@@ -476,7 +485,13 @@ public sealed partial class Field
                 {
                     if (box.Stamp == _stamp || box.Gone) continue;
                     box.Stamp = _stamp;
-                    if (box.Crosses(x0, z0, x1, z1, Body.Shoulder + 0.03, out _, out _)) _path.Add(box);
+                    if (!box.Crosses(x0, z0, x1, z1, Body.Shoulder + 0.03, out _, out _)) continue;
+                    if (box.Ajar is { } leaves)
+                    {
+                        _path.AddRange(leaves);
+                        _gaps.Add(box);
+                    }
+                    else _path.Add(box);
                 }
 
             if (i == iEnd && j == jEnd) break;
