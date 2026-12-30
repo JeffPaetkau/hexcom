@@ -54,7 +54,7 @@ public sealed partial class HeadCamera
     private float Shoulder()
     {
         SeeOthers();
-        var most = Treading ? BesideWalking : Beside;
+        var most = Tosses ? BesideThrow : Treading ? BesideWalking : Beside;
         var now = _aside.Now < -0.02f ? -1f : 1f;
         var mine = Widest(now, most);
         // Back over the right one, where the weapon is, only out in the open.

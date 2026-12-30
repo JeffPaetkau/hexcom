@@ -116,7 +116,7 @@ public sealed partial class Intent : Node
     public FireMode? FireMode { get; private set; }
 
     /// <summary>The throw of whichever kind he has in hand.</summary>
-    public ThrowOrder ThrowAt(Vector3 at) => Hex.At(at.X, at.Z) is var hex ? new(hex, InHand) { Peak = PeakTo(hex) } : null!;
+    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), InHand) { Peak = PeakTo(Hex.At(at.X, at.Z)) };
 
     private GrenadeKind InHand => Selected switch { "smoke" => GrenadeKind.Smoke, "gas" => GrenadeKind.Gas, _ => GrenadeKind.Frag };
 

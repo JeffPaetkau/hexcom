@@ -153,6 +153,7 @@ public sealed partial class HeadCamera : ILensHolder
         (_placed, Watch, Aims, Treads, Glance) = (other._placed, other.Watch, other.Aims, other.Treads, other.Glance);
         (_east, _south, _strides, _tall, _low, _bends) = (other._east, other._south, other._strides, other._tall, other._low, other._bends);
         (_x, _y, _z, _yaw, _pitch, _aside, _back, _above) = (other._x, other._y, other._z, other._yaw, other._pitch, other._aside, other._back, other._above);
+        (_tosses, Tosses) = (other._tosses, other.Tosses);
         (_outs, _slit, _eyes, _rest, _restFor) = (other._outs, other._slit, other._eyes, other._rest, other._restFor);
         (_glance, _neck, _wide, _grips) = (other._glance, other._neck, other._wide, other._grips);
         (_was, _way, _course, _stood, _drift, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._course, other._stood, other._drift, other._within, other._hurry, other._shown, other._pace, other._pose);
@@ -269,6 +270,7 @@ public sealed partial class HeadCamera : ILensHolder
         if (him.Through is not null) _hole = him.Through;
         _threads.To(him.Through is not null ? 1f : 0f, 0.35f, quick);
         // And while he has somebody before him it goes further to its side, a little higher, and looks past him at that one.
+        _tosses.To(Tosses ? 1f : 0f, 0.4f, delta);
         _grips.To(him.Grips ? 1f : 0f, him.Grips ? 0.3f : 0.6f, quick);
         if (!ByHand) _slim = false;
         var byHand = ByHand && _climbs <= 0 && him.Through is null;
@@ -395,6 +397,7 @@ public sealed partial class HeadCamera : ILensHolder
         if (ByHand && _hurry > 0 && _at is { } was) at = was.MoveToward(at, 1.4f * Mathf.Max(2f, _pace) * _hurry) with { Y = at.Y };
         _at = _hurry > 0 || ByHand ? at : null;
         if (_outs > 0) at = OnItsWay(head, at);
+        at.Y += Rises(at) * (1 - Mathf.SmoothStep(0f, 1f, _outs));
         at.Y = Mathf.Max(at.Y, _site.GroundAt(at.X, at.Z) + 0.15f);
         // So near it is as good as in his head, and he is not in the picture; not in and out on every post he passes.
         var inside = _within = !(threads && _threads.Now > 0.3f) && (new Vector2(aside, back).Length() < (_within ? 0.38f : 0.27f) || _outs > 0.35f);
@@ -402,7 +405,7 @@ public sealed partial class HeadCamera : ILensHolder
         // His own head goes with it.
         him.Figure.Looks = Aims ? null : Mathf.RadToDeg(_glance.Now + _neck.Now);
         yaw -= _shown.X * 0.4f * _grips.Now;
-        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now + 0.2f * _over.Now + 0.08f * _grips.Now, Mathf.Lerp(FieldOfView + _wide.Now, GapView, Mathf.SmoothStep(0f, 1f, _slit)), _outs > 0 ? NearOut : NearPlane);
+        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now + 0.2f * _over.Now + 0.08f * _grips.Now, Mathf.Lerp(FieldOfView + _wide.Now + WiderToThrow * _tosses.Now, GapView, Mathf.SmoothStep(0f, 1f, _slit)), _outs > 0 ? NearOut : NearPlane);
     }
 
     /// <summary>

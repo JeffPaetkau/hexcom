@@ -1091,6 +1091,14 @@ public sealed partial class Playback
         }
     }
 
+    /// <summary>About where it leaves his hand, for the line that is drawn before.</summary>
+    /// <param name="rules">Where the rules have it begin: at his eyes.</param>
+    public static Vector3 LetsGo(Vector3 rules, Vector3 to, bool kneels)
+    {
+        var ahead = ((to - rules) with { Y = 0 }).Normalized();
+        return rules + ahead * 0.3f + new Vector3(-ahead.Z, 0, ahead.X) * 0.25f + Vector3.Up * 0.1f;
+    }
+
     /// <summary>What he looks at who leans out to throw something somewhere.</summary>
     public static Vector3 LookOut(Vector3 to) => to + Vector3.Up * 1.2f;
 

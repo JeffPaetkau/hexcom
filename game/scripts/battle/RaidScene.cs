@@ -212,7 +212,7 @@ public partial class RaidScene : Node3D
             }
             _head.Settle();
         }
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Four = () => _quarters, Place = () => _site });
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Arc = () => _marks.Thrown, Playing = () => _playback, Four = () => _quarters, Place = () => _site });
     }
 
     private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };

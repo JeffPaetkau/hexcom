@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Hexcom.Rules;
 using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
 
@@ -16,10 +17,10 @@ public sealed partial class Intent
     /// <summary>The landing keeps to its hex until another is nearer by so much, metres: he breathes, and the lens with him.</summary>
     private const float Holds = 0.2f;
 
-    private float? _far;
+    private float? _reaches;
     private Hex? _lands;
     private double? _peak;
-    private Order? _asked;
+    private Order? _asks;
     private double _unseen;
 
     /// <summary>He has it in his hand and one sees with him.</summary>
@@ -29,10 +30,10 @@ public sealed partial class Intent
     public bool Throws => InTheHand && ThrowsIn is null && CursorAt is null && Pinned is null;
 
     /// <summary>How far he means to throw, metres.</summary>
-    public float? Far => Throws ? _far : null;
+    public float? Far => Throws ? _reaches : null;
 
     /// <summary>Told to throw with one of ours in it he asks once: the next click does it.</summary>
-    public bool AsksToThrow => _asked is not null && InTheHand && Landing is { } at && _asked.Equals(ThrowAt(at));
+    public bool AsksToThrow => _asks is not null && InTheHand && Landing is { } at && _asks.Equals(ThrowAt(at));
 
     /// <summary>Something stands between his eyes and where it lands.</summary>
     public bool LandsUnseen { get; private set; }
@@ -40,7 +41,7 @@ public sealed partial class Intent
     /// <summary>The hand moved by so many degrees, up is further.</summary>
     public void Reaches(float up)
     {
-        if (_far is { } far && Throws) _far = Mathf.Clamp(far + up * MetresPerDegree, Nearest, Farthest);
+        if (_reaches is { } far && Throws) _reaches = Mathf.Clamp(far + up * MetresPerDegree, Nearest, Farthest);
     }
 
     private float Farthest => (float)_survey.ThrowReach;
@@ -54,11 +55,14 @@ public sealed partial class Intent
         Version++;
     }
 
+    /// <summary>In how many ways it goes there.</summary>
+    public int WaysToThrow => Throws && Landing is { } at ? _survey.ThrowPeaks(Hex.At(at.X, at.Z)).Count : 0;
+
     /// <summary>As high as he was told, or as near to that as it goes there. Null: whatever goes first.</summary>
     private double? PeakTo(Hex at)
         => _peak is { } wanted && InTheHand && _survey.ThrowPeaks(at) is { Count: > 0 } goes ? goes.MinBy(p => Math.Abs(p - wanted)) : null;
 
-    private void EmptyHand() => (_far, _lands, _peak, _asked, _unseen, LandsUnseen) = (null, null, null, null, 0, false);
+    private void EmptyHand() => (_reaches, _lands, _peak, _asks, _unseen, LandsUnseen) = (null, null, null, null, 0, false);
 
     /// <summary>Where the hand has it land, on the line in the middle of the picture; of the hexes there the nearest one can stand on, or every crate would be a hole.</summary>
     private Vector3? ByHand()
@@ -66,13 +70,13 @@ public sealed partial class Intent
         if (!Throws || Me is not { } me) return null;
         var feet = _footing.At(me);
         // It begins where he looks, as far as he can be said to look anywhere near.
-        _far ??= Mathf.Clamp(Cursor is { } at ? new Vector2(at.X - feet.X, at.Z - feet.Z).Length() : 9f, 6f, 15f);
+        _reaches ??= Mathf.Clamp(Cursor is { } at ? new Vector2(at.X - feet.X, at.Z - feet.Z).Length() : 9f, 6f, 15f);
         var lens = _camera.Lens.GlobalPosition;
         var way = Heading is { } looks ? Bearings.Ahead(looks) : (-_camera.Lens.GlobalBasis.Z with { Y = 0 }).Normalized();
         // The lens stands beside his head: the landing is to be so far from him, and under the middle of the picture.
         var off = new Vector2(lens.X - feet.X, lens.Z - feet.Z);
         var along = off.Dot(new Vector2(way.X, way.Z));
-        var meant = lens + way * (-along + Mathf.Sqrt(Mathf.Max(0f, along * along - off.LengthSquared() + _far.Value * _far.Value)));
+        var meant = lens + way * (-along + Mathf.Sqrt(Mathf.Max(0f, along * along - off.LengthSquared() + _reaches.Value * _reaches.Value)));
 
         var here = Hex.At(meant.X, meant.Z);
         var best = Enumerable.Range(0, 6).Select(here.Neighbour).Prepend(here).Where(Lands).Cast<Hex?>().MinBy(h => Off(h!.Value));
@@ -114,7 +118,7 @@ public sealed partial class Intent
     private bool AsksFirst(ThrowOrder toss)
     {
         if (!InTheHand || AsksToThrow || _survey.Plan(toss) is not { Allowed: true } plan || !TouchesOurs(plan)) return false;
-        _asked = toss;
+        _asks = toss;
         Version++;
         return true;
     }

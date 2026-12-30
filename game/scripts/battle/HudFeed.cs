@@ -108,6 +108,7 @@ public sealed partial class HudFeed
             EndTurnKeepsWhat = me is null ? null : _survey.Plan(new EndTurnOrder()).Keeps is { } kept ? (kept.Ambush ? "ambush" : "overwatch") + (ReferenceEquals(me.Weapon, me.Sidearm) ? ", pistol," : "") : null,
             EndTurnDanger = open ? TooLate() : null,
             Blast = open && _intent is { Mode: Mode.Grenade, Selected: not ("smoke" or "gas") } ? Throwing() : null,
+            Lands = open ? Lands() : null,
             Smoke = open && _intent is { Mode: Mode.Grenade, Selected: "smoke" } ? Smoking() : null,
             Gas = open && _intent is { Mode: Mode.Grenade, Selected: "gas" } ? Gassing() : null,
             Knife = open ? Knifing() : null,
@@ -1047,14 +1048,14 @@ public sealed partial class HudFeed
         }
         // Refused, it is the usual throw from where he would stand that is drawn: the one the reason is about.
         var hand = plan.Throw?.From.ToVector() ?? At(from) + Vector3.Up * (float)Body.EyeHeight(Stance.Standing);
-        var peak = (float)(plan.Throw?.Peak ?? Fx.Lob.Usual);
+        var peak = (float)(plan.Throw?.Peak ?? plan.Stopped?.Peak ?? Fx.Lob.Usual);
         if (_intent.Selected == "gas")
         {
             // Its doors are drawn by the screen.
             if (plan is { Allowed: true, Gas: { } fills }) _marks.ShowGas("aim", fills.Cloud.Centre.ToVector(), (float)fills.Cloud.Radius, (x, z) => fills.Cloud.Over(new Rules.Sites.Point(x, z)), fills.Thin);
             else _marks.HideSmoke("aim");
             _marks.ShowLandings(plan is { Allowed: true, Gas.Landings: { } falls } ? falls.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList() : null, harmless: true);
-            _marks.ShowThrow(hand, plan.Gas is { } g ? g.Cloud.Centre.ToVector() : at, 0f, plan.Allowed, peak);
+            ArcOf(plan, hand, plan.Gas is { } g ? g.Cloud.Centre.ToVector() : at, 0f, peak);
             _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Neutral : CursorKind.Refused);
             return;
         }
@@ -1067,12 +1068,12 @@ public sealed partial class HudFeed
                 _marks.ShowSmoke("aim", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
             }
             else _marks.HideSmoke("aim");
-            _marks.ShowThrow(hand, plan.Smoke is { } s ? s.Cloud.Centre.ToVector() : at, 0f, plan.Allowed, peak);
+            ArcOf(plan, hand, plan.Smoke is { } s ? s.Cloud.Centre.ToVector() : at, 0f, peak);
             _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Neutral : CursorKind.Refused);
             return;
         }
         _marks.HideSmoke("aim");
-        _marks.ShowThrow(hand, plan.Blast is { } b ? At(b.At) : at, (float)(plan.Blast?.Radius ?? 4), plan.Allowed, peak);
+        ArcOf(plan, hand, plan.Blast is { } b ? At(b.At) : at, (float)(plan.Blast?.Radius ?? 4), peak);
         _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Attack : CursorKind.Refused);
     }
 

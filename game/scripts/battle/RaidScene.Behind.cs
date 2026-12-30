@@ -45,6 +45,8 @@ public partial class RaidScene
         if (_intent.Keyed && _stage.Active is { } on && (_playback.Walks(on) || _intent is { Open: true, Mode: Mode.Move })) _trod = 1.5;
         _head.Treads = (_trod -= delta) > 0;
         if (_asked.FilmEyes) _head.Glance = _filmGlance;
+        // Thrown, it is to be seen where it comes down: only then he can be told something again.
+        _head.Tosses = _intent.InTheHand || _head.Tosses && !_intent.Open;
         _marks.FromHim = _head.Holding;
         _quarters.Step(delta, _started && !_menu, _playback.Hurrying ? 3 : 1, _playback.Rate);
         _cast.Eyes = _head.Holding && _started && !_quarters.Split ? _head.Whom : null;

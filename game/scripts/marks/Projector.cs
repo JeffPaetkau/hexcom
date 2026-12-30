@@ -65,6 +65,9 @@ internal partial class Projector : MeshInstance3D
 
     public void Fade() => _wanted = 0f;
 
+    /// <summary>Seen from behind somebody's head it may be so many times as wide as the other lines.</summary>
+    public float Stout { get; set; } = 1f;
+
     public void Tick(float delta, float brightness, float slim)
     {
         if (!Visible) return;
@@ -77,7 +80,7 @@ internal partial class Projector : MeshInstance3D
         }
         Set(Param.Strength, _strength);
         Set(Param.Brightness, brightness);
-        Set(Param.Slim, slim);
+        Set(Param.Slim, slim * Stout);
         if (Out) Visible = false;
     }
 }
