@@ -496,7 +496,7 @@ public sealed partial class Battle
         var hex = run.WhereAt(lands);
         var moving = run.Steps.Count > 0 && lands <= run.Way[^1].Tick;
         var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Where, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving,
-            Leans(run.Subject.Alertness, run.FacingAt(lands), hex, reactor.Where));
+            Leans(run.Subject.Alertness, run.FacingAt(lands), hex, reactor.Where), off: OffHisGuard(run, reactor, lands));
         if (shot.Chance < 0.03) return null;
 
         var worth = shot.ExpectedDamage + 12 * shot.DownChance - 0.05 * cost;

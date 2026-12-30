@@ -67,10 +67,10 @@ public sealed partial class Battle
                 return PlanKnife(s, knife);
 
             case OverwatchOrder watch:
-                return PlanHold(s, order, costs.Handle(prices.Overwatch), watch.Degrees);
+                return PlanHold(s, order, costs.Handle(prices.Overwatch), watch.Degrees, watch.Sidearm);
 
             case ArmAmbushOrder arm:
-                return PlanHold(s, order, costs.Handle(prices.ArmAmbush), arm.Degrees);
+                return PlanHold(s, order, costs.Handle(prices.ArmAmbush), arm.Degrees, arm.Sidearm);
 
             case SpringAmbushOrder spring:
                 if (Someone(spring.Target) is not { } prey || prey.Side == s.Side || !Known(s.Side, prey)) return No(order, "No such enemy");
@@ -260,17 +260,19 @@ public sealed partial class Battle
     private bool NeedsToFace(Soldier s, Contact contact)
         => Attention(s, contact.Place) < 1 && FieldOf(s.Side).Exposure(s.Where, s.Stance, contact.Place, contact.Stance, false, Leans(contact, s.Where)) < Rules.Noticing.LeastExposure;
 
-    private OrderPlan PlanHold(Soldier s, Order order, int cost, double degrees)
+    private OrderPlan PlanHold(Soldier s, Order order, int cost, double degrees, bool? sidearm = null)
     {
         if (degrees is < 10 or > 180) return No(order, "An arc is 60, 120 or 180 degrees");
-        var plan = Priced(s, order, cost, Nobody);
-        if (!plan.Allowed) return plan;
+        if (sidearm == true && s.Sidearm is null) return No(order, "He has no second weapon");
+        var weapon = Chosen(s, sidearm);
+        var plan = Priced(s, order, cost + Drawing(s, sidearm), Nobody);
+        if (!plan.Allowed) return Drawing(s, sidearm) > 0 ? plan with { Refusal = $"{plan.Cost} points needed to take it in hand and wait, {s.Ap} left" } : plan;
 
         // Watching comes before talking: his report waits for his next turn, and the bank is as promised.
         plan = plan with { BankAfter = Kept(s, plan.ApAfter), Warning = LetsHimFinish(s, s.Ap) };
-        var cheapest = s.Weapon.Modes.Min(m => s.Stats.Costs.Shot(m.Ap));
+        var cheapest = weapon.Modes.Min(m => s.Stats.Costs.Shot(m.Ap));
         if (plan.BankAfter < cheapest) return plan with { Refusal = "Too few points left to shoot with" };
-        return WeaponRefusal(s, s.Weapon.Modes.OrderBy(m => m.Rounds).First()) is { } why ? plan with { Refusal = why } : plan;
+        return WeaponRefusal(s, weapon.Modes.OrderBy(m => m.Rounds).First(), weapon) is { } why ? plan with { Refusal = why } : plan;
     }
 
     /// <param name="from">Where he throws from, as he stands there, with so many points: where he is, or where he may be going.</param>
@@ -564,10 +566,12 @@ public sealed partial class Battle
                 break;
 
             case OverwatchOrder watch:
+                TakeInHand(s, watch.Sidearm ?? s.Drawn, Drawing(s, watch.Sidearm), done - plan.Cost);
                 Hold(s, new HeldArc(Bearing.Wrap(watch.Bearing), watch.Degrees), done);
                 return;
 
             case ArmAmbushOrder arm:
+                TakeInHand(s, arm.Sidearm ?? s.Drawn, Drawing(s, arm.Sidearm), done - plan.Cost);
                 Hold(s, new HeldArc(Bearing.Wrap(arm.Bearing), arm.Degrees, Ambush: true), done);
                 return;
 

@@ -183,7 +183,7 @@ public partial class SoldierPanel : HudPart
         };
         this.Seen(new Vector2(left + 5, y + 8), 4.5f, s.Notice);
         var breath = Breath(s);
-        var held = breath ?? (s.AmbushSet ? "ambush set" : s.Overwatch ? s.OverwatchArc is { } arc ? $"overwatch {arc}°" : "overwatch" : otherwise);
+        var held = breath ?? (s.AmbushSet ? s.WithPistol ? "ambush, pistol" : "ambush set" : s.Overwatch ? (s.OverwatchArc is { } arc ? $"overwatch {arc}°" : "overwatch") + (s.WithPistol ? ", pistol" : "") : otherwise);
         var room = right - left - 17 - (held == "" ? 0 : HudStyle.Width(held, Strong, 15) + 12);
         this.Words(new Vector2(left + 17, y), Fit(words, Body, 15, room), Body, 15, Of(s.Notice));
         if (held != "") this.WordsRight(new Vector2(right, y), held, held == otherwise ? Body : Strong, 15, breath is not null ? Amber : held == otherwise ? Soft : Ours);

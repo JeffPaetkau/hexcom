@@ -158,7 +158,8 @@ All on trial, each with a switch in `RuleBook.Quiet`: `Knife`, `Pistol`, `Gas`, 
 
 - **Second weapon.** `Soldier.Main`, `Sidearm`, `Drawn`; `Weapon` and `Loaded` are what is in his hands, `LoadedIn(weapon)` either, `SidearmMagazines` what is
   left for it. `FireOrder(target, mode, Sidearm)`: true or false picks the weapon and has the drawing in its price; null is what he holds. A mode's name is looked
-  up in the weapon picked. `DrawOrder(bool)` only takes it in hand, to go on overwatch with. `ShotFrom` takes `sidearm` too. `ShotPlan.Weapon` says which, and
+  up in the weapon picked. `DrawOrder(bool)` only takes it in hand. `OverwatchOrder` and `ArmAmbushOrder` take `Sidearm` as well, the drawing in their price; whether a shot out of turn
+  puts a man down is said for the moment it lands, by what he will have seen of the one who waits. `ShotFrom` takes `sidearm` too. `ShotPlan.Weapon` says which, and
   `Unsuspecting` that he is off his guard (suspects nothing; or, within 8 m, has just been startled or only heard something) and a hit puts him down: show `DownChance` beside `Chance`. Refusals: "He has no second weapon", "No magazine left for it".
 - **Knife.** `KnifeOrder(target)`, `OrderPlan.Knife`: `Chance`, `Sure`, `From` (`Unawares Behind TheSide InFront`), `StepsTo` if he takes a last step for it (a
   `Stepped` before `Knifed`). Refusals: "He has to be right beside him",

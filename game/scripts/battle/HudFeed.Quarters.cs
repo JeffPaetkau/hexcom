@@ -49,7 +49,7 @@ public sealed partial class HudFeed
     /// <summary>The one thing that matters most of how he is.</summary>
     private (string Words, bool Grave) StateOf(OwnState o)
         => _stage.UnderFire(o.Id) ? ("under fire", true)
-            : o.Held is { } held ? (held.Ambush ? "ambush" : "overwatch", false)
+            : o.Held is { } held ? ((held.Ambush ? "ambush" : "overwatch") + (WithPistol(o) ? ", pistol" : ""), false)
             : o.CarriesCore ? ("has the core", false)
             : (o.Stance == Stance.Crouching ? "crouching" : "standing", false);
 }

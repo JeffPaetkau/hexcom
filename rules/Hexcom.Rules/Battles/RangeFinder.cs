@@ -91,10 +91,11 @@ public sealed partial class SideView
     /// </summary>
     /// <param name="mode">How he fires, an ordinary shot if not said.</param>
     /// <param name="nextTurn">For shots he would only take after this turn, when those he has fired in it no longer count.</param>
-    public RangeQuestion AskRange(Soldier soldier, Hex from, Stance stance, FireMode? mode = null, bool nextTurn = false)
+    /// <param name="sidearm">With the second weapon, or not with it; null for the one in his hands.</param>
+    public RangeQuestion AskRange(Soldier soldier, Hex from, Stance stance, FireMode? mode = null, bool nextTurn = false, bool? sidearm = null)
     {
         if (_groundOf != Field.Version || _ground is null) (_ground, _groundOf) = (Field.State(), Field.Version);
-        var weapon = soldier.Weapon;
+        var weapon = Battle.Chosen(soldier, sidearm);
         return new RangeQuestion(from, stance, weapon, mode ?? weapon.Mode("Standard") ?? weapon.Modes[0], soldier.Stats.Aim, nextTurn ? 0 : _battle.FiredBy(soldier), !nextTurn && soldier.Winded) { Ground = _ground };
     }
 }

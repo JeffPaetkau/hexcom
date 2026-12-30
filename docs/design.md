@@ -225,7 +225,8 @@ is still no stealth game: each of these is for one moment, runs out, and can go 
 - **Silenced pistol**, beside the rifle, ours only, eight rounds and one magazine: aimed (45, and 5 to draw it) at somebody within 12 m who suspects
   nothing it puts him down if it hits: 95% at 5 m, about 80 at 10, 70 at 12. From further off the walk nearer is the price. So does any hit with it within 8 m on a guard who has just been startled and
   is not through with what he does about it, or who has only heard a door. In a fight it does 10 a hit against the rifle's 14. Heard 14 m, without a
-  flash; further off nobody knows of it. The raid stays a secret.
+  flash; further off nobody knows of it. The raid stays a secret. Chosen before overwatch or ambush, it is what he
+  waits with, drawn as part of it; otherwise he waits with the rifle.
 - **Gas**, one canister each for two of ours, 30 points, thrown as a grenade is. It takes a room at once (60 square metres of floor, through open doors
   too) and stands three rounds, two with a door open on it. Whoever breathes it coughs: he cannot call, reach for the alarm, aim or act out of turn, and has
   half a turn. If his turn begins in it he is out cold for the rest of the raid: down, not killed. In the open it only makes them cough and is gone next

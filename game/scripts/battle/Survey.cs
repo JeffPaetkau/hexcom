@@ -265,21 +265,22 @@ public sealed class Survey
     /// How far he can shoot and see from a place, on the ground. The questions are put here, while the referee is idle, and worked out on another thread.
     /// </summary>
     /// <param name="nextTurn">For shots out of turn, when those of this turn no longer spoil his aim.</param>
-    public void ShowRange(Marks marks, Hex from, Stance stance, FireMode? mode, bool nextTurn)
+    /// <param name="sidearm">With his second weapon.</param>
+    public void ShowRange(Marks marks, Hex from, Stance stance, FireMode? mode, bool nextTurn, bool sidearm)
     {
-        if (Active is { } me) ShowRange(marks, me, from, stance, mode, nextTurn);
+        if (Active is { } me) ShowRange(marks, me, from, stance, mode, nextTurn, sidearm);
     }
 
     /// <summary>Once behind the briefing: laying the ground out is the slow part.</summary>
     public void WarmRange(Marks marks, Soldier one)
     {
         marks.ReadyRange();
-        ShowRange(marks, one, one.Hex, one.Stance, null, false);
+        ShowRange(marks, one, one.Hex, one.Stance, null, false, false);
     }
 
-    private void ShowRange(Marks marks, Soldier me, Hex from, Stance stance, FireMode? mode, bool nextTurn)
+    private void ShowRange(Marks marks, Soldier me, Hex from, Stance stance, FireMode? mode, bool nextTurn, bool sidearm)
     {
-        var question = _view.AskRange(me, from, stance, mode, nextTurn);
+        var question = _view.AskRange(me, from, stance, mode, nextTurn, me.Sidearm is null ? null : sidearm);
 
         // Smoke comes and goes without moving a wall, so the ground is made anew only when a door or a fence has changed.
         var field = _view.Field;

@@ -72,10 +72,11 @@ public sealed record KnifeOrder(int Target) : Order;
 public sealed record ReadyWeaponOrder : Order;
 
 /// <summary>Hold an arc with everything left in the bank. Ends the turn.</summary>
-public sealed record OverwatchOrder(double Bearing, double Degrees = 90) : Order;
+/// <param name="Sidearm">As for a <see cref="FireOrder"/>: with the second weapon or not with it, taking it in hand first at the price of that. Null for whichever he has in his hands.</param>
+public sealed record OverwatchOrder(double Bearing, double Degrees = 90, bool? Sidearm = null) : Order;
 
 /// <summary>Hold for a signal: nobody armed fires until one of them springs it or somebody walks into an arc. Ends the turn.</summary>
-public sealed record ArmAmbushOrder(double Bearing, double Degrees = 120) : Order;
+public sealed record ArmAmbushOrder(double Bearing, double Degrees = 120, bool? Sidearm = null) : Order;
 
 /// <summary>Give the signal: everybody of the side who is armed and can see the target may fire, at once.</summary>
 public sealed record SpringAmbushOrder(int Target) : Order;
