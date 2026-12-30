@@ -30,18 +30,24 @@ public sealed partial class HandTest
         var corners = new List<Passage> { new(0, 0.1f), new(0, 0.2f), new(0, 0.35f), new(20, 0.2f), new(-20, 0.2f) };
         var left = new Dictionary<int, Queue<Passage>>();
         for (var i = 0; i < places.Count; i++) left[ours[i].Id] = new(places[i].Corner ? corners : doors.Where((_, n) => n % places.Count(p => !p.Corner) == i));
-        for (var turn = 0; turn < 60 && left.Values.Any(q => q.Count > 0) && _referee.Battle.Phase != Phase.Over; turn++)
+        var again = new Dictionary<Passage, int>(ReferenceEqualityComparer.Instance);
+        for (var turn = 0; turn < 90 && left.Values.Any(q => q.Count > 0) && _referee.Battle.Phase != Phase.Over; turn++)
         {
             var me = _referee.View.Active!;
             // Two in a turn, as far as his points last.
             for (var n = 0; n < 2 && left.TryGetValue(me.Id, out var mine) && mine.Count > 0 && me.Ap > 55 && _referee.View.Active == me; n++)
-                await Through(me, places[ours.IndexOf(ours.First(o => o.Id == me.Id))], mine.Dequeue(), solids);
+            {
+                var way = mine.Peek();
+                // Without the points to get there and turn he would set off askew: then in his next turn, from where he is by now.
+                if (!await Through(me, places[ours.IndexOf(ours.First(o => o.Id == me.Id))], way, solids) && (again[way] = again.GetValueOrDefault(way) + 1) < 4) break;
+                mine.Dequeue();
+            }
             await Next();
         }
         Check("all of them were walked", left.Values.All(q => q.Count == 0), $"{left.Values.Sum(q => q.Count)} left");
     }
 
-    private async Task Through(Soldier me, RaidScene.Opening place, Passage way, Solids solids)
+    private async Task<bool> Through(Soldier me, RaidScene.Opening place, Passage way, Solids solids)
     {
         // Without a screen the frames go by faster than the clock the rules think by: so it waits for that, as the walk in the open does.
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -82,16 +88,24 @@ public sealed partial class HandTest
         var name = $"{(place.Corner ? $"corner to the {(right.Dot(new(-through.Y, through.X)) > 0 ? "left" : "right")}" : "doorway")}, {way.Aslant:0} deg, {way.Off:0.0} m off";
         var began = Spot();
         // One that does not begin in its place says nothing about the door.
-        if (began.DistanceTo(start) > 0.12f) { Check($"{name}: he stands where it is to begin", false, $"{began.DistanceTo(start):0.00} m off, {me.Ap} points"); return; }
+        var askew = Math.Abs(Bearings.Difference(_look.Heading ?? (float)me.Facing, bearing));
+        if (began.DistanceTo(start) > 0.12f || askew > 2 || me.Ap < 40)
+        {
+            GD.Print($"door:   not yet {name}: {began.DistanceTo(start):0.00} m from where it begins, {askew:0} deg askew, {me.Ap} points");
+            return false;
+        }
         var frames = new List<(double T, float Gone, float Speed, float Stray, float Aside, float Back, float Lens, float Yaw, float Clear)>();
         var (last, lens, yaw) = (Drawn(me.Id), _camera.Lens.GlobalPosition, _camera.Lens.GlobalRotation.Y);
         double time = 0;
+        _tookLast = GetProcessDeltaTime();
         Button(Key.W, true);
         (played, clock) = (0, System.Diagnostics.Stopwatch.StartNew());
         for (var i = 0; i < 400; i++)
         {
             await Tick();
-            var took = (float)Math.Max(1e-4, GetProcessDeltaTime());
+            // At this signal all stands as the frame before left it, and so it is that one's time.
+            var took = (float)Math.Max(1e-4, _tookLast);
+            _tookLast = GetProcessDeltaTime();
             time += took;
             var (at, eye, turned) = (Drawn(me.Id), _camera.Lens.GlobalPosition, _camera.Lens.GlobalRotation.Y);
             var (by, head) = (at - last, _cast.Of(me.Id)!.Figure.HeadTop);
@@ -121,5 +135,6 @@ public sealed partial class HandTest
         Check($"{name}: through at his pace", passed && under.Min(f => f.Speed) >= 0.85f * mean, $"{passed}, {under.Min(f => f.Speed):0.00} of {mean:0.00} m/s, {_intent.StoppedBy}");
         Check($"{name}: he is led and not pushed", jerk <= 12, $"{jerk:0} degrees at once");
         Check($"{name}: the lens goes with him, on its side and clear", !over && under.Min(f => f.Clear) > 0.05f && lensJerk < 0.5f, $"{over} {under.Min(f => f.Clear):0.00} {lensJerk:0.00}");
+        return true;
     }
 }

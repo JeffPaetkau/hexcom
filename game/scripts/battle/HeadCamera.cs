@@ -47,6 +47,7 @@ public sealed partial class HeadCamera : ILensHolder
     private float _hurry;
     private Vector2 _shown;
     private float _pace, _climbs;
+    private Vector3? _at;
     private Glide _over, _threads, _grips, _strides, _tall;
     private bool _low;
     private float _bends;
@@ -395,6 +396,9 @@ public sealed partial class HeadCamera : ILensHolder
         var at = beside - ahead * back;
         var threads = _hole is not null && _threads.Now > 0.01f;
         if (threads) at = at.Lerp(Thread(him, _hole!, at.Y), Mathf.Clamp(_threads.Now, 0f, 1f));
+        // Coming nearer, going aside and he himself going round somebody can fall together: never faster than half as fast again as he goes.
+        if (ByHand && _hurry > 0 && _at is { } was) at = was.MoveToward(at, 1.4f * Mathf.Max(2f, _pace) * _hurry) with { Y = at.Y };
+        _at = _hurry > 0 || ByHand ? at : null;
         at.Y = Mathf.Max(at.Y, _site.GroundAt(at.X, at.Z) + 0.15f);
         // So near it is as good as in his head, and he is not in the picture; not in and out on every post he passes.
         var inside = _within = !(threads && _threads.Now > 0.3f) && new Vector2(aside, back).Length() < (_within ? 0.38f : 0.27f);

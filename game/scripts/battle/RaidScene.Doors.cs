@@ -45,7 +45,26 @@ public partial class RaidScene
     }
 
     /// <summary>The doors of the test stand open: opening them is not what is measured.</summary>
-    private static Site Opened(Site site) => ForTheTest(site, 4).Select(o => o.Id).ToHashSet() is var open ? site with { Doors = site.Doors.Select(d => open.Contains(d.Id) ? d with { Open = true } : d).ToList() } : site;
+    private static Site Opened(Site site) => ForTheTest(site, 4).Select(o => o.Id).ToHashSet() is var open ? (OS.GetCmdlineUserArgs().Contains("--narrow") ? Narrowed(site) : site) with { Doors = site.Doors.Select(d => open.Contains(d.Id) ? d with { Open = true } : d).ToList() } : site;
+
+    /// <summary>
+    /// The outpost has no passage where two cannot get by each other and one has to go out of his place for it. For the test the corridor has one of 1.1 m, and an
+    /// opening of 0.95 m across it.
+    /// </summary>
+    private static Site Narrowed(Site site)
+    {
+        var (middle, along) = InTheCorridor(site);
+        var aside = new Vector2(-along.Y, along.X);
+        Hexcom.Rules.Sites.Point At(float x, float y) => new(middle.X + along.X * x + aside.X * y, middle.Y + along.Y * x + aside.Y * y);
+        return site with
+        {
+            Walls = site.Walls.Concat(new Wall[]
+            {
+                new("test-lane", At(0.8f, 0.3f), At(3.4f, 0.3f), 2.6, Thickness: 0.2),
+                new("test-gap-a", At(-5, -0.95f), At(-5, -0.475f), 2.6, Thickness: 0.25), new("test-gap-b", At(-5, 0.475f), At(-5, 0.95f), 2.6, Thickness: 0.25),
+            }).ToList(),
+        };
+    }
 
     /// <summary>The middle of the main building's corridor by its second door, and the way it runs.</summary>
     public static (Vector2 Middle, Vector2 Along) InTheCorridor(Site site)
@@ -67,7 +86,8 @@ public partial class RaidScene
             var (middle, along) = InTheCorridor(site);
             var east = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(along.X, -along.Y)), 360);
             Hexcom.Rules.Sites.Point Hall(float by) => new(middle.X + along.X * by, middle.Y + along.Y * by);
-            return new[] { (Hall(-0.4f), east), (Hall(1.9f), east), (Before(-1.8f), way), (Before(0), way) }.Zip(ours, (p, e) => e with { At = p.Item1, Facing = p.Item2 }).Append(far).ToList();
+            var stand = OS.GetCmdlineUserArgs().Contains("--narrow") ? new[] { (Hall(-0.6f), east), (Hall(4.6f), east), (Hall(-6.8f), east), (Hall(-3.4f), east) } : new[] { (Hall(-0.4f), east), (Hall(1.9f), east), (Before(-1.8f), way), (Before(0), way) };
+            return stand.Zip(ours, (p, e) => e with { At = p.Item1, Facing = p.Item2 }).Append(far).ToList();
         }
         var places = ForTheTest(site, ours.Count);
         var placed = ours.Take(places.Count).Select((e, i) =>

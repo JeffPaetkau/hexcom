@@ -96,7 +96,8 @@ public sealed partial class HandTest : Node
                 Check("and it is the time the battle keeps to", _situation().Contains($" {Papers.Rounds(_referee.Battle.Rules.Mission.ReliefAfter)} later"), _situation());
                 var way = _hud.Way;
                 var starts = _referee.Battle.Site.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way).Select(p => p.At.ToVector()).ToList();
-                Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));
+                // At the doors they stand where that test wants them.
+                if (!OS.GetCmdlineUserArgs().Contains("--doors")) Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));
             }
             await Ours();
             if (OS.GetCmdlineUserArgs().Contains("round"))
@@ -133,7 +134,7 @@ public sealed partial class HandTest : Node
             if (OS.GetCmdlineUserArgs().Contains("--free-test"))
             {
                 if (OS.GetCmdlineUserArgs().Contains("--under-fire")) await UnderFire();
-                else if (OS.GetCmdlineUserArgs().Contains("--friends")) await ByFriends(Place!().Site);
+                else if (OS.GetCmdlineUserArgs().Contains("--friends")) await ByFriends(Place!());
                 else if (OS.GetCmdlineUserArgs().Contains("--doors")) await ByDoors(Place!());
                 else if (OS.GetCmdlineUserArgs().Contains("--free-film")) await Walkabout();
                 else await ByHand();

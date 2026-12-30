@@ -212,7 +212,11 @@ public sealed partial class Intent
     /// <param name="on">It is the walk he was on already.</param>
     private bool Goes(Soldier me, float off, bool pressed, bool on = false)
     {
-        if (!on) _edges.Forget();
+        if (!on)
+        {
+            _edges.Forget();
+            _squeezes = false;
+        }
         var order = Past(me, Piecewise(me, off));
         if (_survey.Plan(order) is not { Allowed: true }) return false;
         if (pressed) Sound.Instance?.Play(Cue.Tick);
@@ -306,10 +310,12 @@ public sealed partial class Intent
             var left = StrollLeft?.Invoke(id) ?? 0;
             // By the pace of this piece: told to run he still walks aside.
             var next = Piecewise(_referee.Battle.Active, off);
-            var wants = (next.Gait == Gait.Run ? RunsLead : Lead) - left;
+            // How he gets by a friend takes the rules longer to find than any other piece: ordered as late as those he stood there until it came.
+            var wants = (next.Gait == Gait.Run || _squeezes ? RunsLead : Lead) - left;
             if (wants < Least) return;
             // All that is wanting at once: a piece of one length for each time round was too slow as soon as the frames took long.
             next = Past(_referee.Battle.Active, next with { Metres = Math.Min(wants, 0.25f) });
+            Foresees(_referee.Battle.Active, next);
             if (Open) Shut();
             _referee.Stride(next, _far);
             return;
