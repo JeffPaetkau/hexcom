@@ -128,6 +128,9 @@ public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int Stan
 
     public string? Stops { get; init; }
 
+    /// <summary>For a walk by hand: the friends who make room for him on the way, to where, and from when to when.</summary>
+    public IReadOnlyList<MakesRoom> Room { get; init; } = System.Array.Empty<MakesRoom>();
+
     /// <summary>For a walk by hand: its price before it is rounded to points.</summary>
     internal double Exactly { get; init; }
 }

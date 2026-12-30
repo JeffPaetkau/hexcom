@@ -90,6 +90,10 @@ further one lengthens it, `HaltOrder` (0 points) or any other order ends it.
   from hex to hex, and 180° may be saved up (`MovePrices.TurnsPerMetre`); more is priced like turning on the spot and is in the `Cost`.
 - **Refusals**: "The door is shut", "There is something to climb over" (offer the `MoveOrder` there), "Something is in the way", "Somebody is in the way", "Too steep",
   "Not enough points", "He cannot run backwards", "Up to 1 m at a time"; for the halt "He is not walking".
+- **One's own are no dead end.** With room for two he goes round a friend in a curve by himself. Without it the friend makes room and he gets by: one movement of 1 to 1.3 m, longer
+  than what was asked, that ends where both have room again and cannot be broken off. `Move.Room` says who steps aside, to where and from when to when (`MakesRoom`, in ticks of
+  the move), the log has a `MadeRoom` for it; the `Stepped` beside him have `Squeezes`, `Room` and `Passing` (`SideOn`, or `LeaningOver` one who crouches). The friend moves in the
+  picture alone. 4 points for each, "Not enough points to get by" if they do not last to the other side. Opponents are solid, and the fallen as before.
 - **From hex to hex by hand** (a door, a low wall, the key without strides): `MoveOrder` with `ByHand: true` belongs to the same walk and does not end it. Send the `HaltOrder`
   after such steps too. Any `MoveOrder` without it is a way of its own.
 - **Events**: a `Stepped` with `Free` for each piece. Go by `FromSpot` and `ToSpot`; `From` and `To` are often one hex, and `Ticks` may be 0. One `MoveEnded` when the walk is over.
@@ -223,6 +227,8 @@ side by side.
   he was as good as gone is asked then. So `HaltOrder` can wound him and can open a window. Any other order halts him first. Letting go is no way out of a shot, nor worse than a
   click to that spot; turning into cover while the weapon comes up is real, and helps.
 - Whoever stands off his hex's middle can keep the next hex from others as well: nobody comes nearer to him than 0.55 m. A door is not shut on somebody in it.
+- A friend makes room by up to 0.4 m to the wall, and out of a doorway by up to 0.75 m, for he has to be clear of the frame. In the rules he has not moved at all: he sees, covers,
+  aims and is hit where he stands, so nobody gets a look or a shot by it. The two are never nearer than 0.37 m, or 0.30 m leaning over (`MovePrices.Near`, `NearLow`).
 - `Minds.ByHand(mind)` walks another mind's squad by strides (or, with `hexes: true`, a hex an order), to compare raids. It is not a player of its own.
 - `MoveOrder.KeepFacing`: he goes with his eyes where they were, and does not turn to somebody he comes upon either. At a run only forward and aside, "He cannot run backwards".
 - The squad's turn order has every enemy in it who is on the ground and up (`TurnRules.EveryEnemyInOrder`, `SideView.StripComplete`). One never found is

@@ -47,6 +47,14 @@ public sealed class ByHand : IMind
         while (_way.TryPeek(out var step))
         {
             var feet = view.Field.Stand(me.Where);
+
+            // Where a friend stands he cannot stop: on to the next place, and past him on the way.
+            if (!_hexes && _way.Count > 1 && step.Squeezes is not null && view.Own.Any(o => o.InPlay && o.Id != me.Id && view.Field.Stand(o.Where).DistanceTo(step.Spot) < 0.6))
+            {
+                _way.Dequeue();
+                continue;
+            }
+
             if (feet.Plan.DistanceTo(step.Spot.Plan) < 0.06 && Math.Abs(feet.Y - step.Spot.Y) < 0.5)
             {
                 _way.Dequeue();
@@ -56,7 +64,7 @@ public sealed class ByHand : IMind
             // Whoever got nowhere by the last order was stopped, and thinks again.
             if (feet == _was) return null;
             _was = feet;
-            Order on = _hexes || step.Kind != StepKind.Walk || step.Squeezes is not null || step.Over is not null
+            Order on = _hexes || step.Kind != StepKind.Walk || step.Over is not null
                 ? new MoveOrder(step.Hex, _go.Gait, _go.KeepFacing, ByHand: true)
                 : new StrideOrder(Bearing.Of(feet.Plan, step.Spot.Plan)!.Value, Math.Min(_piece, feet.Plan.DistanceTo(step.Spot.Plan)), _go.Gait, _go.KeepFacing);
             if (view.Plan(on).Allowed) return on;

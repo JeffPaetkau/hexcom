@@ -55,6 +55,9 @@ public sealed partial class Battle
         /// <summary>He has halted: those who were asked before and had no shot, because he was as good as gone, are asked once more if they have one now.</summary>
         public HashSet<int>? Again;
 
+        /// <summary>The friends who make room for him on this piece.</summary>
+        public IReadOnlyList<MakesRoom> Room = Array.Empty<MakesRoom>();
+
         /// <summary>What comes after it, if he is still up.</summary>
         public Action? Then;
 
@@ -244,7 +247,7 @@ public sealed partial class Battle
         var after = InViewOf(s.Side.Other(), s);
         var own = new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after)
         {
-            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? (to.Free ? LiesAt(to.Spot) : Fallen(to.Hex))?.Id, Gait = run.Gait, Free = run.ByHand,
+            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? (to.Free ? LiesAt(to.Spot) : Fallen(to.Hex))?.Id, Gait = run.Gait, Free = run.ByHand, Passing = to.Passing,
         };
 
         // The others are not told of a man they do not see by the way somebody else makes room for him.
@@ -261,6 +264,8 @@ public sealed partial class Battle
             Note(told, others.Flag(), began);
         }
 
+        foreach (var makes in run.Room.Where(m => m.Leaves >= from.Tick && m.Leaves < to.Tick))
+            Note(new MadeRoom(makes.Soldier, makes.For, makes.Passing, makes.Home, makes.Aside, makes.There - makes.Leaves, makes.Returns - makes.Leaves, makes.Back - makes.Leaves), s.Side.Flag(), run.Began + makes.Leaves);
         if (run.ByHand) Tread(s, run.Gait, metres);
         else Footfall(s, run.Gait, metres);
         return true;
@@ -287,7 +292,13 @@ public sealed partial class Battle
     /// <summary>Stopped while passing a friend or stepping over somebody, he does not end up standing on him.</summary>
     private void StepAside(Soldier s)
     {
-        if (s.Free is not null || _everyone.FirstOrDefault(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex) is not { } there) return;
+        if (s.Free is not null)
+        {
+            BackToRoom(s);
+            return;
+        }
+
+        if (_everyone.FirstOrDefault(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex) is not { } there) return;
         if (Field.Nearest(Field.Stand(s.Where).Plan, h => Standing(h) is not null || Fallen(h) is not null) is not { } free) return;
 
         // It costs him nothing, but it is a step like any other to whoever watches.

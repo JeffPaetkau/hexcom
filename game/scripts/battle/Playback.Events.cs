@@ -133,6 +133,10 @@ public sealed partial class Playback
                 Along(t.At, t.Ticks, _ => { });
                 break;
 
+            case MadeRoom m:
+                Yield(m);
+                break;
+
             case StanceChanged c:
                 if (_cast.Of(c.Soldier) is { } bender) bender.Crouched = c.Stance == Stance.Crouching;
                 Along(c.At, c.Ticks, _ => { });

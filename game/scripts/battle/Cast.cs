@@ -35,6 +35,15 @@ public sealed class Actor
     /// <summary>The friend he squeezes past on this step, as the rules have it, and on which side of him.</summary>
     public int? Passes { get; set; }
     public bool PassesRight { get; set; }
+
+    /// <summary>Walked by hand toward a friend: whom he will come by, and whether on the right of him, as the rules will have it. Known a good metre before it begins.</summary>
+    public (int Who, bool Right)? Meets { get; set; }
+
+    /// <summary>Whether the rules have said on which side he gets by somebody, and which.</summary>
+    public bool? Past(int other) => Passes == other ? PassesRight : Meets is { } m && m.Who == other ? m.Right : null;
+
+    /// <summary>He makes room for a friend: so far off his place he stands meanwhile. Only his figure goes there; his marker, his cover and his watch stay.</summary>
+    public Vector3 Yields { get; set; }
     public bool Down { get; set; }
 
     /// <summary>Metres a second over the screen, as the last step had it.</summary>
