@@ -18,6 +18,7 @@ public static class Scenarios
     {
         "start" => b => Ours(b),
         "contact" or "overwatch" => b => Ours(b) && Sees(b),
+        "mate" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot: { Chance: > 0.05, Risk: > 0.1 } }),
         "aiming" or "shot" or "burst" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Chance: > 0.3 }) && (name != "burst" || b.Active!.Weapon.Mode("Burst") is not null),
         // The same once more in one turn.
         "second" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Worse: not null }),
@@ -83,7 +84,7 @@ public static class Scenarios
     };
 
     /// <summary>The action to have chosen once there, or null.</summary>
-    public static string? Then(string name) => name switch { "aiming" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", "knife" => "knife", "silenced" => "pistol", "gas" => "gas", _ => null };
+    public static string? Then(string name) => name switch { "aiming" or "mate" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", "knife" => "knife", "silenced" => "pistol", "gas" => "gas", _ => null };
 
     /// <summary>A door in reach where that can be thrown in, or a locked one for null.</summary>
     public static Door? AtDoor(Battle b, GrenadeKind? kind)

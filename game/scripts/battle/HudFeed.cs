@@ -301,6 +301,13 @@ public sealed partial class HudFeed
         return result;
     }
 
+    /// <summary>Whom of ours it may hit, by name: "May hit Reyes, 35%". A share under one in a hundred is not worth a line.</summary>
+    private static string? MatesOf(ShotPlan? shot)
+    {
+        var those = shot?.Risks.Where(r => r.Chance >= 0.01).Take(2).Select(r => $"{r.Name} {r.Chance * 100:0}%").ToList();
+        return those is { Count: > 0 } ? "May hit " + string.Join(", ", those) : null;
+    }
+
     private TargetView? Aiming()
     {
         if (_intent is not { Mode: Mode.Aim, FireMode: { } mode } || _survey.Active is not { } me) return null;
@@ -316,6 +323,7 @@ public sealed partial class HudFeed
             if (shot.Range <= _survey.Adjacent) reasons.Add(new ChanceReason("Close enough to touch"));
             else reasons.Add(new ChanceReason($"Range {shot.Range:0} m{(shot.Range > w.Optimal ? ", far for this weapon" : "")}"));
             reasons.Add(new ChanceReason(shot.AtLeaning ? "Only his head and shoulder show" : shot.Exposure >= 0.95 ? "In the open" : $"{shot.Exposure * 100:0}% of him exposed"));
+            if (shot.Covered >= 0.05) reasons.Add(new ChanceReason($"{shot.Covered * 100:0}% of that is behind somebody"));
             if (shot.LeansTo is not null) reasons.Add(new ChanceReason("Leaning out"));
             if (contact.Stance == Stance.Crouching) reasons.Add(new ChanceReason("Crouching"));
             if (mode.Rounds == 1) reasons.Add(new ChanceReason(mode.Aim > 1.1 ? "Aimed, steadier" : mode.Aim < 0.9 ? "Snap, wilder" : "Unhurried"));
@@ -323,7 +331,8 @@ public sealed partial class HudFeed
             if (shot.BreaksGlass) reasons.Add(new ChanceReason("Through glass"));
             if (!ReferenceEquals(me.Weapon, w)) reasons.Add(new ChanceReason(_intent.Pistol ? "Drawing it is in the price" : "Taking the rifle back is in the price"));
         }
-        if (plan.Warning is { } warning) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
+        // Whom of ours it may hit has a line of its own.
+        if (plan.Warning is { } warning && !(MatesOf(shot) is not null && warning.StartsWith("May hit "))) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
 
         var gives = new List<GivesAway>();
         if (w.Family == Rules.Battles.WeaponFamily.Kinetic) gives.Add(new GivesAway(GiveawayKind.Noise, w.Loudness >= 200 ? "Heard by everyone" : $"Heard out to {w.Loudness:0} m", true));
@@ -337,7 +346,7 @@ public sealed partial class HudFeed
         return new TargetView
         {
             Id = Id(id), Name = _stage.NameOf(id), Mode = _intent.Pistol ? $"{w.Name}, {mode.Name.ToLowerInvariant()}" : mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
-            InTime = plan.InTime, Drops = shot is { Unsuspecting: true } ? "One hit is enough: he is off his guard" : null,
+            Mates = MatesOf(shot), MatesGrave = shot?.Risk > 0.1, InTime = plan.InTime, Drops = shot is { Unsuspecting: true } ? "One hit is enough: he is off his guard" : null,
             Heard = w.Silenced ? (float)w.Loudness : null, Stir = w.Silenced ? StirOf(plan, id, $"heard {w.Loudness:0} m, no flash") : null,
             Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Rounds = mode.Rounds > 1 && shot is not null ? shot.Rounds.Select(r => (float)r).ToList() : Array.Empty<float>(), Reasons = reasons.Take(6).ToList(),
             DamageMin = (int)Math.Round(w.Damage * (1 - w.Spread)), DamageMax = (int)Math.Round(w.Damage * (1 + w.Spread)),

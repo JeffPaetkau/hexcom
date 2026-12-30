@@ -321,6 +321,10 @@ public sealed record TargetView
     /// <summary>A hit puts him down, and why, in place of how many it takes: "One hit is enough: he suspects nothing".</summary>
     public string? Drops { get; init; }
 
+    /// <summary>Whom of ours it may hit, by name and how likely: "May hit Reyes 35%". Null hides the line. And whether it is likely enough for red.</summary>
+    public string? Mates { get; init; }
+    public bool MatesGrave { get; init; }
+
     /// <summary>Metres to which a quiet shot is heard, drawn on the ground. Null or 0 for one that everybody hears.</summary>
     public float? Heard { get; init; }
 
