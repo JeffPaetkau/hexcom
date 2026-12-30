@@ -107,6 +107,7 @@ public sealed partial class Playback
                 break;
             case ContactChanged c when Cast.Drawn(c.Contact) && !c.WasInView:
                 four.Look(c.Observer, At(c.Contact.Place));
+                if (OnFoot) return false;
                 break;
             case NoiseHeard n when !_stage.Explained(n):
                 foreach (var who in n.Listeners) four.Look(who, At(n.Place));

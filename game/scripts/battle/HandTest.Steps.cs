@@ -150,7 +150,7 @@ public sealed partial class HandTest
         }
     }
 
-    /// <summary>What stops him, told as the playback tells it: he stands at the end of the step he is on, though the key stays down.</summary>
+    /// <summary>What stops him, and what does not, told as the playback tells it: he stands at the end of the step he is on, though the key stays down.</summary>
     private async Task Stopped()
     {
         var me = _referee.View.Active!;
@@ -175,7 +175,9 @@ public sealed partial class HandTest
             await Frames(30);
             var at = me.Hex;
             await Frames(60);
-            Check($"{what} stops him, and the key held down does not send him on", walking && !_intent.Walking && me.Hex == at, $"{walking} {_intent.Walking} {at} {me.Hex}");
+            // Whoever comes in sight or notices him does not [Jeff].
+            if (e is ContactChanged) Check($"{what} does not stop him with the key held down", walking && _intent.StoppedBy is not ("somebody in sight" or "somebody noticed" or "shots") && (_intent.Walking || _intent.StoppedBy != ""), $"{walking} {_intent.Walking} {_intent.StoppedBy}");
+            else Check($"{what} stops him, and the key held down does not send him on", walking && !_intent.Walking && me.Hex == at, $"{walking} {_intent.Walking} {at} {me.Hex}");
             Button(Key.W, false);
             await Frames(10);
         }

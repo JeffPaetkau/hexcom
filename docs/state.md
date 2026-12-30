@@ -135,8 +135,8 @@ keyboard."
 - Recordings for wind, doors, glass, cloth, reloads, radio; a different rifle for each side.
 
 **Decided by Jeff on 27 December, afternoon; built in version eleven but for sprint, crawl and the voices**
-1. *Moving by keys in the locked view*: W a step forward, A and D forward to the left and right, S back, Q and E turn a sixth. Holding W walks on and stops by itself
-   when somebody new is seen, somebody notices him or he is shot at. The next step's place, price and danger show at his feet. "We'll try." Clicking stays in the free view.
+1. *Moving by keys in the locked view*: W a step forward, A and D forward to the left and right, S back, Q and E turn a sixth. Holding W walks on; only
+   shots, a grenade, a wound, the alarm or a question stop him, nobody who comes in sight or notices him [Jeff, 29 December]. The next step's place, price and danger show at his feet. "We'll try." Clicking stays in the free view.
 2. *Paces*: today's walk (5 AP a metre) becomes the run, walking gets dearer (agreed). First guesses, AP a metre / heard from: sprint 3 / 20 m, run 5 / 12 m, walk 7 / 6 m,
    crouch 9 / 2.5 m, crawl 15 / 1 m. Sprint: no shots or reactions that turn, sees ahead only, a turn of rest after it, not with the core. Same for guards.
    Walk, run and crouch first, measured against the runner bot; then sprint; crawling last (its own movement, low eyes, a body over two hexes).

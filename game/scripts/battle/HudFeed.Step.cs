@@ -22,7 +22,7 @@ public sealed partial class HudFeed
         var plan = next.Plan;
         var moves = plan.Order is MoveOrder or StrideOrder;
         // What is certain before what is only possible, and of each only the first: there is one line for it.
-        var sure = card?.Risks.FirstOrDefault(r => r != Little) ?? (card is { Watchers.Count: > 0 } ? $"{_stage.NameOf(int.Parse(card.Watchers[0]))}{More(card.Watchers.Count)} would see him" : null);
+        var sure = card?.Risks.FirstOrDefault(r => r != Little) ?? (card is { Watchers.Count: > 0 } ? $"{_stage.NameOf(int.Parse(card.Watchers[0]))}{More(card.Watchers.Count)} might see him" : null);
         return new StepView
         {
             At = next.Free && plan.Move is { } goes ? goes.Steps[^1].Spot.ToVector() : At(next.To), Cost = plan.Allowed ? plan.Cost : null,

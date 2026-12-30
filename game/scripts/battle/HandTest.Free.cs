@@ -173,8 +173,8 @@ public sealed partial class HandTest
                 var took = GetProcessDeltaTime();
                 time += took;
                 stood = _intent.Walking || _playback.Walks(me.Id) || _intent.Offer is not null ? 0 : stood + took;
-                // Somebody in sight stops him, as it should; and he who wants to go on presses once more.
-                if (stood > 0.3 && again < 6 && _intent.Open && _intent.StoppedBy is "somebody in sight" or "somebody noticed" or "shots" or "")
+                // A shot stops him, as it should; and he who wants to go on presses once more.
+                if (stood > 0.3 && again < 6 && _intent.Open && _intent.StoppedBy is "shots" or "")
                 {
                     again++;
                     GD.Print($"fire: {time:0.00} s: stopped by {_intent.StoppedBy}, and W again");

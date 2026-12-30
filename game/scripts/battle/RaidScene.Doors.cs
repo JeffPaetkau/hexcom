@@ -74,6 +74,66 @@ public partial class RaidScene
         return (lane[1] + new Vector2(-along.Y, along.X), along);
     }
 
+    /// <summary>
+    /// For --free-test --in-sight: a straight way of eleven metres along the end of a house, and a post beyond it from which its first three metres are hidden
+    /// and the rest is not. So somebody comes in sight on the way, and has the time to notice him.
+    /// </summary>
+    public static (Vector2 Start, float Bearing, Vector2 Guard)? PastTheHouse(Site site)
+    {
+        var field = new Field(site);
+        const float walk = 11, hidden = 3;
+        foreach (var b in site.Buildings)
+        {
+            var line = b.Outline.Select(p => p.ToVector()).ToList();
+            foreach (var (from, to) in line.Select((p, i) => (p, line[(i + 1) % line.Count])).SelectMany(w => new[] { w, (w.Item2, w.Item1) }))
+            {
+                // Out past the corner along the wall's own line, half a metre and more off it.
+                var goes = (to - from).Normalized();
+                foreach (var aside in new[] { new Vector2(-goes.Y, goes.X), new Vector2(goes.Y, -goes.X) })
+                {
+                    // He begins in the middle of a hex.
+                    var start = Hexed(to + aside * 1.2f - goes * hidden).Point().ToVector();
+                    // By the rules' own steps, along his line and half a metre to either side: no kerb, no low wall, nothing to slide along.
+                    if (new[] { -0.5f, 0, 0.5f }.Any(by => !Free(start + aside * by, goes))) continue;
+                    for (var on = 4f; on < 14; on++)
+                        for (var off = 7f; off < 14; off++)
+                        {
+                            var post = to + goes * on - aside * off;
+                            if (!field.CanStand(Hexed(post))) continue;
+                            double Shows(float at) => field.Exposure(Hexed(post), Stance.Standing, Hexed(start + goes * at), Stance.Standing, true, true);
+                            if (new[] { 0f, 1, 2 }.All(at => Shows(at) == 0 ) && new[] { 5f, 7, 9, 11 }.All(at => Shows(at) > 0.8)) return (start, Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(goes.X, -goes.Y)), 360), post);
+                        }
+                }
+            }
+        }
+        return null;
+
+        bool Free(Vector2 from, Vector2 goes)
+        {
+            for (var (i, at) = (1, Hexed(from)); i <= walk * 4; i++)
+            {
+                var next = Hexed(from + goes * i / 4);
+                if (next == at) continue;
+                if (!field.StepsFrom(at).Any(s => s.To == next && s.Kind == StepKind.Walk)) return false;
+                at = next;
+            }
+            return true;
+        }
+
+        static Hexcom.Rules.Hex Hexed(Vector2 p) => new Hexcom.Rules.Sites.Point(p.X, p.Y).Hex();
+    }
+
+    private static IReadOnlyList<RosterEntry> RoundTheCorner(Site site, IReadOnlyList<RosterEntry> all)
+    {
+        if (PastTheHouse(site) is not { } way) return all;
+        var on = way.Start + new Vector2(Mathf.Sin(Mathf.DegToRad(way.Bearing)), -Mathf.Cos(Mathf.DegToRad(way.Bearing))) * 7 - way.Guard;
+        return new[]
+        {
+            all.First(e => e.Side == Side.Player) with { At = new(way.Start.X, way.Start.Y), Facing = way.Bearing },
+            all.First(e => e.Side == Side.Hostile && !e.Relief) with { At = new(way.Guard.X, way.Guard.Y), Facing = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(on.X, -on.Y)), 360), Assignment = new(), Alertness = Alertness.Relaxed },
+        };
+    }
+
     private static IReadOnlyList<RosterEntry> BeforeDoors(Site site, IReadOnlyList<RosterEntry> all)
     {
         var ours = all.Where(e => e.Side == Side.Player).ToList();

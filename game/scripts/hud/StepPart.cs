@@ -22,7 +22,7 @@ public sealed record StepView
     /// <summary>How far off it is heard, metres.</summary>
     public float? Heard { get; init; }
 
-    /// <summary>Who would see him there, in words: "Sentry 1 would see him". And whether that is certain and not only possible.</summary>
+    /// <summary>Who would see him there, in words: "Sentry 1 might see him". And whether that is certain and not only possible.</summary>
     public string? Danger { get; init; }
     public bool Sure { get; init; }
 
