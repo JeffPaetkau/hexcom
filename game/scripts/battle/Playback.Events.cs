@@ -1096,7 +1096,9 @@ public sealed partial class Playback
     public static Vector3 LetsGo(Vector3 rules, Vector3 to, bool kneels)
     {
         var ahead = ((to - rules) with { Y = 0 }).Normalized();
-        return rules + ahead * 0.3f + new Vector3(-ahead.Z, 0, ahead.X) * 0.25f + Vector3.Up * 0.1f;
+        // As measured at the moment he lets go.
+        var (fore, right, up) = kneels ? (0.03f, 0.52f, -0.12f) : (0.29f, 0.47f, 0.20f);
+        return rules + ahead * fore + new Vector3(-ahead.Z, 0, ahead.X) * right + Vector3.Up * up;
     }
 
     /// <summary>What he looks at who leans out to throw something somewhere.</summary>

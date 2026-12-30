@@ -47,6 +47,8 @@ public partial class RaidScene
         if (_asked.FilmEyes) _head.Glance = _filmGlance;
         // Thrown, it is to be seen where it comes down: only then he can be told something again.
         _head.Tosses = _intent.InTheHand || _head.Tosses && !_intent.Open;
+        if (_intent.InTheHand) _head.Lands = _intent.Landing;
+        else if (!_head.Tosses) _head.Lands = null;
         _marks.FromHim = _head.Holding;
         _quarters.Step(delta, _started && !_menu, _playback.Hurrying ? 3 : 1, _playback.Rate);
         _cast.Eyes = _head.Holding && _started && !_quarters.Split ? _head.Whom : null;

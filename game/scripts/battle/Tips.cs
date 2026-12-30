@@ -16,7 +16,7 @@ public sealed class Tips
         ["end"] = ("Points you keep are not lost", "Most of what is left at the end of a turn is saved for reactions while others move."),
         ["guard"] = ("He does not know yet", "The mark over his head shows what he makes of you. Out of his sight, behind him and crouched, you can get close."),
         ["noticed"] = ("Somebody is on to you", "He tells the others by shout or radio. Stop him first, or be somewhere else when they come looking."),
-        ["smoke"] = ("Smoke breaks their view of you", "7 or T, look at the ground between him and you, and click. For three rounds nobody sees through it, you neither, but bullets still pass. Then move."),
+        ["smoke"] = ("Smoke breaks their view of you", "7 or T: left and right is where to, up and down is how far. Between him and you, and click. For three rounds nobody sees through it, you neither, but bullets still pass. Then move."),
         ["reaction"] = ("Act during his move", "The bar is his move in seconds. Each answer lands where its line ends: quick ones catch him in the open."),
         ["see"] = ("Back to his eyes", "M puts the camera behind his head again: you see what he sees. Hold M for a glance at the other view."),
         ["look"] = ("The mouse looks for him", "Move it and he turns his head, which costs nothing. Further round his body has to come along, a point at a time. W goes where you look. Every button has its key; tap Alt for the pointer."),

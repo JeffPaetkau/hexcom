@@ -51,7 +51,12 @@ public partial class RaidScene
         if (ours.Count > places.Count) placed.Add(Put(ours[places.Count], places[0].At - places[0].Faces * 7, -places[0].Faces));
         if (OS.GetCmdlineUserArgs().Contains("--throws")) placed = placed.Select(e => e with { Grenades = 3 }).ToList();
         // For the throws he stands where there is room for twenty metres.
-        if (OS.GetCmdlineUserArgs().Contains("--throws") && Roomy(site) is var (free, way)) placed[^1] = Put(placed[^1], free, way);
+        if (OS.GetCmdlineUserArgs().Contains("--throws") && Roomy(site) is var (free, way)) 
+        {
+            placed[^1] = Put(placed[^1], free, way);
+            // The first of them before him, to be had in the ring.
+            placed[0] = Put(placed[0], free + way * 14, way);
+        }
         placed.AddRange(new[] { places[0], places[^1] }.Zip(theirs, (p, e) => Put(e, p.Guard, p.Faces) with { Assignment = new() }));
         return placed;
     }

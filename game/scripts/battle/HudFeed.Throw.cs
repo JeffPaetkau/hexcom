@@ -59,7 +59,7 @@ public sealed partial class HudFeed
     /// <summary>Where it comes down, for the picture from above, which is wanted when he cannot see that himself.</summary>
     private LandView? Lands()
         => !_intent.InTheHand || Tossed() is not { } plan || _survey.Active is not { } me || (plan.Order is ThrowInOrder { At: var inside } ? At(inside) : _intent.Landing) is not { } at ? null
-            : new LandView(At(me), at, (float)(plan.Blast?.Radius ?? plan.Smoke?.Cloud.Radius ?? plan.Gas?.Cloud.Radius ?? 1), plan.Allowed, _intent.LandsUnseen);
+            : new LandView(At(me), at, (float)(plan.Blast?.Radius ?? plan.Smoke?.Cloud.Radius ?? plan.Gas?.Cloud.Radius ?? 4), plan.Allowed, _intent.LandsUnseen);
 
     /// <summary>From where it leaves his hand to where it comes down, or to what stops it.</summary>
     private void ArcOf(OrderPlan plan, Vector3 rules, Vector3 to, float blast, float peak)

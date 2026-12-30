@@ -35,8 +35,9 @@ public sealed partial class HandTest
                 if (await InAtTheCrack(me, places[2].Id)) left.Remove("door");
             }
             else
-                foreach (var what in left.Where(w => w != "door").ToList())
-                    if (me is { Ap: >= 60, Grenades: > 0 }) { if (await Tried(me, what)) left.Remove(what); }
+                // Who has the room for it is out in the open, and the last of them.
+                foreach (var what in left.Where(w => w != "door" && (w is "wall" || turn > 12 || ours.IndexOf(me.Id) == 3)).ToList())
+                    if (me is { Ap: >= 60, Grenades: > 0 }) { if (await Tried(me, what, turn)) left.Remove(what); }
             if (_intent.Mode != Mode.Move) await Press(Key.Escape);
             await Next();
         }
@@ -44,7 +45,7 @@ public sealed partial class HandTest
     }
 
     /// <summary>Looks for a bearing and a distance for it, and aims there.</summary>
-    private async Task<bool> Tried(Soldier me, string what)
+    private async Task<bool> Tried(Soldier me, string what, int round)
     {
         var feet = _referee.View.Field.Stand(me.Where).ToVector();
         Vector3 Out(float bearing, float metres) => feet + Bearings.Ahead(bearing) * metres;
@@ -58,13 +59,13 @@ public sealed partial class HandTest
             "far" => new[] { 5f, 20f }.All(m => Ways(Out(b, m)).Count == 6 && !Mate(Out(b, m), 4.5f)),
             "wall" => Metres(b) > 0,
             // And beside it too, for it lands in the middle of a hex.
-            "blocked" => new[] { -6f, 0, 6 }.All(by => Ground(Out(b + by, 12)) && new[] { 11.2f, 12, 12.8f }.All(m => Ways(Out(b + by, m)).Count == 0)),
+            "blocked" => Ways(Out(b, 4)).Count == 6 && new[] { -6f, 0, 6 }.All(by => Ground(Out(b + by, 12)) && new[] { 11.2f, 12, 12.8f }.All(m => Ways(Out(b + by, m)).Count == 0)),
             _ => false,
         };
         float Metres(float b) => new[] { 9f, 11f, 13f, 7f, 15f }.FirstOrDefault(m => Ways(Out(b, m)) is { Count: > 1 } w && w[0] >= 2 && _referee.View.Plan(new ThrowOrder(Hex.At(Out(b, m).X, Out(b, m).Z))).Throw is { Leans: false } && !Mate(Out(b, m), 6));
 
         var bearing = Enumerable.Range(0, 72).Select(i => (float)Mathf.PosMod(me.Facing + i * 5 * (i % 2 == 0 ? 0.5 : -0.5), 360)).Where(Fits).Select(b => (float?)b).FirstOrDefault();
-        var friend = _stage.Own.Where(o => o.InPlay && o.Id != me.Id).Select(o => _cast.Of(o.Id)!.Feet).FirstOrDefault(f => Flat(f - feet) is > 5.5f and < 24 && Ways(f).Count > 0);
+        var friend = _stage.Own.Where(o => o.InPlay && o.Id != me.Id).Select(o => _cast.Of(o.Id)!.Feet).FirstOrDefault(f => Flat(f - feet) is > 5.5f and < 26 && Ways(f).Count > 0 && (round > 12 || Ways(feet + (f - feet).Normalized() * 5).Count == 6));
         if (what == "friend") bearing = friend == default ? null : Bearings.From(feet, friend);
         if (bearing is not { } way)
         {
@@ -73,6 +74,7 @@ public sealed partial class HandTest
         }
 
         await Facing(me, way);
+        if (what == "far" && me.Stance != Stance.Standing) { await Press(Key.Key9); await Told(); await FreeAgain(); }
         await Press(Key.Key6);
         await Frames(40);
         if (_intent.ThrowsIn is not null) { await Press(Key.Key6); await Frames(20); }

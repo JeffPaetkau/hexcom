@@ -57,6 +57,13 @@ public sealed partial class HeadCamera
         var most = Tosses ? BesideThrow : Treading ? BesideWalking : Beside;
         var now = _aside.Now < -0.02f ? -1f : 1f;
         var mine = Widest(now, most);
+        if (Tosses && Lands is { } lands)
+        {
+            // Over whichever shoulder it is seen to come down; over the one it is at already, if over both or neither.
+            var over = Widest(-now, most);
+            var turns = over > 0.2f && !Sees(now * mine, lands) && Sees(-now * over, lands);
+            return turns ? -now * over : now * Mathf.Max(mine, 0.1f);
+        }
         // Back over the right one, where the weapon is, only out in the open.
         if (now < 0 && mine >= most && Widest(1f, most) >= most) return most;
         if (mine > 0) return now * mine;
