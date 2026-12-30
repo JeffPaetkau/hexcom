@@ -137,6 +137,10 @@ public sealed partial class Playback
                 Yield(m);
                 break;
 
+            case Leaned l:
+                Lean(l);
+                break;
+
             case StanceChanged c:
                 if (_cast.Of(c.Soldier) is { } bender) bender.Crouched = c.Stance == Stance.Crouching;
                 Along(c.At, c.Ticks, _ => { });
@@ -1150,7 +1154,8 @@ public sealed partial class Playback
             _hud.AddLog(new LogLine($"{observer?.Name ?? "Somebody"} sees {NameOf(c.Subject)}.", LogKind.Ours));
 
             // Long enough to find him, whatever the speed of play: the camera goes back to the walk straight after.
-            Hold(worth ? 1.1 * Rate : 0.1);
+            // Seen with him who has just put his head out he is before the player's eyes already, and to draw back must not have to wait.
+            Hold(worth && _cast.Of(c.Observer) is not { Out: not null } ? 1.1 * Rate : 0.1);
         }
 
         // What he makes of us has gone up: the one change in him the player must not miss.
@@ -1163,20 +1168,25 @@ public sealed partial class Playback
         Hold(0.3);
     }
 
+    /// <summary>A crack is heard three metres off and a door eight: so much less, decibels.</summary>
+    private const float Softly = -8.5f;
+
     private void Door(DoorMoved d)
     {
         if (d.FoundSo)
         {
-            _site.SetDoor(d.DoorId, d.Open, false);
+            _site.SetDoor(d.DoorId, d.Open, false, crack: d.Crack);
             return;
         }
-        _site.SetDoor(d.DoorId, d.Open, true, Rate);
+        var quiet = d.Crack || !d.Open && _site.DoorCracked(d.DoorId);
+        _site.SetDoor(d.DoorId, d.Open, true, Rate, d.Crack);
         if (_site.Site.Doors.FirstOrDefault(x => x.Id == d.DoorId) is not { } door) return;
         var middle = (door.A.ToVector() + door.B.ToVector()) / 2f;
         var at = new Vector3(middle.X, _site.GroundAt(middle.X, middle.Y) + 1f, middle.Y);
-        Ear?.PlayAt(d.Open ? Cue.DoorOpen : Cue.DoorShut, at, d.Forced ? 6f : 0f);
+        Ear?.PlayAt(d.Open || d.Crack ? Cue.DoorOpen : Cue.DoorShut, at, d.Forced ? 6f : quiet ? Softly : 0f);
         if (d.By is { } by && Drawn(by) is { } opener) opener.Figure.Do(Deed.Use, 0.5f);
         if (d.Forced) _hud.AddLog(new LogLine("A door is kicked in.", LogKind.Plain));
-        Hold(0.25);
+        // His eyes go to the gap while the leaves are still parting.
+        if (!d.Crack) Hold(0.25);
     }
 }

@@ -157,6 +157,9 @@ public sealed class Survey
 
     public Reach? Reach => Active is { } a ? _reach ??= Timed("reach", () => _view.Reach(a, Gait)) : null;
 
+    /// <summary>Out to that side to look: past a corner, or to the gap of the door before him.</summary>
+    public OrderPlan Peek(Hand side) => Told(_view.Peek(side));
+
     /// <summary>The best place behind a door for what he has in his hand. Many places are tried for it, so it is asked once and kept like the rest.</summary>
     public OrderPlan ThrowIn(string door, GrenadeKind kind)
         => _throwsIn.TryGetValue((door, kind), out var plan) ? plan : _throwsIn[(door, kind)] = Told(Timed("throw in", () => _view.BestThrowIn(door, kind)));

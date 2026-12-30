@@ -654,7 +654,7 @@ public sealed partial class Intent : Node
         Point();
         Walk();
         _cast.Light(HoverUnit);
-        _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : ThrowsIn?.Order is ThrowInOrder { DoorId: var inAt } ? inAt : null);
+        _site.HoverDoor(Me is { Lean: not null } ? null : Open && Mode == Mode.Move ? HoverDoor : ThrowsIn?.Order is ThrowInOrder { DoorId: var inAt } ? inAt : null);
         _site.HoverPlace(Open && Mode == Mode.Move ? HoverPlace?.Id : null);
     }
 

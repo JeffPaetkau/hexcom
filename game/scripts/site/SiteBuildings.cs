@@ -36,6 +36,24 @@ internal sealed class DoorView
     public required Node3D Right { get; init; }
     public required Vector3 Slide { get; init; }
     public float Open, OpenTo, Speed = 2f;
+
+    /// <summary>It stands, or is to stand, a hand's breadth open: nobody gets through, and for whatever asks it is a shut door.</summary>
+    public bool Cracked;
+
+    /// <summary>Half the gap between the leaves then, metres, as the rules have it.</summary>
+    private const float HalfGap = 0.06f;
+
+    /// <summary>How far open that is: they do not slide evenly.</summary>
+    public float Crack
+    {
+        get
+        {
+            float share = HalfGap / Slide.Length(), low = 0, high = 1;
+            for (var i = 0; i < 16; i++)
+                if ((low + high) / 2 is var at && at * at * (3 - 2 * at) < share) low = at; else high = at;
+            return high;
+        }
+    }
     public List<GeometryInstance3D> Leaves { get; } = new();
 
     /// <summary>The bar across it, if the squad takes it to be locked.</summary>

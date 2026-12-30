@@ -74,7 +74,7 @@ public partial class RaidScene : Node3D
         _again = null;
         _plan = Outpost.Build();
         // Nothing is locked in this outpost, and what is said at a lock wants looking at all the same.
-        if (OS.GetCmdlineUserArgs().Contains("--doors")) _plan = Opened(_plan);
+        if (OS.GetCmdlineUserArgs().Contains("--doors") && !OS.GetCmdlineUserArgs().Contains("--peek")) _plan = Opened(_plan);
         if (_asked.Scenario == "door-locked") _plan = _plan with { Doors = _plan.Doors.Select(d => d.Open ? d : d with { Locked = true }).ToList() };
         if (_asked.Behind) _settings.Behind = true;
         if (_asked.Way is { } way) _settings.Way = way;

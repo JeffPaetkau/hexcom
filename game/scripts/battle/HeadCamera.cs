@@ -142,6 +142,7 @@ public sealed partial class HeadCamera : ILensHolder
         if (him is null || ReferenceEquals(him, _him)) return;
         Uncover();
         if (_him is { } last) last.Figure.Looks = null;
+        Forgets();
         (_him, _placed, Watch, Aims, Since, _fallen) = (him, false, null, false, 0, null);
     }
 
@@ -152,6 +153,7 @@ public sealed partial class HeadCamera : ILensHolder
         (_placed, Watch, Aims, Treads, Glance) = (other._placed, other.Watch, other.Aims, other.Treads, other.Glance);
         (_east, _south, _strides, _tall, _low, _bends) = (other._east, other._south, other._strides, other._tall, other._low, other._bends);
         (_x, _y, _z, _yaw, _pitch, _aside, _back, _above) = (other._x, other._y, other._z, other._yaw, other._pitch, other._aside, other._back, other._above);
+        (_outs, _slit, _eyes, _rest, _restFor) = (other._outs, other._slit, other._eyes, other._rest, other._restFor);
         (_glance, _neck, _wide, _grips) = (other._glance, other._neck, other._wide, other._grips);
         (_was, _way, _course, _stood, _drift, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._course, other._stood, other._drift, other._within, other._hurry, other._shown, other._pace, other._pose);
     }
@@ -178,6 +180,7 @@ public sealed partial class HeadCamera : ILensHolder
         if (!Holding || _him is not { } him) return null;
         if (him.Down && _placed) return _pose = LastLook(him, delta);
 
+        Peeks(him, delta);
         var head = Head(him);
         _hurry = delta;
         if (!_placed || (head - _was).Length() > 3f)
@@ -193,14 +196,6 @@ public sealed partial class HeadCamera : ILensHolder
     private static Vector3 Ahead(float yaw) => new(Mathf.Sin(yaw), 0, -Mathf.Cos(yaw));
 
     private static Vector3 Right(float yaw) => new(Mathf.Cos(yaw), 0, Mathf.Sin(yaw));
-
-    /// <summary>
-    /// Where his body is, and not where the rules have his feet: those go from hex to hex in straight lines, at full speed from the first frame to the last,
-    /// and a lens on them starts, stops and turns every corner with a jolt. His body gathers way and slows down as a man does.
-    /// </summary>
-    private static Vector3 Stands(Actor him) => him.Figure.Node.GlobalPosition;
-
-    private static Vector3 Head(Actor him) => him.Figure.HeadTop + Vector3.Down * 0.13f;
 
     private void Place(Actor him, Vector3 head)
     {
@@ -399,21 +394,22 @@ public sealed partial class HeadCamera : ILensHolder
         // Coming nearer, going aside and he himself going round somebody can fall together: never faster than half as fast again as he goes.
         if (ByHand && _hurry > 0 && _at is { } was) at = was.MoveToward(at, 1.4f * Mathf.Max(2f, _pace) * _hurry) with { Y = at.Y };
         _at = _hurry > 0 || ByHand ? at : null;
+        if (_outs > 0) at = OnItsWay(head, at);
         at.Y = Mathf.Max(at.Y, _site.GroundAt(at.X, at.Z) + 0.15f);
         // So near it is as good as in his head, and he is not in the picture; not in and out on every post he passes.
-        var inside = _within = !(threads && _threads.Now > 0.3f) && new Vector2(aside, back).Length() < (_within ? 0.38f : 0.27f);
+        var inside = _within = !(threads && _threads.Now > 0.3f) && (new Vector2(aside, back).Length() < (_within ? 0.38f : 0.27f) || _outs > 0.35f);
         Cover(him, inside);
         // His own head goes with it.
         him.Figure.Looks = Aims ? null : Mathf.RadToDeg(_glance.Now + _neck.Now);
         yaw -= _shown.X * 0.4f * _grips.Now;
-        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now + 0.2f * _over.Now + 0.08f * _grips.Now, FieldOfView + _wide.Now, NearPlane);
+        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now + 0.2f * _over.Now + 0.08f * _grips.Now, Mathf.Lerp(FieldOfView + _wide.Now, GapView, Mathf.SmoothStep(0f, 1f, _slit)), _outs > 0 ? NearOut : NearPlane);
     }
 
     /// <summary>
     /// Through a window there is no room behind his head, and the lens would be out before him. It comes after him instead, a good metre behind his body and
     /// through the middle of the opening.
     /// </summary>
-    private static Vector3 Thread(Actor him, Crossing hole, float height)
+    private Vector3 Thread(Actor him, Crossing hole, float height)
     {
         var way = (hole.To - hole.From) with { Y = 0 };
         var metres = Mathf.Max(0.1f, way.Length());
@@ -445,7 +441,7 @@ public sealed partial class HeadCamera : ILensHolder
 
     /// <summary>For checks: how far the lens is from the middle of his head, and whether it is in something solid.</summary>
     public (float FromHead, bool Within, bool Inside) Check(Vector3 lens)
-        => _him is { } him ? (lens.DistanceTo(Head(him)), _solids.Inside(lens).Depth > 0 || lens.Y < _site.GroundAt(lens.X, lens.Z) + 0.1f, _unseen is not null) : default;
+        => _him is { } him ? (lens.DistanceTo(HisHead(him)), _solids.Inside(lens).Depth > 0 || lens.Y < _site.GroundAt(lens.X, lens.Z) + 0.1f, _unseen is not null) : default;
 
     /// <summary>A value that closes on another with a start and a stop, whatever the other does.</summary>
     private struct Glide

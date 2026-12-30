@@ -17,6 +17,14 @@ public partial class RaidScene
     /// <summary>Doorways and two corners, one for either hand, with room about them.</summary>
     public static IReadOnlyList<Opening> ForTheTest(Site site, int many)
     {
+        var all = Openings(site);
+        var left = all.FirstOrDefault(o => o.Corner && o.Free.Dot(new(-o.Through.Y, o.Through.X)) > 0);
+        var right = all.FirstOrDefault(o => o.Corner && o.Free.Dot(new(-o.Through.Y, o.Through.X)) < 0);
+        return all.Where(o => !o.Corner).Take(many - 2).Concat(new[] { left, right }.OfType<Opening>()).ToList();
+    }
+
+    private static IReadOnlyList<Opening> Openings(Site site)
+    {
         var field = new Field(site);
         bool Stands(Vector2 p) => field.CanStand(new Hexcom.Rules.Sites.Point(p.X, p.Y).Hex());
         bool Room(Opening o, bool corner)
@@ -33,15 +41,13 @@ public partial class RaidScene
                        let inward = (line[(i + (back ? 1 : line.Count - 1)) % line.Count] - c).Normalized()
                        // Past an outward corner: he comes at the wall's face, and beyond it is the open again.
                        select new Opening($"{b.Id} {i}", c, inward, free, true)).Where(o => Room(o, true)).ToList();
-        var left = corners.FirstOrDefault(o => o.Free.Dot(new(-o.Through.Y, o.Through.X)) > 0);
-        var right = corners.FirstOrDefault(o => o.Free.Dot(new(-o.Through.Y, o.Through.X)) < 0);
         var doors = site.Doors.Where(d => d is { Locked: false, Building: not null }).Select(d =>
         {
             var (a, b) = (d.A.ToVector(), d.B.ToVector());
             var along = (b - a).Normalized();
             return new Opening(d.Id, (a + b) / 2, new(-along.Y, along.X), along, false);
-        }).Where(o => Room(o, false)).Take(many - 2);
-        return doors.Concat(new[] { left, right }.OfType<Opening>()).ToList();
+        }).Where(o => Room(o, false));
+        return doors.Concat(corners).ToList();
     }
 
     /// <summary>The doors of the test stand open: opening them is not what is measured.</summary>
@@ -76,6 +82,7 @@ public partial class RaidScene
 
     private static IReadOnlyList<RosterEntry> BeforeDoors(Site site, IReadOnlyList<RosterEntry> all)
     {
+        if (OS.GetCmdlineUserArgs().Contains("--peek")) return BeforeLookouts(site, all);
         var ours = all.Where(e => e.Side == Side.Player).ToList();
         var far = all.First(e => e.Side == Side.Hostile && !e.Relief) with { At = new(site.NorthEast.X - 2, site.NorthEast.Z + 2), Assignment = new() };
         if (OS.GetCmdlineUserArgs().Contains("--friends") && ForTheTest(site, 3) is [var door, ..])

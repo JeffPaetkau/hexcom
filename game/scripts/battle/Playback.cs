@@ -277,7 +277,8 @@ public sealed partial class Playback : Node
             else if (item is BattleEvent e)
             {
                 _stage.Apply(e);
-                if (e is DoorMoved door) _site.SetDoor(door.DoorId, door.Open, false);
+                if (e is DoorMoved door) _site.SetDoor(door.DoorId, door.Open, false, crack: door.Crack);
+                if (e is Leaned lean) Puts(lean);
                 if (e is PowerCut) _site.SetPower(false);
                 Played?.Invoke(e);
             }

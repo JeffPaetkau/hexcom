@@ -125,6 +125,7 @@ public sealed partial class Intent
     {
         _down.Clear();
         (_pressed, _walking, _against, _turning) = (null, false, false, 0);
+        (_out, _asked) = (null, null);
     }
 
     /// <summary>A key was pressed that is a way to go. True when he goes, or it was seen to that he cannot.</summary>

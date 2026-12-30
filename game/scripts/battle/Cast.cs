@@ -46,6 +46,10 @@ public sealed class Actor
     public Vector3 Yields { get; set; }
     public bool Down { get; set; }
 
+    /// <summary>He has put his head out to look, by order: where his eyes are then, and the door whose gap they are at. Null while he only stands there.</summary>
+    public Vector3? Out { get; set; }
+    public string? OutAt { get; set; }
+
     /// <summary>Metres a second over the screen, as the last step had it.</summary>
     public float Pace { get; set; }
 
@@ -277,6 +281,13 @@ public sealed partial class Cast : Node3D
         foreach (var actor in _posing.Keys.ToList()) _posing[actor] = 0.3;
     }
 
+    /// <summary>His head stays where the order has it, and he goes on facing his way. A shot in the player's hand, or his own, comes before it.</summary>
+    private void LeansOut(Actor actor, Vector3 eyes, ulong frame)
+    {
+        if (actor.Down || actor.Aiming || _posing.ContainsKey(actor) || frame - actor.MovedOn <= 1) return;
+        actor.Figure.Aim(eyes + Bearings.Ahead(actor.Wanted) * 8f, eyes, actor.OutAt is not null);
+    }
+
     private void EndPoses(double delta)
     {
         foreach (var (actor, left) in _posing.ToList())
@@ -306,6 +317,7 @@ public sealed partial class Cast : Node3D
         using var part = Stalls.Of("cast");
         var frame = Engine.GetProcessFrames();
         EndPoses(delta);
+        foreach (var actor in _actors.Values) if (actor.Out is { } eyes) LeansOut(actor, eyes, frame);
         _berths.Look(_actors.Values, frame, (float)delta);
         foreach (var actor in _actors.Values)
         {

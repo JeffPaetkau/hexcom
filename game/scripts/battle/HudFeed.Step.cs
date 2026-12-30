@@ -16,6 +16,9 @@ public sealed partial class HudFeed
             {
                 At = At(walker), Cost = tally.Spent, Left = tally.Left, Heard = (float)_survey.HeardAt(_intent.Pace), Paces = Paces(), Pace = _intent.Pace.ToString(),
             };
+        // With his head out it is not the next step that he thinks of.
+        if (_intent.Back is { } back && _stage.OwnOf(_stage.Active) is { } leans)
+            return new StepView { At = At(leans), Refusal = back, Middle = true, Looks = _intent.Looks, Paces = Array.Empty<(string, string)>(), Pace = "" };
         if (_intent.Next is not { } next) return null;
         // While he comes round it is the turn that costs, and the place is his own.
         if (_intent.Turns is { } turn && _stage.OwnOf(_stage.Active) is { } own) return new StepView { At = At(own.Hex), Cost = turn, Why = "to turn", Paces = Array.Empty<(string, string)>(), Pace = "" };
@@ -29,7 +32,7 @@ public sealed partial class HudFeed
             Why = !plan.Allowed ? null : next.Free ? (plan.Move!.Metres > 0.95 ? "a metre" : $"for {plan.Move.Metres:0.0} m") + (Dear(plan) is { } dear ? ", " + dear : "") : Dear(plan), Heard = plan.Allowed && moves ? (float)_survey.HeardAt(_intent.Pace) : null,
             Danger = !plan.Allowed ? null : sure ?? card?.Perhaps.FirstOrDefault()?.Words ?? plan.Warning, Sure = sure is not null, Asks = next.Asks, Armed = next.Armed,
             Refusal = plan.Allowed ? null : card?.WhyNot ?? plan.Refusal ?? "No way there",
-            Paces = Paces(), Pace = _intent.Pace.ToString(),
+            Paces = Paces(), Pace = _intent.Pace.ToString(), Looks = _intent.Looks,
         };
     }
 

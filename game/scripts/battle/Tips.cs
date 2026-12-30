@@ -12,7 +12,7 @@ public sealed class Tips
     private static readonly Dictionary<string, (string Title, string Text)> Words = new()
     {
         ["move"] = ("Click the ground to walk", "He goes at once. Inside the inner line he still has points saved for reactions afterwards. A right click turns him."),
-        ["keys"] = ("W, A, D and S walk him", "W and S go where he looks and back, A and D aside. He walks as long as you hold the key, and stops when there is something to see. Q and E turn him, the wheel changes his pace. M shows the ground from above, where a click sends him."),
+        ["keys"] = ("W, A, D and S walk him", "W and S go where he looks and back, A and D aside. He walks as long as you hold the key, and stops when there is something to see. Hold Q or E to look round a corner to the left or right, or in at a shut door. The wheel changes his pace. M shows the ground from above, where a click sends him."),
         ["end"] = ("Points you keep are not lost", "Most of what is left at the end of a turn is saved for reactions while others move."),
         ["guard"] = ("He does not know yet", "The mark over his head shows what he makes of you. Out of his sight, behind him and crouched, you can get close."),
         ["noticed"] = ("Somebody is on to you", "He tells the others by shout or radio. Stop him first, or be somewhere else when they come looking."),
