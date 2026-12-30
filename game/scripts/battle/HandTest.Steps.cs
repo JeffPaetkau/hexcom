@@ -154,9 +154,8 @@ public sealed partial class HandTest
     private async Task Stopped()
     {
         var me = _referee.View.Active!;
-        var guard = _referee.Battle.Everyone.First(s => s.Side == Side.Hostile && s.InPlay);
         // One of theirs who notices him as he goes, though he has been in sight for long.
-        var seen = _stage.Own.SelectMany(o => _referee.Battle.View(Side.Player).ContactsOf(o.Id)).FirstOrDefault(c => c.Subject == guard.Id);
+        var seen = _stage.Own.SelectMany(o => _referee.Battle.View(Side.Player).ContactsOf(o.Id)).OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).FirstOrDefault();
         foreach (var (what, e) in new (string, BattleEvent)[]
                  {
                      ("a shot nobody saw fired", new ShotGlimpsed(default, default, default, default, null)),
