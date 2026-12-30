@@ -111,7 +111,8 @@ public sealed partial class HandTest
             await Press(Key.E);
             await Told();
             await Frames(40);
-            Check("E turns body and head together", Math.Abs(Bearings.Difference((float)body, (float)me.Facing)) is > 7 and < 23 && Math.Abs(Bearings.Difference(head, _look.Heading!.Value) - Bearings.Difference((float)body, (float)me.Facing)) < 1.5f, $"{body:0} to {me.Facing:0}, {head:0} to {_look.Heading:0}");
+            // E puts his head out where there is something to look round, and turns nobody: that the mouse does.
+            Check("E leaves body and head as they were turned", Math.Abs(Bearings.Difference((float)body, (float)me.Facing)) < 1 && Math.Abs(Bearings.Difference(head, _look.Heading!.Value)) < 1 && me.Lean == default, $"{body:0} to {me.Facing:0}, {head:0} to {_look.Heading:0}");
         }
 
         // Whatever wants the pointer has it.
