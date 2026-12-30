@@ -19,6 +19,15 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Version fourteen-h (29 December, 11:20 PM, tag `tonight-joined-14h`)**: the grenade [Jeff: "Aiming/Throwing a grenade is unwieldy and the animation sucks"]
+- **The throw** is new, built from nothing (no recording of ours is one): rifle on its sling, grenade from the kit, pin, wind-up from hips and shoulder, follow-through; overarm, underhand under 8 m and in at a door,
+  from the knee. The hand is within a tenth of the speed of the arc. The grenade falls as things fall (it fell up to four times as fast): about 1.6 s in the air. Film `shots/throw_old_new.mp4`.
+- **Aiming by the hand**: up and down is distance, a metre a degree; arc from the hand, ring, red and a word where it is blocked; the wheel flat or high; ours in the ring by name, then a second click; a small picture
+  from above when the landing cannot be seen; the crack says what throwing in costs. It came down within 1 m of the ring's middle.
+- 485 rules tests; raids 41, 21, 7 won; look 17, keys 23, step 18, four 21, free 24, doors 77, friends 17, peek 30, in-sight 4: no failure anywhere.
+- Known: close behind a high wall only the small picture helps; a throw through a window not tried; the short toss leaves the hand flatter than its arc; leaning at a corner from the hips would bring the eye out 35 cm
+  and not half a metre, so either the rules ask for less or one boot steps: a piece of work of its own.
+
 **Version fourteen-g (29 December, 10:40 PM, tag `tonight-joined-14g`)**, from what Jeff said while playing fourteen-f
 - **Peeking** [Jeff: "How do I peek out?"]: Q or E held. Round a corner 3 points, in at a shut door by a crack 6 points, heard 3 m; let go and he is back. From the crack X opens, the other key shuts, 6, 7, N
   throw in. Guards notice a crack from within 6 m if they look at it, within 3 m anyhow. Q and E no longer turn him in his own view; from above they turn the camera still.
@@ -43,7 +52,6 @@ Time must be felt to pass when others act unseen.
   and in a turn his boots were planned straight ahead instead of on the curve. `--nodding` shows the old walk; film `shots/steady_head.mp4`.
 - 436 rules tests, raids 41, 21, 7 won, look 17, keys 23, step 18, four 21, free 24, all without a failure: the late first step of fourteen-d was the busy computer.
 - Known: while the mouse turns him his head still goes 110 to 210 pixels to and fro in the picture (the lens behind the turn? not looked into); walking backwards 4.5 cm.
-- Next: `throw-wip` (the throw itself) and `throws` (aiming it).
 
 **Version fourteen-d (29 December, 4 PM, tag `tonight-joined-14d`)**
 - The lens keeps to the ground and to how tall he is; it no longer follows his head up and down. A sound marker goes once its place, or an enemy near it, is plainly seen.
