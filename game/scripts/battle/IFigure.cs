@@ -58,7 +58,8 @@ public interface IFigure
 
     /// <summary>Weapon up and on a place, or down again.</summary>
     /// <param name="eye">Where his eye goes for it, if he has to lean out past something or over it; null from where he stands.</param>
-    void Aim(Vector3? at, Vector3? eye = null);
+    /// <param name="upright">He only looks: before him is no room for the weapon, and he keeps it up against him.</param>
+    void Aim(Vector3? at, Vector3? eye = null, bool upright = false);
 
     /// <summary>He is out where he was sent to lean, with the weapon on its target.</summary>
     bool LeanedOut { get; }
@@ -103,6 +104,14 @@ public interface IFigure
     Vector3? Bleeds { get; }
 
     void Do(Deed deed, float seconds);
+
+    /// <summary>Throws what is in his hand there.</summary>
+    /// <param name="shell">What it looks like.</param>
+    /// <param name="peak">How far it rises.</param>
+    void Throw(Vector3 at, Color shell, float peak) => Do(Deed.Throw, 0.8f);
+
+    /// <summary>Where the hand is that throws, if he has one.</summary>
+    Vector3? Hand => null;
 
     /// <summary>What he was last told to throw has left his hand.</summary>
     bool Threw { get; }
@@ -151,7 +160,7 @@ public sealed partial class PegFigure : Node3D, IFigure
         if (!_fallen) _body.Scale = _body.Scale.Lerp(new Vector3(1f, crouched ? 0.69f : 1f, 1f), 0.2f);
     }
 
-    public void Aim(Vector3? at, Vector3? eye = null) => LeanedOut = eye is not null;
+    public void Aim(Vector3? at, Vector3? eye = null, bool upright = false) => LeanedOut = eye is not null;
 
     public bool LeanedOut { get; private set; }
 

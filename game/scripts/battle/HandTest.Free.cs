@@ -39,6 +39,7 @@ public sealed partial class HandTest
             var x = _camera.Lens.IsPositionBehind(head) ? -1 : _camera.Lens.UnprojectPosition(head).X / GetViewport().GetVisibleRect().Size.X;
             (left, right) = (Math.Min(left, x), Math.Max(right, x)); }
         await Frame();
+        _bobs.Clear();
         var (from, ap) = (Drawn(id), _referee.View.Active!.Ap);
         foreach (var key in keys) Button(key, true);
         double off = -1, held = 0;
@@ -47,6 +48,8 @@ public sealed partial class HandTest
             if (turns != 0) Turned(turns * (float)GetProcessDeltaTime());
             await Frame();
             held += frames[^1].Took;
+            var top = _cast.Of(id)!.Figure.HeadTop;
+            _bobs.Add(((float)held, _camera.Lens.GlobalPosition.Y, top.Y, Drawn(id).Y, _camera.Lens.UnprojectPosition(top) * (1080f / GetViewport().GetVisibleRect().Size.Y)));
             if (off < 0 && Flat(Drawn(id) - from) > 0.01f) off = held;
         }
         var let = Drawn(id);
@@ -73,10 +76,30 @@ public sealed partial class HandTest
         var lens = Speeds(f => f.Lens).Skip(skip).ToList();
         if (under.Count < 5) under = lens = new List<float> { 0 };
         var (mean, rest) = (under.Average(), Flat(Drawn(id) - let));
+        Bobs(off + 0.5);
         GD.Print($"free: {what}: {mean:0.00} m/s, least {100 * under.Min() / mean:0} %, most {100 * under.Max() / mean:0} %; the lens {lens.Average():0.00}, least {100 * lens.Min() / lens.Average():0} % at {frames.Take(skip + 1 + lens.IndexOf(lens.Min())).Sum(f => f.Took):0.0} s; off after {1000 * off:0} ms, "
             + $"goes on for {100 * rest:0} cm and stands after {1000 * stands:0} ms; {Flat(let - from):0.0} m for {ap - (_referee.View.Active?.Ap ?? 0)} points in {held:0.0} s, his head at {left:0.00} to {right:0.00} of the picture, longest frame {1000 * frames.Take(reached).Max(f => f.Took):0} ms; {by}");
         return (mean, under.Min() / mean, under.Max() / mean, off, rest, stands, Flat(let - from));
     }
+
+    private readonly List<(float At, float Lens, float Head, float Body, Vector2 Seen)> _bobs = new();
+
+    /// <summary>What goes up and down with his stride and not with the ground: each one's way from its own mean over six tenths of a second.</summary>
+    private void Bobs(double after)
+    {
+        var all = _bobs.Where(b => b.At > after).ToList();
+        if (all.Count < 40) return;
+        if (OS.GetCmdlineUserArgs().Contains("--bobs")) GD.Print("bobs: " + string.Join(" ", all.Select(b => FormattableString.Invariant($"{b.At:0.000},{b.Lens:0.0000},{b.Head:0.0000},{b.Body:0.0000},{b.Seen.X:0},{b.Seen.Y:0}"))));
+        float Wave(Func<(float At, float Lens, float Head, float Body, Vector2 Seen), float> of)
+        {
+            var off = all.Where(b => b.At > all[0].At + 0.3f && b.At < all[^1].At - 0.3f).Select(b => of(b) - all.Where(c => Math.Abs(c.At - b.At) < 0.3f).Average(of)).ToList();
+            return off.Count == 0 ? 0 : off.Max() - off.Min();
+        }
+        _bobbed = Wave(b => b.Lens);
+        GD.Print($"free:   up and down with the stride: the lens {100 * _bobbed:0.0} cm, his head {100 * Wave(b => b.Head):0.0} cm, his body {100 * Wave(b => b.Body):0.0} cm; his head in the picture {Wave(b => b.Seen.Y):0} px up and down, {Wave(b => b.Seen.X):0} px to and fro");
+    }
+
+    private float _bobbed;
 
     private static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
 
@@ -150,8 +173,8 @@ public sealed partial class HandTest
                 var took = GetProcessDeltaTime();
                 time += took;
                 stood = _intent.Walking || _playback.Walks(me.Id) || _intent.Offer is not null ? 0 : stood + took;
-                // Somebody in sight stops him, as it should; and he who wants to go on presses once more.
-                if (stood > 0.3 && again < 6 && _intent.Open && _intent.StoppedBy is "somebody in sight" or "somebody noticed" or "shots" or "")
+                // A shot stops him, as it should; and he who wants to go on presses once more.
+                if (stood > 0.3 && again < 6 && _intent.Open && _intent.StoppedBy is "shots" or "")
                 {
                     again++;
                     GD.Print($"fire: {time:0.00} s: stopped by {_intent.StoppedBy}, and W again");
@@ -253,6 +276,9 @@ public sealed partial class HandTest
         foreach (var (keys, name, aside) in new[] { (new[] { Key.A }, "A", -90f), (new[] { Key.S }, "S", 180f), (new[] { Key.W, Key.D }, "W and D", 45f), (new[] { Key.S, Key.A }, "S and A", -135f) })
         {
             var me = _referee.View.Active!;
+            // He may be one who was made to run before.
+            _intent.SetPace(Gait.Walk);
+            await Frames(3);
             await Facing(me, Roomy(me, 0).Bearing - aside);
             var (from, looks) = (Drawn(me.Id), _look.Heading ?? 0);
             var (_, _, _, _, rest, _, went) = await Goes(me.Id, keys, 1.2, 0, name);

@@ -44,6 +44,9 @@ public sealed partial class Battle
             case HaltOrder:
                 return _byHand?.Who != s && _walk?.Who != s ? No(order, "He is not walking") : Yes(order, 0);
 
+            case LeanOrder lean:
+                return PlanLean(s, lean);
+
             case TurnOrder turn:
                 var angle = Bearing.Apart(s.Facing, turn.Bearing);
                 return angle < 1 ? No(order, "Already facing that way") : Yes(order, costs.Turn(prices.TurnPerSixth * angle / 60));
@@ -67,10 +70,10 @@ public sealed partial class Battle
                 return PlanKnife(s, knife);
 
             case OverwatchOrder watch:
-                return PlanHold(s, order, costs.Handle(prices.Overwatch), watch.Degrees);
+                return PlanHold(s, order, costs.Handle(prices.Overwatch), watch.Degrees, watch.Sidearm);
 
             case ArmAmbushOrder arm:
-                return PlanHold(s, order, costs.Handle(prices.ArmAmbush), arm.Degrees);
+                return PlanHold(s, order, costs.Handle(prices.ArmAmbush), arm.Degrees, arm.Sidearm);
 
             case SpringAmbushOrder spring:
                 if (Someone(spring.Target) is not { } prey || prey.Side == s.Side || !Known(s.Side, prey)) return No(order, "No such enemy");
@@ -85,17 +88,7 @@ public sealed partial class Battle
             case DoorOrder door:
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
                 if (Field.ToDoor(door.DoorId, Field.Stand(s.Where).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
-                if (FieldOf(s.Side).IsOpen(door.DoorId) && _everyone.Any(o => o.InPlay && o.Free is { } feet && Field.ToDoor(door.DoorId, feet.Plan) < InTheDoorway)) return No(order, "Somebody stands in the doorway");
-                var kick = FieldOf(s.Side).IsLocked(door.DoorId) && s.Side == Side.Player;
-                var opens = !FieldOf(s.Side).IsOpen(door.DoorId);
-                var through = Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Where, kick ? Rules.Noise.Kick : Rules.Noise.Door));
-                var bare = opens ? NothingLeft(s, through) : null;
-                return through with
-                {
-                    Warning = kick ? $"Locked: he will kick it in{(bare is null ? "" : $". {bare}")}" : bare,
-                    Door = opens ? DoorFrom(s, door.DoorId, s.Where, s.Stance) : null,
-                    TurnsTo = Field.IntoOpening(door.DoorId, Field.Stand(s.Where).Plan),
-                };
+                return PlanDoor(s, door);
 
             case UseOrder use:
                 var (refusal, price, act, at) = Usable(s, use.PlaceId);
@@ -246,7 +239,7 @@ public sealed partial class Battle
         return plan with
         {
             Witnesses = ShotWitnesses(s, target, weapon),
-            Warning = FriendInLine(s, s.Where, place) ? "A friend is close to the line" : shot.BreaksGlass ? "The first round only breaks the glass" : behind ? "He has to turn, and may find him gone" : null,
+            Warning = shot.Risk >= 0.01 ? "May hit " + string.Join(", ", shot.Risks.Where(r => r.Chance >= 0.01).Select(r => $"{r.Name} {100 * r.Chance:0}%")) : shot.BreaksGlass ? "The first round only breaks the glass" : behind ? "He has to turn, and may find him gone" : null,
         };
     }
 
@@ -260,17 +253,19 @@ public sealed partial class Battle
     private bool NeedsToFace(Soldier s, Contact contact)
         => Attention(s, contact.Place) < 1 && FieldOf(s.Side).Exposure(s.Where, s.Stance, contact.Place, contact.Stance, false, Leans(contact, s.Where)) < Rules.Noticing.LeastExposure;
 
-    private OrderPlan PlanHold(Soldier s, Order order, int cost, double degrees)
+    private OrderPlan PlanHold(Soldier s, Order order, int cost, double degrees, bool? sidearm = null)
     {
         if (degrees is < 10 or > 180) return No(order, "An arc is 60, 120 or 180 degrees");
-        var plan = Priced(s, order, cost, Nobody);
-        if (!plan.Allowed) return plan;
+        if (sidearm == true && s.Sidearm is null) return No(order, "He has no second weapon");
+        var weapon = Chosen(s, sidearm);
+        var plan = Priced(s, order, cost + Drawing(s, sidearm), Nobody);
+        if (!plan.Allowed) return Drawing(s, sidearm) > 0 ? plan with { Refusal = $"{plan.Cost} points needed to take it in hand and wait, {s.Ap} left" } : plan;
 
         // Watching comes before talking: his report waits for his next turn, and the bank is as promised.
         plan = plan with { BankAfter = Kept(s, plan.ApAfter), Warning = LetsHimFinish(s, s.Ap) };
-        var cheapest = s.Weapon.Modes.Min(m => s.Stats.Costs.Shot(m.Ap));
+        var cheapest = weapon.Modes.Min(m => s.Stats.Costs.Shot(m.Ap));
         if (plan.BankAfter < cheapest) return plan with { Refusal = "Too few points left to shoot with" };
-        return WeaponRefusal(s, s.Weapon.Modes.OrderBy(m => m.Rounds).First()) is { } why ? plan with { Refusal = why } : plan;
+        return WeaponRefusal(s, weapon.Modes.OrderBy(m => m.Rounds).First(), weapon) is { } why ? plan with { Refusal = why } : plan;
     }
 
     /// <param name="from">Where he throws from, as he stands there, with so many points: where he is, or where he may be going.</param>
@@ -477,6 +472,7 @@ public sealed partial class Battle
         if (order is not (EndTurnOrder or DeclareOrder)) s.Watches = null;
         _startled.Clear();
         if (order is not (StrideOrder or DeclareOrder)) Halt();
+        if (order is not (LeanOrder or Battles.TurnOrder or FireOrder or ThrowOrder or CallOrder or ReadyWeaponOrder or DrawOrder or SpringAmbushOrder or DeclareOrder or DoorOrder { To: DoorState.Crack })) LeanBack(s);
         if (_walk is { } walk && order is not (StrideOrder or DeclareOrder or MoveOrder { ByHand: true }))
             Settle(s, walk, order is HaltOrder ? null : () => Carry(s, order, plan));
         else Carry(s, order, plan);
@@ -498,7 +494,7 @@ public sealed partial class Battle
         }
 
         // What he does to a door is settled before he turns to it, since then he may see that it is not as he thought.
-        var opens = order is DoorOrder at && !FieldOf(s.Side).IsOpen(at.DoorId);
+        var stands = order is DoorOrder at ? Wanted(s, at) : default;
         if (plan.TurnsTo is { } toward && Bearing.Apart(toward, s.Facing) > 1)
             Face(s, toward, Math.Min(plan.Cost, s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(toward, s.Facing) / 60)));
 
@@ -529,6 +525,10 @@ public sealed partial class Battle
 
             case HaltOrder:
                 return;
+
+            case LeanOrder:
+                LeanOut(s, (LeanOrder)order, plan);
+                break;
 
             case TurnOrder turn:
                 Face(s, turn.Bearing, plan.Cost);
@@ -566,10 +566,12 @@ public sealed partial class Battle
                 break;
 
             case OverwatchOrder watch:
+                TakeInHand(s, watch.Sidearm ?? s.Drawn, Drawing(s, watch.Sidearm), done - plan.Cost);
                 Hold(s, new HeldArc(Bearing.Wrap(watch.Bearing), watch.Degrees), done);
                 return;
 
             case ArmAmbushOrder arm:
+                TakeInHand(s, arm.Sidearm ?? s.Drawn, Drawing(s, arm.Sidearm), done - plan.Cost);
                 Hold(s, new HeldArc(Bearing.Wrap(arm.Bearing), arm.Degrees, Ambush: true), done);
                 return;
 
@@ -589,7 +591,8 @@ public sealed partial class Battle
 
             case DoorOrder door:
                 Clock = done;
-                MoveDoor(s, door.DoorId, opens, done);
+                MoveDoor(s, door.DoorId, stands, done);
+                if (stands == DoorState.Crack && plan.Peek is { } gap && Field.IsCracked(door.DoorId)) PutOut(s, gap, Hand.Right, 0, plan.Cost);
                 break;
 
             case UseOrder use:
@@ -632,6 +635,7 @@ public sealed partial class Battle
         if (s.InPlay)
         {
             Watch(s, plan.Cost, moving: false);
+            if (plan.Peek is not null && plan.Cost > 0 && s.Lean is not null) LookHard(s, plan.Cost);
             PickOut(s);
         }
 
@@ -678,19 +682,5 @@ public sealed partial class Battle
         Note(new ArcHeld(s.Id, arc), s.Side.Flag());
         Clock = done;
         EndTurn();
-    }
-
-    private void MoveDoor(Soldier s, string id, bool open, int at)
-    {
-        if (Field.IsOpen(id) == open)
-        {
-            // Somebody has been before him.
-            if (_mistaken[(int)s.Side].Contains(id)) Learn(s, id, at, asItHappened: false, forced: false);
-            return;
-        }
-
-        var forced = Field.IsLocked(id) && s.Side == Side.Player;
-        Alter(s, id, open, forced, at);
-        Sound(s, s.Where, NoiseKind.Door, forced ? Rules.Noise.Kick : Rules.Noise.Door, Rules.Noise.SmallGain);
     }
 }

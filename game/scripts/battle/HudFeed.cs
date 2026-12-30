@@ -105,7 +105,7 @@ public sealed partial class HudFeed
             Actions = open ? _intent.Actions.Select(a => _intent.ThrowsIn is { } inside && a.Id == _intent.Selected ? a with { Cost = inside.Cost } : a).Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
             EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
-            EndTurnKeepsWhat = me is null ? null : _survey.Plan(new EndTurnOrder()).Keeps is { } kept ? kept.Ambush ? "ambush" : "overwatch" : null,
+            EndTurnKeepsWhat = me is null ? null : _survey.Plan(new EndTurnOrder()).Keeps is { } kept ? (kept.Ambush ? "ambush" : "overwatch") + (ReferenceEquals(me.Weapon, me.Sidearm) ? ", pistol," : "") : null,
             EndTurnDanger = open ? TooLate() : null,
             Blast = open && _intent is { Mode: Mode.Grenade, Selected: not ("smoke" or "gas") } ? Throwing() : null,
             Smoke = open && _intent is { Mode: Mode.Grenade, Selected: "smoke" } ? Smoking() : null,
@@ -162,6 +162,7 @@ public sealed partial class HudFeed
             Mode.Aim when _intent is { Target: { } t, FireMode: { } m } => _survey.Plan(_intent.ShotAt(me, t, m)),
             Mode.Knife when _intent.Target is { } prey => _survey.Plan(new KnifeOrder(prey)) is { Allowed: true } stab ? stab : _stage.Best(prey) is { } his && _survey.Beside(prey, his.Place) is { Count: > 0 } near ? near[0].Walk : null,
             Mode.Grenade => Tossed(),
+            Mode.Overwatch or Mode.Ambush => _survey.Plan(_intent.Watch(me, _intent.Mode == Mode.Ambush)),
             Mode.Move => _intent.Direct is { } direct ? _survey.Plan(direct.Order) : MovePlanned(),
             _ => null,
         };
@@ -194,7 +195,7 @@ public sealed partial class HudFeed
             },
             Grenades = o.Grenades > 0 ? o.Grenades : null, Smokes = o.Smokes > 0 ? o.Smokes : null, Gases = o.Gases > 0 ? o.Gases : null,
             Pistol = o.Sidearm is { } second ? new WeaponView { Name = second.Name, Rounds = o.SidearmLoaded, Magazine = second.Magazine, Spare = o.SidearmMagazines } : null,
-            Overwatch = o.Held is { Ambush: false }, OverwatchArc = o.Held is { Ambush: false } arc ? (int)arc.Degrees : null, AmbushSet = o.Held is { Ambush: true },
+            Overwatch = o.Held is { Ambush: false }, OverwatchArc = o.Held is { Ambush: false } arc ? (int)arc.Degrees : null, AmbushSet = o.Held is { Ambush: true }, WithPistol = WithPistol(o),
             CarryingCore = o.CarriesCore, Notice = sights.TryGetValue(o.Id, out var s) ? s.Notice : Notice.Hidden, NoticeWords = s.Words,
         };
     }
@@ -249,6 +250,9 @@ public sealed partial class HudFeed
     /// <summary>How much of him was left when he was last in view.</summary>
     private float? Share(int subject) => _stage.HealthOf(subject) is { } seen ? Mathf.Clamp((float)seen.Left / seen.Most, 0.05f, 1f) : null;
 
+    /// <summary>He lies in wait with the pistol. What he will shoot with out of turn is what he has in his hands.</summary>
+    private static bool WithPistol(OwnState o) => o.Held is not null && o.Sidearm is { } second && ReferenceEquals(o.Weapon, second);
+
     /// <summary>He has had the shots out of turn that the rules give him between two turns of his own.</summary>
     private bool ShotOut(OwnState o) => _survey.ShotsBetweenTurns is > 0 and var most && _stage.Active != o.Id && _stage.ShotsOut(o.Id) >= most;
 
@@ -259,7 +263,7 @@ public sealed partial class HudFeed
         {
             Id = Id(o.Id), At = _cast.Of(o.Id)?.Figure.HeadTop ?? At(o) + Vector3.Up * 1.9f, Feet = _cast.Of(o.Id)?.Feet ?? At(o), Name = o.Name, Hp = o.Hp, HpMax = o.HpMax,
             Active = _stage.Active == o.Id, Down = o.Down, Notice = notice, By = by,
-            Overwatch = o.Held is { Ambush: false }, AmbushSet = o.Held is { Ambush: true }, CarryingCore = o.CarriesCore, ShotOut = ShotOut(o),
+            Overwatch = o.Held is { Ambush: false }, AmbushSet = o.Held is { Ambush: true }, WithPistol = WithPistol(o), CarryingCore = o.CarriesCore, ShotOut = ShotOut(o),
         };
     }
 
@@ -297,6 +301,13 @@ public sealed partial class HudFeed
         return result;
     }
 
+    /// <summary>Whom of ours it may hit, by name: "May hit Reyes, 35%". A share under one in a hundred is not worth a line.</summary>
+    private static string? MatesOf(ShotPlan? shot)
+    {
+        var those = shot?.Risks.Where(r => r.Chance >= 0.01).Take(2).Select(r => $"{r.Name} {r.Chance * 100:0}%").ToList();
+        return those is { Count: > 0 } ? "May hit " + string.Join(", ", those) : null;
+    }
+
     private TargetView? Aiming()
     {
         if (_intent is not { Mode: Mode.Aim, FireMode: { } mode } || _survey.Active is not { } me) return null;
@@ -312,6 +323,7 @@ public sealed partial class HudFeed
             if (shot.Range <= _survey.Adjacent) reasons.Add(new ChanceReason("Close enough to touch"));
             else reasons.Add(new ChanceReason($"Range {shot.Range:0} m{(shot.Range > w.Optimal ? ", far for this weapon" : "")}"));
             reasons.Add(new ChanceReason(shot.AtLeaning ? "Only his head and shoulder show" : shot.Exposure >= 0.95 ? "In the open" : $"{shot.Exposure * 100:0}% of him exposed"));
+            if (shot.Covered >= 0.05) reasons.Add(new ChanceReason($"{shot.Covered * 100:0}% of that is behind somebody"));
             if (shot.LeansTo is not null) reasons.Add(new ChanceReason("Leaning out"));
             if (contact.Stance == Stance.Crouching) reasons.Add(new ChanceReason("Crouching"));
             if (mode.Rounds == 1) reasons.Add(new ChanceReason(mode.Aim > 1.1 ? "Aimed, steadier" : mode.Aim < 0.9 ? "Snap, wilder" : "Unhurried"));
@@ -319,7 +331,8 @@ public sealed partial class HudFeed
             if (shot.BreaksGlass) reasons.Add(new ChanceReason("Through glass"));
             if (!ReferenceEquals(me.Weapon, w)) reasons.Add(new ChanceReason(_intent.Pistol ? "Drawing it is in the price" : "Taking the rifle back is in the price"));
         }
-        if (plan.Warning is { } warning) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
+        // Whom of ours it may hit has a line of its own.
+        if (plan.Warning is { } warning && !(MatesOf(shot) is not null && warning.StartsWith("May hit "))) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
 
         var gives = new List<GivesAway>();
         if (w.Family == Rules.Battles.WeaponFamily.Kinetic) gives.Add(new GivesAway(GiveawayKind.Noise, w.Loudness >= 200 ? "Heard by everyone" : $"Heard out to {w.Loudness:0} m", true));
@@ -333,7 +346,7 @@ public sealed partial class HudFeed
         return new TargetView
         {
             Id = Id(id), Name = _stage.NameOf(id), Mode = _intent.Pistol ? $"{w.Name}, {mode.Name.ToLowerInvariant()}" : mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
-            InTime = plan.InTime, Drops = shot is { Unsuspecting: true } ? "One hit is enough: he is off his guard" : null,
+            Mates = MatesOf(shot), MatesGrave = shot?.Risk > 0.1, InTime = plan.InTime, Drops = shot is { Unsuspecting: true } ? "One hit is enough: he is off his guard" : null,
             Heard = w.Silenced ? (float)w.Loudness : null, Stir = w.Silenced ? StirOf(plan, id, $"heard {w.Loudness:0} m, no flash") : null,
             Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Rounds = mode.Rounds > 1 && shot is not null ? shot.Rounds.Select(r => (float)r).ToList() : Array.Empty<float>(), Reasons = reasons.Take(6).ToList(),
             DamageMin = (int)Math.Round(w.Damage * (1 - w.Spread)), DamageMax = (int)Math.Round(w.Damage * (1 + w.Spread)),
@@ -718,7 +731,7 @@ public sealed partial class HudFeed
 
     private static string OutcomeOf(Rules.Battles.ReactionOption o) => o.Action switch
     {
-        ReactionAction.Fire => o.Shot is not { } s ? "" : s.Exposure > 0.75 ? "Catches him in the open" : s.Exposure > 0.35 ? "He is partly covered by then"
+        ReactionAction.Fire => o.Shot is not { } s ? "" : s.Unsuspecting && s.DownChance > 0.95 * s.Chance ? "Off his guard: a hit puts him down" : s.Exposure > 0.75 ? "Catches him in the open" : s.Exposure > 0.35 ? "He is partly covered by then"
             : s.Exposure > 0.02 ? "Little of him shows by then" : "He is out of sight by then",
         ReactionAction.Turn => "Faces him, ready for his next move", ReactionAction.Crouch => "Harder to hit",
         ReactionAction.Call => "The others learn where he is", ReactionAction.Knife => o.Knife is { Sure: true } ? "He has no idea" : "If it fails he cries out", _ => "",
@@ -803,10 +816,12 @@ public sealed partial class HudFeed
     // ---- how far he can shoot and see ----
 
     /// <summary>By itself when he is about to shoot or to wait for somebody, otherwise when it is asked for.</summary>
-    private bool RangeWanted => _hud.Ranging || _intent.Mode is Mode.Overwatch or Mode.Ambush || _intent.Mode == Mode.Aim && InHand;
+    private bool RangeWanted => _hud.Ranging || _intent.Mode is Mode.Overwatch or Mode.Ambush or Mode.Aim;
 
-    /// <summary>What he aims with is what he holds. The range is worked out for that alone, and the rifle's would be a lie for the pistol.</summary>
-    private bool InHand => _survey.Active is not { } me || ReferenceEquals(me.Weapon, _intent.Pistol ? me.Sidearm : me.Main);
+    private bool Waiting => _intent.Mode is Mode.Overwatch or Mode.Ambush;
+
+    /// <summary>The shot the range is shown for: the one he aims, or the one he would lie in wait for.</summary>
+    private FireMode RangeMode(Soldier me) => (_intent.Mode == Mode.Aim ? _intent.FireMode : Waiting ? _intent.Awaited(me) : null) ?? Intent.Usual(me);
 
     /// <summary>The end of the move being pointed at, which is what has to be decided, or where he is.</summary>
     private Hex RangeFrom(Soldier me) => _intent.Mode == Mode.Move && MovePlanned() is { Allowed: true } && _intent.HoverUnit is null ? _intent.Hover!.Value : me.Hex;
@@ -819,10 +834,13 @@ public sealed partial class HudFeed
             _marks.HideRange();
             return;
         }
-        var waiting = _intent.Mode is Mode.Overwatch or Mode.Ambush;
+        var waiting = Waiting;
         _marks.TurnRange(At(me), waiting ? (float)_intent.ArcBearing(me) : 0f, waiting ? (float)_intent.Arc : 360f);
-        _survey.ShowRange(_marks, RangeFrom(me), me.Stance, _intent.Mode == Mode.Aim ? _intent.FireMode : null, waiting);
+        _survey.ShowRange(_marks, RangeFrom(me), me.Stance, RangeMode(me), waiting, _intent.WatchesWithPistol);
     }
+
+    /// <summary>How near a man who suspects nothing has to come for one round of the pistol to be enough, if the shot he waits for is the one that does it.</summary>
+    private double? Deadly(Soldier me) => Waiting && _intent.WatchesWithPistol && me.Sidearm is { Silenced: true } pistol && _intent.Awaited(me) == pistol.Modes[^1] ? _survey.Quiet.DeadlyMetres : null;
 
     private static (Color, string)[] RangeBands => new[]
     {
@@ -832,9 +850,9 @@ public sealed partial class HudFeed
     private RangeView? RangeOf()
     {
         if (_survey.Active is not { } me || !RangeWanted) return null;
-        var mode = (_intent.Mode == Mode.Aim ? _intent.FireMode : null) ?? Intent.Usual(me);
-        var shot = mode.Rounds > 1 ? mode.Name : $"{mode.Name} shot";
-        return new RangeView($"{shot} {(RangeFrom(me) == me.Hex ? "from here" : "from the end of the move")}", RangeBands);
+        var mode = RangeMode(me);
+        var shot = _intent.WatchesWithPistol ? $"Pistol, {mode.Name.ToLowerInvariant()}," : mode.Rounds > 1 ? mode.Name : $"{mode.Name} shot";
+        return new RangeView($"{shot} {(RangeFrom(me) == me.Hex ? "from here" : "from the end of the move")}{(Deadly(me) is { } metres ? $"; the inner arc, {metres:0} m: deadly" : "")}", RangeBands);
     }
 
     private void PutAway()
@@ -1086,6 +1104,11 @@ public sealed partial class HudFeed
         {
             wanted.Add("planned");
             _marks.ShowOverwatch("planned", At(me!), _survey.Fan(At(me), (float)_intent.ArcBearing(me), (float)_intent.Arc));
+            if (Deadly(me) is { } near)
+            {
+                wanted.Add("deadly");
+                _marks.ShowOverwatch("deadly", At(me), _survey.Fan(At(me), (float)_intent.ArcBearing(me), (float)_intent.Arc, (float)near));
+            }
         }
         foreach (var gone in _fans.Except(wanted).ToList()) _marks.HideOverwatch(gone);
         _fans.Clear();

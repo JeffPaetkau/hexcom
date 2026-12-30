@@ -13,6 +13,23 @@ public sealed partial class Intent
     /// <summary>It is the pistol he aims with, whatever he holds.</summary>
     public bool Pistol => Selected == "pistol";
 
+    private bool _watchesWithPistol;
+
+    /// <summary>He would lie in wait with the pistol: it was chosen when overwatch or ambush was. Otherwise with the rifle, whatever he holds.</summary>
+    public bool WatchesWithPistol => Mode is Mode.Overwatch or Mode.Ambush ? _watchesWithPistol : Pistol;
+
+    /// <summary>The order the arc on the ground stands for, or would with the key pressed now. Taking the weapon in hand is part of it, and of its price.</summary>
+    public Order Watch(Soldier me, bool ambush)
+    {
+        var bearing = Mode is Mode.Overwatch or Mode.Ambush ? ArcBearing(me) : me.Facing;
+        bool? sidearm = me.Sidearm is null ? null : WatchesWithPistol;
+        return ambush ? new ArmAmbushOrder(bearing, Arc, sidearm) : new OverwatchOrder(bearing, Arc, sidearm);
+    }
+
+    /// <summary>The shot he waits to take: with the pistol the slow one, which puts down a man who suspects nothing, if what he keeps will pay for it.</summary>
+    public FireMode Awaited(Soldier me)
+        => WatchesWithPistol && me.Sidearm is { } pistol ? pistol.Modes.LastOrDefault(m => me.Stats.Costs.Shot(m.Ap) <= _survey.Plan(Watch(me, Mode == Mode.Ambush)).BankAfter) ?? pistol.Modes[0] : Usual(me);
+
     /// <summary>With the rifle said outright: after a shot with the pistol that is what he holds.</summary>
     internal static FireOrder Rifle(Soldier me, int target, FireMode mode) => new(target, mode.Name, me.Sidearm is null ? null : false);
 
@@ -84,11 +101,12 @@ public sealed partial class Intent
         {
             var mode = Pistol && FireMode is { } chosen ? chosen : pistol.Modes[^1];
             var plan = best is { } t ? _survey.Plan(new FireOrder(t, mode.Name, true)) : null;
+            // With nobody in view he can still lie in wait with it.
             yield return new ActionView
             {
                 Id = "pistol", Kind = ActionKind.Pistol, Name = pistol.Name, Paces = pistol.Modes.Reverse().Select(PaceOf).ToList(), Pace = PaceOf(mode), Badge = $"{me.LoadedIn(pistol)}", Cost = plan?.Cost ?? me.Stats.Costs.Shot(mode.Ap),
-                Chance = plan is { Allowed: true, Shot: { } shot } ? (float)shot.Chance : null, Refusal = plan is null ? "Nobody in his view to shoot at" : plan.Refusal,
-                Detail = $"One hit is enough for a man off his guard. Heard {pistol.Loudness:0} m.",
+                Chance = plan is { Allowed: true, Shot: { } shot } ? (float)shot.Chance : null, Refusal = plan is null ? me.LoadedIn(pistol) > 0 ? null : "Magazine empty" : plan.Refusal,
+                Detail = plan is null ? "Nobody in his view. Overwatch or ambush now is with the pistol." : $"One hit is enough for a man off his guard. Heard {pistol.Loudness:0} m. Overwatch or ambush now is with it.",
             };
         }
         if (!_survey.Quiet.Knife) yield break;

@@ -36,6 +36,26 @@ internal sealed class Box
     /// <summary>An open door or a broken pane is not there.</summary>
     public bool Gone { get; set; }
 
+    /// <summary>The two leaves with a gap between them, if it is a door that stands a crack open: that is what lines meet with then.</summary>
+    public Box[]? Ajar { get; private set; }
+
+    public void SetAjar(bool ajar)
+    {
+        if (ajar == Ajar is not null) return;
+        Ajar = ajar ? new[] { Leaf(-1), Leaf(1) } : null;
+
+        Box Leaf(int end)
+        {
+            var half = (HalfLength - Field.Gap / 2) / 2;
+            var by = end * (HalfLength - half);
+            return new Box
+            {
+                Kind = Kind, Id = Id, Order = Order, Centre = new Point(Centre.X + by * Ux, Centre.Z + by * Uz), Ux = Ux, Uz = Uz, HalfLength = half, HalfThickness = Math.Min(HalfThickness, Field.LeafHalf),
+                Foot = Foot, Height = Height, Matter = Matter, Base = Base,
+            };
+        }
+    }
+
     /// <summary>Which query last looked at it, so that a box in several cells is looked at once.</summary>
     public int Stamp;
 

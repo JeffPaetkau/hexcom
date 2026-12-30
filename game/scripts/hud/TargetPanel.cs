@@ -33,7 +33,7 @@ public partial class TargetPanel : HudPart
         if (_shown is not { } t) return 100;
         var height = 56f;
         if (t.Refusal is not null) return height + 54 + 34;
-        height += 50 + (t.Reasons.Count + (t.Rounds.Count > 1 ? 1 : 0) + (t.InTime is null ? 0 : 1)) * 19 + 14;
+        height += 50 + (t.Reasons.Count + (t.Rounds.Count > 1 ? 1 : 0) + (t.InTime is null ? 0 : 1) + (t.Mates is null ? 0 : 1)) * 19 + 14;
         height += t.Drops is not null ? 26 : t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
         height += t.Stir is not null ? QuietPaint.Lines(t.Stir) * 19 + 10 : t.GivesAway.Count > 0 ? t.GivesAway.Count * 19 + 10 : 0;
         return height + 66;
@@ -113,6 +113,11 @@ public partial class TargetPanel : HudPart
         if (t.InTime is { } time)
         {
             this.Words(new Vector2(pad, y), QuietPaint.OfTime(time), Strong, 15, time ? Good : Red);
+            y += 19;
+        }
+        if (t.Mates is { } mates)
+        {
+            this.Words(new Vector2(pad, y), Fit(mates, Strong, 15, W - 2 * pad), Strong, 15, t.MatesGrave ? Red : Amber);
             y += 19;
         }
         foreach (var reason in t.Reasons)

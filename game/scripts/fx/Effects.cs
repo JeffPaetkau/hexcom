@@ -385,15 +385,18 @@ public partial class Effects : Node3D
 
     // ---- grenades ------------------------------------------------------------------------------------------------------------
 
+    /// <summary>What the two look like, in the hand and in the air.</summary>
+    public static readonly Color FragShell = new(0.12f, 0.14f, 0.13f), SmokeShell = new(0.42f, 0.44f, 0.44f);
+
     /// <summary>A thrown grenade from the hand to the ground and its explosion. Done at the bang.</summary>
     public async Task Grenade(Vector3 from, Vector3 to, float blast, float peak = Lob.Usual)
     {
-        await Toss(from, to, peak, new Color(0.12f, 0.14f, 0.13f), new Color(1f, 0.25f, 0.1f));
+        await Toss(from, to, peak, FragShell, new Color(1f, 0.25f, 0.1f));
         await Explode(to, blast);
     }
 
     /// <summary>A thrown smoke grenade from the hand to the ground. Done when it lies there; <see cref="SetSmoke"/> lets it off.</summary>
-    public Task SmokeGrenade(Vector3 from, Vector3 to, float peak = Lob.Usual) => Toss(from, to, peak, new Color(0.42f, 0.44f, 0.44f), new Color(0.75f, 0.85f, 0.9f));
+    public Task SmokeGrenade(Vector3 from, Vector3 to, float peak = Lob.Usual) => Toss(from, to, peak, SmokeShell, new Color(0.75f, 0.85f, 0.9f));
 
     /// <summary>One is kept: the engine drops a shader with the last thing that wears it, and making this one again takes a fifth of a second.</summary>
     private readonly StandardMaterial3D _shell = Shell(Colors.Black, Colors.Black);
@@ -420,7 +423,9 @@ public partial class Effects : Node3D
             After(air * t, () =>
             {
                 if (!IsInstanceValid(ball)) return;
-                ball.GlobalPosition = Lob.At(from, to, t, peak) + Vector3.Up * 0.05f;
+                ball.GlobalPosition = Lob.At(from, to, t, peak) + Vector3.Up * (0.05f * t);
+                // As big as it was in his hand, and then so that one sees it.
+                ball.Scale = Vector3.One * Mathf.Lerp(0.7f, 1, Mathf.Min(1, 4 * t));
                 ball.Rotation = new Vector3(t * 14f, t * 9f, 0f);
             });
         }

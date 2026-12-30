@@ -251,11 +251,14 @@ public sealed partial class Intent : Node
 
     private void SetMode(Mode mode, string? selected)
     {
+        var pistol = WatchesWithPistol;
         Mode = mode;
         Selected = selected;
         (_ordinary, ThrowsIn) = (false, null);
         EmptyHand();
         if (mode is not (Mode.Aim or Mode.Knife)) (Target, FireMode) = (null, null);
+        // Overwatch and ambush stand on the bar with the weapon they would be with.
+        if (WatchesWithPistol != pistol) Relist();
         Version++;
     }
 
@@ -364,6 +367,7 @@ public sealed partial class Intent : Node
                 break;
             case "overwatch" or "ambush":
                 var mode = kind == "overwatch" ? Mode.Overwatch : Mode.Ambush;
+                if (Mode is not (Mode.Overwatch or Mode.Ambush)) _watchesWithPistol = Pistol;
                 if (Mode == mode) Arc = Arcs[(Array.IndexOf(Arcs, Arc) + 1) % Arcs.Length];
                 SetMode(mode, id);
                 break;
@@ -450,10 +454,10 @@ public sealed partial class Intent : Node
                 Stab(me, prey);
                 break;
             case Mode.Overwatch:
-                Give(new OverwatchOrder(ArcBearing(me), Arc));
+                Give(Watch(me, false));
                 break;
             case Mode.Ambush:
-                Give(new ArmAmbushOrder(ArcBearing(me), Arc));
+                Give(Watch(me, true));
                 break;
             case Mode.Grenade when ThrowsIn is { } inside:
                 Give(inside.Order);
@@ -513,9 +517,10 @@ public sealed partial class Intent : Node
 
         foreach (var quiet in Quietly(me, best)) yield return quiet;
 
+        var (with, watch, trap) = (WatchesWithPistol ? ", pistol" : "", _survey.Plan(Watch(me, false)), _survey.Plan(Watch(me, true)));
         yield return new ActionView
         {
-            Id = "overwatch", Kind = ActionKind.Overwatch, Name = "Overwatch", Cost = null, Refusal = _survey.Plan(new OverwatchOrder(me.Facing, Arc)).Refusal,
+            Id = "overwatch", Kind = ActionKind.Overwatch, Name = "Overwatch" + with, Cost = watch.Cost > 0 ? watch.Cost : null, Refusal = watch.Refusal,
             Detail = "End the turn covering an arc: whoever moves in it can be shot on the spot. Press again for a wider or narrower arc.",
             Badge = Mode == Mode.Overwatch ? $"{Arc:0}°" : null,
         };
@@ -530,7 +535,7 @@ public sealed partial class Intent : Node
         else
             yield return new ActionView
             {
-                Id = "ambush", Kind = ActionKind.Ambush, Name = "Ambush", Refusal = _survey.Plan(new ArmAmbushOrder(me.Facing, Arc)).Refusal,
+                Id = "ambush", Kind = ActionKind.Ambush, Name = "Ambush" + with, Cost = trap.Cost > 0 ? trap.Cost : null, Refusal = trap.Refusal,
                 Detail = "End the turn lying in wait: nobody fires until one of you gives the signal or somebody walks into an arc.",
                 Badge = Mode == Mode.Ambush ? $"{Arc:0}°" : null,
             };
@@ -656,7 +661,7 @@ public sealed partial class Intent : Node
         SeesItLand(delta);
         Walk();
         _cast.Light(HoverUnit);
-        _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : ThrowsIn?.Order is ThrowInOrder { DoorId: var inAt } ? inAt : null);
+        _site.HoverDoor(Me is { Lean: not null } ? null : Open && Mode == Mode.Move ? HoverDoor : ThrowsIn?.Order is ThrowInOrder { DoorId: var inAt } ? inAt : null);
         _site.HoverPlace(Open && Mode == Mode.Move ? HoverPlace?.Id : null);
     }
 

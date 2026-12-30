@@ -110,6 +110,27 @@ internal sealed class PairWatch
         return (deep, what);
     }
 
+    /// <summary>For a check of its own: how far two bodies are from each other, less than nothing if they are in each other; and what of them is nearest.</summary>
+    public (float Metres, string What) Between(Actor a, Actor b)
+    {
+        _rods.Clear();
+        var (least, what) = (9f, "");
+        foreach (var p in Rods(a))
+            foreach (var q in Rods(b))
+            {
+                var near = Geometry3D.GetClosestPointsBetweenSegments(p.A, p.B, q.A, q.B);
+                if (near[0].DistanceTo(near[1]) - p.Round - q.Round is var gap && gap < least) (least, what) = (gap, $"{p.Name} and {q.Name}");
+            }
+        return (least, what);
+    }
+
+    /// <summary>The same for the lens and a body.</summary>
+    public float Off(Actor a, Vector3 lens)
+    {
+        _rods.Clear();
+        return Rods(a).Min(p => Geometry3D.GetClosestPointToSegment(lens, p.A, p.B).DistanceTo(lens) - p.Round);
+    }
+
     public void Tell()
     {
         GD.Print($"pair watch: {_pairs} pair-frames near each other, {_over} more than 5 cm in each other; giving way costs {Berths.Took / Mathf.Max(1, Berths.Looks):0} us a frame");

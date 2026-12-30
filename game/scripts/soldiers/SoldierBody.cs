@@ -77,18 +77,24 @@ internal sealed class SoldierBody
     private MeshInstance3D[] Parts { get; }
 
     /// <summary>Something small in his right fist, its long side across the palm with the far end at the thumb.</summary>
-    public Node3D Hold(int bone, Mesh what)
+    public Node3D Hold(int bone, Mesh what) => Hold(bone, what, new Vector3(0, 0, 0.022f), null, false);
+
+    /// <param name="off">From the middle of the palm: along the fingers, across them, out of the palm.</param>
+    /// <param name="with">What it belongs to and goes away with.</param>
+    /// <param name="upright">Its own y lies across the palm, as a sphere's or a cylinder's does; else its x.</param>
+    public Node3D Hold(int bone, Mesh what, Vector3 off, Node3D? with, bool upright)
     {
-        var hang = new BoneAttachment3D { BoneName = Rig.Names[bone] };
-        _skeleton.AddChild(hang);
+        Node3D hang = with ?? new BoneAttachment3D { BoneName = _skeleton.GetBoneName(bone) };
+        if (with == null) _skeleton.AddChild(hang);
         Transform3D palm = Rig.PalmR;
-        var across = new Basis(palm.Basis.Y, palm.Basis.Z, palm.Basis.X);
-        hang.AddChild(new MeshInstance3D { Mesh = what, Transform = new Transform3D(across, palm.Origin - Rig.Rest[bone] + palm.Basis.Z * 0.022f) });
+        Basis across = upright ? palm.Basis : new Basis(palm.Basis.Y, palm.Basis.Z, palm.Basis.X);
+        hang.AddChild(new MeshInstance3D { Mesh = what, Transform = new Transform3D(across, palm.Origin - Rig.Rest[bone] + palm.Basis * off) });
         return hang;
     }
 
     /// <summary>His clothes and all, for measuring.</summary>
     internal MeshInstance3D Figure => _figure;
+    internal void Round(bool on) => _hands.Round = on;
     internal MeshInstance3D Gun => _gun;
     internal MeshInstance3D Face => _morgan == null ? _figure : _morgan.Solid[0];
 

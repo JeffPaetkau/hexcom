@@ -633,7 +633,7 @@ public partial class TagLayer : HudPart
             var hot = Hot == s.Id;
             var called = s.Name;
             // Held arcs and the core in words: one who has the core is found before anybody's name is read.
-            var also = s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : s.Overwatch ? "overwatch" : s.ShotOut ? "reaction used" : "";
+            var also = s.CarryingCore ? "core" : s.AmbushSet || s.Overwatch ? (s.AmbushSet ? "ambush" : "overwatch") + (s.WithPistol ? ", pistol" : "") : s.ShotOut ? "reaction used" : "";
             // Nothing is drawn for a man nobody can see. That is as it should be, and what should be needs no sign.
             var sign = s.Notice == Notice.Hidden ? 0f : many > 1 ? 23f : 13f;
             var mark = s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : s.Overwatch ? "overwatch" : s.ShotOut ? "hold" : "";

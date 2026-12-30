@@ -19,10 +19,11 @@ public sealed partial class Battle
     internal Field FieldOf(Side side) => _asKnown[(int)side];
 
     /// <summary>A door moves or a pane breaks. The doer's side knows; the other learns of it only by eye or ear.</summary>
-    private void Alter(Soldier doer, string id, bool open, bool forced, int at)
+    private void Alter(Soldier doer, string id, bool open, bool forced, int at, bool crack = false)
     {
         var locked = Field.HasLock(id) && !forced;
-        Field.SetOpening(id, open, locked);
+        var told = crack || !open && Field.IsCracked(id) ? Rules.Noise.Crack : Rules.Noise.TellsWhich;
+        Field.SetOpening(id, open, locked, crack);
         _lastTouched[id] = doer.Id;
 
         foreach (var side in new[] { Side.Player, Side.Hostile })
@@ -32,7 +33,7 @@ public sealed partial class Battle
         Learn(doer, id, at, asItHappened: true, forced);
         GasComesOut(id, at);
         foreach (var other in Opponents(doer).ToList())
-            if (_mistaken[(int)other.Side].Contains(id) && (SeesOpening(other, id) || Near(other, id) <= Rules.Noise.TellsWhich))
+            if (_mistaken[(int)other.Side].Contains(id) && (SeesOpening(other, id) || Near(other, id) <= told))
                 Learn(other, id, at, asItHappened: true, forced);
 
         foreach (var a in InPlay.Where(s => s.Side == Side.Player))
@@ -52,6 +53,10 @@ public sealed partial class Battle
         var middle = Field.MiddleOf(id);
         var metres = feet.Plan.DistanceTo(middle);
         if (metres > (Field.IsInner(id) ? Rules.Noticing.InnerOpeningMetres : Rules.Noticing.OpeningMetres)) return false;
+
+        // A hand's breadth more or less is seen only from near, by somebody who looks at it.
+        if (!Field.IsOpen(id) && !FieldOf(observer.Side).IsOpen(id) && Field.IsCracked(id) != FieldOf(observer.Side).IsCracked(id)
+            && (metres > Rules.Noticing.CrackMetres || Bearing.Of(feet.Plan, middle) is { } way && Rules.Noticing.Attention(Bearing.Apart(way, observer.Facing)) < 1)) return false;
 
         // Beside a door he knows how it stands whichever way he is looking.
         if (metres > 2 && Bearing.Of(feet.Plan, middle) is { } b && Rules.Noticing.Attention(Bearing.Apart(b, observer.Facing)) <= Rules.Noticing.RearShare) return false;
@@ -83,12 +88,12 @@ public sealed partial class Battle
     {
         var side = observer.Side;
         _mistaken[(int)side].Remove(id);
-        FieldOf(side).SetOpening(id, Field.IsOpen(id), Field.HasLock(id));
+        FieldOf(side).SetOpening(id, Field.IsOpen(id), Field.HasLock(id), Field.IsCracked(id));
 
         var doer = _lastTouched.TryGetValue(id, out var d) ? _everyone[d] : null;
         var seen = doer is not null && (doer.Side == side || (asItHappened && InViewOf(side, doer)));
         if (Field.IsPane(id)) Note(new GlassBroken(id, !asItHappened), side.Flag(), at);
-        else Note(new DoorMoved(id, Field.IsOpen(id), forced, seen ? doer!.Id : null, !asItHappened), side.Flag(), at);
+        else Note(new DoorMoved(id, Field.IsOpen(id), forced, seen ? doer!.Id : null, !asItHappened) { Crack = Field.IsCracked(id) }, side.Flag(), at);
 
         // His own side's comings and goings he knows about, so this was somebody else. The squad expects guards to use their doors.
         if (side != Side.Hostile || seen || doer is null) return;

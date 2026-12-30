@@ -57,6 +57,9 @@ public sealed class PoseSolver
     public readonly Vector3[] Joints = new Vector3[Rig.Count];
 
     /// <summary>The weapon, in the soldier's space.</summary>
+    /// <summary>For checks: how far his hips had to come down because a leg does not reach.</summary>
+    public float Pulled { get; private set; }
+
     public Transform3D Gun { get; private set; } = Transform3D.Identity;
 
     /// <summary>How open each hand is: 0 round a grip, 1 flat.</summary>
@@ -105,9 +108,11 @@ public sealed class PoseSolver
 
         // The hips come down until both boots can be reached; a leg is never stretched.
         Vector3 pelvis = body != null ? p.Pelvis.Lerp(body.Pelvis, real) : p.Pelvis;
+        float meant = pelvis.Y;
         if (body == null || real < 0.5f)
         pelvis.Y = Mathf.Min(pelvis.Y, Mathf.Min(Reachable(pelvis, hip, ankleL.Origin, false), Reachable(pelvis, hip, ankleR.Origin, true)));
 
+        Pulled = meant - pelvis.Y;
         Joints[Rig.Pelvis] = pelvis; Turns[Rig.Pelvis] = hip;
         Turns[Rig.Spine] = new Basis(hipQ.Slerp(chestQ, 0.45f));
         Turns[Rig.Chest] = chest;
@@ -171,7 +176,7 @@ public sealed class PoseSolver
             kneeL = kneeL.Lerp((body.Knee[0] - (body.Pelvis - hip.X * (0.1125f * body.Exact)).Lerp(body.Ankle[0], 0.5f)) * 3, real); kneeR = kneeR.Lerp((body.Knee[1] - (body.Pelvis + hip.X * (0.1125f * body.Exact)).Lerp(body.Ankle[1], 0.5f)) * 3, real);
         }
 
-        _exact = body != null ? real * body.Exact : 0;
+        _exact = body != null ? real * body.Exact : 0; _supple = p.Supple;
         Arm(true, Between(1, freeR, gripR, Ease(p.RightOn)), poleR, p.RightOpen);
         Arm(false, Between(0, freeL, gripL, Ease(p.LeftOn)), poleL, p.LeftOpen);
 
@@ -195,11 +200,11 @@ public sealed class PoseSolver
     public void Settle()
     {
         for (int i = 0; i < 4; i++) _bent[i] = _bend[i];
-        for (int i = 0; i < 2; i++) { _palmed[i] = _palm[i]; _twisted[i] = _twist[i]; _turned[i] = _turning[i]; }
+        for (int i = 0; i < 2; i++) { _palmed[i] = _palm[i]; _fisted[i] = _fist[i]; _twisted[i] = _twist[i]; _turned[i] = _turning[i]; }
     }
 
     /// <summary>He is somewhere else or somebody else: nothing to go on from.</summary>
-    public void Forget() { _palmed[0] = _palmed[1] = null; System.Array.Clear(_bent); System.Array.Clear(_turned); }
+    public void Forget() { _fisted[0] = _fisted[1] = null; _palmed[0] = _palmed[1] = null; System.Array.Clear(_bent); System.Array.Clear(_turned); }
 
     private readonly (Quaternion Free, Quaternion Grip, bool On)[] _turning = new (Quaternion, Quaternion, bool)[2], _turned = new (Quaternion, Quaternion, bool)[2];
 
@@ -339,6 +344,27 @@ public sealed class PoseSolver
         return new Transform3D(tilt, pivot + tilt * arm);
     }
 
+    /// <summary>How high his hips may be for both boots to be reached.</summary>
+    internal float Reaches(in Pose p, in FootState left, in FootState right)
+    {
+        Basis hip = Rig.Turn(p.Hip);
+        return Mathf.Min(Reachable(p.Pelvis, hip, Ankle(left).Origin, false), Reachable(p.Pelvis, hip, Ankle(right).Origin, true));
+    }
+
+    /// <summary>Where the middle of his head and the weapon's grip are with a pose, from the hips up, with the hips at that height.</summary>
+    internal static (Vector3 Head, Vector3 Gun) Above(in Pose p, float high)
+    {
+        Basis hip = Rig.Turn(p.Hip), chest = Rig.Turn(p.Chest);
+        Quaternion chestQ = chest.GetRotationQuaternion(), headQ = Rig.Turn(p.Head).GetRotationQuaternion();
+        Vector3 at = p.Pelvis with { Y = high };
+        at += hip * Rig.Offset(Rig.Spine);
+        at += new Basis(hip.GetRotationQuaternion().Slerp(chestQ, 0.45f)) * Rig.Offset(Rig.Chest);
+        Vector3 shoulders = at + chest * (Rig.Shoulders - Rig.Rest[Rig.Chest]);
+        at += chest * Rig.Offset(Rig.Neck);
+        at += new Basis(chestQ.Slerp(headQ, 0.45f)) * Rig.Offset(Rig.Head);
+        return (at + new Basis(headQ) * new Vector3(0, 0.15f, 0), shoulders + chest * p.Gun);
+    }
+
     private static readonly float ThighLength = (Rig.Rest[Rig.ShinR] - Rig.Rest[Rig.ThighR]).Length(), ShinLength = (Rig.Rest[Rig.FootR] - Rig.Rest[Rig.ShinR]).Length();
 
     private static float Reachable(Vector3 pelvis, Basis hip, Vector3 ankle, bool right)
@@ -359,6 +385,21 @@ public sealed class PoseSolver
         Place(toes);
     }
 
+    private static readonly float ArmLength = (Rig.Rest[Rig.LowerArmR] - Rig.Rest[Rig.UpperArmR]).Length() + (Rig.Rest[Rig.HandR] - Rig.Rest[Rig.LowerArmR]).Length();
+
+    /// <summary>The collar bone turned after a hand that is that far from the shoulder.</summary>
+    private static Vector3 Goes(Vector3 bone, Vector3 span, float up, float much)
+    {
+        float want = much * Mathf.Clamp((span.Length() - ArmLength * 0.80f) / ArmLength, 0, 0.35f) + much * 0.10f * Mathf.Clamp(up / ArmLength + 0.2f, 0, 1.2f);
+        return bone.Slerp2(bone + span.Normalized() * want * ArmLength, Mathf.DegToRad(26));
+    }
+
+    /// <summary>The same in the chest's frame, for whoever plans an arm by its joints.</summary>
+    internal static Vector3 Shrugged(Vector3 bone, Vector3 span) => Goes(bone, span, span.Y, 1);
+
+    private float _supple;
+    private readonly Quaternion?[] _fist = new Quaternion?[2], _fisted = new Quaternion?[2];
+
     private void Arm(bool right, Transform3D palm, Vector3 pole, float open)
     {
         int clavicle = right ? Rig.ClavicleR : Rig.ClavicleL, upper = clavicle + 1, lower = clavicle + 2, hand = clavicle + 3, fingers = clavicle + 4;
@@ -376,15 +417,26 @@ public sealed class PoseSolver
         Turns[clavicle] = bears;
         Place(clavicle); Place(upper);
         Vector3 span = wrist - Joints[upper];
-        float length = (Rig.Rest[lower] - Rig.Rest[upper]).Length() + (Rig.Rest[hand] - Rig.Rest[lower]).Length();
-        float want = (1 - _exact) * Mathf.Clamp((span.Length() - length * 0.80f) / length, 0, 0.35f) + (1 - _exact) * 0.10f * Mathf.Clamp((Turns[Rig.Chest].Transposed() * span).Y / length + 0.2f, 0, 1.2f);
         Vector3 bone = Joints[upper] - Joints[clavicle];
-        Vector3 to = bone + span.Normalized() * want * length;
-        Turns[clavicle] = Between(bone, bone.Slerp2(to, Mathf.DegToRad(26))) * bears;
+        Turns[clavicle] = Between(bone, Goes(bone, span, (Turns[Rig.Chest].Transposed() * span).Y, 1 - _exact)) * bears;
         Place(upper);
 
         Vector3 restPole = Rig.Rest[lower] - Rig.Rest[upper];
         TwoBones(right ? 3 : 2, upper, lower, hand, wrist, pole, restPole);
+        if (_supple > 0)
+        {
+            // Between one hold and another no wrist is bent further than it goes.
+            Vector3 fore = Joints[hand] - Joints[lower], fist = handTurn * (Rig.Rest[hand] - Rig.Rest[lower]);
+            float bent = fist.AngleTo(fore), most = Mathf.DegToRad(Mathf.Lerp(90, 50, _supple));
+            if (bent > most) handTurn = Between(fist, fist.Slerp2(fore, bent - most)) * handTurn;
+            // Nor does it turn over in one frame, though both ways round were as short.
+            if (_fisted[right ? 1 : 0] is { } last)
+            {
+                Quaternion wanted = handTurn.Orthonormalized().GetRotationQuaternion();
+                float by = last.AngleTo(wanted);
+                if (by > 1.6f * _swing) handTurn = new Basis(last.Slerp(wanted, 1.6f * _swing / by).Normalized());
+            }
+        }
 
         // Half the hand's turn about the forearm is the forearm's own.
         Vector3 axis = (Rig.Rest[hand] - Rig.Rest[lower]).Normalized();
@@ -398,7 +450,7 @@ public sealed class PoseSolver
         if (_bent[2 + arm] != Vector3.Zero) on = Mathf.MoveToward(_twisted[arm], on, 1.5f * _swing);
         _twist[arm] = twist = on;
         Turns[lower] *= new Basis(axis, twist * 0.5f);
-        Turns[hand] = handTurn;
+        Turns[hand] = handTurn; _fist[right ? 1 : 0] = handTurn.Orthonormalized().GetRotationQuaternion();
         Place(fingers);
         Turns[fingers] = handTurn * new Basis(rest.Basis.Y, (right ? 1 : 1) * Mathf.DegToRad(open * 55));
     }

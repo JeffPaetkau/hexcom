@@ -251,10 +251,32 @@ public partial class Soldier : Node3D
     /// Throws something at a place. <see cref="SoldierCue.Released"/> is when it leaves the hand. Leaning out he throws from out there, and stays
     /// until he is told to come back.
     /// </summary>
-    public Task Throw(Vector3 target)
+    /// <param name="shell">What it looks like in his hand.</param>
+    /// <param name="peak">How far it rises above the straight line, in the middle.</param>
+    public Task Throw(Vector3 target, Color? shell = null, float peak = 3)
     {
         if (!Leaning) Do(new FaceMotion(s => s.YawTo(target)), lower: true);
-        return Do(Actions.Throw(target, 1));
+        bool kneels = Stance == SoldierStance.Crouched;
+        bool over = kneels && BehindSomethingLow(target);
+        return Do(new Throwing(!over && Flat(target - GlobalPosition) < TossUnder ? ThrowKind.Toss : kneels ? ThrowKind.Knee : ThrowKind.Long, target, Fx.Lob.Leaves(GlobalPosition + Vector3.Up * 1.6f, target, peak).Length(), kneels, over, shell ?? new Color(0.12f, 0.14f, 0.13f)));
+    }
+
+    /// <summary>Nearer than this he throws underhand.</summary>
+    private const float TossUnder = 8;
+
+    /// <summary>There is something between him and the place that he kneels behind and can throw over.</summary>
+    private bool BehindSomethingLow(Vector3 target)
+    {
+        if (Barrier is not { } barrier) return false;
+        Vector3 way = ((target - GlobalPosition) with { Y = 0 }).Normalized();
+        bool low = false, high = false;
+        for (float on = 0.35f; on < 1.3f; on += 0.15f)
+        {
+            low |= barrier(GlobalPosition + way * on + Vector3.Up * 0.6f) > 0;
+            high |= barrier(GlobalPosition + way * on + Vector3.Up * 1.5f) > 0;
+        }
+
+        return low && !high;
     }
 
     /// <summary>Over something low, to a place on the far side.</summary>
@@ -692,6 +714,7 @@ public partial class Soldier : Node3D
         Pose calm = p;
         Springs(ref p, act, life);
         Spare(calm, ref p, life);
+        Steadies(ref p, life);
 
         if (!_gait.Active && _fallen == null)
         {
@@ -745,6 +768,8 @@ public partial class Soldier : Node3D
 
     /// <summary>For the demo's checks: where a boot that bears on the ground is really drawn, in the world; null while it is in the air.</summary>
     internal float BootYaw(int side) => _feet[side].Yaw;
+
+    internal float Pulled => _solver.Pulled;
 
     internal string Held() => $"gun {_pose.Gun:0.00} L {_pose.LeftOn:0.00} R {_pose.RightOn:0.00} butted {_pose.Butted:0.00} idles {_idles:0.00} guard {_guard:0.00} walks {_walking:0.00}";
 

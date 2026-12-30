@@ -81,6 +81,26 @@ public partial class Soldier
         _knife = _body.Hold(Rig.HandR, KnifeMesh());
     }
 
+    private Node3D? _grenade;
+
+    /// <summary>A grenade in his right hand, of that colour, until it is told to be gone.</summary>
+    internal void ShowGrenade(Color? shell)
+    {
+        _grenade?.QueueFree(); _grenade = null; _body?.Round(shell != null);
+        if (shell is not { } colour || _body is null) return;
+        var cloth = new StandardMaterial3D { AlbedoColor = colour, Metallic = 0.45f, Roughness = 0.5f };
+        _grenade = _body.Hold(Rig.HandR, new SphereMesh { Radius = Ball, Height = Ball * 2.35f, RadialSegments = 20, Rings = 10, Material = cloth }, BallAt, null, true);
+        // The fuse on top of it, at the thumb.
+        _body.Hold(Rig.HandR, new CylinderMesh { TopRadius = 0.009f, BottomRadius = 0.012f, Height = 0.022f, RadialSegments = 10, Rings = 1, Material = cloth }, BallAt + new Vector3(0, -Ball * 1.35f, 0), _grenade, true);
+    }
+
+    /// <summary>How thick a grenade is, and where its middle lies from the middle of his palm: along the fingers, across them, out of the palm.</summary>
+    internal const float Ball = 0.031f;
+    internal static Vector3 BallAt = new(0.025f, -0.015f, 0.041f);
+
+    /// <summary>For checks: the middle of it, in the world.</summary>
+    internal Vector3 GrenadeAt => ToGlobal(_solver.PalmOf(true) * BallAt);
+
     private static Mesh KnifeMesh()
     {
         var st = new SurfaceTool();

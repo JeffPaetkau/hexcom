@@ -38,14 +38,23 @@ public sealed partial class Battle
         // A round through something light does half: the exposure already counts it half, so the damage of a hit is left whole here.
         var rounds = weapon.Magazine > 0 ? Math.Min(mode.Rounds, shooter.LoadedIn(weapon)) : mode.Rounds;
         if (look.Glass) rounds--;
+        var eye = field.EyeOf(from, stance, look);
+        var bodies = KnownBodies(shooter, target);
+        var head = field.HeadOf(at, targetStance, look);
+        var covering = exposure > 0 ? Covering(field, eye, field.Stand(at), targetStance, head, weapon.Family, bodies) : new();
+        // The round for the glass has to get to the glass first.
+        var before = look.Glass ? BeforeTheGlass(field, eye, head ?? Body.Chest(field.Stand(at), targetStance), weapon.Family, bodies)?.Who : null;
+        var clear = before is not null ? 0 : Math.Max(0, 1 - covering.Values.Sum());
         var left = HealthSeen(target);
         var hits = AsItHits(weapon, mode, metres, off);
-        var chances = Enumerable.Range(look.Glass ? 1 : 0, Math.Max(0, rounds)).Select(round => Settled(chance, FiredBy(shooter), round, breath)).ToArray();
+        var bare = Enumerable.Range(look.Glass ? 1 : 0, Math.Max(0, rounds)).Select(round => Settled(chance, FiredBy(shooter), round, breath)).ToArray();
+        var chances = clear >= 1 ? bare : bare.Select(c => c * clear).ToArray();
         var worse = Settled(chance, 0, look.Glass ? 1 : 0) - Settled(chance, FiredBy(shooter), look.Glass ? 1 : 0, breath);
-        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, FiredBy(shooter), 0, breath), chances.Sum() * hits.Damage,
+        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, FiredBy(shooter), 0, breath) * clear, chances.Sum() * hits.Damage,
             Downs(hits, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family)) 
         {
-            LeansTo = look.Leaning ? field.EyeOf(from, stance, look) : null, AtLeaning = look.AtLeaning,
+            Covered = 1 - clear, Risks = Risks(field, shooter, eye, head ?? Body.Chest(field.Stand(at), targetStance), metres, weapon.Family, bare, covering, bodies, before),
+            LeansTo = look.Leaning ? eye : null, AtLeaning = look.AtLeaning,
             Weapon = weapon, Unsuspecting = Deadly(weapon, mode, metres, off),
             Earlier = FiredBy(shooter), WorseBy = worse, Worse = breath && FiredBy(shooter) == 0 ? OutOfBreath(worse) : WorseFor(FiredBy(shooter), worse), Winded = breath,
         };
@@ -121,12 +130,6 @@ public sealed partial class Battle
         return null;
     }
 
-    private bool FriendInLine(Soldier shooter, Where from, Where at)
-    {
-        Spot a = Field.EyeOf(from, shooter.Stance, Field.LookAt(from, shooter.Stance, at, Stance.Standing, eyeLeans: true)), b = Body.Chest(Field.Stand(at), Stance.Standing);
-        return Friends(shooter).Any(f => f.Hex != from && Passes(a, b, f, 0.35) is { } t && t < 1);
-    }
-
     /// <summary>The share of the way along a line at which it passes within a distance of somebody, or null.</summary>
     private double? Passes(Spot a, Spot b, Soldier soldier, double within)
     {
@@ -177,6 +180,12 @@ public sealed partial class Battle
 
             if (plan.BreaksGlass && Field.Fly(eye, parts.Count > 0 ? parts[0].At : chest, weapon.Family, stopsOnGlass: true) is { Struck: Struck.Glass } pane)
             {
+                if (BeforeTheGlass(Field, eye, parts.Count > 0 ? parts[0].At : chest, weapon.Family, InPlay.Where(o => o != shooter && o != target)) is { } stopper)
+                {
+                    Land(stopper.At, Struck.Soldier, stopper.Who, null, Math.Max(1, (int)Math.Round((double)weapon.Damage)));
+                    continue;
+                }
+
                 Land(pane.At, Struck.Glass, null, pane.Id, 0);
                 continue;
             }
@@ -184,7 +193,16 @@ public sealed partial class Battle
             if (parts.Count > 0 && _dice.NextDouble() < Settled(sure, shooter, round - 1))
             {
                 var part = Pick(parts);
-                var damage = AsItHits(weapon, mode, plan.Range, off).Damage * (1 + weapon.Spread * (2 * _dice.NextDouble() - 1)) * (part.Force < 1 ? Rules.Shooting.ThroughLight : 1);
+                var luck = 1 + weapon.Spread * (2 * _dice.NextDouble() - 1);
+                if (Between(eye, part.At, InPlay.Where(o => o != shooter && o != target)) is { } first)
+                {
+                    // It was well aimed, but somebody stands there.
+                    Land(eye.Towards(part.At, first.At), Struck.Soldier, first.Who, null, Math.Max(1, (int)Math.Round(weapon.Damage * luck)));
+                    suppressed += Rules.Shooting.Suppression;
+                    continue;
+                }
+
+                var damage = AsItHits(weapon, mode, plan.Range, off).Damage * luck * (part.Force < 1 ? Rules.Shooting.ThroughLight : 1);
                 Land(part.At, Struck.Soldier, target, null, Math.Max(1, (int)Math.Round(damage)));
                 continue;
             }
@@ -200,8 +218,8 @@ public sealed partial class Battle
             var nearest = reach;
             foreach (var other in InPlay)
             {
-                if (other == shooter || other == target || Metres(shooter.Where, other.Where) < 2) continue;
-                if (Passes(eye, past, other, 0.35) is { } t && t < nearest && _dice.NextDouble() < Rules.Shooting.Stray) (unlucky, nearest) = (other, t);
+                if (other == shooter || other == target) continue;
+                if (Endangers(eye, past, shooter, other, out var surely) is { } t && t < nearest && (surely || _dice.NextDouble() < Rules.Shooting.Stray)) (unlucky, nearest) = (other, t);
             }
 
             if (unlucky is not null)

@@ -80,11 +80,13 @@ public partial class Soldier
         else if (_motion is ClimbMotion) _asideWanted = Vector3.Zero;
         else if (_gait.Active || covered > 0)
         {
-            float room = Mathf.Lerp(WalkRoom, 0.20f, Mathf.Min(1, Mathf.Abs(Edge)));
+            // With his shoulder turned all the way he is between a friend and a wall: kept as far from it as else he was pushed back out of the door frame.
+            float room = Mathf.Lerp(WalkRoom, 0.14f, Mathf.Min(1, Mathf.Abs(Edge)));
             if (covered > 0 && _drivenDir.LengthSquared() > 0.5f) { if (Drift(ground + Berth, room, covered)) return; }
             _asideWanted = Away(ground + Berth, room) + Berth;
         }
-        else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : _rest.Aside + Berth;
+        // Making room for somebody he does not stand as he would for himself: that drew him back into the way.
+        else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : Berth.LengthSquared() > 0.02f ? Berth : _rest.Aside + Berth;
         float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
         Vector3 step = (_asideWanted - _aside) * k;
         float most = Mathf.Max(covered * 0.7f, (Berth.LengthSquared() > 0.02f ? 1.4f : 0.9f) * dt);
@@ -349,6 +351,12 @@ public partial class Soldier
         // The hand that has something else to do goes on with it.
         (q.RightOn, q.LeftOn) = (right, left);
         p = Pose.Lerp(p, q, Ease(_guard));
+        // Going past a friend shoulder to shoulder, his elbows stand out a hand's breadth further than his shoulder: then straight down with them.
+        if (Mathf.Abs(Edge) > 0.35f && _target == null)
+        {
+            float down = Ease(Mathf.Min(1, (Mathf.Abs(Edge) - 0.35f) / 0.4f)) * Ease(_guard);
+            p.RightElbow = p.RightElbow.Lerp(new(0, -1, -0.12f), down); p.LeftElbow = p.LeftElbow.Lerp(new(0, -1, -0.12f), down);
+        }
     }
 
     private float _shot, _short, _highAgain, _highs;
@@ -421,7 +429,7 @@ public partial class Soldier
     private void Curb(ref Pose p, float dt)
     {
         bool cramped = false;
-        if (Barrier is { } barrier && _motion is Clip && _fallen == null && barrier(GlobalPosition + Vector3.Up * 0.9f) > -0.59f)
+        if (Barrier is { } barrier && (_motion is Clip or Throwing) && _fallen == null && barrier(GlobalPosition + Vector3.Up * 0.9f) > -0.59f)
         {
             _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
             foreach (int i in stackalloc[] { Rig.Head, Rig.Chest, Rig.HandL, Rig.HandR, Rig.FingersL, Rig.FingersR, Rig.ThighL, Rig.ThighR, Rig.ShinL, Rig.ShinR })

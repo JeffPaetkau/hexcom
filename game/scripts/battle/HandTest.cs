@@ -42,6 +42,8 @@ public sealed partial class HandTest : Node
     // By the game's own way out, which waits for what is still being worked out on other threads.
     private readonly Action<int> _leave;
 
+    public Func<SiteView>? Place { get; init; }
+
     public override void _Ready()
     {
         Directory.CreateDirectory(_folder);
@@ -94,7 +96,8 @@ public sealed partial class HandTest : Node
                 Check("and it is the time the battle keeps to", _situation().Contains($" {Papers.Rounds(_referee.Battle.Rules.Mission.ReliefAfter)} later"), _situation());
                 var way = _hud.Way;
                 var starts = _referee.Battle.Site.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way).Select(p => p.At.ToVector()).ToList();
-                Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));
+                // At the doors they stand where that test wants them.
+                if (!OS.GetCmdlineUserArgs().Any(a => a is "--doors" or "--in-sight")) Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));
             }
             await Ours();
             if (OS.GetCmdlineUserArgs().Contains("round"))
@@ -103,7 +106,7 @@ public sealed partial class HandTest : Node
                 await RoundTheCorner();
                 goto Done;
             }
-            if (OS.GetCmdlineUserArgs().Any(a => a is "knife" or "silenced" or "gas" or "fallen"))
+            if (OS.GetCmdlineUserArgs().Any(a => a is "knife" or "silenced" or "gas" or "fallen" or "--pistol-watch"))
             {
                 await Quietly();
                 if (OS.GetCmdlineUserArgs().Contains("--shot-when")) await Pass();
@@ -131,6 +134,10 @@ public sealed partial class HandTest : Node
             if (OS.GetCmdlineUserArgs().Contains("--free-test"))
             {
                 if (OS.GetCmdlineUserArgs().Contains("--under-fire")) await UnderFire();
+                else if (OS.GetCmdlineUserArgs().Contains("--in-sight")) await InSight(Place!());
+                else if (OS.GetCmdlineUserArgs().Contains("--peek")) await ByPeeking(Place!());
+                else if (OS.GetCmdlineUserArgs().Contains("--friends")) await ByFriends(Place!());
+                else if (OS.GetCmdlineUserArgs().Contains("--doors")) await ByDoors(Place!());
                 else if (OS.GetCmdlineUserArgs().Contains("--free-film")) await Walkabout();
                 else await ByHand();
                 goto Done;
@@ -640,12 +647,60 @@ public sealed partial class HandTest : Node
         await Picture();
     }
 
+    /// <summary>For --hand-test --pistol-watch: what he lies in wait with is said before, is in the price, and is what he then has in his hands, whatever he held.</summary>
+    private async Task PistolWatch()
+    {
+        ActionView On(string id) => _hud.State.Actions.First(a => a.Id == id);
+        foreach (var (pistol, key, id, order) in new (bool, Key, string, Func<Soldier, Order>)[]
+                 {
+                     (true, Key.Key4, "overwatch", me => new OverwatchOrder(me.Facing, Intent.FirstArc, true)), (true, Key.Key5, "ambush", me => new ArmAmbushOrder(me.Facing, Intent.FirstArc, true)),
+                     (false, Key.Key4, "overwatch", me => new OverwatchOrder(me.Facing, Intent.FirstArc, false)),
+                 })
+        {
+            Soldier me;
+            for (var i = 0; ; i++)
+            {
+                await Ours();
+                me = _referee.View.Active!;
+                // The rifle is tried with one who has the pistol in his hands from the turn before.
+                if (me.Sidearm is not null && _referee.View.Plan(order(me)).Allowed && (pistol || ReferenceEquals(me.Weapon, me.Sidearm))) break;
+                if (i > 12) { Check($"somebody could try {id}", false); return; }
+                await Press(Key.Backspace);
+                await Frames(30);
+            }
+            var plan = _referee.View.Plan(order(me));
+            GD.Print($"hand: {me.Name} with {me.Weapon.Name} in hand, {_intent.Targets().Count} in view");
+            if (pistol)
+            {
+                Check("until the pistol is chosen it is with the rifle", On(id).Name is "Overwatch" or "Ambush", On(id).Name);
+                await Press(Key.P);
+                await Frames(6);
+                Check("P is taken with nobody in view as well", _intent.Pistol && _hud.State.Range?.What.StartsWith("Pistol") == true, $"{_intent.Mode} {_intent.Selected} {_hud.State.Range?.What}");
+                await Film($"pistol-chosen-{id}");
+            }
+            Check("the bar says with what, and the rules' price", On(id).Name.EndsWith(", pistol") == pistol && On(id).Cost == plan.Cost, $"{On(id).Name} {On(id).Cost}, {plan.Cost}");
+            await Press(key);
+            await Move(new Vector2(900f, 330f));
+            await Frames(40);
+            Check("the ground shows the range of that weapon", _hud.State.Range is { } r && r.What.StartsWith("Pistol") == pistol && r.What.Contains("deadly") == (pistol && plan.BankAfter >= me.Stats.Costs.Shot(me.Sidearm!.Modes[^1].Ap)), $"{_hud.State.Range?.What}");
+            Check("and the points say what he keeps", _hud.State.Preview is { } p && p.Spend == plan.Cost, $"{_hud.State.Preview}");
+            await Picture();
+            await Click(new Vector2(900f, 330f));
+            for (var i = 0; i < 120 && me.Held is null; i++) await Frames(1);
+            await Told();
+            await Frames(20);
+            Check($"he holds it with the {(pistol ? "pistol" : "rifle")}", me.Held is not null && ReferenceEquals(me.Weapon, pistol ? me.Sidearm : me.Main) && _hud.State.Squad.First(s => s.Name == me.Name).WithPistol == pistol, $"{me.Held} {me.Weapon.Name}, on his tag {_hud.State.Squad.First(s => s.Name == me.Name).WithPistol}");
+            await Picture();
+        }
+    }
+
     /// <summary>For the scenarios "knife", "silenced" and "gas": what is said of it beforehand is what the rules plan, and then it is done.</summary>
     private async Task Quietly()
     {
         await Ours();
         var battle = _referee.Battle;
         if (_referee.View.Active is not { } me) return;
+        if (OS.GetCmdlineUserArgs().Contains("--pistol-watch")) { await PistolWatch(); return; }
         if (!OS.GetCmdlineUserArgs().Contains("knife") && battle.Plan(new FireOrder(_intent.Targets().FirstOrDefault(-1), "Aimed", true)) is { Allowed: true, Shot.Unsuspecting: true })
         {
             await Press(Key.P);
