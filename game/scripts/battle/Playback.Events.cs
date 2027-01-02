@@ -353,11 +353,6 @@ public sealed partial class Playback
                 Hold(0.7);
                 break;
 
-            // The lamps have dipped as it came out of its stand.
-            case RelaySilent:
-                _hud.AddLog(new LogLine("The relay falls silent. Whoever is near it will notice.", LogKind.Warning));
-                break;
-
             case CoreTaken c:
                 _site.SetCoreTaken(true);
                 if (_cast.Of(c.By) is { } taker) Ear?.PlayAt(Cue.DataCore, taker.Chest);
@@ -370,9 +365,9 @@ public sealed partial class Playback
                 break;
 
             case RelaySilent:
-                // The lamps and the hum are theirs to notice; ours know only that it will be.
+                // The lamps have dipped as it came out of its stand. Who notices is theirs to know; ours know only that somebody will.
                 _hud.Announce(new Banner("THE RELAY IS SILENT", "They will know by now", BannerKind.Grave));
-                _hud.AddLog(new LogLine("The relay falls silent. They will know that the core is gone.", LogKind.Warning));
+                _hud.AddLog(new LogLine("The relay falls silent. Whoever is near it will notice.", LogKind.Warning));
                 Hold(0.8);
                 break;
 
