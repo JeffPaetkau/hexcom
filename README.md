@@ -57,7 +57,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 [docs/api.md](docs/api.md) is what the rules offer.
 
 ```bash
-bash tools/check.sh                       # everything in under ten minutes: rules, hand tests and three bot raids; also: rules, hands or auto
+bash tools/check.sh                       # everything in under ten minutes: rules, hand tests and three bot raids; also: rules, hands, cuts or auto, and shaders, which draws and waits for the card: nothing else compiles them
 dotnet test rules/Hexcom.Rules.Tests --nologo
 ```
 
