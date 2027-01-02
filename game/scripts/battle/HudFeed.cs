@@ -287,14 +287,7 @@ public sealed partial class HudFeed
         var reasons = new List<ChanceReason>();
         if (shot is not null)
         {
-            if (shot.Range <= _survey.Adjacent) reasons.Add(new ChanceReason("Close enough to touch"));
-            else reasons.Add(new ChanceReason($"Range {shot.Range:0} m{(shot.Range > w.Optimal ? ", far for this weapon" : "")}"));
-            reasons.Add(new ChanceReason(shot.AtLeaning ? "Only his head and shoulder show" : shot.Exposure >= 0.95 ? "In the open" : $"{shot.Exposure * 100:0}% of him exposed"));
-            if (shot.Covered >= 0.05) reasons.Add(new ChanceReason($"{shot.Covered * 100:0}% of that is behind somebody"));
-            if (shot.LeansTo is not null) reasons.Add(new ChanceReason("Leaning out"));
-            if (contact.Stance == Stance.Crouching) reasons.Add(new ChanceReason("Crouching"));
-            if (mode.Rounds == 1) reasons.Add(new ChanceReason(mode.Aim > 1.1 ? "Aimed, steadier" : mode.Aim < 0.9 ? "Snap, wilder" : "Unhurried"));
-            if (shot.Worse is { } worse) reasons.Add(new ChanceReason(worse));
+            reasons.AddRange(shot.Terms.Select(t => new ChanceReason(t.Label, t.Points)));
             if (shot.BreaksGlass) reasons.Add(new ChanceReason("Through glass"));
             if (!ReferenceEquals(me.Weapon, w)) reasons.Add(new ChanceReason(_intent.Pistol ? "Drawing it is in the price" : "Taking the rifle back is in the price"));
         }
@@ -312,7 +305,7 @@ public sealed partial class HudFeed
 
         return new TargetView
         {
-            Id = Id(id), Name = _stage.NameOf(id), Mode = _intent.Pistol ? $"{w.Name}, {mode.Name.ToLowerInvariant()}" : mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
+            Id = Id(id), Name = _stage.NameOf(id), Flanked = shot is { Flanked: true }, Mode = _intent.Pistol ? $"{w.Name}, {mode.Name.ToLowerInvariant()}" : mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
             Mates = MatesOf(shot), MatesGrave = shot?.Risk > 0.1, InTime = plan.InTime, Drops = shot is { Unsuspecting: true } ? "One hit is enough: he is off his guard" : null,
             Heard = w.Silenced ? (float)w.Loudness : null, Stir = w.Silenced ? StirOf(plan, id, $"heard {w.Loudness:0} m, no flash") : null,
             Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Rounds = mode.Rounds > 1 && shot is not null ? shot.Rounds.Select(r => (float)r).ToList() : Array.Empty<float>(), Reasons = reasons.Take(6).ToList(),
@@ -413,10 +406,10 @@ public sealed partial class HudFeed
         // Where he stands already, a card is worth its room only if there is somebody to have cover from.
         if (move is null && far is null && (!report.Standable || lines.Count + somebody.Length == 0 && _survey.WayOut(hex) is null)) return null;
 
-        var covered = lines.Count(l => l.OfMe < 0.6);
-        var worst = lines.Count == 0 ? 0 : lines.Max(l => l.OfMe);
-        // Whoever is the most dangerous decides the word: no card may call it full cover where somebody can hit him.
-        var hit = move?.Threats.Where(t => How(t.Enemy) != Known.Stranger).Select(t => t.Chance).DefaultIfEmpty(0).Max() ?? 0;
+        // The least he has against anybody who has a line to him there decides the word.
+        var open = lines.Where(l => l.ToRounds > 0.02).ToList();
+        var covered = lines.Count - open.Count(l => l.Behind == Rules.Grounds.Cover.None);
+        var least = open.Count == 0 ? Rules.Grounds.Cover.Full : open.Min(l => l.Behind);
         var here = hex == me.Hex;
         var looking = lines.Where(l => l.OfMe > 0.02 && (l.Watching || l.MayWatch)).ToList();
         var watchers = looking.Where(l => l.Watching && How(l.Enemy) == Known.Firm).Select(l => l.Enemy.Subject).ToList();
@@ -429,7 +422,7 @@ public sealed partial class HudFeed
         {
             At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? Metres(way) : 0, Left = here ? null : move?.ApAfter, StillFires = !here && move is { Allowed: true } after && StillFires(me, after.ApAfter), Banked = here ? null : move?.BankAfter,
             KnownEnemies = lines.Count, CoveredFrom = covered,
-            Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.15 || hit >= 0.05 ? CoverGrade.Low : CoverGrade.High,
+            Cover = lines.Count == 0 || least == Rules.Grounds.Cover.None ? CoverGrade.None : least == Rules.Grounds.Cover.Half ? CoverGrade.Low : CoverGrade.High,
             SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = here || move is not { Allowed: true } ? Array.Empty<string>() : Risks(me, move, watchers), Perhaps = perhaps,
             Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
             Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, me.Stance) : null,

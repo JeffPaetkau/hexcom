@@ -13,10 +13,14 @@ public sealed class Footing
 {
     private readonly Dictionary<Hex, Vector3> _spots = new();
     private readonly SiteView _site;
+    private readonly Field _field;
+
+    /// <summary>What each side of a hex offers. This alone may be asked at any time: every hex it is asked of has its place already, and two who ask at once write the same down.</summary>
+    public HexCover CoverOf(Hex hex) => _field.CoverOf(hex);
 
     public Footing(Field field, SiteView site)
     {
-        _site = site;
+        (_site, _field) = (site, field);
         foreach (var hex in field.Standable())
         {
             var spot = field.Stand(hex).ToVector();

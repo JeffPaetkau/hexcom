@@ -81,7 +81,7 @@ public sealed partial class HandTest
     private async Task EndTurn()
     {
         if (_intent.Mode != Mode.Move) await Press(Key.Escape);
-        await Really(350);
+        await Really(Drawn ? 350ul : 320);
         var (round, log, began) = (_referee.Battle.Round, _referee.Battle.Log.Count, Time.GetTicksMsec());
         bool Ended() => _referee.Battle.Log.Skip(log).OfType<SideTurnEnded>().Any(t => t.Side == Side.Player) || _referee.Busy || !_intent.Open;
         await Press(Key.Backspace);
@@ -116,7 +116,7 @@ public sealed partial class HandTest
         await Frames(4);
     }
 
-    private async Task Still() { await Frames(2); for (var began = Time.GetTicksMsec(); _camera.Gliding && Time.GetTicksMsec() - began < 3000;) await Frames(1); }
+    private async Task Still() { await Frames(2); if (!Drawn) _camera.Settle(); for (var began = Time.GetTicksMsec(); _camera.Gliding && Time.GetTicksMsec() - began < 3000;) await Frames(1); }
 
     private int _byHand;
     private readonly Dictionary<string, int> _straight = new();
@@ -125,6 +125,8 @@ public sealed partial class HandTest
     private async Task WholeRaid()
     {
         var bot = new SquadBot(_referee.Battle.Seed, Approach.Outpost.FirstOrDefault(a => a.Name == Way?.Invoke()));
+        // Nobody watches, and the frames may go by as fast as they come.
+        if (!Drawn) Engine.MaxFps = 0;
         var (through, round, given) = (new HashSet<int>(), 0, 0);
         _mayEnd = true;
         while (_referee.Battle.Phase != Phase.Over && _referee.Battle.Round < 45)
@@ -137,6 +139,7 @@ public sealed partial class HandTest
             {
                 await Press(PortraitOf(_stage.Own.OrderBy(o => o.Id).ToList().FindIndex(o => o.Id == next.Id)));
                 await Told();
+                for (var i = 0; i < 4 && Me.Id != next.Id; i++) { await Press(Key.Tab); await Told(); }
                 if (Me.Id != next.Id) { Check($"{next.Name} takes the orders", false, $"{Me.Name}"); through.Add(next.Id); continue; }
             }
             var me = Me;

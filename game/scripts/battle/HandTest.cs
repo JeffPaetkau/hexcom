@@ -149,7 +149,9 @@ public sealed partial class HandTest : Node
         _step++;
         if (!held) _failed++;
         // Kept to the end: printing one line costs a tenth of a second, which a measurement would take for the game's.
-        _said.Add($"hand: {(held ? "ok    " : "FAILED")} {what} {(held ? "" : detail)}");
+        var line = $"hand: {(held ? "ok    " : "FAILED")} {what} {(held ? "" : detail)}";
+        if (OS.GetCmdlineUserArgs().Contains("--measure")) _said.Add(line);
+        else GD.Print(line);
     }
 
     /// <summary>For the scenario "round": a grenade past a corner, at somebody he can only reach leaning out.</summary>
@@ -421,7 +423,7 @@ public sealed partial class HandTest : Node
         }
         if (!_intent.Open) throw new TimeoutException("no order was ever asked for");
         // A hand points when the picture stands still.
-        for (var began = Time.GetTicksMsec(); _camera.Gliding && Time.GetTicksMsec() - began < 3000;) await Frames(1);
+        await Still();
         await Frames(12);
         Healths();
         Shots();
@@ -488,7 +490,7 @@ public sealed partial class HandTest : Node
         var most = _referee.Battle.Rules.Reactions.ShotsBetweenTurns;
         foreach (var own in _stage.Own.Where(o => o.InPlay && _hud.State.Squad.Any(s => s.Id == $"{o.Id}")))
         {
-            var had = _referee.Battle.Log.Reverse().TakeWhile(e => e is not TurnBegan t || t.Soldier != own.Id).Count(e => e is Reacted { Action: ReactionAction.Fire } r && r.Soldier == own.Id);
+            var had = _referee.Battle.Log.Reverse().TakeWhile(e => e is not SideTurnBegan { Side: Rules.Side.Player }).Count(e => e is Reacted { Action: ReactionAction.Fire } r && r.Soldier == own.Id);
             var used = most > 0 && had >= most && _stage.Active != own.Id;
             var told = _hud.State.Squad.First(s => s.Id == $"{own.Id}").ShotOut;
             if (used != told) Check($"{own.Name}'s shot out of turn is told as it is", false, $"{had} of {most}, told {told}");

@@ -172,6 +172,7 @@ public sealed partial class Cast : Node3D
             actor.Crouched = contact.Stance == Stance.Crouching;
         }
         Look();
+        Take();
     }
 
     /// <summary>Whether an enemy may be drawn as a figure.</summary>

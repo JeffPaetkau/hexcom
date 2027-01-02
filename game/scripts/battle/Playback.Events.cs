@@ -122,6 +122,8 @@ public sealed partial class Playback
 
             case SideTurnBegan t:
                 _spare = Longest;
+                // Who was kept down is so until his own turn.
+                foreach (var up in _pinned.Where(a => a.Side == t.Side).ToList()) { up.Figure.Suppressed = false; _pinned.Remove(up); }
                 _heardAt.Clear();
                 _hud.AddLog(new LogLine(t.Side == Side.Player ? "Our turn." : "Their turn."));
                 // The words for it go over the screen, and there is nothing else to see if nobody of ours notices anything.
@@ -163,6 +165,8 @@ public sealed partial class Playback
                 break;
 
             case Suppressed s when Drawn(s.Soldier) is { } pinned:
+                pinned.Figure.Suppressed = true;
+                _pinned.Add(pinned);
                 _hud.Pop(pinned.Figure.HeadTop, "Suppressed", PopKind.Note);
                 break;
 
@@ -401,6 +405,8 @@ public sealed partial class Playback
         Hold(0.5);
     }
 
+    private readonly HashSet<Actor> _pinned = new();
+
     /// <summary>Where something was heard in this turn of theirs.</summary>
     private readonly List<Hex> _heardAt = new();
 
@@ -413,7 +419,10 @@ public sealed partial class Playback
         var actor = _cast.Need(s.Soldier, from, (float)s.Facing);
         if (actor.Down) return;
         var crossing = s.Kind switch { StepKind.Vault => Over(from, to), StepKind.Ladder => new Crossing(from, to, null), _ => null };
+        var way = crossing is null ? WayOf(s) : null;
+        var (off, out_) = (from, to);
         (from, to, crossing) = Beside(s, from, to, crossing);
+        (off, out_) = (from - off, to - out_);
 
         var metres = from.DistanceTo(to);
         actor.Crouched = s.Stance == Stance.Crouching;
@@ -423,7 +432,13 @@ public sealed partial class Playback
         actor.Aiming = false;
         actor.Figure.Runs(s.Gait == Gait.Run);
         // Asked again as he goes: a key may be let go, or held, when he is half way.
-        void Stops() => actor.Figure.WillStop(crossing is null && !_waiting.Take(16).TakeWhile(e => e is not (TurnBegan or SideTurnBegan)).Any(e => e is Stepped more && more.Soldier == s.Soldier) ? to : null);
+        void Stops()
+        {
+            var last = crossing is null && !_waiting.Take(16).TakeWhile(e => e is not (TurnBegan or SideTurnBegan)).Any(e => e is Stepped more && more.Soldier == s.Soldier);
+            actor.Figure.WillStop(last ? to : null);
+            // He brakes into it.
+            if (last) actor.Figure.Covers(_cast.CoverFor(actor, s.To, (float)s.Facing));
+        }
         Stops();
         (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Hand.Right);
         actor.Held = !ours;
@@ -435,7 +450,13 @@ public sealed partial class Playback
         _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched, s.Gait), s.At, s.At + s.Ticks);
         Along(s.At, s.Ticks, share =>
         {
-            actor.Feet = from.Lerp(to, share);
+            if (way is { } run)
+            {
+                var (at, bearing) = run.Line.At(run.Piece + share);
+                actor.Feet = at + off.Lerp(out_, share);
+                if (!keeps) actor.Wanted = bearing;
+            }
+            else actor.Feet = from.Lerp(to, share);
             if (ours) Stops();
             if (crossing is not null) actor.Figure.Cross(crossing, share);
             actor.Pace = pace * ClockRate;
@@ -685,12 +706,14 @@ public sealed partial class Playback
             return;
         }
 
-        shooter.Figure.Aim(aimAt);
         var ready = victim ? 0.6 : shooter.Aiming ? 0.12 : 0.45;
+        shooter.Figure.ShootsIn = (float)ready;
+        shooter.Figure.Aim(aimAt);
         // Whoever had it raised for want of room brings it down now.
         if (shooter.Figure is SoldierFigure figure && figure.WillShoot(ready + 1.5)) ready = Math.Max(ready, 0.3);
         (shooter.Aiming, shooter.Aims) = (true, shooter.Aims + 1);
-        Hold(ready, () => Pull(null));
+        // Out of cover he takes as long as it takes him.
+        Hold(ready, () => HoldUntil(() => shooter.Figure is not SoldierFigure || shooter.Figure.OnTarget, 1.5, () => Pull(null)));
 
         void Pull(Vector3? leaned)
         {

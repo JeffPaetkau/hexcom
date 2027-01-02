@@ -74,7 +74,7 @@ public sealed partial class HudFeed
     {
         var plan = _survey.Plan(_intent.ShotAt(me, id, _intent.FireMode ?? Intent.Usual(me)));
         var chance = plan is { Allowed: true, Shot.Chance: > 0.005 and var hits } ? (float)hits : (float?)null;
-        return (chance, chance is null ? plan.Refusal is { } no ? char.ToUpperInvariant(no[0]) + no[1..] : "No line to him" : null, false);
+        return (chance, chance is null ? plan.Refusal is { } no ? char.ToUpperInvariant(no[0]) + no[1..] : "No line to him" : null, chance is not null && plan.Shot!.Flanked);
     }
 
     /// <summary>What can be read in somebody in sight; nothing of anybody else.</summary>

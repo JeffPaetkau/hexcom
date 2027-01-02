@@ -106,7 +106,7 @@ public sealed partial class HudFeed
 
     /// <summary>Somebody in sight could shoot at him there and he would have nothing between them.</summary>
     private bool Flanked(Hex hex, Stance stance)
-        => _survey.Report(hex, stance).Lines.Any(l => l.ToRounds > 0.02 && Cast.Drawn(l.Enemy) && _field.CoverAgainst(hex, _field.Stand(l.Enemy.Place).Plan, out _) == Rules.Grounds.Cover.None);
+        => _survey.Report(hex, stance).Lines.Any(l => l.ToRounds > 0.02 && Cast.Drawn(l.Enemy) && l.Behind == Rules.Grounds.Cover.None);
 
     private static IEnumerable<Hex> Within(Hex hex, int far)
     {
