@@ -17,7 +17,8 @@ public sealed partial class ActionHands : Node
     public override void _Input(InputEvent @event)
     {
         if (!_action.Holding || @event is not (InputEventKey { Pressed: true } or InputEventMouseButton { Pressed: true })) return;
-        if (@event is InputEventKey { Echo: false, Keycode: Key.Escape or Key.Space or Key.Enter } or InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Right }) _action.CutBack();
+        // On the way to somebody seen for the first time anything ends it: whoever presses a key then has seen enough.
+        if (_action.Meeting && @event is InputEventMouseButton or InputEventKey { Echo: false } || @event is InputEventKey { Echo: false, Keycode: Key.Escape or Key.Space or Key.Enter } or InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Right }) _action.CutBack();
         GetViewport().SetInputAsHandled();
     }
 }

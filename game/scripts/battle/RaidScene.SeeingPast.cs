@@ -40,7 +40,7 @@ public partial class RaidScene
         var (him, other) = (_stage.Turn == Hexcom.Rules.Side.Player && _intent.Chosen is { } id ? _cast.Of(id) : null, _intent.Target is { } aimed ? _cast.Of(aimed) : null);
         var people = new[] { him, other }.OfType<Actor>().Where(a => a.Showing != Showing.Hidden && _camera.Lens.IsPositionInFrustum(a.Chest)).ToList();
         var cursor = _intent is { Open: true, Cursor: { } c } ? c + Vector3.Up * 0.05f : (Vector3?)null;
-        var elsewhere = _camera.Holder is { Holding: true };
+        var elsewhere = _camera.Holder is { Holding: true } && _action is not { Flies: true };
         foreach (var (prop, ground) in _site.Hiding)
         {
             var now = Looms(prop, ground, eye) || people.Any(a => Hides(prop, ground, eye, a.Chest) || Hides(prop, ground, eye, a.Feet + Vector3.Up * 0.3f) || Hides(prop, ground, eye, a.Figure.HeadTop));

@@ -161,6 +161,7 @@ public sealed partial class Playback : Node
         foreach (var id in new List<string>(Shown.Keys))
             if ((Shown[id] -= (float)delta) <= 0f) Shown.Remove(id);
 
+        _sighting?.Update((float)delta, Action);
         _effects.Speed = Rate;
         _cast.Speed = Rate;
         _cast.Still = _effects.TimeScale;

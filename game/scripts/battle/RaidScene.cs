@@ -1125,7 +1125,7 @@ public partial class RaidScene : Node3D
         }
         _hud.InCut = elsewhere && !_asked.NoHud;
         if (!_asked.NoHud && _hud.Visible == elsewhere) (_hud.Visible, _marks.Visible) = (!elsewhere, !elsewhere);
-        if (elsewhere && _asked.Action && !_asked.Measure && _action!.Since >= (_asked.FilmCuts ? 0.03f + 0.15f * _actionShown : 0.25f + 0.55f * _actionShown) && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
+        if (elsewhere && _asked.Action && !_asked.Measure && _action!.Since >= (_action.Meeting ? 0.1f * _actionShown : _asked.FilmCuts ? 0.03f + 0.15f * _actionShown : 0.25f + 0.55f * _actionShown) && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
         else if (!elsewhere) _actionShown = 0;
         if (_asked.FilmCuts && !_asked.Headless && _action is { Cuts: > 0 } shown)
         {

@@ -47,7 +47,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Wheel | nearer and further, from 8 to 45 metres: the nearer, the flatter it looks |
 | Home, or a double click on the ground | back to whoever is chosen, and to the usual tilt |
 | C, F, or the wheel with Ctrl | all roofs off, and on again: then a house opens where one of ours or the pointer is in it, or somebody behind it |
-| Space, Escape or a click during an action shot | back to the camera from above at once. Two shots in five, every kill of ours, grenades among people and whoever is first seen are cut to; *Action shots* in the options switches it off |
+| Space, Escape or a click during an action shot | back to the camera from above at once. Two shots in five, every kill of ours and grenades among people are cut to; to whoever is first seen it flies, by the one who sees him, and back, and any key ends that; *Action shots* in the options switches it off |
 | F11 | window or fullscreen |
 | Escape | back out, or the menu: options, controls, restart, quit, credits |
 
