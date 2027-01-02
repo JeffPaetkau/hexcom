@@ -145,6 +145,13 @@ public partial class Marks : Node3D
         if (stops.Count < 2) { HidePath(); return; }
 
         var way = Curve.Through(stops);
+        _path ??= Add(new Projector("mark_path", 2));
+        _path.Rate = 16f;
+        Lay(_path, way);
+    }
+
+    private static void Lay(Projector mark, Curve way)
+    {
         var low = new Vector2(float.MaxValue, float.MaxValue);
         var high = -low;
         float lowest = float.MaxValue, highest = float.MinValue;
@@ -163,15 +170,13 @@ public partial class Marks : Node3D
         var data = way.Rasterise(low, width, height, texel);
         var area = new Rect2(low - Vector2.One * texel / 2f, new Vector2(width, height) * texel);
 
-        _path ??= Add(new Projector("mark_path", 2));
-        _path.Rate = 16f;
-        _path.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(data.AsSpan()))));
-        _path.Set("area", Corner(area));
-        _path.Set("whole", way.Length);
-        _path.Set("snap_from", way.SnapFrom);
-        _path.Set("spent_from", way.SpentFrom);
-        Cover(_path, area, lowest, highest);
-        _path.Show();
+        mark.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(data.AsSpan()))));
+        mark.Set("area", Corner(area));
+        mark.Set("whole", way.Length);
+        mark.Set("snap_from", way.SnapFrom);
+        mark.Set("spent_from", way.SpentFrom);
+        Cover(mark, area, lowest, highest);
+        mark.Show();
     }
 
     public void HidePath() => _path?.Fade();
@@ -615,20 +620,20 @@ public partial class Marks : Node3D
     // ---- all of them ---------------------------------------------------------------------------------------------------------
 
     /// <summary>Everything to do with planning a move, at once. Contacts, beacons and overwatch stay.</summary>
-    public void HidePlanning() { HideReach(); HideFar(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
+    public void HidePlanning() { HideReach(); HideFar(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); HideGrid(); }
 
     public void HideAll() { HideRange(); _drawing.Clear(); foreach (var mark in _all) mark.Fade(); }
 
     public override void _Ready()
     {
         // Read every shader now, so the first hover does not wait for one.
-        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost", "mark_absent", "mark_range" }) Projector.Load(name);
+        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost", "mark_absent", "mark_range", "mark_grid", "mark_hexes", "mark_unit", "mark_shield" }) Projector.Load(name);
     }
 
     public override void _Process(double delta)
     {
         using var part = Stalls.Of("marks");
-        using (Stalls.Of("marks.reach")) PutUpReach();
+        using (Stalls.Of("marks.reach")) { PutUpReach(); PutUpGrid(); }
         using (Stalls.Of("marks.arcs")) PutUpCones();
         using (Stalls.Of("marks.range")) TakeRange();
         SlideRange((float)delta);

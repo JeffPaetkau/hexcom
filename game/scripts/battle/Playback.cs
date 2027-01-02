@@ -180,7 +180,7 @@ public sealed partial class Playback : Node
             if ((Shown[id] -= (float)delta) <= 0f) Shown.Remove(id);
 
         _effects.Speed = Rate;
-        _cast.Speed = Rate;
+        _cast.Speed = Rate * _effects.TimeScale;
         var seconds = delta * Rate * _effects.TimeScale;
 
         // A long frame must not swallow a whole walk; and several short things may end and begin within one frame.

@@ -9,6 +9,7 @@ uniform vec4 area;
 uniform float whole = 1.0;
 uniform float snap_from = 1000.0;       // metres along at which only a snap shot is left
 uniform float spent_from = 1000.0;
+uniform bool walked = false;      // on the grid: a plain broad line, for the hexes count the metres and the borders say where the points go
 uniform vec3 aimed : source_color = vec3(0.68, 0.86, 0.92);
 uniform vec3 snap : source_color = vec3(0.86, 0.89, 0.88);
 uniform vec3 spent : source_color = vec3(0.90, 0.70, 0.44);
@@ -43,10 +44,17 @@ void fragment() {
 	vec3 hue = mix(aimed, snap, smoothstep(-0.05, 0.05, along - snap_from));
 	hue = mix(hue, spent, smoothstep(-0.05, 0.05, along - spent_from));
 
+	if (walked) {
+		vec2 broad = seamed(side, 0.045, px);
+		float k = within * on_ground * strength;
+		ALBEDO = mix(hue, vec3(1.0), 0.25) * broad.x * 0.85 * k * brightness;
+		ALPHA = max(broad.x * 0.88, broad.y * 0.45) * k;
+	} else {
 	float lit = core * 0.85 + tick * 0.5;
 	lit = mix(lit, 0.0, gem_in) + max(drop * step(0.2, gem), gem_edge) * 0.95;
 	float haze = ribbon * 0.05;
 	float k = within * on_ground * strength;
 	ALBEDO = (mix(hue, vec3(1.0), 0.2) * lit + hue * haze) * k * brightness;
 	ALPHA = clamp(max(max(ribbon * 0.16, 0.18 * exp(-side * 9.0)), min(lit, 1.0) * 0.85) * k, 0.0, 1.0);
+	}
 }

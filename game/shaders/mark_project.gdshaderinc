@@ -13,18 +13,25 @@ struct Ground {
 	float pixel;    // metres one pixel covers there, along the ground
 };
 
-Ground ground_under(vec2 uv, mat4 inv_projection, mat4 inv_view, float viewport_height) {
+// The place alone, for whoever can tell from it that there is nothing to draw: most of the picture, and the rest is dear.
+vec3 seen_at(vec2 uv, mat4 inv_projection) {
+	vec4 view = inv_projection * vec4(uv * 2.0 - 1.0, texture(depth_tex, uv).r, 1.0);
+	return view.xyz / view.w;
+}
+
+Ground ground_at(vec3 view, vec2 uv, mat4 inv_projection, mat4 inv_view, float viewport_height) {
 	Ground g;
-	float depth = texture(depth_tex, uv).r;
-	vec4 view = inv_projection * vec4(uv * 2.0 - 1.0, depth, 1.0);
-	view.xyz /= view.w;
-	g.at = (inv_view * vec4(view.xyz, 1.0)).xyz;
+	g.at = (inv_view * vec4(view, 1.0)).xyz;
 	vec3 n = normalize(texture(normal_tex, uv).rgb * 2.0 - 1.0);
 	g.up = (inv_view * vec4(n, 0.0)).y;
-	float facing = abs(dot(n, normalize(view.xyz)));
+	float facing = abs(dot(n, normalize(view)));
 	if (slim > 0.0) g.up *= smoothstep(1.6, 2.6, -view.z);
 	g.pixel = -view.z * 2.0 * abs(inv_projection[1][1]) / viewport_height * mix(1.0, 1.0 / max(facing, 0.2), 0.5);
 	return g;
+}
+
+Ground ground_under(vec2 uv, mat4 inv_projection, mat4 inv_view, float viewport_height) {
+	return ground_at(seen_at(uv, inv_projection), uv, inv_projection, inv_view, viewport_height);
 }
 
 // A line of a given half width round d = 0, never thinner than a pixel and a bit, so it does not break up from far off.
