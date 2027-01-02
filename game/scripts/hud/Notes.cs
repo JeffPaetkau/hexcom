@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Hexcom.Game.Interface.HudStyle;
 
@@ -49,8 +50,8 @@ public partial class LogPanel : HudPart
     private double _clock;
     private const float Stamp = 56f;
 
-    /// <summary>Where its lines lie while there are any, for the tags to keep off; nothing once they have gone.</summary>
-    internal Rect2 Reach { get; private set; }
+    /// <summary>Where what was overheard stands, for the tags to keep off: unlike the other lines it stays.</summary>
+    internal Rect2 Voice { get; private set; }
 
     public bool Open { get; private set; }
 
@@ -93,10 +94,12 @@ public partial class LogPanel : HudPart
     {
         var y = Home.Size.Y - (Open ? 14 : 2);
         var floor = Open ? 40f : 0f;
-        Reach = default;
+        Voice = default;
+        if (!Open && State.Overheard is { } heard) Overhear(heard, ref y);
         for (var i = _lines.Count - 1; i >= 0; i--)
         {
             var (line, at, clock) = _lines[i];
+            if (line.Listed && !Open) continue;
             var age = (float)(_clock - at);
             var alpha = Open ? 1f : Mathf.Clamp((12f - age) / 3f, 0f, 1f) * Mathf.Clamp(1f - (_lines.Count - 1 - i) * 0.14f, 0.3f, 1f);
             if (alpha <= 0.02f) break;
@@ -114,8 +117,6 @@ public partial class LogPanel : HudPart
                     var line_ = new Rect2(Home.Size.X - HudStyle.Width(broken[k], Body, 15), y, HudStyle.Width(broken[k], Body, 15), 18);
                     // Over pale concrete an edge round the letters is not enough.
                     DrawRect(line_.GrowIndividual(5, 1, 5, 1), new Color(Dark, 0.34f * alpha));
-                    var on = new Rect2(Home.Position + line_.Position, line_.Size);
-                    Reach = Reach.HasArea() ? Reach.Merge(on) : on;
                     this.WordsOver(line_.Position, broken[k], Body, 15, colour.Fade(alpha));
                 }
             }
@@ -126,6 +127,26 @@ public partial class LogPanel : HudPart
             this.Words(new Vector2(16, 12), "What happened", Strong, 16, Ink);
             this.Key(new Vector2(Home.Size.X - 34, 10), "L", Soft);
         }
+    }
+
+    /// <summary>
+    /// Below the rest and not going faint: theirs, and said in their turn, when nobody looks down here; but it is in ours that one goes by it. A voice, in quotation marks, so that
+    /// nobody takes it for something the squad has seen.
+    /// </summary>
+    private void Overhear(OverheardView heard, ref float y)
+    {
+        var lines = Break($"“{heard.Words}”", Strong, 16, 290);
+        var head = $"Overheard, round {heard.Round}";
+        y -= lines.Count * 20 + 20;
+        var wide = Mathf.Max(lines.Max(l => HudStyle.Width(l, Strong, 16)), HudStyle.Width(head, Body, 13) + 22);
+        var all = new Rect2(Home.Size.X - wide, y, wide, lines.Count * 20 + 18);
+        DrawRect(all.GrowIndividual(7, 2, 5, 2), new Color(Dark, 0.66f));
+        Voice = new Rect2(Home.Position + all.Position, all.Size);
+        var left = Home.Size.X - HudStyle.Width(head, Body, 13);
+        this.Icon(heard.Radio ? "radio" : "ear", new Vector2(left - 12, y + 8), 14, Amber);
+        this.WordsOver(new Vector2(left, y), head, Body, 13, Amber);
+        for (var i = 0; i < lines.Count; i++) this.WordsOver(new Vector2(Home.Size.X - HudStyle.Width(lines[i], Strong, 16), y + 17 + i * 20), lines[i], Strong, 16, Ink);
+        y -= 6;
     }
 }
 
@@ -138,6 +159,9 @@ public partial class BannerPart : HudPart
     private Eased _down;
 
     private const float Stay = 1.9f;
+
+    /// <summary>Where its words stand while they do: it often speaks of somebody right below it, whose tag has to be read with it.</summary>
+    internal Rect2 Said { get; private set; }
 
     public BannerPart() => Slide = Vector2.Zero;
 
@@ -186,6 +210,7 @@ public partial class BannerPart : HudPart
     protected override void Paint()
     {
         const float mid = 400f;
+        Said = default;
         if (_now is not { } banner) return;
         var colour = Of(banner.Kind);
         var alpha = Mathf.Clamp(_age / 0.12f, 0, 1) * (1f - Mathf.Clamp((_age - Stay + 0.25f) / 0.25f, 0, 1));
@@ -195,6 +220,7 @@ public partial class BannerPart : HudPart
         var title = HudStyle.Width(said, Title, size);
         var line = banner.Line is null ? 0 : HudStyle.Width(banner.Line, Body, 16);
         var wide = Mathf.Max(title, line);
+        Said = new Rect2(Home.Position + new Vector2(mid - wide / 2 - 8, 0), new Vector2(wide + 16, banner.Line is null ? size + 6 : size + 28));
         this.Shade(new Rect2(mid - wide / 2 - 70, -8, wide + 140, (banner.Line is null ? size : size + 24) + 18), 0.8f * alpha);
         this.Words(new Vector2(mid - title / 2f, 2), said, Title, size, colour.Fade(alpha));
         if (banner.Line is { } words) this.WordsMid(new Vector2(mid, size + 8), words, Body, 16, Ink.Fade(alpha));

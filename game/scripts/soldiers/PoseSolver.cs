@@ -132,7 +132,8 @@ public sealed class PoseSolver
         Quaternion headQ = Rig.Turn(look).GetRotationQuaternion();
         if (body != null) headQ = headQ.Slerp(body.Head, real);
         Quaternion neckQ = chestQ.Slerp(headQ, 0.45f);
-        if (p.Tense > 0) neckQ = chestQ * Rig.Turn(13 * p.Tense, 0, 0).GetRotationQuaternion() * chestQ.Inverse() * neckQ;
+        // Four turns in a row are that little off being one that Slerp refuses to go on from it.
+        if (p.Tense > 0) neckQ = (chestQ * Rig.Turn(13 * p.Tense, 0, 0).GetRotationQuaternion() * chestQ.Inverse() * neckQ).Normalized();
 
         Vector3 shoulders = Joints[Rig.Chest] + chest * (Rig.Shoulders - Rig.Rest[Rig.Chest]);
         ChestFrame = new Transform3D(chest, shoulders);

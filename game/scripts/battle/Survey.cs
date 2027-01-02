@@ -174,7 +174,7 @@ public sealed class Survey
     private static readonly Dictionary<Hex, NoticeLevel> NoHexes = new();
 
     /// <summary>Who colours that hex, and whether by ear: nothing where the ground says nothing.</summary>
-    public IReadOnlyList<Noticed> NoticedBy(Hex hex) => _view.Hidden ? _view.NoticesAhead(hex, Gait) : Noticed.ContainsKey(hex) ? _view.Notices(hex, Gait) : Array.Empty<Noticed>();
+    public IReadOnlyList<Noticed> NoticedBy(Hex hex, Gait? gait = null) => _view.Hidden ? _view.NoticesAhead(hex, gait ?? Gait) : Noticed.ContainsKey(hex) ? _view.Notices(hex, gait ?? Gait) : Array.Empty<Noticed>();
 
     /// <summary>Who of theirs has half an eye on one of ours where he stands. Nobody once somebody is alerted.</summary>
     public IReadOnlyList<Noticed> HalfSeen(int soldier) => _view.Hidden ? _view.NoticesHim(soldier).Where(n => n.Notice == NoticeLevel.Suspicious).ToList() : Array.Empty<Noticed>();
@@ -195,8 +195,11 @@ public sealed class Survey
     /// <summary>Where a guard looks next, compass degrees, if ours have watched his beat for long enough to know.</summary>
     public double? LooksNext(int enemy) => _view.LooksNext(enemy);
 
-    /// <summary>The nearest way out for one of ours, and how far it is to walk.</summary>
-    public (Rules.Sites.Place Exit, double Metres)? NearestExit(int soldier) => _view.NearestExit(soldier);
+    /// <summary>What was overheard in their last turn, or null.</summary>
+    public OrdersHeard? LastOverheard() => _view.EventsFrom(0).OfType<OrdersHeard>().LastOrDefault() is { Orders.Count: > 0 } heard && heard.Round >= _view.Round - 1 ? heard : null;
+
+    /// <summary>The ways out for one of ours by how far it is to walk, and what is known of them.</summary>
+    public IReadOnlyList<WayOut> WaysOut(int soldier) => _view.WaysOut(soldier);
 
     /// <summary>Its way ends before a room nobody of ours has looked into.</summary>
     public bool EndsBlind(OrderPlan move)

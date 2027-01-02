@@ -74,6 +74,9 @@ internal sealed class Head
     /// <summary>Where he stood when he found those shots futile. From anywhere else they are worth another look.</summary>
     public Hex FutileAt;
 
+    /// <summary>In <see cref="Futile"/>: he has got up or down for a shot from here already.</summary>
+    public const int HasBobbed = -1;
+
     // ---- what he remembers ----
     public (Activity, string)? Said;
     public bool HadHisFright;

@@ -457,7 +457,7 @@ public partial class Effects : Node3D
     public async Task Grenade(Vector3 from, Vector3 to, float blast, float peak = Lob.Usual)
     {
         // Where its dust will go takes a few milliseconds to work out: done while it is in the air.
-        _coming = SpreadOf(to, blast);
+        if (_coming?.Centre.DistanceTo(to) is not < 0.3f) _coming = SpreadOf(to, blast);
         await Toss(from, to, peak, FragShell, new Color(1f, 0.25f, 0.1f));
         await Explode(to, blast);
     }
@@ -546,7 +546,7 @@ public partial class Effects : Node3D
     {
         using var part = Stalls.Of("fx.smoke");
         if (!_smokes.TryGetValue(id, out var smoke)) { _smokes[id] = smoke = new SmokeCloud(gas); AddChild(smoke); }
-        smoke.Place(centre, radius, height, over, GroundAt, thin, grown, Solid is { } solid ? (x, z) => solid(new Vector3(x, centre.Y + 1.2f, z)) : null);
+        smoke.Place(centre, radius, height, over, GroundAt, thin, grown, Solid is { } solid ? (x, z) => solid(new Vector3(x, centre.Y + 1.2f, z)) : null, Solid is { } high ? (x, z) => high(new Vector3(x, centre.Y + 1.7f, z)) : null);
         if (grown) return;
         Sound?.PlayAt(gas ? Cue.GasPop : Cue.SmokePop, centre);
         // Gas is let out of a small can lying on its side, with a hiss and no more.

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Rules.Battles;
 
@@ -36,6 +37,9 @@ public sealed record OrderPlan(
 
     /// <summary>For a canister of gas: how it would lie and who is believed to be in there.</summary>
     public GasPlan? Gas { get; init; }
+
+    /// <summary>The way goes into gas his side knows of, or through it.</summary>
+    public bool IntoGas { get; init; }
 
     /// <summary>For a run: what comes with it besides the points, in words.</summary>
     public string? Running { get; init; }
@@ -108,6 +112,12 @@ public sealed record OrderPlan(
 /// <param name="IfLooking">He was last seen looking another way, a round ago or more, and would see it if he has turned since.</param>
 public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung After, bool FromMemory = false, bool FromLitRoom = false, bool IfLooking = false);
 
+/// <summary>A way out for one of ours.</summary>
+/// <param name="Metres">How far he would have to walk to where he can leave by it.</param>
+/// <param name="Manned">One of them has been seen or heard by that way lately, and is not known to be down. False says nothing: nobody may have looked.</param>
+/// <param name="OrderedClosed">The round in which the squad last overheard the order to close it. Whether anybody has got there is not known.</param>
+public sealed record WayOut(Place Exit, double Metres, bool Manned, int? OrderedClosed);
+
 /// <summary>Whether a guard could still fire out of turn, as far as the squad can know.</summary>
 public enum FiresBack
 {
@@ -130,6 +140,9 @@ public sealed record ShotBack(int Enemy, double Chance, double DownChance, bool 
     /// <summary>Yes, or only perhaps. Somebody of whom it is known that he cannot is not in the list.</summary>
     public FiresBack May { get; init; } = FiresBack.Yes;
 
+    /// <summary>He has no idea of anybody yet, and fires only if this gives him away: what there is to say is that he would notice, see <see cref="OrderPlan.Witnesses"/>.</summary>
+    public bool IfHeNotices { get; init; }
+
     /// <summary>
     /// For somebody heard or seen only lately, who would have no line from there and may by now be where he has one: the hex it is about. There is no chance to give then, and
     /// <see cref="Chance"/> is 0.
@@ -149,7 +162,15 @@ public sealed record ShotBack(int Enemy, double Chance, double DownChance, bool 
 /// <summary>What opening a door would lay him open to, as far as his side knows.</summary>
 /// <param name="Lines">Known opponents who have no line to him now and would have one through the open door, with the chance of a shot. The likeliest first.</param>
 /// <param name="Unseen">It leads indoors, and nobody of his side has looked in there in this round or the two before. It says nothing about whether anybody is there.</param>
-public sealed record DoorPlan(string DoorId, IReadOnlyList<Threat> Lines, bool Unseen);
+public sealed record DoorPlan(string DoorId, IReadOnlyList<Threat> Lines, bool Unseen)
+{
+    /// <summary>Gas his side knows of stands behind it, and comes out once it is open. Null if there is none.</summary>
+    public GasBehind? Gas { get; init; }
+}
+
+/// <param name="ReachesHim">It comes as far as whoever opens: he coughs, and half his points are gone.</param>
+/// <param name="Others">Whom else of his side it reaches.</param>
+public sealed record GasBehind(bool ReachesHim, IReadOnlyList<int> Others);
 
 /// <summary>
 /// Something thrown in at a door. Where it comes down and whom it catches is in the plan's <see cref="OrderPlan.Blast"/>, <see cref="OrderPlan.Gas"/> or

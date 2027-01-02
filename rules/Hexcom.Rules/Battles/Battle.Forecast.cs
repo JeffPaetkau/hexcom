@@ -133,7 +133,7 @@ public sealed partial class Battle
         var feet = Field.Stand(from).Plan;
         var beyond = RoomsBy(Site.Doors.First(d => d.Id == id)).Where(h => Field.Stand(h).Plan.DistanceTo(feet) > Field.MiddleOf(id).DistanceTo(feet)).ToList();
         var unseen = s.Side == Side.Player && beyond.Any(room => !LookedIn(id, room));
-        return new DoorPlan(id, lines.OrderByDescending(t => t.Chance).ThenBy(t => t.Enemy).ToList(), unseen);
+        return new DoorPlan(id, lines.OrderByDescending(t => t.Chance).ThenBy(t => t.Enemy).ToList(), unseen) { Gas = GasBehindDoor(s, id, from) };
     }
 
     private bool LookedIn(string id, Hex room)

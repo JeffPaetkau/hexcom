@@ -376,7 +376,8 @@ public partial class Soldier
             Pose up = p;
             up.Aiming = 0; HoldUpright(ref up);
             // Turning on the spot he keeps it down across him: the muzzle goes up before his face only for what it would really swing through.
-            _high = Hemmed && (_gait.Active || _arrive > 0.04f || Swings(q)) || Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
+            // Standing there with room all round he takes it down too.
+            _high = Hemmed && (_gait.Active || _arrive > 0.04f && (_stood < 0.5f || _hold?.Of.Kind != CoverKind.None || Swings(q, true)) || Swings(q)) || Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
         }
 
         if (_guard < 0.1f && Hemmed && _high) _highs = 1;
@@ -533,17 +534,17 @@ public partial class Soldier
     /// <summary>Whether the weapon, or a hand on it, is in something or will be in a moment, carried like this.</summary>
     private bool InTheWay(in Pose p) => Blocked(p) > -0.04f;
 
-    /// <summary>Whether the weapon, carried like this, goes through a wall anywhere on the way round to where he wants to look.</summary>
-    private bool Swings(in Pose p)
+    /// <summary>Whether the weapon, carried like this, goes through a wall anywhere on the way round to where he wants to look; or whichever way he turned, with two hands' breadth to spare.</summary>
+    private bool Swings(in Pose p, bool round = false)
     {
         if (Barrier is not { } barrier) return false;
         _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
-        float turn = Mathf.AngleDifference(Yaw, WantsYaw);
-        for (int k = 0; k <= 6; k++)
+        (float turn, float spare, int steps) = round ? (Mathf.Tau, 0.20f, 12) : (Mathf.AngleDifference(Yaw, WantsYaw), 0.03f, 6);
+        for (int k = 0; k <= steps; k++)
         {
-            Transform3D then = new(new Basis(Vector3.Up, Yaw + turn * k / 6).Scaled(Scale), GlobalPosition);
+            Transform3D then = new(new Basis(Vector3.Up, Yaw + turn * k / steps).Scaled(Scale), GlobalPosition);
             for (int i = 0; i <= 6; i++)
-                if (barrier(then * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f))) > -0.03f) return true;
+                if (barrier(then * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f))) > -spare) return true;
         }
 
         return false;

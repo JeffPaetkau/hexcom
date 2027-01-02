@@ -231,12 +231,13 @@ public partial class RaidScene : Node3D
         bool Seen(Hex hex, Rules.Battles.NoticeLevel how) => _survey.NoticedBy(hex).Any(n => n is { ByEar: false, InView: true } && n.Notice == how);
         return words switch
         {
-            "fire on the way" => (_, p) => p.Back.Any(t => t.Chance > 0.05),
-            "may still fire" => (_, p) => p.Back.Any(t => t.May == FiresBack.Perhaps && (t.Near is not null || t.Chance >= 0.05) && _survey.EndsBefore(t, p.Move!) && !p.Threats.Any(h => h.Enemy == t.Enemy && h.Chance >= 0.05)),
+            "fire on the way" => (_, p) => p.Back.Any(t => !t.IfHeNotices && t.Chance > 0.05),
+            "may still fire" => (_, p) => p.Back.Any(t => !t.IfHeNotices && t.May == FiresBack.Perhaps && (t.Near is not null || t.Chance >= 0.05) && _survey.EndsBefore(t, p.Move!) && !p.Threats.Any(h => h.Enemy == t.Enemy && h.Chance >= 0.05)),
             "turns this way next" => (hex, _) => Ahead(hex, n => n.Next),
             "may turn round" => (hex, _) => Ahead(hex, n => n.Turned) && !Ahead(hex, n => n.Next),
             "Nobody has looked" => (_, p) => p.Door is null && _survey.EndsBlind(p),
             "An open door" => (_, p) => p.Door?.Lines.Any(t => t.Chance > 0.05) == true,
+            "Heard on the way" => (hex, p) => p.Witnesses.Any(w => w is { Hears: true, Sees: false }) && _survey.NoticedBy(hex).All(n => n.Notice == Rules.Battles.NoticeLevel.Nothing),
             "Heard by" => (hex, _) => _survey.NoticedBy(hex).Where(n => n.Notice != Rules.Battles.NoticeLevel.Nothing).ToList() is { Count: > 0 } ears && ears.All(n => n.ByEar),
             "grow suspicious" => (hex, _) => Seen(hex, Rules.Battles.NoticeLevel.Suspicious),
             "would see him" => (hex, _) => Seen(hex, Rules.Battles.NoticeLevel.Alerted),
@@ -1259,6 +1260,7 @@ public partial class RaidScene : Node3D
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         if (_asked is { When: "Heard by" or "turns this way next", Scenario: not null }) _survey.SetPace(Gait.Walk); // creeping, nobody hears him
+        if (_asked is { When: "Heard on the way", Scenario: not null }) _survey.SetPace(Gait.Run);
         // For a picture of a text that hangs on where one points: the first place it holds.
         if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
             && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)
@@ -1295,6 +1297,12 @@ public partial class RaidScene : Node3D
             if (_asked is { Pin: null, When: not ("Heard by" or "grow suspicious" or "would see him") } && Scenarios.Then(scenario) is { } action) _intent.Choose(action);
             if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target)
                 _intent.CursorAt = scenario == "smoke" ? _footing.At(Smoker.Before(_battle.Active!.Hex, _stage.Best(t)!.Place)) : target.Feet;
+            if (_asked.Hover is null && scenario == "gassed" && Scenarios.Gassed(_battle) is { } filled)
+            {
+                var leaf = (filled.A.ToVector() + filled.B.ToVector()) / 2;
+                _intent.CursorAt = new Vector3(leaf.X, _footing.At(_battle.Active!.Hex).Y, leaf.Y);
+                _intent.DoorAt = filled.Id;
+            }
             // In at the door behind which he points.
             if (_asked.Hover is null && scenario.StartsWith("door-") && Scenarios.AtDoor(_battle, scenario switch { "door-gas" => GrenadeKind.Gas, "door-frag" => GrenadeKind.Frag, "door-smoke" => GrenadeKind.Smoke, _ => null }) is { } shut)
             {

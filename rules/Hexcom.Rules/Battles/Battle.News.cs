@@ -94,6 +94,48 @@ public sealed partial class Battle
 
         Note(new WordPassed(caller.Id, call.Channel, -1, call.Place ?? caller.Hex, reached.Select(f => f.Id).ToArray(), call.Topic), caller.Side.Flag());
         Overheard(caller, call.Channel);
+        if (call.Topic == Topic.Orders) ListenIn(caller, call);
+    }
+
+    private List<Soldier> Handsets(Soldier caller) => _everyone.Where(o => o.Side == caller.Side && !o.Left && !o.Waiting).ToList();
+
+    /// <summary>Who of a side hears best what comes over the other side's radio: with a set of his own, or near a handset. Nobody if nobody does.</summary>
+    private (Soldier Who, Soldier Near, double Far) NearestToAHandset(List<Soldier> handsets, Side side)
+        => InPlay.Where(o => o.Side == side && !o.Coughs).Select(o =>
+        {
+            var near = handsets.OrderBy(h => Earshot(o, h.Where)).ThenBy(h => h.Id).First();
+            return (Who: o, Near: near, Far: o.Listens ? -1 : Earshot(o, near.Where));
+        }).Where(h => h.Far < Rules.Quiet.HandsetHeard * Ears(h.Who)).OrderBy(h => h.Far).ThenBy(h => h.Who.Id).FirstOrDefault();
+
+    // ---- what they order, overheard ----
+
+    /// <summary>What the squad has overheard in this turn of theirs.</summary>
+    private readonly List<(Channel Channel, int Listener, OrderSaid What)> _overheard = new();
+
+    /// <summary>In which round the squad last heard them order a way out to be closed.</summary>
+    private readonly Dictionary<string, int> _orderedClosed = new();
+
+    private void ListenIn(Soldier caller, CallOrder call)
+    {
+        if (caller.Side != Side.Hostile || call.Says.Count == 0 || !(_alarm || _core != CoreState.InPlace)) return;
+        var who = call.Channel switch
+        {
+            Channel.Radio => NearestToAHandset(Handsets(caller), Side.Player).Who,
+            Channel.Shout => InPlay.Where(o => o.Side == Side.Player && !o.Coughs && Earshot(o, caller.Where) < Rules.Talk.ShoutMetres * Ears(o)).OrderBy(o => Earshot(o, caller.Where)).ThenBy(o => o.Id).FirstOrDefault(),
+            _ => null,
+        };
+        if (who is not null) _overheard.AddRange(call.Says.Select(s => (call.Channel, who.Id, s)));
+    }
+
+    /// <summary>At the end of their turn, all of it at once.</summary>
+    private void TellWhatWasOverheard()
+    {
+        if (_overheard.Count == 0) return;
+        var first = _overheard.OrderBy(o => o.Channel == Channel.Radio ? 0 : 1).First();
+        var orders = _overheard.Select(o => o.What).Distinct().OrderBy(o => o.What).ToList();
+        foreach (var close in orders.Where(o => o.ExitId is not null)) _orderedClosed[close.ExitId!] = Round;
+        Note(new OrdersHeard(Round, first.Channel, first.Listener, orders), Sides.Player);
+        _overheard.Clear();
     }
 
     /// <summary>
@@ -113,12 +155,8 @@ public sealed partial class Battle
 
         // Every handset says it, on the belt of a man who is down too: whoever has just put him there hears him called.
         var side = caller.Side.Other();
-        var handsets = _everyone.Where(o => o.Side == caller.Side && !o.Left && !o.Waiting).ToList();
-        var best = InPlay.Where(o => o.Side == side && !o.Coughs).Select(o =>
-        {
-            var near = handsets.OrderBy(h => Earshot(o, h.Where)).ThenBy(h => h.Id).First();
-            return (Who: o, Near: near, Far: o.Listens ? -1 : Earshot(o, near.Where));
-        }).Where(h => h.Far < Rules.Quiet.HandsetHeard * Ears(h.Who)).OrderBy(h => h.Far).ThenBy(h => h.Who.Id).FirstOrDefault();
+        var handsets = Handsets(caller);
+        var best = NearestToAHandset(handsets, side);
         if (best.Who is null) return;
 
         var blur = Rules.Noise.BlurPerMetre * Math.Max(0, best.Far);

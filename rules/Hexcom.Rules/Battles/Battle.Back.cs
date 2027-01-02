@@ -37,23 +37,29 @@ public sealed partial class Battle
         foreach (var contact in Contacts(s.Side))
         {
             var witness = plan.Witnesses.FirstOrDefault(w => w.Enemy == contact.Subject);
-            if (Answers(contact, s, witness is { After: >= Rung.Alerted }) is not { } aims)
+            var bang = Bursts(contact, plan);
+            if (Answers(contact, s, bang || witness is { After: >= Rung.Alerted }) is not { } aims)
             {
                 if (Elsewhere(contact, s, new[] { s.Where }, s.Stance) is { } near) back.Add(near with { At = null });
                 continue;
             }
 
             // Somebody the order all but surely puts down answers nothing.
-            var falls = plan.Order is FireOrder fire && fire.Target == contact.Subject ? plan.Shot?.DownChance ?? 0 : plan.Order is KnifeOrder knife && knife.Target == contact.Subject ? plan.Knife?.Chance ?? 0 : 0;
+            var falls = plan.Order is FireOrder fire && fire.Target == contact.Subject ? plan.Shot?.DownChance ?? 0 : plan.Order is KnifeOrder knife && knife.Target == contact.Subject ? plan.Knife?.Chance ?? 0
+                : plan.Blast?.Victims.FirstOrDefault(v => v.Soldier == contact.Subject)?.DownChance ?? 0;
             if (falls > 0.995) continue;
             var field = FieldOf(s.Side);
             ShotBack? Now() => HisAnswer(contact, s, s.Where, s.Stance, goes: null, aims, witness?.IfLooking ?? false);
-            if ((opened is null ? Now() : field.Suppose(opened, true, Now) ?? Now()) is { } shot) back.Add(shot);
+            if ((opened is null ? Now() : field.Suppose(opened, true, Now) ?? Now()) is { } shot) back.Add(bang ? shot with { IfHeNotices = false } : shot);
             else if (Elsewhere(contact, s, new[] { s.Where }, s.Stance) is { } near) back.Add(near with { At = null });
         }
 
         return Ordered(back);
     }
+
+    /// <summary>A grenade would hurt him or burst beside him: then he needs nobody to tell him.</summary>
+    private bool Bursts(Contact contact, OrderPlan plan)
+        => plan.Blast is { } blast && (blast.Victims.Any(v => v.Soldier == contact.Subject && v.Chance > 0) || Metres(contact.Place, blast.At) <= Rules.Noise.BlastAlerts);
 
     /// <summary>The same for a way: where on it would be the worst of each.</summary>
     private IReadOnlyList<ShotBack> BackOnTheWay(Soldier s, IReadOnlyList<PathStep> steps, Gait gait, Stance stance, List<Spotted> spotted)
@@ -89,7 +95,7 @@ public sealed partial class Battle
 
     /// <summary>Whether he could take aim at him for it, or only snap off a round because it is this that alerts him. Null if he would do neither.</summary>
     private bool? Answers(Contact contact, Soldier of, bool alertedByIt)
-        => contact.Rung < Rung.Searching || MayFireBack(contact.Subject) is null or FiresBack.No ? null : Threatens(contact, of) ? true : alertedByIt ? false : null;
+        => contact.Rung < Rung.Searching || CouldFireBack(contact.Subject) is null or FiresBack.No ? null : Threatens(contact, of) ? true : alertedByIt ? false : null;
 
     /// <summary>For how many rounds somebody who has been lost, or was only heard, is taken to be about there.</summary>
     private const int Lately = 2;
@@ -103,7 +109,7 @@ public sealed partial class Battle
     /// </summary>
     private ShotBack? Elsewhere(Contact contact, Soldier s, IReadOnlyList<Where> places, Stance stance)
     {
-        if (Hidden || places.Count == 0 || SeenNow(contact) || contact.RoundsOld > Lately || contact.Rung < Rung.Suspicious || MayFireBack(contact.Subject) == FiresBack.No || _everyone[contact.Subject].Side != Side.Hostile || KnownFallen(Side.Player, _everyone[contact.Subject])) return null;
+        if (Hidden || places.Count == 0 || SeenNow(contact) || contact.RoundsOld > Lately || contact.Rung < Rung.Suspicious || CouldFireBack(contact.Subject) == FiresBack.No || NotAlerted(contact) || _everyone[contact.Subject].Side != Side.Hostile || KnownFallen(Side.Player, _everyone[contact.Subject])) return null;
         var about = Math.Min(NoFurther, contact.Blur + MovesOn * contact.RoundsOld);
         if (about < 1.5) return null;
         var field = FieldOf(s.Side);
@@ -146,7 +152,7 @@ public sealed partial class Battle
             var rounds = Enumerable.Range(0, mode.Rounds - (look.Glass && mode.Rounds > 1 ? 1 : 0)).Select(i => Math.Max(Rules.Shooting.Least, first - i * Rules.Shooting.PerFurtherRound)).ToList();
             var downs = Downs(weapon, s.HitPoints, rounds);
             if (worst is null || (downs, first).CompareTo((worst.DownChance, worst.Chance)) > 0)
-                worst = new ShotBack(contact.Subject, first, downs, SeenNow(contact), ifLooking) { May = MayFireBack(contact.Subject) ?? FiresBack.Perhaps, Mode = mode, Damage = weapon.Damage };
+                worst = new ShotBack(contact.Subject, first, downs, SeenNow(contact), ifLooking) { May = CouldFireBack(contact.Subject) ?? FiresBack.Perhaps, IfHeNotices = NotAlerted(contact), Mode = mode, Damage = weapon.Damage };
         }
 
         return worst;

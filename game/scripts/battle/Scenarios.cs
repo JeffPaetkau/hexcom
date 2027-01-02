@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors lifting core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
+    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors lifting gassed overheard core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -62,6 +62,8 @@ public static class Scenarios
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
             && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && b.Field.BuildingAt(c.Place)?.Id == "main"),
+        // Somebody up on the watchtower who can be shot at: his parapet is before him for every lens that stands on the ground.
+        "tower" => b => Ours(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Field.Stand(c.Place).Y > 3 && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Chance: > 0.25 }),
         "indoors" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main",
         // A few metres short of a way out, where Leave is on the bar and cannot be done yet.
         "leaving" => b => Ours(b) && b.Round > 1 && b.View(Side.Player) is var v && v.ExitAt(b.Active!.Hex) is null && b.Mission.Exits.Any(e => e.At.DistanceTo(b.Field.Stand(b.Active!.Hex).Plan) < 18),
@@ -78,6 +80,8 @@ public static class Scenarios
         "door-frag" => b => Ours(b) && b.Active!.Grenades > 0 && AtDoor(b, GrenadeKind.Frag) is not null,
         "door-smoke" => b => Ours(b) && b.Active!.Smokes > 0 && AtDoor(b, GrenadeKind.Smoke) is not null,
         // Before an unbroken window that he could break and climb through.
+        "overheard" => b => Ours(b) && b.Mission.Core == CoreState.Carried && b.View(Side.Player).EventsFrom(0).OfType<OrdersHeard>().Any(o => o.Round >= b.Round - 1 && o.Orders.Any(s => s.What == Said.Close)),
+        "gassed" => b => Ours(b) && Gassed(b) is not null,
         "pane" => b => Ours(b) && b.Site.Walls.Any(w => w.Matter == Matter.Glass && b.Plan(new WindowOrder(w.Id)).Allowed),
         "door-locked" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, null) is not null,
         "stopping" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player } && b.View(Side.Player).Pressing.Any(p => b.Everyone[p.Soldier].Side == Side.Hostile),
@@ -93,6 +97,9 @@ public static class Scenarios
 
     /// <summary>The action to have chosen once there, or null.</summary>
     public static string? Then(string name) => name switch { "aiming" or "mate" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", "knife" => "knife", "silenced" => "pistol", "gas" or "door-gas" => "gas", "door-frag" => "grenade", "door-smoke" => "smoke", _ => null };
+
+    /// <summary>A shut door in reach with gas behind it that he knows of.</summary>
+    public static Door? Gassed(Battle b) => b.Site.Doors.FirstOrDefault(d => b.Plan(new DoorOrder(d.Id)) is { Allowed: true, Door.Gas: not null });
 
     /// <summary>A door in reach where that can be thrown in, or a locked one for null.</summary>
     public static Door? AtDoor(Battle b, GrenadeKind? kind)

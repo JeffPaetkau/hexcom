@@ -41,6 +41,9 @@ public sealed class Stage
     /// <summary>The last of ours to have been chosen.</summary>
     public int? Viewer { get; private set; }
 
+    /// <summary>What the squad has overheard them order in their last turn, once it has been played.</summary>
+    public Hexcom.Game.Interface.OverheardView? Overheard { get; set; }
+
     /// <summary>Ours as they stand for the next order: while one is still walking, already as he will be when he is there.</summary>
     public IReadOnlyCollection<OwnState> Own => _ahead is { } then ? then.Own.Values : _own.Values;
 

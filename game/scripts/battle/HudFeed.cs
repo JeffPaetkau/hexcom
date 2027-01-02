@@ -113,7 +113,7 @@ public sealed partial class HudFeed
             Hover = !open ? null : _intent.Mode == Mode.Move ? HoverOf(move) : _intent.ThrowsFrom is null ? null : HoverOf(MovePlanned()) is { } there ? there with { Throw = ThrownFrom(), Shot = null } : null,
             Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { Showing: not Showing.Hidden }).Select(TagOf).ToList(),
             Squad = _stage.Own.Where(o => !o.Left).Select(o => TagOf(o, sights)).ToList(),
-            Markers = Markers(),
+            Markers = Markers(), Overheard = _stage.Overheard,
             Reaction = _intent.Offer is { } offer ? Asking(offer) : null,
             Mission = Mission(),
             Range = open ? RangeOf() : null,
@@ -279,7 +279,7 @@ public sealed partial class HudFeed
         return new TargetView
         {
             Id = Id(id), Name = _stage.NameOf(id), Flanked = shot is { Flanked: true }, Mode = _intent.Pistol ? $"{w.Name}, {mode.Name.ToLowerInvariant()}" : mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
-            Back = Back(plan), Mates = MatesOf(shot), MatesGrave = shot?.Risk > 0.1, InTime = plan.InTime, Drops = shot is { Unsuspecting: true } ? "One hit is enough: he is off his guard" : null,
+            Back = Back(plan), Mates = MatesOf(shot), MatesGrave = shot?.Risk > 0.1, InTime = plan.InTime, Drops = shot is { Unsuspecting: true } ? "One hit is enough: he is off his guard" : null, NotAtOnce = NotAtOnce(w, mode, shot, id),
             Heard = w.Silenced ? (float)w.Loudness : null, Stir = w.Silenced ? StirOf(plan, id, $"heard {w.Loudness:0} m, no flash", _survey.Active is { } shooter ? At(shooter.Hex) : default, w.Loudness) : null,
             Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Rounds = mode.Rounds > 1 && shot is not null ? shot.Rounds.Select(r => (float)r).ToList() : Array.Empty<float>(), Reasons = reasons.Take(7).ToList(),
             DamageMin = least, DamageMax = most,
@@ -288,6 +288,16 @@ public sealed partial class HudFeed
             WhyNot = shot is { StoppedBy: Stopper.EnergyFence } ? "The energy fence stops it" : OnlyGlass(shot) ? "Only breaks the glass" : null,
             GivesAway = gives, Refusal = plan.Refusal, Index = targets.ToList().IndexOf(id) + 1, Count = targets.Count,
         };
+    }
+
+    /// <summary>Why one hit of a silenced weapon will not do, when it would if something were otherwise: that line missing is not noticed, and the shot counted on.</summary>
+    private string? NotAtOnce(Firearm w, FireMode mode, ShotPlan? shot, int id)
+    {
+        if (!w.Silenced || shot is null or { Unsuspecting: true } || Hits(shot.Least, id) <= 1) return null;
+        var mind = _stage.Best(id)?.Mind;
+        return mind?.Awareness is not null and not Rules.Battles.Awareness.Unaware || mind?.Alertness is >= Alertness.Alert ? "He is on his guard: one hit will not do"
+            : shot.Range > _survey.Quiet.DeadlyMetres ? $"Too far off: one hit does only within {_survey.Quiet.DeadlyMetres:0} m"
+            : mode != w.Modes[^1] ? $"One hit does only if it is {w.Modes[^1].Name.ToLowerInvariant()}" : "One hit will not do";
     }
 
     /// <summary>The hit points of an ordinary man, which is what a stranger is taken for.</summary>
@@ -371,9 +381,10 @@ public sealed partial class HudFeed
         if (_intent.Direct is { } direct)
         {
             var does = _survey.Plan(direct.Order);
+            var shoots = Back(does) ?? InSights(does);
             return new HexView { At = At(hex), Cost = does.Cost, Does = direct.Name, Thing = CornersOf(direct.Order),
                 Gain = direct.Order is UseOrder { PlaceId: { } spot } && _field.Site.Places.Any(p => p.Id == spot && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.Dark : null,
-                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (does.Silences ? new Danger[] { Silence } : Array.Empty<Danger>()).Concat(new[] { Back(does), InSights(does) }.OfType<Danger>().Take(1)).Concat(AtTheDoor(does).Select(w => new Danger(w))).ToList() };
+                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (does.Silences ? new Danger[] { Silence } : ComesOut(does) is { } gasses ? new[] { gasses } : Array.Empty<Danger>()).Concat(new[] { shoots }.OfType<Danger>()).Concat(AtTheDoor(does, shoots?.Who.ToHashSet()).Select(w => new Danger(w))).ToList() };
         }
         var report = _survey.Report(hex, me.Stance);
         var lines = report.Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();
@@ -409,7 +420,7 @@ public sealed partial class HudFeed
             Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots.Where(s => How(s.Enemy) != Known.Stranger).ToList()),
             WhyNot = far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
             Way = far?.Far?.By is { } by ? $"The way goes {by}" : null,
-            Note = here ? null : move?.Refusal ?? move?.Warning,
+            Note = here ? null : move?.Refusal ?? (move is { IntoGas: true } ? null : move?.Warning),
             Runs = here || move is not { Allowed: true } ? null : move.Running,
             Gain = (here || move is { Allowed: true }) && _survey.WayOut(hex) is not null ? "Can leave from here" : null,
         };
@@ -482,7 +493,7 @@ public sealed partial class HudFeed
     /// </summary>
     private Danger? MayAnswer(OrderPlan plan, IReadOnlyList<string>? but = null)
     {
-        var those = plan.Back.Where(b => b.May == FiresBack.Perhaps && (b.Near is not null || b.Chance >= 0.05) && (plan.Move is not { Steps.Count: > 0 } way || _survey.EndsBefore(b, way)) && but?.Contains(Id(b.Enemy)) != true).OrderBy(b => How(b.Enemy) == Known.Stranger).DistinctBy(b => b.Enemy).ToList();
+        var those = plan.Back.Where(b => !b.IfHeNotices && b.May == FiresBack.Perhaps && (b.Near is not null || b.Chance >= 0.05) && (plan.Move is not { Steps.Count: > 0 } way || _survey.EndsBefore(b, way)) && but?.Contains(Id(b.Enemy)) != true).OrderBy(b => How(b.Enemy) == Known.Stranger).DistinctBy(b => b.Enemy).ToList();
         if (those.Count == 0) return null;
         var known = How(those[0].Enemy) != Known.Stranger;
         var who = known ? Playback.Capital(_stage.Called(those[0].Enemy)) : "Somebody heard near him";
@@ -491,12 +502,22 @@ public sealed partial class HudFeed
 
     private Danger? Answers(OrderPlan plan)
     {
-        var those = plan.Back.Where(b => b.May == FiresBack.Yes && How(b.Enemy) != Known.Stranger && b.Chance >= 0.05).ToList();
+        var those = plan.Back.Where(b => !b.IfHeNotices && b.May == FiresBack.Yes && How(b.Enemy) != Known.Stranger && b.Chance >= 0.05).ToList();
         if (those.Count == 0) return null;
         var first = those[0];
         var who = Playback.Capital(_stage.Called(first.Enemy)) + (those.Count > 1 ? $" and {those.Count - 1} more" : "");
         var words = $"{who} {(first.InView && !first.IfLooking ? "can" : "might")} {(plan.Move is null ? "shoot back" : "fire on the way")}{(first.IfLooking ? " if he looks" : "")}, {first.Chance * 100:0}%";
         return new Danger(words, those.Any(b => b.DownChance >= Kills) ? DangerLevel.Deadly : DangerLevel.Grave) { Who = Ids(those.Select(b => b.Enemy)) };
+    }
+
+    /// <summary>Gas behind a door that would be opened. It costs whoever opens half his turn, and nothing else on the card weighs so much.</summary>
+    private Danger? ComesOut(OrderPlan plan)
+    {
+        if (plan.Door?.Gas is not { } gas || plan.Order is ThrowInOrder) return null;
+        var others = gas.Others.Select(id => _stage.NameOf(id)).ToList();
+        var mates = others.Count < 2 ? string.Concat(others) : $"{string.Join(", ", others.SkipLast(1))} and {others[^1]}";
+        return gas.ReachesHim ? new Danger($"Gas behind it: half his points gone{(others.Count > 0 ? $", and {mates} {(others.Count > 1 ? "breathe" : "breathes")} it" : "")}", DangerLevel.Deadly)
+            : others.Count > 0 ? new Danger($"Gas behind it: {mates} would breathe it", DangerLevel.Deadly) : new Danger("Gas behind it: it comes out");
     }
 
     /// <summary>What opening a door lets in: a line for somebody known, or a room nobody has looked into.</summary>
@@ -519,7 +540,7 @@ public sealed partial class HudFeed
     {
         if (action.Refusal is not null || _intent.OrderOf(action.Id) is not { } order || _survey.Plan(order) is not { Allowed: true } plan) return action;
         // A perhaps is for the card of the order he points at: as a sign on half the row it would be on all of it, and read by nobody.
-        var danger = (Answers(plan) ?? InSights(plan))?.Words ?? AtTheDoor(plan).FirstOrDefault();
+        var danger = (ComesOut(plan) ?? Answers(plan) ?? InSights(plan))?.Words ?? AtTheDoor(plan).FirstOrDefault();
         if (plan.Silences) (danger, action) = danger is null ? (Silence, action) : (danger, action with { Detail = $"{Silence}." });
         return danger is null ? action : action with { Danger = danger };
     }
@@ -541,7 +562,11 @@ public sealed partial class HudFeed
     private List<Danger> Risks(Soldier me, OrderPlan move, Hex hex, List<int> atTheEnd)
     {
         var risks = new List<Danger>();
+        if (move is { IntoGas: true, Warning: { } gas }) risks.Add(new Danger(gas, DangerLevel.Deadly));
+        if (ComesOut(move) is { } gasses) risks.Add(gasses);
         var all = move.Witnesses.Where(w => w.Sees && Certain(w) && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
+        // Steps he only passes within earshot of are heard no less than the last one.
+        var ears = move.Witnesses.Where(w => w is { Hears: true, Sees: false } && How(w.Enemy) != Known.Stranger).ToList();
         // One man is said once, by the worst he could do: the same of him in his own turn, or through the door, is no second danger.
         var back = Answers(move);
         if (back is not null) risks.Add(back);
@@ -550,15 +575,18 @@ public sealed partial class HudFeed
         risks.AddRange(AtTheDoor(move, risks.SelectMany(r => r.Who).ToHashSet()).Select(w => new Danger(w)));
         if (move.Door is not { Unseen: true } && _survey.EndsBlind(move)) risks.Add(Unlooked);
         // Why the hex is yellow or red, and by whom.
-        var marked = _survey.NoticedBy(hex).Where(n => How(n.Guard) != Known.Stranger).ToList();
+        var marked = _survey.NoticedBy(hex, move.Move?.Gait).Where(n => How(n.Guard) != Known.Stranger).ToList();
         // Who finds him on the way and fires does not grow suspicious at its end.
         if (back is not null) marked.RemoveAll(n => n.Notice == Rules.Battles.NoticeLevel.Suspicious && back.Who.Contains(Id(n.Guard)));
+        bool Said(int id) => marked.Any(n => n.Guard == id && n.Notice != Rules.Battles.NoticeLevel.Nothing) || move.Back.Any(t => t.Enemy == id && !t.IfHeNotices);
+        all.RemoveAll(Said);
+        ears.RemoveAll(w => Said(w.Enemy) || all.Contains(w.Enemy));
         // Nothing of him now, but he does not go on looking where he looks. What is known of his beat is said as it is, and the rest only of a place within his reach.
-        foreach (var n in marked.Where(n => n.Notice == Rules.Battles.NoticeLevel.Nothing && (n.Next || n.Turned)).OrderByDescending(n => n.Next).Take(1))
+        foreach (var n in marked.Where(n => n.Notice == Rules.Battles.NoticeLevel.Nothing && (n.Next || n.Turned) && !all.Contains(n.Guard) && ears.All(w => w.Enemy != n.Guard)).OrderByDescending(n => n.Next).Take(1))
             risks.Add(new Danger($"{Playback.Capital(_stage.Called(n.Guard))} {(n.Next ? "turns this way next" : "may turn round")}", DangerLevel.Noticed) { Who = new[] { Id(n.Guard) } });
         foreach (var group in marked.Where(n => n.Notice != Rules.Battles.NoticeLevel.Nothing).GroupBy(n => (n.Notice, n.ByEar)).OrderByDescending(g => g.Key.Notice).ThenBy(g => g.Key.ByEar)) risks.Add(Why(group.Key.Notice, group.Key.ByEar, group.ToList()));
-        all.RemoveAll(id => marked.Any(n => n.Guard == id));
-        all.RemoveAll(id => move.Back.Any(t => t.Enemy == id));
+        if (ears.Count > 0)
+            risks.Add(new Danger($"Heard on the way by {_stage.Called(ears[0].Enemy)}{More(ears.Count)}{(ears.Any(w => !w.FromMemory) ? "" : ", if still there")}", DangerLevel.Noticed) { Who = Ids(ears.Select(w => w.Enemy)) });
         if (all.Count > 0) risks.Add(new Danger(all.Count == 1 ? $"{Playback.Capital(_stage.Called(all[0]))} would notice on the way" : $"{all.Count} would notice on the way", DangerLevel.Noticed) { Who = Ids(all) });
         if (Survey.Band(me, move.BankAfter) == ReachBand.Spent && risks.Count < 2) risks.Add(new Danger(Little, DangerLevel.Minor));
         return risks;
@@ -635,8 +663,18 @@ public sealed partial class HudFeed
         {
             if (m.CoreAt is { } core && m.Core is CoreState.InPlace or CoreState.Dropped)
                 list.Add(new MarkerView { Id = "core", Kind = MarkerKind.Objective, At = At(m.CoreAt!.Value) + Vector3.Up * 1.2f, Label = "Data core" });
-            foreach (var exit in m.Exits.Where(e => Shown(e, m)))
-                list.Add(new MarkerView { Id = exit.Id, Kind = MarkerKind.Exit, At = At(exit.At.Hex()), OnGround = Near(exit), Label = exit.Name ?? "Way out" });
+            foreach (var exit in m.Exits)
+            {
+                var way = _ways.FirstOrDefault(w => w.Exit.Id == exit.Id);
+                if (!Shown(exit, m) && way?.OrderedClosed is null) continue;
+                // Whoever has been seen there is worse than who has only been told to go.
+                var note = way is { Manned: true } ? "one of them was there" : way?.OrderedClosed is { } told ? $"they were sent here, R{told}" : null;
+                list.Add(new MarkerView
+                {
+                    Id = exit.Id, Kind = MarkerKind.Exit, At = At(exit.At.Hex()), OnGround = Near(exit), Note = note,
+                    Label = (exit.Name ?? "Way out") + (way is not null && m.Core is CoreState.Carried or CoreState.Out ? $", {way.Metres:0} m" : ""),
+                });
+            }
         }
         return list;
     }
@@ -674,20 +712,21 @@ public sealed partial class HudFeed
         if (m.Core == CoreState.Carried && _stage.OwnOf(m.Carrier) is { InPlay: true } carrier)
         {
             if (_survey.WayOut(carrier.Hex) is not null) return $"{carrier.Name} has it and is at the way out: he can leave";
-            if (_nearest is { } way)
-                return $"{carrier.Name} has it. Nearest way out: {(way.Exit.Name is { } name ? char.ToLowerInvariant(name[0]) + name[1..] + ", " : "")}{Bearings.Words(Bearings.From(At(carrier), new Vector3((float)way.Exit.At.X, 0, (float)way.Exit.At.Z)))}, {way.Metres:0} m";
+            if (_ways.Count > 0 && _ways[0] is var way)
+                return $"{carrier.Name} has it. Nearest way out: {Towards(carrier, way)}";
         }
 
         var who = (m.Core == CoreState.Carried ? _stage.OwnOf(m.Carrier) : null) ?? _stage.OwnOf(_stage.Active ?? _stage.Viewer);
         if (who is not { InPlay: true }) who = _stage.Own.FirstOrDefault(o => o.InPlay);
         if (who is null || m.Exits.Count == 0) return null;
-        var from = At(who);
-        Vector3 Of(Rules.Sites.Place x) => new((float)x.At.X, from.Y, (float)x.At.Z);
-        var exit = m.Exits.MinBy(x => from.DistanceTo(Of(x)))!;
+        // As one walks, or not at all: as the crow flies it has led people to the wrong one.
         return m.Core is CoreState.Carried or CoreState.Out
-            ? _survey.WayOut(who.Hex) is not null ? $"{who.Name} is at the way out: he can leave" : $"Nearest way out: {Bearings.Words(Bearings.From(from, Of(exit)))}, {from.DistanceTo(Of(exit)):0} m"
+            ? _survey.WayOut(who.Hex) is not null ? $"{who.Name} is at the way out: he can leave" : _ways.Count > 0 ? $"Nearest way out for {who.Name}: {Towards(who, _ways[0])}" : null
             : $"Then out by any of the {(m.Exits.Count == 3 ? "three" : m.Exits.Count)} exits";
     }
+
+    private string Towards(OwnState who, WayOut way)
+        => $"{(way.Exit.Name is { } name ? char.ToLowerInvariant(name[0]) + name[1..] + ", " : "")}{Bearings.Words(Bearings.From(At(who), new Vector3((float)way.Exit.At.X, 0, (float)way.Exit.At.Z)))}, {way.Metres:0} m{(way.OrderedClosed is not null ? ", but they were sent there" : "")}";
 
     private MissionView? Mission()
     {
