@@ -152,7 +152,9 @@ public partial class Soldier
     private void PutAside()
     {
         float left = _lean == null ? 1 : 1 - Ease(Mathf.Clamp((_out - 0.42f) / 0.58f, 0, 1));
-        Vector3 now = (_aside + _squeeze) * left + _offBy;
+        Vector3 now = (_aside + _squeeze) * left + _offBy, from = GlobalPosition - _asideIn;
+        // Beside his place on a slope he stands higher or lower.
+        now.Y = Under(from + now, from.Y) - Under(from, from.Y);
         GlobalPosition += now - _asideIn;
         _asideIn = now;
     }

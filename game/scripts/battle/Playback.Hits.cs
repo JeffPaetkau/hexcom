@@ -67,7 +67,7 @@ public sealed partial class Playback
             Later(far / 340, () =>
             {
                 if (man.Down) return;
-                var had = _stage.OwnOf(man.Id) is { } own ? (own.Hp, own.HpMax) : _stage.HealthOf(man.Id) is { } known ? (known.Left, known.Most) : ((int, int)?)null;
+                var had = _stage.ArrivedOf(man.Id) is { } own ? (own.Hp, own.HpMax) : _stage.HealthOf(man.Id) is { } known ? (known.Left, known.Most) : ((int, int)?)null;
                 _hud.CutHurt(new HudHurt(man.Figure.HeadTop, damage, down ? ExchangeResult.Down : ExchangeResult.Hit, _stage.IsOurs(man.Id)) { Before = had?.Item1, Most = had?.Item2, From = at });
                 if (down) Falls(man, at, null, Mathf.Clamp(1.15f - far / Mathf.Max(radius, 1), 0.2f, 1));
                 else Hurts(man, at, null, damage);

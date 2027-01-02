@@ -19,7 +19,7 @@ public sealed partial class Battle
         var plan = Planned(order);
         if (!plan.Allowed || Active is not { } s) return plan;
         int? at = order switch { FireOrder fire => fire.Target, KnifeOrder knife => knife.Target, _ => null };
-        return plan with { Threats = ThreatsTo(s, plan), InTime = at is { } him && InViewOf(s.Side, _everyone[him]) && TimeToStop(_everyone[him]) is { } left ? plan.Cost <= left : null };
+        return plan with { Threats = ThreatsTo(s, plan), Back = plan.Order is FireOrder or KnifeOrder or ThrowOrder or ThrowInOrder or DoorOrder or LeanOrder ? BackFrom(s, plan) : plan.Back,  InTime = at is { } him && InViewOf(s.Side, _everyone[him]) && TimeToStop(_everyone[him]) is { } left ? plan.Cost <= left : null };
     }
 
     /// <summary>
@@ -36,7 +36,7 @@ public sealed partial class Battle
             if (field.LookAt(hex, stance, contact.Place, contact.Stance, eyeLeans: true, Leans(contact)).Eyes < Rules.Noticing.LeastExposure) continue;
 
             var target = _everyone[contact.Subject];
-            var modes = s.Weapon.Modes.Where(m => s.Stats.Costs.Shot(m.Ap) <= points).ToList();
+            var modes = s.Weapon.Modes.Where(m => !(m.Careful && (s.Ran || move.Gait == Gait.Run)) && s.Stats.Costs.Shot(m.Ap) <= points).ToList();
             var affordable = modes.Count > 0;
             if (!affordable) modes.Add(s.Weapon.Modes.MinBy(m => m.Ap)!);
 
@@ -49,7 +49,7 @@ public sealed partial class Battle
                 _ when made is not null => OffGuard.Unready,
                 var off => off,
             };
-            var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m, targetLeans: Leans(contact), off: Off(m), winded: move.Gait == Gait.Run || s.Winded)).MaxBy(p => p.ExpectedDamage)!;
+            var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m, targetLeans: Leans(contact), off: Off(m))).MaxBy(p => p.ExpectedDamage)!;
             var refusal = ShotRefusal(best) ?? WeaponRefusal(s, best.Mode);
             shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, best.StoppedBy, contact.RoundsOld, refusal, s.Side == Side.Player ? SeenNow(contact) : contact.InView) { Leaning = best.LeansTo is not null, Behind = best.Behind, Flanked = best.Flanked }, best.ExpectedDamage));
         }
@@ -77,9 +77,9 @@ public sealed partial class Battle
             if (contact.Rung < Rung.Searching || !Threatens(contact, s)) continue;
 
             var ours = Leans(s);
-            var (there, stopper, sees) = HisShot(contact, hex, stance, moving: false, ours);
-            var onTheWay = stance == s.Stance || steps is not null ? 0.0 : HisShot(contact, hex, s.Stance, moving: false, ours).Chance;
-            for (var i = 1; steps is not null && i < steps.Count; i++) onTheWay = Math.Max(onTheWay, HisShot(contact, steps[i].Where, stance, moving: true, ours).Chance);
+            var (there, stopper, sees) = HisShot(contact, hex, stance, goes: null, ours);
+            var onTheWay = stance == s.Stance || steps is not null ? 0.0 : HisShot(contact, hex, s.Stance, goes: null, ours).Chance;
+            for (var i = 1; steps is not null && i < steps.Count; i++) onTheWay = Math.Max(onTheWay, HisShot(contact, steps[i].Where, stance, plan.Move!.Gait, ours).Chance);
             if (there <= 0 && onTheWay <= 0 && !sees) continue;
             (threats ??= new()).Add(new Threat(contact.Subject, there, onTheWay, stopper, contact.InView, contact.RoundsOld));
         }
@@ -91,7 +91,7 @@ public sealed partial class Battle
     /// Of those who would make him out on his way, the ones who are up and looking and would then have a shot at him before he is through. Whether any
     /// of them has settled down to wait for just that, nobody on this side can know, and so it is not said.
     /// </summary>
-    private IReadOnlyList<Threat> FiredAtBy(Soldier s, IReadOnlyList<PathStep> steps, Stance stance, List<Spotted> spotted)
+    private IReadOnlyList<Threat> FiredAtBy(Soldier s, IReadOnlyList<PathStep> steps, Gait gait, Stance stance, List<Spotted> spotted)
     {
         var threats = new List<Threat>();
         foreach (var (by, awake, first, ifLooking) in spotted)
@@ -99,8 +99,8 @@ public sealed partial class Battle
             if (awake < Alertness.Alert || Threatens(by, s)) continue;
 
             var onTheWay = 0.0;
-            for (var i = first; i < steps.Count; i++) onTheWay = Math.Max(onTheWay, HisShot(by, steps[i].Where, stance, moving: true, Leans(s)).Chance);
-            var (there, stopper, _) = HisShot(by, steps[^1].Where, stance, moving: false, Leans(s));
+            for (var i = first; i < steps.Count; i++) onTheWay = Math.Max(onTheWay, HisShot(by, steps[i].Where, stance, gait, Leans(s)).Chance);
+            var (there, stopper, _) = HisShot(by, steps[^1].Where, stance, goes: null, Leans(s));
             if (onTheWay > 0) threats.Add(new Threat(by.Subject, there, onTheWay, stopper, by.InView, by.RoundsOld) { IfLooking = ifLooking });
         }
 
@@ -125,7 +125,7 @@ public sealed partial class Battle
             if (look.Eyes < Rules.Noticing.LeastExposure) continue;
 
             // The door is no cover any more once it is open.
-            var (chance, stopper, sees) = field.Suppose(id, true, () => HisShot(contact, from, stance, moving: false, look));
+            var (chance, stopper, sees) = field.Suppose(id, true, () => HisShot(contact, from, stance, goes: null, look));
             if (sees) lines.Add(new Threat(contact.Subject, chance, 0, stopper, contact.InView, contact.RoundsOld));
         }
 
@@ -184,8 +184,8 @@ public sealed partial class Battle
 
     /// <summary>About what a standard shot of a known opponent's would have at somebody in a hex, and what stops it. He leans for it if he must.</summary>
     /// <param name="leans">The one in the hex would put his head out to look at him.</param>
-    internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Where hex, Stance stance, bool moving, bool leans)
-        => HisShot(contact, hex, stance, moving, FieldOf(_everyone[contact.Observer].Side).LookAt(contact.Place, contact.Stance, hex, stance, eyeLeans: true, leans));
+    internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Where hex, Stance stance, Gait? goes, bool leans)
+        => HisShot(contact, hex, stance, goes, FieldOf(_everyone[contact.Observer].Side).LookAt(contact.Place, contact.Stance, hex, stance, eyeLeans: true, leans));
 
     /// <summary>What most of a side carry, which is what a stranger is taken to have in his hands. If no two of them have the same it is a plain rifle.</summary>
     internal Firearm UsualWeapon(Side side)
@@ -193,12 +193,14 @@ public sealed partial class Battle
 
     private readonly Firearm?[] _usual = new Firearm?[2];
 
-    internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Where hex, Stance stance, bool moving, Look look)
+    internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Where hex, Stance stance, Gait? goes, Look look)
     {
         // Until he has been recognised he is taken to carry what most of them carry.
         var weapon = contact.Identified ? _everyone[contact.Subject].Main : UsualWeapon(_everyone[contact.Subject].Side);
         if (_everyone[contact.Subject].Side == Side.Hostile && Metres(contact.Place, hex) > Rules.Noticing.FarthestMetres) return (0, Stopper.None, false);
-        var chance = FirstRound(FieldOf(_everyone[contact.Observer].Side), weapon, weapon.Mode("Standard") ?? weapon.Modes[0], 10, contact.Place, hex, stance, look, Metres(contact.Place, hex), moving: moving);
+        // A pane takes the first round, so through one he fires a burst if he has it.
+        var mode = (look.Glass ? weapon.Modes.FirstOrDefault(m => m.Rounds > 1) : null) ?? weapon.Mode("Standard") ?? weapon.Modes[0];
+        var chance = FirstRound(FieldOf(_everyone[contact.Observer].Side), weapon, mode, 10, contact.Place, hex, stance, look, Metres(contact.Place, hex), goes: goes);
         return (chance, look.StoppedBy(weapon.Family), look.Eyes >= Rules.Noticing.LeastExposure);
     }
 }

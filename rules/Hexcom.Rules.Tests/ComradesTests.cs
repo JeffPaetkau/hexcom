@@ -205,7 +205,7 @@ public class ComradesTests
             if (Math.Abs(x - 20) > 3) walls.Add(new($"crate {x} {z}", new(x, z), new(x, z + 1.6), 1.1, Thickness: 0.6));
         var site = Plans.Empty(60, walls.ToArray());
         var roster = new[] { Rosters.Ours(new(17, -6), 270, name: "Gone"), Rosters.Theirs(new(-3, 2), 90, name: "Alone") with { Role = Role.Trooper, Stats = new SoldierStats { HitPoints = 200 } } };
-        var run = new Puppet().Do("Gone", 1, new FireOrder(1, "Snap"), new MoveOrder(new Point(23, -1).Hex()), new StanceOrder(Stance.Crouching));
+        var run = new Puppet().Do("Gone", 1, new FireOrder(1, "Snap"), new MoveOrder(new Point(23, -1).Hex())).Do("Gone", 2, new MoveOrder(new Point(24, 18).Hex(), Gait.Run), new StanceOrder(Stance.Crouching));
         var play = new Rehearsal(site, roster, run, new HostileMind(1), 1, roundLimit: 9);
         var thoughts = play.Hostile.Trace.Thoughts;
         _out.WriteLine(string.Join("\n", thoughts.Select(t => $"R{t.Round} {t.Hex} {t.Mood} {t.Order} {t.Reason}")));
@@ -214,7 +214,7 @@ public class ComradesTests
         Assert.All(thoughts, t => Assert.True(play.Battle.Field.Stand(t.Hex).Plan.DistanceTo(play.Battle.Field.Stand(last).Plan) > 6, $"R{t.Round} he is at {t.Hex}, and the place is {last}"));
 
         // Where he waits he has something before him, and sees the place.
-        var waits = play.Battle.Everyone[1].Hex;
+        var waits = thoughts.Last(t => t.Order.StartsWith("holds", StringComparison.Ordinal)).Hex;
         Assert.NotEqual(Cover.None, play.Battle.Field.CoverAgainst(waits, play.Battle.Field.Stand(last).Plan, out _));
         Assert.True(play.Battle.Field.Exposure(waits, Stance.Standing, last, Stance.Standing, true, true) > 0.05);
     }

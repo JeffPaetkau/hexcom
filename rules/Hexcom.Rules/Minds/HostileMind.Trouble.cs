@@ -93,7 +93,7 @@ public sealed partial class HostileMind
         var words = _lay.Metres(goal, place) < 6 ? $"going to look {_marks.Of(place)}" : $"searching {_marks.Of(goal)}";
         var believed = threats.Count > 0 ? threats : new List<Threat> { new(-1, place, blur, Stance.Standing, 0.4, false, false, 50, null) };
         // Over there he keeps enough back to answer what he finds. He need not as long as he is well away from it.
-        var spend = _lay.Metres(me.Hex, place) > Model.RunsUpTo ? me.Ap - 15 : 62 - (head.StartAp - me.Ap);
+        var spend = _lay.Metres(me.Hex, place) > (me.Shaken ? Model.CreepsUpFrom : Model.RunsUpTo) ? me.Ap - 15 : 62 - (head.StartAp - me.Ap);
         if (head.SearchSpot is not null && head.Moves < 2 && spend > 12)
         {
             head.Moves++;
@@ -610,7 +610,8 @@ public sealed partial class HostileMind
                 if (_mover.Open(Mover.Way(view, leg, _mover.Pace), eyes) > 4 && Screen.Between(view, _lay, me, eyes) is { } smoke) return Again(head, smoke, Activity.Flanking, $"throwing smoke to get across, {errand.Why}");
                 if (Bounding(view, me, head, leg, eyes) is { } wait) return Settle(view, me, head, believed, facing, Activity.Flanking, wait, hold: true);
                 head.Moves++;
-                return Again(head, new MoveOrder(leg, _mover.Pace), Activity.Flanking, head.Dash ? $"crossing the open, {errand.Why}" : errand.Why);
+                // Over ground that they look at he is as quick as he can be.
+                return Again(head, new MoveOrder(leg, head.Dash ? Gait.Run : _mover.Pace), Activity.Flanking, head.Dash ? $"crossing the open, {errand.Why}" : errand.Why);
             }
         }
 

@@ -31,7 +31,7 @@ public sealed partial class HandTest
 
     private async Task Snap(string name)
     {
-        if (DisplayServer.GetName() == "headless") return;
+        if (DisplayServer.GetName() == "headless" || OS.GetCmdlineUserArgs().Contains("--measure")) return;
         await Frames(2);
         _pictures.Save(this, System.IO.Path.Combine(_folder, $"camera-{_taken++:000}-{name}.png"), "");
     }
@@ -61,6 +61,7 @@ public sealed partial class HandTest
         _camera.Set(yawDegrees: Mathf.Round(Mathf.RadToDeg(_camera.Own.Yaw) / 45f) * 45f);
         _camera.Settle();
         var screen = GetViewport().GetVisibleRect().Size;
+        if (OS.GetCmdlineUserArgs().Contains("--past")) { await PastThings(Place!(), screen); return; }
         foreach (var (key, by) in new[] { (Bindings.TurnRight, 45f), (Bindings.TurnRight, 45f), (Bindings.TurnLeft, -45f), (Bindings.TurnLeft, -45f) })
         {
             _flight.Clear();
@@ -177,30 +178,43 @@ public sealed partial class HandTest
         _camera.GlideTo(middle);
         await Fly(1.6f);
         await Snap("house-shut");
-        var (changes, last, since) = (0, false, 9f);
+        // By the clock as well: moving the pointer takes frames of its own, and one of them may be long.
+        var (changes, last, changed) = (0, false, 0ul);
         var soonest = 99f;
+        var told = "";
         // By the clock and not by the frame: on a busy machine the same way of the hand takes the same time.
         for (float i = 0, began = Time.GetTicksMsec(); i < 240; i = (Time.GetTicksMsec() - began) * 0.015f)
         {
             await Move(new Vector2(0.5f + 0.38f * Mathf.Sin(i * 0.11f), 0.5f + 0.25f * Mathf.Cos(i * 0.17f)) * screen);
             await Frames(1);
-            since += (float)GetProcessDeltaTime();
             var open = site.Opened(house.Id);
             if (open == last) continue;
-            (last, changes, soonest, since) = (open, changes + 1, Math.Min(soonest, since), 0);
+            var now = Time.GetTicksMsec();
+            if (changes > 0) soonest = Math.Min(soonest, (now - changed) / 1000f);
+            told += $" {(open ? "open" : "shut")} at {now / 1000f:0.00}";
+            (last, changes, changed) = (open, changes + 1, now);
         }
-        Check("the pointer going to and fro over a house does not make it flicker", changes <= 4 && soonest > 0.6f, $"{changes} times, {soonest:0.00} s");
+        Check("the pointer going to and fro over a house does not make it flicker", changes <= 4 && soonest > 0.6f, $"{changes} times, {soonest:0.00} s:{told}");
         await Move(_camera.Lens.UnprojectPosition(new Vector3(middle.X, site.HeightAt(middle.X, middle.Y), middle.Y)));
         await Fly(1.2f);
         Check("and resting over it the pointer opens it", site.Opened(house.Id));
-        // Away for a moment less than it stays open, and back: it has to stay as it is. It used to shut then, and open again two frames later.
+        // Away for a moment less than it stays open, and back. It used to shut then, and open again two frames later. Where frames are so long that it has
+        // shut before the pointer is back, it has to stay shut for a while.
         var over = _camera.Lens.UnprojectPosition(new Vector3(middle.X, site.HeightAt(middle.X, middle.Y), middle.Y));
-        var (off, shut) = (0f, false);
+        var (off, shut, jerked) = (0f, 0ul, false);
+        var left = Time.GetTicksMsec();
         await Move(Off());
-        while (off < 0.72f) { await Frames(1); off += (float)GetProcessDeltaTime(); }
+        while ((off = (Time.GetTicksMsec() - left) / 1000f) < 0.72f) await Frames(1);
         await Move(over);
-        for (var wait = 0f; wait < 0.5f; wait += (float)GetProcessDeltaTime()) { await Frames(1); shut |= !site.Opened(house.Id); }
-        Check("and come back to in the last moment it stays open", !shut, $"{off:0.00} s away");
+        for (var wait = 0f; wait < 1.2f; wait += (float)GetProcessDeltaTime())
+        {
+            var before = site.Opened(house.Id);
+            await Frames(1);
+            var now = site.Opened(house.Id);
+            if (before && !now) shut = Time.GetTicksMsec();
+            jerked |= !before && now && Time.GetTicksMsec() - shut < 600;
+        }
+        Check("and come back to in the last moment it does not jerk", !jerked && site.Opened(house.Id), $"{off:0.00} s away");
 
         // Somewhere on the screen that is not over this house.
         Vector2 Off()
@@ -221,5 +235,71 @@ public sealed partial class HandTest
         await Frames(2);
         Input.ActionRelease(Bindings.TurnRight);
         await Fly(1.2f, "house-turn");
+        await PastThings(site, screen);
+    }
+
+    /// <summary>A thing before the place pointed at is seen through, and whole again when it is not in the way; and over to somebody and back.</summary>
+    private async Task PastThings(SiteView site, Vector2 screen)
+    {
+        foreach (var look in new[] { "container", "rock", "tank-long", "shuttle" })
+        {
+            var all = site.Hiding.Where(t => t.Prop.Look.StartsWith(look) && !site.Site.Buildings.Any(b => Rules.Sites.Plan.Inside(b.Outline, t.Prop.Centre))).ToList();
+            if (all.Count == 0) continue;
+            var (prop, ground) = all.MaxBy(t => t.Prop.Height);
+            // A little beyond it, as one looks.
+            _camera.GlideTo(new Vector2((float)prop.Centre.X, (float)prop.Centre.Z), 16f);
+            await Move(screen * new Vector2(0.05f, 0.93f));
+            await Fly(1.6f);
+            var eye = _camera.Lens.GlobalPosition;
+            var way = new Vector2((float)prop.Centre.X - eye.X, (float)prop.Centre.Z - eye.Z).Normalized();
+            var far = (float)Math.Min(prop.Width, prop.Depth) / 2 + 0.9f;
+            var place = new Vector2((float)prop.Centre.X, (float)prop.Centre.Z) + way * far;
+            while (Rules.Sites.Plan.ToLocal(prop.Centre, prop.TurnDegrees, new Rules.Sites.Point(place.X, place.Y)) is var (x, z) && Math.Abs(x) < prop.Width / 2 + 0.3 && Math.Abs(z) < prop.Depth / 2 + 0.3) place += way * 0.3f;
+            var spot = _camera.Lens.UnprojectPosition(new Vector3(place.X, site.HeightAt(place.X, place.Y), place.Y));
+            Check($"a {look} nobody is behind is whole", !site.Through(prop.Id), $"{prop.Id} at {prop.Centre}, lens {_camera.Lens.GlobalPosition:0.0}, chosen {_intent.Chosen} at {(_intent.Chosen is { } c ? _cast.Of(c)!.Feet : default):0.0}, target {_intent.Target}, pointer at {_intent.Cursor:0.0}");
+            await Move(spot);
+            await Fly(0.6f);
+            Check($"pointed at what is behind it, a {look} is seen through", site.Through(prop.Id), $"{prop.Id} {prop.Height:0.0} m, {spot}");
+            await Snap($"past-{look}");
+            await Move(screen * new Vector2(0.05f, 0.93f));
+            await Fly(1.4f);
+            Check($"and the {look} is whole again after it", !site.Through(prop.Id));
+        }
+
+        // The one who is chosen, looked at over whatever stands nearest to him.
+        var chosen = _cast.Of(_referee.View.Active!.Id)!;
+        var turned = _camera.Own.Yaw;
+        await Move(screen * new Vector2(0.05f, 0.93f));
+        foreach (var (prop, ground) in site.Hiding.OrderBy(t => new Vector2((float)t.Prop.Centre.X - chosen.Feet.X, (float)t.Prop.Centre.Z - chosen.Feet.Z).Length()).Take(6))
+        {
+            var beside = new Vector3((float)prop.Centre.X, chosen.Feet.Y, (float)prop.Centre.Z);
+            _camera.GlideTo(new Vector2(chosen.Feet.X, chosen.Feet.Z), 14f);
+            _camera.Face(Mathf.DegToRad(Bearings.From(beside, chosen.Feet)));
+            await Fly(1.8f);
+            // Whether it hides him is asked of the picture: a straight line in steps, and not the way the game does it.
+            var (eye, hidden) = (_camera.Lens.GlobalPosition, false);
+            for (var i = 0; i <= 400 && !hidden; i++)
+            {
+                var at = eye.Lerp(chosen.Chest, i / 400f);
+                var (x, z) = Rules.Sites.Plan.ToLocal(prop.Centre, prop.TurnDegrees, new Rules.Sites.Point(at.X, at.Z));
+                hidden = Math.Abs(x) < prop.Width / 2 && Math.Abs(z) < prop.Depth / 2 && at.Y > ground && at.Y < ground + prop.Height;
+            }
+            if (!hidden) continue;
+            Check("what stands before the chosen man is seen through", site.Through(prop.Id), prop.Id);
+            await Snap($"past-to-him-{prop.Look}");
+            break;
+        }
+        _camera.Face(turned);
+
+        var me = _referee.View.Active!;
+        _camera.GlideTo(new Vector2(_cast.Of(me.Id)!.Feet.X, _cast.Of(me.Id)!.Feet.Z) + new Vector2(0, 60));
+        await Fly(1.6f);
+        var (from, yaw) = (_camera.Focus, _camera.Own.Yaw);
+        _hud.RaiseGlance($"{me.Id}");
+        await Fly(1.4f);
+        var there = Flat(_camera.Focus - _cast.Of(me.Id)!.Feet);
+        _hud.RaiseGlance(null);
+        await Fly(1.6f);
+        Check("to somebody named on a card and back", there < 6f && Flat(_camera.Focus - from) < 0.3f && Mathf.Abs(Mathf.AngleDifference(yaw, _camera.Own.Yaw)) < 0.01f, $"{there:0.0} m from him, back {Flat(_camera.Focus - from):0.0} m off");
     }
 }

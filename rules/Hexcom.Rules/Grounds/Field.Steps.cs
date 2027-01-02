@@ -270,6 +270,19 @@ public sealed partial class Field
         return new Link(to, IndexOf(to), metre * metres + extra, kind, door, default, default, diagonal);
     }
 
+    /// <summary>What lies across the straight way between two places, for a man who keeps so far from it.</summary>
+    internal IEnumerable<Box> Between(Spot a, Spot b, double room)
+    {
+        var level = Math.Min(a.Y, b.Y);
+        var (x0, x1, z0, z1) = (CellX(Math.Min(a.X, b.X) - room), CellX(Math.Max(a.X, b.X) + room), CellZ(Math.Min(a.Z, b.Z) - room), CellZ(Math.Max(a.Z, b.Z) + room));
+        return Enumerable.Range(x0, x1 - x0 + 1).SelectMany(i => Enumerable.Range(z0, z1 - z0 + 1).SelectMany(j => _cells[i + j * _cellsX] ?? Enumerable.Empty<Box>())).Distinct().Where(box =>
+        {
+            if (box.Gone && box.Kind != BoxKind.Door) return false;
+            var bottom = BaseOf(box, box.Kind == BoxKind.Prop ? box.Centre.X : (a.X + b.X) / 2, (a.Z + b.Z) / 2) - level;
+            return bottom + box.Height > Prices.StepOver && bottom < 1.7 && box.Crosses(a.X, a.Z, b.X, b.Z, room, out _, out _);
+        });
+    }
+
     private Dictionary<Hex, List<Link>> Climbs()
     {
         var climbs = new Dictionary<Hex, List<Link>>();

@@ -267,6 +267,7 @@ public sealed partial class HostileMind : IMind
         head.Called = head.Pottered = head.Closed = false;
         head.Pending = null;
         head.Futile.Clear();
+        if (me.Shaken) _net.Shaken(me.Id, view.Round);
         Look(view, me, head);
         MissTheCore(view, me);
         if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Sign || (c.How == LearnedBy.Sight && c.Rung >= Rung.Searching)) is { } sign) _net.FirstSign(me.Id, sign.Place);
@@ -309,16 +310,20 @@ public sealed partial class HostileMind : IMind
     }
 
     /// <summary>
-    /// On his round he walks, and looking for somebody too, for he wants to see and hear. He runs once there is an alarm or shooting, and to give
-    /// the alarm.
+    /// On his round he walks, and looking for somebody too, for he wants to see and hear. He runs to give the alarm, as long as he is a good way off, and in a fight when they have him
+    /// in sight anyway or he has to get out of their fire. Otherwise he goes under cover and at a walk: a run is quick, but it is heard, and no careful shot comes after it.
     /// </summary>
     private Gait Paced(SideView view, Soldier me, Head head, List<Contact> contacts, Errand? errand)
     {
         if (errand is { Job: Job.Alarm } || errand is { Job: Job.GuardCore } && _net.Smoked(view, me) is not null) return Gait.Run;
         var fight = head.Mood == Mood.Fighting || (errand is not null && (view.Mission.AlarmRaised || me.Alertness == Alertness.Combat)) || contacts.Any(c => c.InView && c.Rung >= Rung.Alerted);
-        if (!fight && errand is { Job: Job.Search or Job.Cover, Trouble: { } at } && _lay.Metres(me.Hex, at) > Model.RunsUpTo) return Gait.Run;
+        if (!fight && errand is { Job: Job.Search or Job.Cover, Trouble: { } at } && _lay.Metres(me.Hex, at) > (me.Shaken ? Model.CreepsUpFrom : Model.RunsUpTo)) return Gait.Run;
         if (!fight) return Gait.Walk;
-        return errand is { } e && (_lay.Walk(me.Hex, e.Where) ?? 99) < Model.WalksUnder ? Gait.Walk : Gait.Run;
+        if (errand is { } e && (_lay.Walk(me.Hex, e.Where) ?? 99) < Model.WalksUnder) return Gait.Walk;
+        var seen = contacts.Any(c => c.InView);
+        var underFire = contacts.Any(c => c.How == LearnedBy.BeingShot && c.RoundsOld <= 1) || head.CloseBy is { } bang && view.Round - bang.Round <= 1;
+        var farOff = (errand?.Trouble ?? head.Trail?.Place) is not { } where || _lay.Metres(me.Hex, where) > Model.CreepsUpFrom;
+        return seen || underFire || farOff ? Gait.Run : Gait.Walk;
     }
 
     private void Pace(Gait gait) => _mover.Pace = _fighter.Pace = gait;

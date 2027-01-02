@@ -105,7 +105,7 @@ public sealed partial class Battle
         var contact = Contact(Of(s, target));
         var stroke = Stroke(step?.Where ?? s.Where, contact.Place, contact.Heading, SeemsToHaveNoIdeaOf(contact, s), Stares(target));
         if (stroke is not { } told) return No(knife, "He is looking straight at him");
-        return Priced(s, knife, s.Stats.Costs.Handle(Rules.Quiet.KnifeAp) + (step?.Tick ?? 0), Hearers(s, contact.Place, Rules.Quiet.Fall).Where(w => w.Enemy != target.Id).ToList()) with
+        return Priced(s, knife, s.Stats.Costs.Handle(Rules.Quiet.KnifeAp) + (step?.Tick ?? 0), WhoMissesHim(s, target, contact, Hearers(s, contact.Place, Rules.Quiet.Fall).Where(w => w.Enemy != target.Id).ToList(), quietly: true)) with
         {
             Knife = new KnifePlan(s.Id, target.Id, told.Chance, told.From) { StepsTo = step?.Hex },
             TurnsTo = Bearing.Of(s.Where, contact.Place),

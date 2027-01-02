@@ -45,6 +45,7 @@ public sealed partial class HandTest
                 var hit = _referee.Battle.Log.Skip(shot.Index).OfType<Hurt>().FirstOrDefault(h => h.Soldier == shot.Aimed);
                 var fell = hit is not null && _referee.Battle.Everyone[shot.Aimed].Down;
                 Check("what came of it is said, and it is so", told == (shot.StruckSoldier is null ? "Miss" : fell ? "Killed" : $"Hit {hit?.Damage}"), $"\"{told}\", {shot.StruckSoldier}, {hit}");
+                if (fell) Check("it is back at most 0.8 s after he is down", action.After is > 0 and < 0.8f, $"{action.After:0.00} s");
                 Check("and left alone it ends by itself", Time.GetTicksMsec() - began < 5000, $"{(Time.GetTicksMsec() - began) / 1000.0:0.0} s");
             }
             // A shot of theirs in answer may have a cut of its own, and that says what it is of.

@@ -60,7 +60,7 @@ public sealed record Snapshot(int Round, int Clock, Side Turn, int? Active, IRea
 /// what the player's side may know: events, and a <see cref="Snapshot"/> after each order. Touch <see cref="Battle"/> and
 /// <see cref="View"/> only while <see cref="Busy"/> is false.
 /// </summary>
-public sealed class Referee
+public sealed partial class Referee
 {
     private const int MostOrdersInATurn = 40;
 
@@ -123,11 +123,15 @@ public sealed class Referee
 
     public void Begin() => Run(() => { });
 
-    public void Submit(Order order) => Run(() =>
+    public void Submit(Order order)
     {
-        var from = Battle.Log.Count;
-        if (Battle.Commit(order) is { Allowed: true, Shot: { } shot }) _odds.Enqueue((from, shot.Shooter, shot.Target, (float)shot.Chance));
-    });
+        Keep(order);
+        Run(() =>
+        {
+            var from = Battle.Log.Count;
+            if (Battle.Commit(order) is { Allowed: true, Shot: { } shot }) _odds.Enqueue((from, shot.Shooter, shot.Target, (float)shot.Chance));
+        });
+    }
 
     /// <summary>What the player was told when he had one of ours fire, and from which event on it counts: the shot itself says nothing of it.</summary>
     private readonly ConcurrentQueue<(int From, int Shooter, int Target, float Chance)> _odds = new();
@@ -139,13 +143,21 @@ public sealed class Referee
     public void Rest() => Run(() => { });
 
     /// <summary>Orders go to this one from now on. No time goes by either, and what can be asked about him is worked out with it.</summary>
-    public void Choose(int soldier) => Run(() => Battle.Choose(soldier));
-
-    public void Answer(int reactor, ReactionOption option) => Run(() =>
+    public void Choose(int soldier)
     {
-        if (option.Shot is { } shot) _odds.Enqueue((Battle.Log.Count, reactor, shot.Target, (float)shot.Chance));
-        Battle.Answer(reactor, option);
-    });
+        Keep($"choose {soldier}");
+        Run(() => Battle.Choose(soldier));
+    }
+
+    public void Answer(int reactor, ReactionOption option)
+    {
+        Keep(reactor, option);
+        Run(() =>
+        {
+            if (option.Shot is { } shot) _odds.Enqueue((Battle.Log.Count, reactor, shot.Target, (float)shot.Chance));
+            Battle.Answer(reactor, option);
+        });
+    }
 
     /// <summary>Play on without a picture, both sides by minds, until a condition holds: how a scenario is reached.</summary>
     public void Wind(IMind squad, Func<Battle, bool> enough, int roundLimit)

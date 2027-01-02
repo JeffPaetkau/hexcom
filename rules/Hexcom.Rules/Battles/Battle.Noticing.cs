@@ -57,7 +57,7 @@ public sealed partial class Battle
 
     private readonly Track[,] _tracks;
     private readonly HashSet<(int Observer, int Body)> _bodiesFound = new();
-    private readonly Dictionary<int, int?> _downedBy = new();
+    private readonly Dictionary<int, (int? By, int At)> _downedBy = new();
 
     /// <summary>What each side last read of each opponent's mind, and in which round.</summary>
     private readonly Dictionary<(Side Reader, int Subject), (MindReading Mind, int Round)> _lastRead = new();
@@ -177,7 +177,7 @@ public sealed partial class Battle
         MissTheCore(observer);
         SeeSmoke(observer);
         SeeGas(observer);
-        foreach (var (body, by) in _downedBy)
+        foreach (var (body, (by, fell)) in _downedBy)
         {
             var friend = _everyone[body];
             if (friend.Side != observer.Side)
@@ -196,10 +196,18 @@ public sealed partial class Battle
 
             _bodiesFound.Add((observer.Id, body));
             LearnNews(observer, Topic.ManDown);
+            Shake(observer);
             Rouse(observer, Alertness.Combat);
-            if (by is { } killer && _everyone[killer].InPlay && _everyone[killer].Side != observer.Side) Suspect(observer, _everyone[killer], Rules.Noticing.Searching, friend.Hex, 15, LearnedBy.Body);
+            if (by is { } killer && _everyone[killer].InPlay && _everyone[killer].Side != observer.Side && !KnewHimSince(observer, killer, fell)) Suspect(observer, _everyone[killer], Rules.Noticing.Searching, friend.Hex, 15, LearnedBy.Body);
         }
     }
+
+    /// <summary>
+    /// He, or for ours any of them, has had word of the one who did it since the man fell. Then the body tells nothing new of where he is, also when the last place they knew has
+    /// just been found empty: he was there after this, and not here.
+    /// </summary>
+    private bool KnewHimSince(Soldier observer, int whom, int fell)
+        => (observer.Side == Side.Player ? _everyone.Where(o => o.Side == Side.Player) : new[] { observer }).Any(o => _tracks[o.Id, whom].At is > 0 and var heard && heard >= fell);
 
     private bool SeesBody(Soldier observer, Soldier body)
         => Metres(observer.Where, body.Where) <= Rules.Noticing.BodyMetres && Attention(observer, body.Where) > Rules.Noticing.RearShare
@@ -366,6 +374,7 @@ public sealed partial class Battle
             if (far >= reach) continue;
             if (fight) LearnNews(listener, Topic.Shooting);
             if (shot) listener.Unready = false;
+            if (fight && listener.Side != source.Side) Shake(listener);
             var bang = Rules.Noise.OfShot(far);
 
             // Whoever has a grenade go off beside him needs nobody to tell him.

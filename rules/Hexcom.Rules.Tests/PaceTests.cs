@@ -34,7 +34,7 @@ public class PaceTests
     private static Hex Near(Battle battle, double x, double y) => battle.Field.Nearest(new Point(x, y))!.Value;
 
     [Fact]
-    public void A_metre_costs_six_at_a_run_six_and_a_half_at_a_walk_and_nine_crouched()
+    public void A_metre_at_a_run_costs_two_thirds_of_one_at_a_walk_and_crouched_it_costs_nine()
     {
         var view = Alone().View(Side.Player);
         double Metre(Gait gait)
@@ -44,55 +44,57 @@ public class PaceTests
             return (double)(plan.Cost - plan.Move.StanceCost) / steps.Zip(steps.Skip(1), (a, b) => a.Spot.DistanceTo(b.Spot)).Sum();
         }
 
-        Assert.Equal(6, Metre(Gait.Run), 0.2);
+        Assert.Equal(6.5 * 2 / 3, Metre(Gait.Run), 0.2);
         Assert.Equal(6.5, Metre(Gait.Walk), 0.2);
         Assert.Equal(9, Metre(Gait.Crouched), 0.3);
     }
 
     [Fact]
-    public void After_a_run_his_next_shot_that_turn_is_worse_and_the_one_after_is_not_worse_for_it()
+    public void With_the_core_in_his_arms_he_runs_no_faster_than_he_walks()
     {
-        double Chance(Gait gait, out Battle battle, out ShotPlan shot)
-        {
-            battle = Facing();
-            battle.Commit(new MoveOrder(Aside(battle), gait));
-            while (battle.Phase == Phase.Reaction)
-                foreach (var o in battle.Window!.Open.ToList()) battle.Answer(o.Reactor, o.Options.First(x => x.Action == ReactionAction.Hold));
-            shot = battle.View(Side.Player).Plan(new FireOrder(1, "Snap")).Shot!;
-            return shot.Chance;
-        }
-
-        var walked = Chance(Gait.Walk, out _, out var calm);
-        var ran = Chance(Gait.Run, out var battle, out var shot);
-        Assert.Equal(battle.Rules.Paces.OutOfBreath, walked - ran, 0.02);
-        Assert.True(shot.Winded && !calm.Winded);
-        Assert.StartsWith("Out of breath", shot.Worse);
-        battle.Commit(new FireOrder(1, "Snap"));
-        Assert.False(battle.Everyone[0].Winded);
-    }
-
-    [Fact]
-    public void The_forecast_of_a_run_counts_the_breath_it_takes()
-    {
-        var battle = Facing();
-        double After(Gait gait) => battle.View(Side.Player).Plan(new MoveOrder(Aside(battle), gait)).Move!.Shots.Single().Chance;
-        Assert.True(After(Gait.Walk) - After(Gait.Run) > 0.1);
-    }
-
-    [Fact]
-    public void Who_has_run_keeps_less_for_acting_out_of_turn_and_the_plan_says_so()
-    {
-        int Kept(Gait gait)
+        OrderPlan To(Gait gait, bool core)
         {
             var battle = Alone();
-            var plan = battle.Commit(new MoveOrder(new Point(0, 4).Hex(), gait));
-            battle.Commit(new EndTurnOrder());
-            var kept = battle.Everyone[0].Bank;
-            Assert.Equal(plan.BankAfter, kept);
-            return kept;
+            battle.Everyone[0].CarriesCore = core;
+            return battle.Plan(new MoveOrder(new Point(0, 9).Hex(), gait));
         }
 
-        Assert.True(Kept(Gait.Run) < Kept(Gait.Walk) * 0.7);
+        Assert.True(To(Gait.Run, false).Cost < 0.7 * To(Gait.Walk, false).Cost);
+        Assert.Equal(To(Gait.Walk, true).Cost, To(Gait.Run, true).Cost);
+        Assert.EndsWith("no faster with the core", To(Gait.Run, true).Running);
+    }
+
+    [Fact]
+    public void After_a_run_there_is_no_aimed_shot_that_turn_and_the_others_are_as_good_as_ever()
+    {
+        Battle After(Gait gait)
+        {
+            var battle = Facing();
+            var plan = battle.Commit(new MoveOrder(Aside(battle), gait));
+            Assert.Equal(gait == Gait.Run ? "Running: heard to 12 m, no aimed shot this turn" : null, plan.Running);
+            Assert.DoesNotContain(plan.Move!.Shots, s => gait == Gait.Run && s.Mode.Careful);
+            while (battle.Phase == Phase.Reaction)
+                foreach (var o in battle.Window!.Open.ToList()) battle.Answer(o.Reactor, o.Options.First(x => x.Action == ReactionAction.Hold));
+            return battle;
+        }
+
+        var (walked, ran) = (After(Gait.Walk), After(Gait.Run));
+        Assert.Equal(walked.Plan(new FireOrder(1)).Shot!.Chance, ran.Plan(new FireOrder(1)).Shot!.Chance, 0.02);
+        Assert.NotEqual("No aimed shot after a run", walked.Plan(new FireOrder(1, "Aimed")).Refusal);
+        Assert.Equal("No aimed shot after a run", ran.Plan(new FireOrder(1, "Aimed")).Refusal);
+        ran.Commit(new EndTurnOrder());
+        CombatTests.Until(ran, 0);
+        Assert.Equal(100, ran.Active!.Ap);
+        Assert.NotEqual("No aimed shot after a run", ran.Plan(new FireOrder(1, "Aimed")).Refusal);
+    }
+
+    [Fact]
+    public void Somebody_who_runs_is_harder_to_hit_than_somebody_who_walks()
+    {
+        var battle = Facing();
+        double At(Gait? goes) => battle.Shot(battle.Field, battle.Everyone[1], battle.Everyone[1].Where, Stance.Standing, battle.Everyone[0], battle.Everyone[0].Where, Stance.Standing, battle.Everyone[1].Weapon.Mode("Standard")!, goes: goes).Chance;
+        Assert.Equal(0.10, At(null) - At(Gait.Walk), 6);
+        Assert.Equal(0.10, At(Gait.Walk) - At(Gait.Run), 6);
     }
 
     [Theory]
@@ -107,52 +109,6 @@ public class PaceTests
         CombatTests.Until(battle, 0);
         Assert.True(battle.Commit(new MoveOrder(Near(battle, 4, -metres), gait)).Allowed);
         Assert.Equal(heard, battle.Log.OfType<ContactChanged>().Any(c => c.Observer == 1 && c.Contact.How == LearnedBy.Sound));
-    }
-
-    [Theory]
-    [InlineData(Gait.Run, 14, 80)]
-    [InlineData(Gait.Run, 9, 100)]
-    [InlineData(Gait.Walk, 13, 100)]
-    public void A_long_run_costs_points_next_turn_and_says_so_before_and_after_and_a_dash_does_not(Gait gait, double metres, int next)
-    {
-        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(50, 50)) }, 1);
-        CombatTests.Until(battle, 0);
-        var plan = battle.Commit(new MoveOrder(Near(battle, 0, metres), gait));
-        Assert.True(plan.Allowed, plan.Refusal);
-        Assert.Equal(100 - next, plan.TiresBy);
-        Assert.Equal((100 - next, 0), (battle.View(Side.Player).TiresBy(battle.Active!), battle.Active!.TiredBy));
-        CombatTests.Until(battle, 1);
-        CombatTests.Until(battle, 0);
-        Assert.Equal((next, 100 - next), (battle.Active!.Ap, battle.Active.TiredBy));
-        Assert.Equal(0, battle.View(Side.Player).TiresBy(battle.Active));
-        CombatTests.Until(battle, 1);
-        CombatTests.Until(battle, 0);
-        Assert.Equal(100, battle.Active!.Ap);
-    }
-
-    [Theory]
-    [InlineData(-20, 34, -1, 0)]
-    [InlineData(-38, -30, 0, 1)]
-    [InlineData(48, -32, -1, 1)]
-    public void Step_by_step_over_rising_ground_he_is_warned_of_a_long_run_once_and_at_the_step_that_does_it(double x, double z, int q, int r)
-    {
-        var battle = new Battle(Rosters.Station, new[] { Rosters.Ours(new(x, z)), Rosters.Theirs(new(-20, 1)) }, 1);
-        CombatTests.Until(battle, 0);
-        int steps = 0, warned = 0;
-        while (true)
-        {
-            var me = battle.Active!;
-            var before = battle.View(Side.Player).TiresBy(me);
-            var next = new[] { new Hex(me.Hex.Q + q, me.Hex.R + r), new Hex(me.Hex.Q - q, me.Hex.R - r) }.Select(h => battle.Plan(new MoveOrder(h, Gait.Run))).FirstOrDefault(p => p.Allowed);
-            if (next is null) break;
-            battle.Commit(next.Order);
-            steps++;
-            if (next.TiresBy > 0) warned++;
-            Assert.Equal(battle.View(Side.Player).TiresBy(me) - before, next.TiresBy);
-        }
-
-        Assert.True(steps > 12, $"{steps} steps");
-        Assert.Equal(1, warned);
     }
 
     [Fact]

@@ -33,12 +33,12 @@ public sealed partial class HandTest
                     {
                         var at = _intent.PlaceOf(hex);
                         if (_camera.Lens.IsPositionBehind(at) || !new Rect2(Vector2.Zero, _hud.Screen).HasPoint(_camera.Lens.UnprojectPosition(at))) continue;
-                        // Behind the brow of a hill or under a deck it cannot be seen, and the pointer is on what is before it.
+                        // Behind the brow of a hill or under a deck it cannot be seen, and the pointer is on what is before it. Some stand at the very edge of their hex.
                         var on = _camera.Lens.UnprojectPosition(at);
                         var met = _intent.Meant(on);
-                        if (met is { } first && first.DistanceTo(at) > 0.6f && _camera.Lens.GlobalPosition.DistanceTo(first) < _camera.Lens.GlobalPosition.DistanceTo(at) - 0.6f) { hidden++; continue; }
+                        if (met is { } first && first.DistanceTo(at) > 0.4f && _camera.Lens.GlobalPosition.DistanceTo(first) < _camera.Lens.GlobalPosition.DistanceTo(at) - 0.4f) { hidden++; continue; }
                         tried++;
-                        if (met is not { } back || Hex.At(back.X, back.Z) != hex) { wrong++; if (_loudly) GD.Print($"point: {hex} stands {at}, drawn {Place!().HeightAt(at.X, at.Z):0.00}, ground {Place!().GroundAt(at.X, at.Z):0.00}, deck {field.OnDeck(hex)}, came back at {met}"); if (said == "") said = $"{hex} gives {(met is { } m ? $"{Hex.At(m.X, m.Z)}, {new Vector2(m.X - at.X, m.Z - at.Z).Length():0.00} m off" : "nothing")}"; }
+                        if (met is not { } back || Hex.At(back.X, back.Z) != hex && new Vector2(back.X - at.X, back.Z - at.Z).Length() > 0.05f) { wrong++; if (_loudly) GD.Print($"point: {hex} stands {at}, drawn {Place!().HeightAt(at.X, at.Z):0.00}, ground {Place!().GroundAt(at.X, at.Z):0.00}, deck {field.OnDeck(hex)}, came back at {met}"); if (said == "") said = $"{hex} gives {(met is { } m ? $"{Hex.At(m.X, m.Z)}, {new Vector2(m.X - at.X, m.Z - at.Z).Length():0.00} m off" : "nothing")}"; }
                     }
                     // And some with the pointer itself, through everything that answers to it: not where somebody or a tag is meant before the ground.
                     foreach (var hex in all.Where(h => h.DistanceTo(about) < 12).OrderBy(_ => random.Next()).Take(4))

@@ -1,5 +1,5 @@
 #!/bin/bash
-# The whole check of this worktree without a picture or a window, in under ten minutes:  bash tools/check.sh [hands|rules|auto]
+# The whole check of this worktree without a picture or a window, in under ten minutes:  bash tools/check.sh [hands|rules|auto|cuts]
 # Builds first, so no Godot of this worktree may be up. Three at a time, each with its own time limit, one line each; the logs are in $R.
 # Leaves with 1 if anything failed.
 D=$(cd "$(dirname "$0")/.." && pwd); cd "$D"
@@ -39,6 +39,15 @@ auto() {
   else say "FAILED  auto $1: exit $c, ${end:-no end}, $((SECONDS - t)) s"; { grep -a "FAULT" "$R/auto$1.txt"; errors "$R/auto$1.txt"; } | head -4 | cut -c1-200 | sed 's/^/          /'; fi
 }
 
+# cuts NAME SCENARIO SEED ...: over all action shots of these raids, in how many frames the one the picture is of can be seen; under nine in ten is a failure
+cuts() {
+  local n=$1 t=$SECONDS; shift; : > "$R/$n.txt"
+  while [ $# -ge 2 ]; do HEXCOM_FPS=60 bash run.sh 150 headless --cut-test --auto --scenario $1 --seed $2 >> "$R/$n.txt" 2>&1; shift 2; done
+  local sum; sum=$(grep -a "^watched cut" "$R/$n.txt" | sed 's/.*: \([0-9]*\) of \([0-9]*\) frames.*/\1 \2/' | awk '{s += $1; n += $2; c++} END {printf "%d cuts, %d of %d frames, %d", c, s, n, n ? 100 * s / n : 0}')
+  if [ "${sum##* }" -ge 90 ] && [ -z "$(errors "$R/$n.txt")" ]; then say "ok      $n: $sum in a hundred, $((SECONDS - t)) s"
+  else say "FAILED  $n: $sum in a hundred, $((SECONDS - t)) s"; { grep -a "^watched cut" "$R/$n.txt" | awk '{match($0, /: [0-9]+ of [0-9]+/); split(substr($0, RSTART + 2, RLENGTH - 2), a, " of "); if (a[1] < a[2] * 0.9) print}'; errors "$R/$n.txt"; } | head -8 | cut -c1-200 | sed 's/^/          /'; fi
+}
+
 # rules NAME FILTER
 rules() {
   local t=$SECONDS; timeout 560 dotnet test rules/Hexcom.Rules.Tests --no-build --nologo --filter "$2" > "$R/rules-$1.txt" 2>&1; local c=$?
@@ -51,9 +60,10 @@ jobs=()
 if [ $what = all ] || [ $what = rules ]; then jobs+=("rules matches FullyQualifiedName~.MindsMatchTests." "rules minds FullyQualifiedName~.MindsBehaviourTests." "rules others FullyQualifiedName!~.MindsMatchTests.&FullyQualifiedName!~.MindsBehaviourTests."); fi
 if [ $what = all ] || [ $what = hands ]; then
   jobs+=("hand raid11 420 --skip-briefing --seed 11" "hand raid12 420 --skip-briefing --seed 12" "hand raid13 420 --skip-briefing --seed 13"
-    "hand briefing 120 --turn-only --seed 11" "hand camera 120 --camera-test --skip-briefing --seed 11" "hand pointer 120 --point-test --skip-briefing --seed 11" "hand door-grenade 90 --scenario round --seed 3"
+    "hand briefing 120 --turn-only --seed 11" "hand camera 170 --camera-test --skip-briefing --seed 11" "hand pointer 120 --point-test --skip-briefing --seed 11" "hand door-grenade 90 --scenario round --seed 3"
     "hand knife 90 --scenario knife --seed 24" "hand pistol 90 --scenario silenced --seed 24" "hand gas 90 --scenario gas --seed 24")
 fi
+if [ $what = all ] || [ $what = cuts ]; then jobs+=("cuts cuts1 firefight 7 inside 5" "cuts cuts2 indoors 3 firefight 4" "cuts cuts3 round-5 21 round-9 11"); fi
 if [ $what = all ] || [ $what = auto ]; then jobs+=("auto 11" "auto 12" "auto 13"); fi
 
 # run JOB NUMBER: what it says goes to a file of its own, and a job that failed is kept for later

@@ -101,7 +101,8 @@ public enum UnitKind { Ours, Chosen, Theirs }
 
 /// <param name="Level">For theirs: what he has noticed; null while he suspects nothing.</param>
 /// <param name="At">Where his feet are while he is on his way between two hexes; null for the middle of his own.</param>
-public readonly record struct GridUnit(GridHex Place, UnitKind Kind, NoticeLevel? Level = null, Vector3? At = null);
+/// <param name="Facing">Which way he looks, compass degrees: an arrowhead on that side of his ring. Null for none, where nobody can say.</param>
+public readonly record struct GridUnit(GridHex Place, UnitKind Kind, NoticeLevel? Level = null, Vector3? At = null, float? Facing = null);
 
 /// <summary>From the muzzle to where the round goes; both in the air.</summary>
 /// <param name="Clear">False: there is no shot, and the line ends at <paramref name="StoppedAt"/> if that is known.</param>

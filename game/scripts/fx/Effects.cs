@@ -156,6 +156,7 @@ public partial class Effects : Node3D
     public void Clear()
     {
         _due.Clear();
+        _dust.Clear();
         _bursts.Clear(); _flashes.Clear(); _glows.Clear(); _streaks.Clear(); _flares.Clear(); _cases.Clear();
         _stains.Clear();
         _litter.Clear();
@@ -472,7 +473,7 @@ public partial class Effects : Node3D
     public Task Explode(Vector3 at, float blast, bool rehearsed = false)
     {
         if (_gone) return Task.CompletedTask;                              // the game was closed with it in the air
-        if (!rehearsed) Burst?.Invoke(at);
+        if (!rehearsed) { Burst?.Invoke(at); Raise(at, Mathf.Clamp(blast / 3.5f, 0.4f, 2f)); }
         using var part = Stalls.Of("fx.explode");
         var size = Mathf.Clamp(blast / 3.5f, 0.4f, 2f);
         var up = Vector3.Up;

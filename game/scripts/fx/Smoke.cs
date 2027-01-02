@@ -66,6 +66,7 @@ internal sealed partial class SmokeCloud : MeshInstance3D
 
     public void Place(Vector3 centre, float radius, float height, Func<float, float, bool> over, Func<float, float, float>? ground, bool thin, bool grown)
     {
+        (_gas, _over, _centre, _height) = (_growing == Creeping, over, centre, height);
         var shape = SmokeShape.Of(centre, radius, over);
         var data = new float[shape.Side * shape.Side * 2];
         float lowest = 0f, highest = 0f;
@@ -95,6 +96,16 @@ internal sealed partial class SmokeCloud : MeshInstance3D
         _age = centre.X * 3.1f + centre.Z * 1.7f;       // so no two look the same
         Tick(0f);
     }
+
+    private bool _gas;
+    private Func<float, float, bool>? _over;
+    private Vector3 _centre;
+    private float _height;
+
+    /// <summary>How much of the light it takes at a place, to the metre. Gas lies low and can be looked through.</summary>
+    /// <param name="soon">As it is when it has grown.</param>
+    public float Thick(Vector3 at, bool soon = false)
+        => at.Y < _centre.Y - 0.5f || at.Y > _centre.Y + _height || _over?.Invoke(at.X, at.Z) != true ? 0 : (_gas ? 0.25f : 1.4f) * _density * (soon ? 1f : _grown) * Mathf.Max(0f, 1f - _going);
 
     public const float SmokeThin = 0.4f;
 

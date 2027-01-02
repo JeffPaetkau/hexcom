@@ -4,6 +4,7 @@
 
 #include "site_kit.gdshaderinc"
 #include "bounce.gdshaderinc"
+#include "room_glow.gdshaderinc"
 
 instance uniform float cut_at = 100.0;
 instance uniform float fade = 0.0;
@@ -57,6 +58,13 @@ void fragment() {
 		AO = 1.0;
 	}
 	if (weather > 0.5) EMISSION += albedo * (1.0 - metal) * bounced(world_at, world_up, max(UV2.x, 0.0)) * shade;
+	if (weather < 0.5 && pressed < 0.999) {
+		// Higher up a wall more of the lamp gets by whatever stands about.
+		vec4 glow = room_glow(world_at, world_up);
+		float lamp = mix(mix(glow.a, 1.0, 0.65 * smoothstep(1.1, 2.6, UV2.x)), 1.0, unlit);
+		EMISSION += albedo * (1.0 - metal) * glow.rgb * mix(0.75, 1.0, clamp(world_up.y, 0.0, 1.0));
+		albedo *= mix(0.34, 1.0, lamp);
+	}
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	METALLIC = metal;

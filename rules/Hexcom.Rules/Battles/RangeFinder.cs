@@ -7,16 +7,15 @@ namespace Hexcom.Rules.Battles;
 
 /// <summary>What a soldier could shoot at and see from a place, for a man standing up in every hex there is. Two alike have the same answer.</summary>
 /// <param name="Fired">How many shots he has loosed off this turn already: each makes the next one worse.</param>
-/// <param name="Winded">He is out of breath from running.</param>
-public sealed record RangeQuestion(Hex From, Stance Stance, Firearm Weapon, FireMode Mode, int Skill, int Fired, bool Winded = false)
+public sealed record RangeQuestion(Hex From, Stance Stance, Firearm Weapon, FireMode Mode, int Skill, int Fired)
 {
     /// <summary>How the ground stood. The same one is given out until something on it changes, so questions of two battles are never alike.</summary>
     internal FieldState? Ground { get; init; }
 
     public bool Equals(RangeQuestion? o)
-        => o is not null && (From, Stance, Skill, Fired, Winded) == (o.From, o.Stance, o.Skill, o.Fired, o.Winded) && ReferenceEquals(Ground, o.Ground) && Weapon == o.Weapon && Mode == o.Mode;
+        => o is not null && (From, Stance, Skill, Fired) == (o.From, o.Stance, o.Skill, o.Fired) && ReferenceEquals(Ground, o.Ground) && Weapon == o.Weapon && Mode == o.Mode;
 
-    public override int GetHashCode() => HashCode.Combine(From, Stance, Skill, Fired, Mode, Winded);
+    public override int GetHashCode() => HashCode.Combine(From, Stance, Skill, Fired, Mode);
 }
 
 /// <summary>The answer, in the order of <see cref="RangeFinder.Places"/>.</summary>
@@ -67,7 +66,7 @@ public sealed class RangeFinder
                 var metres = from.DistanceTo(spot);
                 if (metres > farthest) continue;
                 var look = _field.LookAt(question.From, question.Stance, hex, Stance.Standing, eyeLeans: true);
-                chances[i] = (float)_battle.FirstRound(_field, weapon, mode, question.Skill, question.From, hex, Stance.Standing, look, metres, question.Fired, question.Winded);
+                chances[i] = (float)_battle.FirstRound(_field, weapon, mode, question.Skill, question.From, hex, Stance.Standing, look, metres, question.Fired);
                 seen[i] = chances[i] > 0 || metres <= _battle.Rules.Noticing.FarthestMetres && look.Eyes >= _battle.Rules.Noticing.LeastExposure;
                 leaning[i] = seen[i] && look.Leaning;
             }
@@ -96,6 +95,6 @@ public sealed partial class SideView
     {
         if (_groundOf != Field.Version || _ground is null) (_ground, _groundOf) = (Field.State(), Field.Version);
         var weapon = Battle.Chosen(soldier, sidearm);
-        return new RangeQuestion(from, stance, weapon, mode ?? weapon.Mode("Standard") ?? weapon.Modes[0], soldier.Stats.Aim, nextTurn ? 0 : _battle.FiredBy(soldier), !nextTurn && soldier.Winded) { Ground = _ground };
+        return new RangeQuestion(from, stance, weapon, mode ?? weapon.Mode("Standard") ?? weapon.Modes[0], soldier.Stats.Aim, nextTurn ? 0 : _battle.FiredBy(soldier)) { Ground = _ground };
     }
 }

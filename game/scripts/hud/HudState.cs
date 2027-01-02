@@ -131,6 +131,12 @@ public sealed record MemberView
 
     /// <summary>Somebody of theirs knows of him, as far as the squad can tell.</summary>
     public bool Seen { get; init; }
+
+    /// <summary>He is at the edge of somebody's sight and not found yet: who, and that he half sees him. His eye is yellow, and never the closed one.</summary>
+    public string? HalfSeen { get; init; }
+
+    /// <summary>Those behind <see cref="HalfSeen"/>, as in <see cref="Danger.Who"/>.</summary>
+    public IReadOnlyList<string> HalfSeenBy { get; init; } = Array.Empty<string>();
     public Hold Holds { get; init; }
 
     /// <summary>He holds it with the pistol.</summary>
@@ -150,7 +156,7 @@ public sealed record MemberView
     public int? Smokes { get; init; }
     public int? Gases { get; init; }
 
-    /// <summary>One short line more about the chosen one: "Long run: 20 AP fewer next turn".</summary>
+    /// <summary>One short line more about the chosen one: "Waits with the pistol".</summary>
     public string? Note { get; init; }
 }
 
@@ -284,6 +290,9 @@ public sealed record TargetView
     public string? Mates { get; init; }
     public bool MatesGrave { get; init; }
 
+    /// <summary>Who still has his shot out of turn and could answer this one: "Officer can shoot back, 55%". Right under the chance, red where it could kill. Null for nobody known.</summary>
+    public Danger? Back { get; init; }
+
     /// <summary>Metres to which a quiet shot is heard, drawn on the ground. Null or 0 for one that everybody hears.</summary>
     public float? Heard { get; init; }
 
@@ -362,14 +371,14 @@ public sealed record HexView
     /// <summary>With something to throw in hand: whether the throw would clear from there, and what is said of it.</summary>
     public (string Words, bool Clears)? Throw { get; init; }
 
-    /// <summary>What he pays for the way only later: "Long run: 20 AP fewer next turn".</summary>
-    public string? Tires { get; init; }
+    /// <summary>What comes with running besides the points: "Running: heard to 12 m, no aimed shot this turn".</summary>
+    public string? Runs { get; init; }
 
     /// <summary>Why he cannot go, or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
     public string? Note { get; init; }
 
-    /// <summary>What else the move would risk, a line each: seen on the way, too little left to react.</summary>
-    public IReadOnlyList<string> Risks { get; init; } = Array.Empty<string>();
+    /// <summary>What else the move would risk, a line each, in any order: the card puts the worst first and has room for four.</summary>
+    public IReadOnlyList<Danger> Risks { get; init; } = Array.Empty<Danger>();
 
     /// <summary>Who might see him, on the way or there, but only if something holds that the squad cannot know. Quieter than what is known, and not counted in <see cref="SeenBy"/>.</summary>
     public IReadOnlyList<PerhapsSeen> Perhaps { get; init; } = Array.Empty<PerhapsSeen>();
@@ -388,6 +397,34 @@ public sealed record ShotFrom(float Chance, string At, string? Note = null);
 /// <param name="Words">Who and on what condition: "Sentry, if he is looking this way", "Tower watch, if still there".</param>
 /// <param name="Id">His <see cref="EnemyTag.Id"/>, for a faint line to him. Null when he has no tag.</param>
 public sealed record PerhapsSeen(string Words, string? Id = null);
+
+/// <summary>How bad it is, the worst first: the card is read from the top, and what does not fit falls off at the bottom.</summary>
+public enum DangerLevel
+{
+    /// <summary>It could kill him. Red.</summary>
+    Deadly,
+
+    /// <summary>He would be found: the hex is red on the ground. Red here too.</summary>
+    Found,
+
+    /// <summary>He could be hit, or nobody knows what is in there. Amber.</summary>
+    Grave,
+
+    /// <summary>Somebody would grow suspicious: the hex is yellow, and so is the line.</summary>
+    Noticed,
+
+    /// <summary>It costs him something later. Amber, and last.</summary>
+    Minor,
+}
+
+/// <param name="Words">A whole line: "Officer can shoot back, 55%", "Heard by Sentry 1", "Nobody has looked in there yet".</param>
+public sealed record Danger(string Words, DangerLevel Level = DangerLevel.Grave)
+{
+    public static implicit operator Danger(string words) => new(words);
+
+    /// <summary>Those it names, by <see cref="EnemyTag.Id"/>, the first named first: the camera can go and look at them. Nobody who is only a noise.</summary>
+    public IReadOnlyList<string> Who { get; init; } = Array.Empty<string>();
+}
 
 public enum CoverGrade { None, Low, High }
 
@@ -448,6 +485,9 @@ public sealed record EnemyTag
     /// <summary>The true figures, for one of theirs in sight. Drawn as pips.</summary>
     public int? Hp { get; init; }
     public int? HpMax { get; init; }
+
+    /// <summary>He still has his shot out of turn, as far as it can be known: a round beside his name, gone once he has fired it. It never says that he is waiting to.</summary>
+    public bool ShotLeft { get; init; }
 
     /// <summary>Which of the three states he is in, when the squad can see it: what he knows is shown over his head.</summary>
     public Awareness? Awareness { get; init; }

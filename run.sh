@@ -4,7 +4,7 @@
 G="$LOCALAPPDATA/Microsoft/WinGet/Packages/GodotEngine.GodotEngine.Mono_Microsoft.Winget.Source_8wekyb3d8bbwe/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe"
 # A scene other than the raid comes first: bash run.sh 60 res://scenes/GridDemo.tscn --views yard --shot E:/somewhere/grid
 D=$(cd "$(dirname "$0")" && pwd -W); T=$1; shift; S=()
-if [ "$1" = headless ]; then shift; timeout "$T" "$G" --audio-driver Dummy --headless --path "$D/game" -- "$@"
+if [ "$1" = headless ]; then shift; timeout "$T" "$G" --audio-driver Dummy --headless ${HEXCOM_FPS:+--fixed-fps $HEXCOM_FPS} --path "$D/game" -- "$@"
 else
   case "$1" in res://*) S=("$1"); shift;; esac
   U=E:/hexcom/tools/unseen.py; [ -f "$U" ] || U="$D/tools/unseen.py"

@@ -128,5 +128,6 @@ internal static class Bounce
         RenderingServer.GlobalShaderParameterSet("sun_light", Vector3.Zero);
         RenderingServer.GlobalShaderParameterSet("sky_light", new Vector3(0.10f, 0.11f, 0.13f));
         RenderingServer.GlobalShaderParameterSet("roof_off", 0f);
+        RenderingServer.GlobalShaderParameterSet("room_map", GD.Load<Texture2D>("res://assets/site/room_none.png"));
     }
 }
