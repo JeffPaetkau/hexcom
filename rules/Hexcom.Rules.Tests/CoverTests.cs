@@ -108,6 +108,50 @@ public class CoverTests
             }
     }
 
+    private static Field Behind(double height, double half = 5) => new(Plans.Empty(40, new Wall("w", new Point(-half, 0.65), new Point(half, 0.65), height, Thickness: 0.2)));
+
+    [Fact]
+    public void Only_the_side_towards_the_shooter_counts()
+    {
+        var field = Behind(1.1);
+        var he = Hex.At(0, 0);
+        Assert.Equal(Cover.Half, field.CoverAgainst(he, new Point(0, 20), out var side));
+        Assert.Equal(1, side);
+        foreach (var degrees in new[] { 30, 45, 60, 120, 135, 150 })
+            Assert.Equal(Cover.Half, field.CoverAgainst(he, Away(degrees), out _));
+        foreach (var degrees in new[] { 0, 5, 175, 180, 220, 270, 330, 355 })
+        {
+            Assert.Equal(Cover.None, field.CoverAgainst(he, Away(degrees), out side));
+            Assert.Equal(-1, side);
+        }
+
+        static Point Away(double degrees) => new(15 * Math.Cos(degrees * Math.PI / 180), 15 * Math.Sin(degrees * Math.PI / 180));
+    }
+
+    [Fact]
+    public void Between_two_sides_the_better_one_counts()
+    {
+        // A high wall on one side, a low one on the next, and a shooter over the corner between them.
+        var (x, z) = Out(0);
+        var (u, v) = Out(1);
+        Wall On(string id, double ox, double oz, double height) => new(id, new Point(0.7 * ox - 0.35 * oz, 0.7 * oz + 0.35 * ox), new Point(0.7 * ox + 0.35 * oz, 0.7 * oz - 0.35 * ox), height, Thickness: 0.1);
+        var field = new Field(Plans.Empty(40, On("high", x, z, 2), On("low", u, v, 1)));
+        Point Away(double degrees) => new(15 * Math.Cos(degrees * Math.PI / 180), 15 * Math.Sin(degrees * Math.PI / 180));
+        Assert.Equal(Cover.Full, field.CoverAgainst(Hex.At(0, 0), Away(30), out _));
+        Assert.Equal(Cover.Half, field.CoverAgainst(Hex.At(0, 0), Away(90), out _));
+        Assert.Equal(Cover.Full, field.CoverAgainst(Hex.At(0, 0), Away(56), out _));
+        Assert.Equal(Cover.Full, field.CoverAgainst(Hex.At(0, 0), Away(64), out _));
+    }
+
+    [Fact]
+    public void Whoever_has_come_round_to_his_side_of_the_wall_finds_no_cover_however_near_he_is()
+    {
+        var field = Behind(1.1);
+        Assert.Equal(Cover.Half, field.CoverAgainst(Hex.At(0, 0), new Point(0, 1.1), out _));
+        foreach (var near in Enumerable.Range(0, 6).Select(Hex.At(0, 0).Neighbour).Where(field.CanStand).Where(n => field.Stand(n).Z < 0.6))
+            Assert.Equal(Cover.None, field.CoverAgainst(Hex.At(0, 0), field.Stand(near).Plan, out _));
+    }
+
     /// <summary>
     /// The whole site against a reckoning made another way: how much of a man's own breadth what is close to him hides from somebody twelve metres off, over the
     /// middle of each side. The two have to agree nearly everywhere; HEXCOM_COVER_MAP names a folder for a map to look at.

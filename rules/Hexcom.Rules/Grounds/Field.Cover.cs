@@ -62,6 +62,9 @@ internal static class CoverSizes
     /// <summary>The share of a side that has to be taken up. Less than half, so that a crate that stands across the corner between two sides is not lost between them.</summary>
     internal const double Share = 0.4;
 
+    /// <summary>How far along the way to a shooter the thing has to come between them for it to be any use against him.</summary>
+    internal const double Before = 2;
+
     /// <summary>Somebody within so many degrees of the corner between two sides stands between them, and the better one counts.</summary>
     internal const double Between = 10;
 }
@@ -87,6 +90,49 @@ public sealed partial class Field
     {
         if (IndexOf(hex) is not (>= 0 and var i) || !At(i, hex).Ok) return default;
         return _supposing ? FindCover(hex) : _covers[i] ??= FindCover(hex);
+    }
+
+    /// <summary>
+    /// What somebody in a hex has against a shot from a place: what the side towards it gives, or the better of two if it lies between them. But nothing if the shooter
+    /// looks along his wall, or has come round to his side of it: of a side that is half turned away the shields alone would not say so.
+    /// </summary>
+    /// <param name="side">The side that counts, or -1 if he has nothing against that place.</param>
+    public Cover CoverAgainst(Hex hex, Point from, out int side)
+    {
+        side = -1;
+        if (CoverOf(hex) is not { Any: true } cover) return Cover.None;
+        var feet = Stand(hex);
+        double dx = from.X - feet.X, dz = from.Z - feet.Z, metres = Math.Sqrt(dx * dx + dz * dz);
+        if (metres < 1e-6) return Cover.None;
+
+        var angle = Math.Atan2(dz, dx) * 180 / Math.PI;
+        if (angle < 0) angle += 360;
+        var toward = (int)(angle / 60) % 6;
+        var into = angle - 60 * toward;
+        var other = into < CoverSizes.Between ? (toward + 5) % 6 : into > 60 - CoverSizes.Between ? (toward + 1) % 6 : toward;
+        var best = cover[other] > cover[toward] ? other : toward;
+        if (cover[best] == Cover.None) return Cover.None;
+
+        // Something has to come between the two, and the other is not a point either.
+        var most = Cover.None;
+        var reach = Math.Min(CoverSizes.Before, metres - 0.3);
+        double ux = dx / metres, uz = dz / metres;
+        foreach (var box in _cells[CellX(feet.X) + CellZ(feet.Z) * _cellsX]!)
+        {
+            var gives = Gives(box, feet);
+            if (gives <= most) continue;
+            foreach (var beside in new[] { 0, -0.2, 0.2 })
+            {
+                double x = feet.X - beside * uz, z = feet.Z + beside * ux;
+                if (!box.Crosses(x, z, x + reach * ux, z + reach * uz, 0, out _, out _)) continue;
+                most = gives;
+                break;
+            }
+        }
+
+        if (most == Cover.None) return Cover.None;
+        side = best;
+        return most < cover[best] ? most : cover[best];
     }
 
     private HexCover FindCover(Hex hex)
