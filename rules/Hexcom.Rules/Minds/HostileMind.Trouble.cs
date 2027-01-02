@@ -610,7 +610,8 @@ public sealed partial class HostileMind
                 if (_mover.Open(Mover.Way(view, leg, _mover.Pace), eyes) > 4 && Screen.Between(view, _lay, me, eyes) is { } smoke) return Again(head, smoke, Activity.Flanking, $"throwing smoke to get across, {errand.Why}");
                 if (Bounding(view, me, head, leg, eyes) is { } wait) return Settle(view, me, head, believed, facing, Activity.Flanking, wait, hold: true);
                 head.Moves++;
-                return Again(head, new MoveOrder(leg, _mover.Pace), Activity.Flanking, head.Dash ? $"crossing the open, {errand.Why}" : errand.Why);
+                // Over ground that they look at he is as quick as he can be.
+                return Again(head, new MoveOrder(leg, head.Dash ? Gait.Run : _mover.Pace), Activity.Flanking, head.Dash ? $"crossing the open, {errand.Why}" : errand.Why);
             }
         }
 
