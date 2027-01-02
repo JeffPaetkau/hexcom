@@ -30,7 +30,8 @@ It is not a stealth game [Jeff], but you begin unseen and choose the first blow.
 ## The grid [Jeff: "Make the grid more apparent"]
 
 Hexes of 1 m, one soldier each, and nobody stands anywhere else: no walking by hand. The screen shows them [trial]:
-- thin hex lines over all the ground the chosen soldier can reach, fading out beyond it, and the hex under the pointer plainly;
+- thin hex lines over all the ground the chosen soldier can reach, fading out beyond it, and the hex under the pointer plainly. They are quiet [Jeff, 2 January 2027:
+  "too in your face ... half"]; an option has them off, faint, normal or strong, and touches nothing else;
 - two borders: as far as he can go and still fire a standard shot, and as far as he can go at all;
 - the path, its price and what is left;
 - on the hex pointed at and those round it, a shield for each side that has cover: half or full.

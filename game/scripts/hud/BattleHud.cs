@@ -510,6 +510,9 @@ public partial class BattleHud : CanvasLayer
         Hover();
     }
 
+    /// <summary>The mouse is turning the camera, and points at nothing meanwhile. Set it every frame.</summary>
+    public bool Turning { get; set; }
+
     private (HudPart Part, HudZone? Zone)? Under(Vector2 at)
     {
         if (Page is { } page) return (page, page.ZoneAt(at));
@@ -568,7 +571,7 @@ public partial class BattleHud : CanvasLayer
 
     private void Hover()
     {
-        var (under, tagged) = (Under(Cursor), _tags.Hot);
+        var (under, tagged) = (Turning && !PageOpen ? null : Under(Cursor), _tags.Hot);
         foreach (var part in _parts) part.SetHot(under is { } u && u.Part == part ? u.Zone?.Id : null);
         if (tagged != _tags.Hot) { _heads.Dirty(); _team.Dirty(); }
         UnderCursor = under is { } what ? $"{what.Part.GetType().Name} {what.Zone?.Id}" : "nothing";
@@ -588,6 +591,11 @@ public partial class BattleHud : CanvasLayer
         {
             case InputEventMouseMotion motion:
                 if (!_pinned) Cursor = motion.Position;
+                break;
+            // The mouse has the camera in hand: a click now was not meant for anything under it.
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Right } button when Turning && !PageOpen:
+                _rightAt = null;
+                if (button.Pressed) Used();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
                 OnLeft(button);

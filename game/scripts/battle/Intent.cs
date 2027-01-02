@@ -860,7 +860,7 @@ public sealed partial class Intent : Node
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (!Hands) return;
+        if (!Hands || _camera.Dragging) return;
         switch (@event)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true } when HoverUnit is null && Mode == Mode.Move:

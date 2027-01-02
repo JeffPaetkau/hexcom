@@ -932,6 +932,7 @@ public partial class RaidScene : Node3D
         _playback.Action = _asked.Action || _settings.ActionShots && !_asked.Unattended ? _action : null;
         _playback.Speed = _settings.Speed;
         Soldiers.Soldier.Blood = _effects.Blood = _settings.Blood;
+        _marks.GridLines = Settings.GridLines[_settings.Grid];
         _eye.Follow = _settings.Follow && _asked.Focus is null;
         // Without a screen the mouse is always in the corner, and would pan the camera away.
         _camera.EdgePanning = _settings.EdgePan && !_asked.Headless;
@@ -1113,6 +1114,7 @@ public partial class RaidScene : Node3D
         var elsewhere = _camera.Holder is { Holding: true };
         if (elsewhere && _hud.PageOpen) { _action!.CutBack(); elsewhere = false; }
         _camera.Listening = !_hud.PageOpen && !elsewhere;
+        _hud.Turning = _camera.Dragging;
         foreach (var one in _cast.All) if (one.Figure is SoldierFigure man) man.Filmed = elsewhere;
         // Strong sharpening makes brush strokes of cloth and skin as large as this; from above it keeps the small things apart.
         if (elsewhere != _closeBy) GetViewport().FsrSharpness = (_closeBy = elsewhere) ? 0.9f : 0.2f;
