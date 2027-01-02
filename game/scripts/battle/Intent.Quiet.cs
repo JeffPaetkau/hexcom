@@ -106,7 +106,7 @@ public sealed partial class Intent
             {
                 Id = "pistol", Kind = ActionKind.Pistol, Name = pistol.Name, Paces = pistol.Modes.Reverse().Select(PaceOf).ToList(), Pace = PaceOf(mode), Badge = $"{me.LoadedIn(pistol)}", Cost = plan?.Cost ?? me.Stats.Costs.Shot(mode.Ap),
                 Chance = plan is { Allowed: true, Shot: { } shot } ? (float)shot.Chance : null, Refusal = plan is null ? me.LoadedIn(pistol) > 0 ? null : "Magazine empty" : plan.Refusal,
-                Detail = plan is null ? "Nobody in his view. Overwatch or ambush now is with the pistol." : $"One hit is enough for a man off his guard. Heard {pistol.Loudness:0} m. {(Pistol ? "P again: another way of firing it. " : "")}Overwatch or ambush now is with it.",
+                Detail = plan is null ? "Nobody in his view. Overwatch or ambush now is with the pistol." : $"Heard {pistol.Loudness:0} m. {(Pistol ? "P again: another way of firing it. " : "")}One hit is enough for a man off his guard. Overwatch or ambush now is with it.",
             };
         }
         if (!_survey.Quiet.Knife) yield break;

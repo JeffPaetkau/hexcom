@@ -111,6 +111,10 @@ public sealed partial class HandTest
                 break;
             }
             case "shot": await Frames(2); _pictures.Save(this, Path.Combine(folder, w[1] + ".png"), ""); break;
+            // film NAME 40 2: so many pictures, one every so many frames. With HEXCOM_FPS=30 it runs as it would without the saving.
+            case "film":
+                for (var i = 1; i <= int.Parse(w[2]); i++) { _pictures.Save(this, Path.Combine(folder, $"{w[1]}-{i:000}.png"), ""); await Frames(w.Length > 3 ? int.Parse(w[3]) : 2); }
+                break;
             case "say": Screen(say); break;
             case "bar": say("bar: " + string.Join("; ", _hud.State.Actions.Select(a => $"{a.Id} {a.Name} {a.Cost}{(a.Refusal is null ? "" : " NO: " + a.Refusal)}"))); break;
             case "map": Map(w[1].Split(',').Select(int.Parse).ToArray(), say); break;

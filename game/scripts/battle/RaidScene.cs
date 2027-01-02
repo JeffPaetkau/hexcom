@@ -582,6 +582,14 @@ public partial class RaidScene : Node3D
         _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
         await Turn();
         if (Gone) return;
+        var page = new CanvasLayer();
+        AddChild(page);
+        foreach (var letters in Letters.Parts())
+        {
+            page.AddChild(letters);
+            await Turn();
+            if (Gone) return;
+        }
         foreach (var paint in _feed.WaysOut())
         {
             paint();
@@ -616,6 +624,7 @@ public partial class RaidScene : Node3D
         }
         foreach (var figure in strangers) figure.Node.QueueFree();
         thing?.QueueFree();
+        page.QueueFree();
         if (ground is not null) Unrehearse();
         if (rehearsing && !_started) _feed.Rehearsed();
 

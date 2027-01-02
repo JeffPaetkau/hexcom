@@ -146,6 +146,7 @@ public partial class SiteView : Node3D
             AddChild(mast);
             mast.AddChild(new Windsock(_paints) { Position = new Vector3(0, 5.2f, 0) });
             mast.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
+            AddMast(stand, mast);
         }
 
         Stalls.Note("works and lamps");
