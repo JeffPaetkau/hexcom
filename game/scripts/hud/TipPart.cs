@@ -49,14 +49,14 @@ public partial class TipPart : HudPart
         Glass.Place(new Rect2(0, 0, W, height));
     }
 
-    private float Under => 16 + Hud.MissionDepth + 14 + Hud.LegendTakes;
+    private float Under => 16 + Hud.MissionDepth + 14;
 
     protected override bool Animate(float delta)
     {
         // Nobody reads it behind a page, so its time stands still there.
         if (!Hud.PageOpen) _left -= delta;
         if (_left <= 0) Wanted = false;
-        // The mission line above it can grow when the alarm goes, and the range's colours can come between.
+        // The mission line above it can grow when the alarm goes.
         return !Mathf.IsEqualApprox(Home.Position.Y, Under);
     }
 

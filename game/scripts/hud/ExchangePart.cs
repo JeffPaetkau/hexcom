@@ -4,7 +4,7 @@ using static Hexcom.Game.Interface.HudStyle;
 namespace Hexcom.Game.Interface;
 
 /// <summary>
-/// Under the turn strip: who shoots at whom, how, and what came of it. A number that rises from a man says that he was hit;
+/// Under the clock: who shoots at whom, how, and what came of it. A number that rises from a man says that he was hit;
 /// this says by whom, which is what has to be known to answer it.
 /// </summary>
 public partial class ExchangePart : HudPart
@@ -16,8 +16,6 @@ public partial class ExchangePart : HudPart
     private Eased _wide;
 
     public ExchangePart() => Slide = new Vector2(0, -10);
-
-    protected override bool OverViews => true;
 
     public override bool Solid => false;
 
