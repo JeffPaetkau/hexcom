@@ -145,6 +145,14 @@ public abstract partial class HudPart : Control
         Spent += (Time.GetTicksUsec() - began) / 1000.0;
     }
 
+    /// <summary>A line that names somebody: pointed at, the camera goes over to him. Light behind it says so.</summary>
+    protected void Named(Rect2 at, System.Collections.Generic.IReadOnlyList<string> who)
+    {
+        if (who.Count == 0) return;
+        if (Hot == BattleHud.Name + who[0]) DrawRect(at, new Color(1, 1, 1, 0.08f));
+        Zone(at, BattleHud.Name + who[0], () => { });
+    }
+
     protected void Zone(Rect2 at, string id, Action? click) => Zones.Add(new HudZone(at, id, click));
 
     private static readonly Dictionary<ulong, Texture2D> Plain = new();

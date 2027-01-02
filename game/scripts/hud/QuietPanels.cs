@@ -21,7 +21,11 @@ public enum Stir
 
 /// <param name="Words">"Patrolman would hear him fall".</param>
 /// <param name="Rest">What is not known, or what else it hangs on, quieter: "nobody has looked in there".</param>
-public sealed record StirView(Stir Grade, string Words, string? Rest = null);
+public sealed record StirView(Stir Grade, string Words, string? Rest = null)
+{
+    /// <summary>As in <see cref="Danger.Who"/>.</summary>
+    public System.Collections.Generic.IReadOnlyList<string> Who { get; init; } = System.Array.Empty<string>();
+}
 
 /// <summary>A man in view who is in the middle of something that can still be stopped.</summary>
 /// <param name="Id">His <see cref="EnemyTag.Id"/>.</param>

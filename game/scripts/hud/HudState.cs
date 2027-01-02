@@ -134,6 +134,9 @@ public sealed record MemberView
 
     /// <summary>He is at the edge of somebody's sight and not found yet: who, and that he half sees him. His eye is yellow, and never the closed one.</summary>
     public string? HalfSeen { get; init; }
+
+    /// <summary>Those behind <see cref="HalfSeen"/>, as in <see cref="Danger.Who"/>.</summary>
+    public IReadOnlyList<string> HalfSeenBy { get; init; } = Array.Empty<string>();
     public Hold Holds { get; init; }
 
     /// <summary>He holds it with the pistol.</summary>
@@ -418,6 +421,9 @@ public enum DangerLevel
 public sealed record Danger(string Words, DangerLevel Level = DangerLevel.Grave)
 {
     public static implicit operator Danger(string words) => new(words);
+
+    /// <summary>Those it names, by <see cref="EnemyTag.Id"/>, the first named first: the camera can go and look at them. Nobody who is only a noise.</summary>
+    public IReadOnlyList<string> Who { get; init; } = Array.Empty<string>();
 }
 
 public enum CoverGrade { None, Low, High }

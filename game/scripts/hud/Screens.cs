@@ -951,6 +951,7 @@ public partial class PauseScreen : HudScreen
             ("Space", "Hold to hurry what others do"),
             ("Ctrl", "Hold to show everything known"),
             ("Z", "How far he can shoot and see: tap or hold"),
+            ("O", "Hold to look over to whom the card names; again for the next"),
             ("L", "What happened"),
         }),
         ("The same by letter", new[]

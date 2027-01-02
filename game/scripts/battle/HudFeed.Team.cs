@@ -24,6 +24,7 @@ public sealed partial class HudFeed
 
     /// <summary>Who half sees each of ours, as last asked: between two orders nobody may ask the rules.</summary>
     private readonly Dictionary<int, string?> _half = new();
+    private readonly Dictionary<int, IReadOnlyList<string>> _halfBy = new();
 
     /// <summary>"Sentry 1 half sees him", of one of ours who stands at the edge of what a guard takes in. Nothing of a guard nobody has found.</summary>
     private void LookWhoHalfSees()
@@ -31,12 +32,13 @@ public sealed partial class HudFeed
         foreach (var own in _stage.Own.Where(o => o.InPlay))
         {
             var by = _survey.HalfSeen(own.Id).Where(n => How(n.Guard) != Known.Stranger).OrderByDescending(n => n.InView).ToList();
+            _halfBy[own.Id] = Ids(by.Select(n => n.Guard));
             _half[own.Id] = by.Count == 0 ? null : by.Count > 1 ? $"{_stage.NameOf(by[0].Guard)} and {by.Count - 1} more half see him"
                 : by[0].InView ? $"{_stage.NameOf(by[0].Guard)} half sees him" : $"{_stage.NameOf(by[0].Guard)} half sees him if still there";
         }
     }
 
-    private string? HalfSeen(OwnState o, Dictionary<int, (Notice Notice, List<string> By, string? Words)> sights)
+    private string? HalfSeen(OwnState o)
         => !_stage.Hidden ? null : _half.GetValueOrDefault(o.Id)
             ?? (_stage.Contacts.FirstOrDefault(c => c is { InView: true, Mind.Awareness: Rules.Battles.Awareness.Suspicious } && c.Mind.ThinksOf == o.Id) is { } one ? $"{_stage.NameOf(one.Subject)} suspects him" : null);
 
@@ -45,7 +47,7 @@ public sealed partial class HudFeed
         {
             Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role, o.Title), Portrait = Portrait(o.Id, Side.Player, o.Role),
             Hp = o.Hp, HpMax = o.HpMax, Ap = _intent.Open && _survey.Active is { } me && me.Id == o.Id ? me.Ap : o.Ap, ApMax = Soldier.FullTurn,
-            CanAct = CanAct(o), Seen = sights.TryGetValue(o.Id, out var s) && s.Notice == Notice.Noticed, HalfSeen = HalfSeen(o, sights),
+            CanAct = CanAct(o), Seen = sights.TryGetValue(o.Id, out var s) && s.Notice == Notice.Noticed, HalfSeen = HalfSeen(o), HalfSeenBy = HalfSeen(o) is null ? Array.Empty<string>() : _halfBy.GetValueOrDefault(o.Id) ?? Array.Empty<string>(),
             Holds = o.Held is not { } held ? Hold.None : held.Ambush ? Hold.Ambush : Hold.Overwatch, WithPistol = WithPistol(o),
             Core = o.CarriesCore, Down = o.Down, Away = o.Left, Crouching = o.Stance == Stance.Crouching,
             Weapon = WeaponOf(o), Pistol = PistolOf(o),

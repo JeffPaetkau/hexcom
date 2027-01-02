@@ -632,7 +632,7 @@ public partial class HudDemo : Node3D
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
             case "hover-back":
-                state = state with { Hover = hover with { Left = 5, StillFires = false, Tires = "Long run: 20 AP fewer next turn", Shot = new ShotFrom(0.72f, "sentry 2", "flanked"), Risks = new Danger[] { new("Too little left to react", DangerLevel.Minor), "Tower watch can hit him there in their turn, 40%", new("Officer can fire on the way, 55%", DangerLevel.Deadly) }, Perhaps = new PerhapsSeen[] { new("Patrolman 1, if he is looking this way") } }, Preview = new ApPreview(70, 4) };
+                state = state with { Hover = hover with { Left = 5, StillFires = false, Tires = "Long run: 20 AP fewer next turn", Shot = new ShotFrom(0.72f, "sentry 2", "flanked"), Risks = new Danger[] { new("Too little left to react", DangerLevel.Minor), new("Tower watch can hit him there in their turn, 40%") { Who = new[] { "tower" } }, new("Officer can fire on the way, 55%", DangerLevel.Deadly) { Who = new[] { "officer" } } }, Perhaps = new PerhapsSeen[] { new("Patrolman 1, if he is looking this way") } }, Preview = new ApPreview(70, 4) };
                 Point(new Vector3(1, 0, 1));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
@@ -651,7 +651,7 @@ public partial class HudDemo : Node3D
                 Point(new Vector3(1, 0, 1));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
-            case "aiming-back": state = state with { Selected = "aimed", Target = Aim("aimed") with { Back = new("Officer can shoot back, 55%", DangerLevel.Deadly) }, Preview = new ApPreview(60, 10) }; break;
+            case "aiming-back": state = state with { Selected = "aimed", Target = Aim("aimed") with { Back = new("Officer can shoot back, 55%", DangerLevel.Deadly) { Who = new[] { "officer" } } }, Preview = new ApPreview(60, 10) }; break;
             case "aiming-back-mild": state = state with { Selected = "standard", Target = Aim("standard") with { Mates = "May hit Morgan 8%", Back = new("Patrolman 2 and 1 more might shoot back if they look this way, 22%") }, Preview = new ApPreview(40, 10) }; break;
             case "half-seen": state = state with { Hidden = true, Chosen = "kade", Team = Four.Select(m => m with { Seen = false, HalfSeen = m.Id is "kade" or "voss" ? "Sentry 1 half sees him" : null }).ToArray() }; break;
             case "hover-full":

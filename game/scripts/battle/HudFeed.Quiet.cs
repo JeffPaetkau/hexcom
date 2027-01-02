@@ -63,7 +63,7 @@ public sealed partial class HudFeed
         var first = all[0];
         var who = How(first.Enemy) == Known.Stranger ? "Somebody" : _stage.NameOf(first.Enemy);
         if (all.Count > 1) who += $" and {all.Count - 1} more";
-        return new StirView(first.Sees ? Stir.Known : Stir.Look, $"{Capital(who)} {(Certain(first) ? "would" : "might")} {(first.Sees ? "see" : "hear")} it", rest);
+        return new StirView(first.Sees ? Stir.Known : Stir.Look, $"{Capital(who)} {(Certain(first) ? "would" : "might")} {(first.Sees ? "see" : "hear")} it", rest) { Who = Ids(all.Select(w => w.Enemy)) };
     }
 
     private static string Capital(string words) => words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];

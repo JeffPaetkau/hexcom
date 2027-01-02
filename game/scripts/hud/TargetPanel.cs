@@ -81,6 +81,7 @@ public partial class TargetPanel : HudPart
             var parts = Break(back.Words, Strong, 17, W - Pad - 21 - 12);
             if (draw) DrawRect(new Rect2(8, y, W - 16, 6 + 20 * parts.Count), (red ? Red : Amber).Fade(0.16f));
             if (draw) this.Icon("warning", new Vector2(Pad + 7, y + 12), 15, red ? Red : Amber);
+            if (draw) Named(new Rect2(8, y, W - 16, 6 + 20 * parts.Count), back.Who);
             foreach (var part in parts) { Say(Pad + 21, y + 3, part, Strong, 17, red ? Red : Amber); y += 20; }
             y += 14;
         }
@@ -136,6 +137,7 @@ public partial class TargetPanel : HudPart
             Rule(y);
             y += 8;
             var at = y;
+            if (draw) Named(new Rect2(8, y - 2, W - 16, 22), stir.Who);
             if (draw) this.Stirs(stir, ref at, Pad, W);
             y += QuietPaint.Lines(stir) * 19 + 4;
         }
