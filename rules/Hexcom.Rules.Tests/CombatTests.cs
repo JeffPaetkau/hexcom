@@ -26,6 +26,12 @@ public class CombatTests
         while (battle.Active!.Id != soldier && !battle.Choose(soldier));
     }
 
+    /// <summary>Everybody passes until it is somebody's turn. If it is already, nobody does.</summary>
+    internal static void Turn(Battle battle, int soldier)
+    {
+        if (battle.Active?.Id != soldier && !battle.Choose(soldier)) Until(battle, soldier);
+    }
+
     private static Battle Seen(double metres, Firearm? weapon = null, Alertness theirs = Alertness.Relaxed, double theyFace = 270, int seed = 1, params Wall[] walls)
     {
         var battle = Rosters.Duel(metres, theirs, theyFace, seed, weapon, null, walls);
@@ -157,13 +163,14 @@ public class CombatTests
     [Fact]
     public void A_man_on_overwatch_catches_a_runner_in_the_open_during_his_move()
     {
-        // The hostile goes first and holds the lane; ours runs across it.
+        // The hostile holds the lane; ours runs across it.
         var battle = new Battle(Plans.Empty(40), new[]
         {
             Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat),
         }, 2);
-        Assert.Equal(1, battle.Active!.Id);
+        Turn(battle, 1);
         Assert.True(battle.Commit(new OverwatchOrder(270, 60)).Allowed);
+        Turn(battle, 0);
         battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value, Gait.Run));
 
         Assert.Equal(Phase.Reaction, battle.Phase);
@@ -188,7 +195,9 @@ public class CombatTests
         {
             Rosters.Ours(new(0, -6)), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat),
         }, 2);
+        Turn(battle, 1);
         battle.Commit(new OverwatchOrder(270, 60));
+        Turn(battle, 0);
         battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 8))!.Value));
         var offer = battle.Window!.Offers[0];
         Assert.Contains(offer.Options, o => o.Shot?.Mode.Name == "Snap" && o.Shot.Chance > 0.3);
@@ -235,15 +244,13 @@ public class CombatTests
         {
             Rosters.Ours(new(0, 0), 90), Rosters.Ours(new(0, 6), 90), Rosters.Ours(new(0, -6), 90), Rosters.Theirs(new(18, 0), 90),
         }, 4);
-        battle.Commit(new TurnOrder(91));
-        battle.Commit(new EndTurnOrder());
-        while (!battle.AllThrough) Assert.True(battle.Commit(new ArmAmbushOrder(90)).Allowed);
-        while (battle.Active!.Id != 0 && !battle.Choose(0))
+        foreach (var mate in new[] { 1, 2 })
         {
-            battle.Commit(new EndTurnOrder());
-            Assert.True(battle.Round < 4);
+            Assert.True(battle.Choose(mate));
+            Assert.True(battle.Commit(new ArmAmbushOrder(90)).Allowed);
         }
 
+        Turn(battle, 0);
         var spring = battle.Commit(new SpringAmbushOrder(3));
         Assert.True(spring.Allowed, spring.Refusal);
         Assert.Equal(2, battle.Window!.Offers.Count);
@@ -263,7 +270,9 @@ public class CombatTests
         {
             Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat),
         }, 2);
+        Turn(battle, 1);
         battle.Commit(new OverwatchOrder(270, 60));
+        Turn(battle, 0);
         battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value, Gait.Run));
         Assert.False(battle.Commit(new EndTurnOrder()).Allowed);
         Assert.Throws<ArgumentException>(() => battle.Answer(0, battle.Window!.Offers[0].Suggested));

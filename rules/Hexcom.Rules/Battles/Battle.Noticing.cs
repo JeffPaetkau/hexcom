@@ -365,6 +365,7 @@ public sealed partial class Battle
             var far = Earshot(listener, place);
             if (far >= reach) continue;
             if (fight) LearnNews(listener, Topic.Shooting);
+            if (shot) listener.Unready = false;
             var bang = Rules.Noise.OfShot(far);
 
             // Whoever has a grenade go off beside him needs nobody to tell him.
@@ -392,7 +393,7 @@ public sealed partial class Battle
 
             var blur = shot ? bang.Blur : Rules.Noise.BlurPerMetre * far;
             // The squad does not take its eyes off where somebody was last seen for a footstep that may be anybody's.
-            if (!shot && listener.Side == Side.Player && track.Certainty >= Rules.Noticing.Searching) continue;
+            if (!shot && kind != NoiseKind.Voice && listener.Side == Side.Player && track.Certainty >= Rules.Noticing.Searching) continue;
             var to = Math.Max(track.Certainty, shot ? fight ? bang.Certainty : Math.Min(bang.Certainty, Rules.Noise.Heard) : Rules.Noise.Heard);
             if (kind == NoiseKind.Voice) to = Math.Max(to, TakenForHim(listener, source));
 

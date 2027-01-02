@@ -91,7 +91,7 @@ public class ThrowInTests
         var astray = 0;
         for (var far = 8; far <= 18; far++)
         {
-            var battle = AtTheDoor(Hut(open: false), Guard(-20, 20, 180));
+            var battle = new Battle(Hut(open: false), new[] { Thrower(), Guard(-20, 20, 180) }, far);
             var aimed = At(battle, 2.7, -far);
             battle.Commit(new ThrowOrder(aimed, GrenadeKind.Smoke));
             Settle(battle);
@@ -143,7 +143,7 @@ public class ThrowInTests
 
         battle.Commit(new ThrowInOrder("d", At(battle, 6.5, 0)));
         Assert.Equal("No gas", Why(battle));
-        battle.Commit(new TurnOrder(battle.Everyone[0].Facing + 180));
+        battle.Everyone[0].Ap = 20;
         Assert.Equal("Not enough points", Why(battle, kind: GrenadeKind.Frag));
     }
 

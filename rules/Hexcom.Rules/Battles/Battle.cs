@@ -197,10 +197,10 @@ public sealed partial class Battle
         if (alertness == Alertness.Combat != alerted && soldier is { InPlay: true, Side: Side.Hostile }) _unsettled.Add(soldier.Id);
     }
 
-    /// <summary>Something nobody could sleep through: he is at least this awake, and believes what he sees from now on.</summary>
+    /// <summary>Something nobody could sleep through. Whoever it alerts is ready for what comes; one whom it only makes suspicious can still be taken by surprise this very moment.</summary>
     private void Rouse(Soldier soldier, Alertness least)
     {
-        if (least >= Alertness.Alert) soldier.Unready = false;
+        if (least >= Alertness.Combat) soldier.Unready = false;
         Stir(soldier, least);
     }
 
