@@ -133,6 +133,8 @@ public sealed partial class Battle
         side = -1;
         if (off == OffGuard.Unsuspecting) return Cover.None;
         var cover = field.CoverAgainst(target.Hex, field.Stand(shooter).Plan, out side);
+        // Nothing of him shows, and the round would have to go through what hides him, a thin door it may be: no cover hides more.
+        if (look.Rounds > 0 && look.Eyes <= 0.02 * look.Rounds) return Cover.Full;
         if (!look.AtLeaning || field.CoverOf(target.Hex) is not { Any: true } his || his.Best <= cover) return cover;
         side = his.Strongest;
         return his.Best;

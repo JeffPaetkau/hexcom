@@ -81,15 +81,27 @@ public class CoverTests
     }
 
     [Fact]
-    public void A_door_is_cover_while_it_is_shut_and_a_mesh_or_energy_fence_never()
+    public void A_door_is_no_cover_even_shut_and_the_wall_beside_it_counts_by_its_share_and_a_mesh_or_energy_fence_never()
     {
-        var site = Plans.Empty(20) with { Doors = new[] { new Door("d", new Point(0.7, -1.5), new Point(0.7, 1.5)) } };
+        // A wall along one side with a doorway in it, and hexes all along it.
+        var site = Plans.Empty(20, new Wall("l", new Point(0.7, -8), new Point(0.7, -0.7), 3, Thickness: 0.2), new Wall("r", new Point(0.7, 0.7), new Point(0.7, 8), 3, Thickness: 0.2)) with
+        {
+            Doors = new[] { new Door("d", new Point(0.7, -0.7), new Point(0.7, 0.7)) },
+        };
         var field = new Field(site);
-        Assert.Equal(Cover.Full, field.CoverOf(Hex.At(0, 0)).Best);
-        field.SetOpening("d", true);
-        Assert.False(field.CoverOf(Hex.At(0, 0)).Any);
-        field.SetOpening("d", false);
-        Assert.Equal(Cover.Full, field.CoverOf(Hex.At(0, 0)).Best);
+        foreach (var open in new[] { false, true })
+        {
+            field.SetOpening("d", open);
+            Assert.Equal(Cover.None, field.CoverAgainst(Hex.At(0, 0), new Point(15, 0), out _));
+            Assert.True(field.CoverOf(Hex.At(0, 0)).BeforeDoor);
+            Assert.Equal(Cover.Full, field.CoverAgainst(Hex.At(0, 2), new Point(15, 2), out _));
+            Assert.False(field.CoverOf(Hex.At(0, 3)).BeforeDoor);
+        }
+
+        // Half before the door, half before the wall beside it.
+        var half = new Field(Plans.Empty(20, new Wall("r", new Point(0.7, 0), new Point(0.7, 8), 3, Thickness: 0.2)) with { Doors = new[] { new Door("d", new Point(0.7, -1.4), new Point(0.7, 0)) } });
+        Assert.Equal(Cover.Half, half.CoverAgainst(Hex.At(0, 0), new Point(15, 0), out _));
+        Assert.True(half.CoverOf(Hex.At(0, 0)).BeforeDoor);
 
         foreach (var matter in new[] { Matter.Mesh, Matter.Field })
             Assert.False(new Field(Plans.Empty(20, new Wall("f", new Point(0.7, -4), new Point(0.7, 4), 2.8, matter, 0.1))).CoverOf(Hex.At(0, 0)).Any);
@@ -322,7 +334,7 @@ public class CoverTests
             if (!look.AtLeaning) continue;
             var cover = Battle.CoverOf(field, from, he, look, Battle.OffGuard.No, out var side);
             found[(int)cover]++;
-            Assert.True(cover >= field.CoverAgainst(he, field.Stand(from).Plan, out _) && cover >= field.CoverOf(he).Best && side >= 0);
+            Assert.True(cover >= field.CoverAgainst(he, field.Stand(from).Plan, out _) && cover >= field.CoverOf(he).Best && (side >= 0 || look.Eyes <= 0.02 * look.Rounds));
         }
 
         _out.WriteLine($"leaning with none, 1/4, 1/2, 3/4, full: {string.Join(", ", found)}");
@@ -370,7 +382,6 @@ public class CoverTests
     {
         var top = 0.0;
         foreach (var w in site.Walls) if (w.Matter is Matter.Solid or Matter.Light && field.GroundAt(p.X, p.Z) + w.Foot - feet.Y < 0.6 && In(w.A, w.B, w.Thickness, p)) top = Math.Max(top, field.GroundAt(p.X, p.Z) + w.Top - feet.Y);
-        foreach (var d in site.Doors) if (!field.IsOpen(d.Id) && In(d.A, d.B, 0.1, p)) top = Math.Max(top, field.GroundAt(p.X, p.Z) + d.Height - feet.Y);
         foreach (var q in site.Props)
         {
             if (q.Matter is not (Matter.Solid or Matter.Light) || q.Centre.DistanceTo(p) > 6) continue;

@@ -321,7 +321,7 @@ side by side.
 - An opponent whose weapon nobody has made out is taken to carry what most of his side carry: `SideView.UsualWeapon`.
 - **Cover** is by the side of the hex: `Field.CoverOf(hex)[side]` is `None Quarter Half ThreeQuarters Full`, 0 to 4 quarters of him hidden (`cover.Name()` in words), side 0 to 5 in the order of `Hex.Directions` (from `Corner(i)` to `Corner(i + 1)`), for the
   shields. It is kept until a door, a pane or the power changes, which `Field.Version` counts. `Field.CoverAgainst(hex, from, out side)` is what counts against a shooter there: the
-  same reckoning the very way he lies, so the two agree over the middle of a side; `side` is the one towards him, or -1. `Tall(side)`: too high to look over, which the quarters do not say.
+  same reckoning the very way he lies, so the two agree over the middle of a side; `side` is the one towards him, or -1. `Tall(side)`: too high to look over, which the quarters do not say. Doorways count as open, and `BeforeDoor`, `Door(side)` say that he would stand right before one.
 - **Chance to hit** is a sum of whole points: `ShotPlan.Terms` has them (`Kind`, `Label`, `Points`), the weapon's first, and they add up to `Chance`. `Behind` and `BehindSide` say what he has
   against this shot, `Flanked` that he has nothing (also in `ShotAfter` and `SideView.Exposure`). Whoever suspects nothing has no cover and is not called flanked. How much of him shows is no
   part of it: `Exposure` above 0 means only that there is a line. A move, a reaction, a forecast, the range overlay and the guards all take the same sum (`Battle.Chance.cs`, numbers in `ShootingRules`).

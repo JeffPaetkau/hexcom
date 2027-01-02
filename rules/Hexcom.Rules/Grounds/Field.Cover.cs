@@ -13,9 +13,9 @@ public readonly record struct HexCover
 {
     private readonly uint _sides;
 
-    internal HexCover(ReadOnlySpan<Cover> sides, int tall)
+    internal HexCover(ReadOnlySpan<Cover> sides, int tall, int doors)
     {
-        _sides = (uint)tall << 18;
+        _sides = (uint)tall << 18 | (uint)doors << 24;
         for (var i = 0; i < 6; i++) _sides |= (uint)sides[i] << (3 * i);
     }
 
@@ -24,8 +24,14 @@ public readonly record struct HexCover
     /// <summary>Whether most of what stands on that side is higher than he can look over. The cover does not tell: half may be a low wall, or the corner of a high one.</summary>
     public bool Tall(int side) => (_sides >> (18 + side) & 1) != 0;
 
+    /// <summary>Whether a doorway takes up at least half of that side, however the door stands. It is no cover: it protects him until somebody opens it.</summary>
+    public bool Door(int side) => (_sides >> (24 + side) & 1) != 0;
+
+    /// <summary>He would stand right in front of a door.</summary>
+    public bool BeforeDoor => _sides >> 24 != 0;
+
     /// <summary>Whether there is anything at all to get behind.</summary>
-    public bool Any => _sides != 0;
+    public bool Any => (_sides & 0x3FFFF) != 0;
 
     public Cover Best => this[Strongest];
 
@@ -96,7 +102,7 @@ public sealed partial class Field
 
     /// <summary>
     /// What each side of a hex offers whoever stands in it, as things are now: what it is worth against somebody straight out over the middle of it. Glass and mesh are no cover, for rounds go through them; nor is the energy fence, which
-    /// stops them all: nobody can be shot at through it in the first place.
+    /// stops them all: nobody can be shot at through it in the first place. A doorway counts as open however the door stands.
     /// </summary>
     public HexCover CoverOf(Hex hex)
     {
@@ -131,22 +137,24 @@ public sealed partial class Field
     private HexCover FindCover(Hex hex)
     {
         var feet = Stand(hex);
-        var near = new List<(Box Box, bool Tall)>();
+        List<(Box Box, bool Tall)> near = new(), ways = new();
         foreach (var box in _cells[CellX(feet.X) + CellZ(feet.Z) * _cellsX] ?? Enumerable.Empty<Box>())
             if (Gives(box, feet) is { } tall) near.Add((box, tall));
-        if (near.Count == 0) return default;
+            else if (box.Kind == BoxKind.Door && box.Distance(feet.Plan) <= CoverSizes.Reach) ways.Add((box, true));
+        if (near.Count + ways.Count == 0) return default;
 
         Span<Cover> sides = stackalloc Cover[6];
-        var talls = 0;
-        var all = near.ToArray();
+        int talls = 0, doors = 0;
+        var (all, doorways) = (near.ToArray(), ways.ToArray());
         for (var side = 0; side < 6; side++)
         {
             var a = (60 * side + 30) * Math.PI / 180;
             sides[side] = Hidden(all, feet, Math.Cos(a), Math.Sin(a), double.MaxValue, out var tall);
             if (tall && sides[side] != Cover.None) talls |= 1 << side;
+            if (doorways.Length > 0 && Hidden(doorways, feet, Math.Cos(a), Math.Sin(a), double.MaxValue, out _) >= Cover.Half) doors |= 1 << side;
         }
 
-        return new HexCover(sides, talls);
+        return new HexCover(sides, talls, doors);
     }
 
     /// <summary>How much of him what is near hides one way, from somebody so far off: the share of the lines that meet something, a low thing counting half, to the nearest quarter.</summary>
@@ -180,7 +188,7 @@ public sealed partial class Field
     /// <summary>Whether a thing close behind which he stands is taller than he can look over, or null if it is no cover at all.</summary>
     private bool? Gives(Box box, Spot feet)
     {
-        if (box.Gone || box.Matter is not (Matter.Solid or Matter.Light) || box.Distance(feet.Plan) > CoverSizes.Reach) return null;
+        if (box.Gone || box.Kind == BoxKind.Door || box.Matter is not (Matter.Solid or Matter.Light) || box.Distance(feet.Plan) > CoverSizes.Reach) return null;
         var bottom = BaseOf(box, feet.X, feet.Z) - feet.Y;
         var top = bottom + box.Height;
         return bottom > CoverSizes.Least || top < CoverSizes.Least ? null : top > CoverSizes.Low;

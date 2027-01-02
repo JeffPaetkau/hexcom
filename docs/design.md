@@ -42,6 +42,8 @@ Walls and things still stand at any angle; a hex is free or it is not, and what 
 Cover is **how much of him is hidden that way, in quarters**: none, 1/4, 1/2, 3/4, full, for 0, 10, 20, 30, 40 points [Master: thirds beside them could not be told apart on a shield].
 Nine lines side by side over 0.7 m, he and the room he moves in, are looked along; something that stands within 1.25 m of him and stops a line hides it, and what is no higher
 than 1.35 m hides half of it. So a low wall over the whole side is 1/2, the corner of a high box over half of it 1/2, a high wall over all of it full. Less than an eighth is nothing.
+- A door is no cover, shut or open: it protects until somebody opens it, and right before it is the worst place in the room. Frame and wall beside it count by their share [Jeff].
+- Of whom nothing shows, and the round has to go through what hides him, a sheet iron door it may be, has full cover against that shot.
 - The shield on each side says what it is worth against somebody straight out over the middle of it, and is filled from below by quarters. Height is no longer told by it.
 - Against a known shooter the same is worked out the very way he lies. So the card and the shield differ only when he stands between two sides, and as he goes round it changes by a
   quarter at a time. Nothing at all towards him: **flanked**, and it is said so in yellow.
