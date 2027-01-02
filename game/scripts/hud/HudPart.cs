@@ -141,10 +141,14 @@ public abstract partial class HudPart : Control
     /// <summary>Time all parts together have spent drawing, for the demo to report.</summary>
     public static double Spent { get; set; }
 
+    /// <summary>How many parts have been drawn since the demo last asked.</summary>
+    public static int Draws { get; set; }
+
     public override void _Draw()
     {
         using var part = Stalls.Of(Stalls.On ? $"hud.{GetType().Name}" : "");
         var began = Time.GetTicksUsec();
+        Draws++;
         Zones.Clear();
         Paint();
         Spent += (Time.GetTicksUsec() - began) / 1000.0;
