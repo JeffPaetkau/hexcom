@@ -504,9 +504,10 @@ public partial class Soldier
         Vector3 hit = at is { } place ? ToLocal(place) : new Vector3(_luck.RandfRange(-0.2f, 0.2f), _solver.Joints[Rig.Chest].Y + _luck.RandfRange(-0.25f, 0.15f), 0);
         // Sideways of the line it came along: which half of him it took.
         float wide = (hit - _solver.Joints[Rig.Pelvis] with { Y = hit.Y }).Dot(new Vector3(-d.Z, 0, d.X)), side = Mathf.Abs(wide) > 0.02f ? Mathf.Sign(wide) : _luck.Randf() < 0.5f ? -1 : 1;
-        float hips = _solver.Joints[Rig.Pelvis].Y, steady = (1 - 0.4f * _crouch) * (1 - 0.6f * _close), his = hit.X < _solver.Joints[Rig.Pelvis].X ? 1 : -1;
+        float hips = _solver.Joints[Rig.Pelvis].Y, steady = (1 - 0.4f * _crouch) * (1 - (Behind ? 0.15f : 0.6f) * _close), his = hit.X < _solver.Joints[Rig.Pelvis].X ? 1 : -1;
         _blow += new Vector3(-d.X, -0.15f, -d.Z) * 4.2f * strength;
-        _ached = 0; _aches = strength;
+        // Behind something he lets himself go down behind it, and that can be seen from above.
+        _ached = 0; _aches = strength * (Behind ? 1.7f : 1);
         if (hit.Y < hips - 0.10f)
         {
             // The leg: that knee gives and he catches himself on the other.
@@ -587,11 +588,19 @@ public partial class Soldier
         float low = _shies * (1 - 0.62f * _crouch), away = -Mathf.Sign(_shyLeft) * Mathf.SmoothStep(5, 60, Mathf.Abs(_shyLeft));
         Ducked.Times(low).AddTo(ref p);
         p.Pelvis.Y -= 0.05f * low;
+        // Behind something low his head was over it: under it now.
+        if (_hold is { Of.Kind: CoverKind.Half } && _target == null) { bool near = _hold.Faces; p.Pelvis += new Vector3(0, -0.085f, near ? 0.085f : 0) * _shies; p.Hip.X += 6 * _shies; p.Chest.X += (near ? 7 : 13) * _shies; }
         p.Hip.X += 5 * low; p.Chest += new Vector3(11 * _shies, 9 * away * _shies, -4 * away * _shies); p.Head += new Vector3(15 * _shies, 14 * away * _shies, 0);
         // The weapon stays before him and does not go into the ground with his chest.
         Vector3 butt = p.Gun + p.GunTurn * _weapon.Butt;
         p.GunTurn = (Rig.Turn(-20 * _shies * (1 - p.Aiming) * (1 - 0.5f * _crouch), 0, 0) * new Basis(p.GunTurn)).GetRotationQuaternion();
         p.Gun = p.Gun.Lerp(butt - p.GunTurn * _weapon.Butt, p.Butted) + new Vector3(0, 0.02f, 0.015f) * _shies * (1 - p.Aiming);
+        if (_hold is not { Faces: true } || _target != null || p.RightOn < 0.5f) return;
+        // Down with his face to the wall he takes it in to himself, or its muzzle would be in the wall.
+        Pose up = p;
+        HoldUpright(ref up); up.Butted = p.Butted;
+        float in_ = Ease(Mathf.Min(1, _shies * 1.5f));
+        (p.Gun, p.GunTurn) = (p.Gun.Lerp(up.Gun, in_), p.GunTurn.Normalized().Slerp(up.GunTurn.Normalized(), in_));
     }
 
     private float _easy = 1, _eyes = 1, _blowSpin;
