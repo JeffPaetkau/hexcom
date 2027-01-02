@@ -513,7 +513,7 @@ public sealed record MissionRules
     public int ReliefAfter { get; init; } = 5;
 
     /// <summary>Rounds from the lights going out to the relief team, if no alarm has brought it sooner: the station has stopped answering.</summary>
-    public int ReliefAfterPower { get; init; } = 10;
+    public int ReliefAfterPower { get; init; } = 5;
 
     /// <summary>What the lights going makes of every guard: he is suspicious at once, though not of anybody.</summary>
     public Alertness InTheDark { get; init; } = Alertness.Alert;

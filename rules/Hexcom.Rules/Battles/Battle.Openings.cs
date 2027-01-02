@@ -162,7 +162,12 @@ public sealed partial class Battle
         Note(new PowerCut(seen ? by.Id : null, relief, from), by.Side.Other().Flag());
 
         var guards = Opponents(by).ToList();
-        foreach (var guard in guards) Rouse(guard, Rules.Mission.InTheDark);
+        foreach (var guard in guards)
+        {
+            Rouse(guard, Rules.Mission.InTheDark);
+            guard.Warier = true;
+        }
+
         var goes = guards.Where(g => g.Alertness < Alertness.Combat).OrderBy(g => Field.Stand(g.Where).Plan.DistanceTo(place.At)).ThenBy(g => g.Id).FirstOrDefault();
 
         // Whoever threw the switch had his hand on it: that is where he is.
