@@ -786,7 +786,6 @@ public sealed partial class HudFeed
             _marks.ShowContact($"rehearsed-{kind}", kind, At(far.Hex), 1f, 1f);
             _marked.Add($"rehearsed-{kind}");
         }
-        _marks.ShowNoise(At(far.Hex), 6f);
         _marks.Ripple(At(far.Hex), 4f, MarkSide.Theirs);
         _marks.ShowBeacon("rehearsed", BeaconKind.Exit, At(far.Hex), 1f);
     }
@@ -795,7 +794,6 @@ public sealed partial class HudFeed
     {
         _marks.HideThrow();
         _marks.HideSmoke("aim");
-        _marks.HideNoise();
         _marks.HideBeacon("rehearsed");
         foreach (var kind in Enum.GetValues<ContactMark>())
         {
