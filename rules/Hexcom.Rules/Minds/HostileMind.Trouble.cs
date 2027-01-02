@@ -20,7 +20,7 @@ public sealed partial class HostileMind
         var age = view.Round - since;
 
         // Told or not, somebody else should hear of it once he is this sure.
-        if (c is not null && c.Certainty >= Model.WorthTelling && c.How != LearnedBy.Told && CallIn(view, me, head, c) is { } call) return call;
+        if (me.Alertness == Alertness.Combat && c is not null && c.Certainty >= Model.WorthTelling && c.How != LearnedBy.Told && CallIn(view, me, head, c) is { } call) return call;
 
         if (age > Model.SearchRounds) return GiveUp(view, me, head, subject, place);
 
