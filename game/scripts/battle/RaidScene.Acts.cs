@@ -121,7 +121,7 @@ public partial class RaidScene
                         (prey.Feet, prey.Bearing, prey.Wanted, prey.Crouched) = (p.Him, ahead + p.Off, ahead + p.Off, p.HimLow);
                         prey.Figure.Feel(Alertness.Relaxed);
                         Seen(prey); Seen(hand);
-                    }, () => _playback.Stage(new Knifed(hand.Id, prey.Id, awake, down, 4)), () => Gone(prey));
+                    }, () => _playback.Stage(new Knifed(hand.Id, prey.Id, awake, down, 4)), () => Gone(prey), During: () => { if (!down) prey.Figure.Feel(Alertness.Alert); });
                 }
 
                 break;
@@ -193,7 +193,7 @@ public partial class RaidScene
                     {
                         (hand.Feet, hand.Crouched, hand.Bearing, hand.Wanted, hand.Works, gone) = (feet, false, toward, toward, true, 0);
                         hand.Figure.CarryCore(false); Seen(hand);
-                    }, () => hand.Figure.BreaksPane(on, into, () => _playback.Shatter(pane.Id)), () => hand.Works = false, 2.9f, During: () =>
+                    }, () => hand.Figure.BreaksPane(on, into, mid.Y + (float)pane.Foot, () => _playback.Shatter(pane.Id), edge => _playback.Sweeps(pane.Id, edge, into)), () => hand.Works = false, 2.9f, During: () =>
                     {
                         if (hand.Figure.Handles || gone > 44) return;
                         var share = ++gone / 45f;

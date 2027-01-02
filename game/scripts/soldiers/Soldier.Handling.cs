@@ -21,8 +21,8 @@ public partial class Soldier
 
     internal Basis ChestTurn => (GlobalBasis * _solver.ChestFrame.Basis).Orthonormalized();
 
-    /// <summary>He breaks a pane with the butt, a second in all. <paramref name="pane"/> is where it is hit, in the world, <paramref name="into"/> the way through it.</summary>
-    public Task BreakPane(Vector3 pane, Vector3 into, Action? breaks = null) => Do(new PaneBlow(pane, into, breaks), lower: true);
+    /// <summary>He breaks a pane with the butt and clears the lower edge, a second and a half in all. <paramref name="pane"/> is where it is hit, in the world, <paramref name="into"/> the way through it.</summary>
+    public Task BreakPane(Vector3 pane, Vector3 into, float sill, Action? breaks = null, Action<Vector3>? sweeps = null) => Do(new PaneBlow(pane, into, sill, breaks, sweeps), lower: true);
 
     /// <summary>He takes the core from where it stands and puts it on his back, 3 s. <paramref name="off"/>: it has left its stand.</summary>
     public Task LiftCore(Vector3 core, Action? off = null) => Do(new CoreLift(core, off), lower: true);

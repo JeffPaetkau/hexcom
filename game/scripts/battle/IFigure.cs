@@ -146,7 +146,8 @@ public interface IFigure
     void CarryCore(bool on);
 
     /// <summary>He breaks a pane with the butt, there and that way through; <paramref name="breaks"/> as it goes. False if it cannot be shown.</summary>
-    bool BreaksPane(Vector3 pane, Vector3 into, Action breaks) => false;
+    /// <param name="sill">How high the lower edge is, which he clears with the butt; <paramref name="sweeps"/> where, as he does.</param>
+    bool BreaksPane(Vector3 pane, Vector3 into, float sill, Action breaks, Action<Vector3> sweeps) => false;
 
     /// <summary>He takes the core out of its stand and onto his back; <paramref name="off"/> as it comes free. False if it cannot be shown.</summary>
     bool LiftsCore(Vector3 core, Action off) => false;

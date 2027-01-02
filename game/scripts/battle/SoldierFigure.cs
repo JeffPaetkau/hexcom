@@ -292,7 +292,7 @@ public sealed class SoldierFigure : IFigure
 
     public void CarryCore(bool on) => _soldier.SetCarrying(on);
 
-    public bool BreaksPane(Vector3 pane, Vector3 into, Action breaks) { _ = _soldier.BreakPane(pane, into, breaks); return true; }
+    public bool BreaksPane(Vector3 pane, Vector3 into, float sill, Action breaks, Action<Vector3> sweeps) { _ = _soldier.BreakPane(pane, into, sill, breaks, sweeps); return true; }
 
     public bool LiftsCore(Vector3 core, Action off) { _ = _soldier.LiftCore(core, off); return true; }
 

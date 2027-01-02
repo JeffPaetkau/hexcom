@@ -345,7 +345,7 @@ public partial class Soldier
     {
         _shot -= dt;
         PullIn(ref p, dt);
-        if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
+        if (Barrier == null || _fallen != null || _motion is PaneBlow || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
             || Behind && _keeps > 0.8f && _hold!.Of.Kind != CoverKind.None || (p.Aiming > 0.05f || _short > 0) && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForRoom(p))
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
@@ -375,10 +375,11 @@ public partial class Soldier
             _highAgain = 0.15f;
             Pose up = p;
             up.Aiming = 0; HoldUpright(ref up);
-            _high = Hemmed || Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
+            // Turning on the spot he keeps it down across him: the muzzle goes up before his face only for what it would really swing through.
+            _high = Hemmed && (_gait.Active || _arrive > 0.04f || Swings(q)) || Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
         }
 
-        if (_guard < 0.1f && Hemmed) _highs = 1;
+        if (_guard < 0.1f && Hemmed && _high) _highs = 1;
         _highs = Mathf.MoveToward(_highs, _high ? 1 : 0, dt / 0.25f);
         if (_highs > 0) { Pose up = q; HoldUpright(ref up); q = Pose.Lerp(q, up, Ease(_highs)); }
         // The hand that has something else to do goes on with it.
@@ -418,14 +419,24 @@ public partial class Soldier
     private void PullIn(ref Pose p, float dt)
     {
         bool aims = Others != null && _target != null && p.Aiming > 0.05f && _fallen == null && !Seated && _motion?.Share == null;
-        // Not aiming, and his barrel would lie across somebody close to him: up with it before his chest until there is room again.
-        bool across = !aims && _fallen == null && (_motion is null or Resisting or Soldiers.Struggle) && !_gait.Active && p.RightOn > 0.5f && Others != null && Reaches(p);
+        // Not aiming, and his barrel would lie across somebody close to him: close across his body with it, muzzle down, until there is room again.
+        bool across = !aims && _fallen == null && (_motion is null or Resisting or Soldiers.Struggle) && !_gait.Active && p.RightOn > 0.5f && Others != null && Reaches(p, _ports > 0 ? 0.24f : 0.17f);
+        // Not where a bench or a wall is in the way of that.
+        if (across)
+        {
+            Pose low = p;
+            HoldLow(ref low);
+            low.RightOn = low.LeftOn = 1;
+            across = !InTheWay(low);
+        }
+
         _ports = Mathf.MoveToward(_ports, across ? 1 : 0, dt / (across ? 0.16f : 0.4f));
         if (_ports > 0)
         {
             Pose up = p;
             up.Aiming = 0;
-            up.Hold(new(0.13f, -0.30f, -0.24f), 38, 66, 0);
+            HoldLow(ref up);
+            up.RightOn = up.LeftOn = 1; up.LeftSlide = Vector3.Zero;
             p = Pose.Lerp(p, up, Ease(_ports));
         }
 
@@ -449,14 +460,15 @@ public partial class Soldier
     }
 
     /// <summary>Whether his barrel, held like this, comes to somebody.</summary>
-    private bool Reaches(in Pose p)
+    /// <param name="room">How far from him it has to stay.</param>
+    private bool Reaches(in Pose p, float room = 0.05f)
     {
         if (Others is not { } others) return false;
         Vector3 chest = GlobalPosition + Vector3.Up * 1.1f;
         if (others(chest) <= -0.59f && others(chest - GlobalBasis.Z * 0.6f) <= -0.59f && others(chest - GlobalBasis.Z * 1.1f) <= -0.59f) return false;
         _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
         for (int i = 2; i <= 7; i++)
-            if (others(GlobalTransform * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f))) > -0.05f) return true;
+            if (others(GlobalTransform * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f))) > -room) return true;
         return false;
     }
 
@@ -520,6 +532,22 @@ public partial class Soldier
 
     /// <summary>Whether the weapon, or a hand on it, is in something or will be in a moment, carried like this.</summary>
     private bool InTheWay(in Pose p) => Blocked(p) > -0.04f;
+
+    /// <summary>Whether the weapon, carried like this, goes through a wall anywhere on the way round to where he wants to look.</summary>
+    private bool Swings(in Pose p)
+    {
+        if (Barrier is not { } barrier) return false;
+        _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
+        float turn = Mathf.AngleDifference(Yaw, WantsYaw);
+        for (int k = 0; k <= 6; k++)
+        {
+            Transform3D then = new(new Basis(Vector3.Up, Yaw + turn * k / 6).Scaled(Scale), GlobalPosition);
+            for (int i = 0; i <= 6; i++)
+                if (barrier(then * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f))) > -0.03f) return true;
+        }
+
+        return false;
+    }
 
     /// <summary>How deep.</summary>
     private float Blocked(in Pose p)
