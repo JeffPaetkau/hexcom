@@ -311,6 +311,8 @@ public sealed partial class Battle
         s.Hex = free;
         Note(step, s.Side.Flag());
         if (step.ToView) Note(step with { Squeezes = null, Room = default }, s.Side.Other().Flag());
+        // Where he stands now is what they see, and from there he sees.
+        SettleAll(s);
     }
 
     // ---- the window ----

@@ -121,6 +121,27 @@ public class PlainSightTests
         }
     }
 
+    /// <summary>The guard comes into sight as he squeezes past a friend, and does not stop on top of him: whoever sees him has him where he stands then.</summary>
+    [Fact]
+    public void Who_stops_beside_a_friend_is_seen_where_he_stands()
+    {
+        var battle = new Battle(Plans.Empty(30, new Wall("n", new(-20, -2), new(3.9, -2), 3), new Wall("s", new(-20, 2), new(20, 2), 3)), new[]
+        {
+            // His friends stand across the passage: he has to squeeze past one of them, and has ours in view just there.
+            Rosters.Ours(new(12, -8), 230, alertness: Alertness.Combat), Rosters.Theirs(new(0, 0), 90, alertness: Alertness.Combat),
+            Rosters.Theirs(new(2.6, -1.5), 180, name: "A"), Rosters.Theirs(new(2.6, -0.5), 180, name: "B"), Rosters.Theirs(new(2.6, 0.5), 180, name: "C"), Rosters.Theirs(new(2.6, 1.5), 180, name: "D"),
+        }, 1);
+        while (battle.Active!.Id != 1 && !battle.Choose(1)) { battle.Commit(new EndTurnOrder()); QuietTests.Settle(battle); }
+        var guard = battle.Everyone[1];
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(9, 0))!.Value));
+        QuietTests.Settle(battle);
+        Assert.Contains(battle.Log, e => e is Stepped { Soldier: 1, Kind: StepKind.Walk, Ticks: 2, Squeezes: not null });
+        Assert.DoesNotContain(battle.Everyone, o => o != guard && o.Hex == guard.Hex);
+        // Here the step aside takes him back behind the end of the wall, and nobody has him in view any more.
+        var held = battle.View(Side.Player).ContactsOf(0).Single(c => c.Subject == 1);
+        Assert.True(!held.InView || held.Place == guard.Hex, $"in view at {held.Place}, and he stands at {guard.Hex}");
+    }
+
     [Fact]
     public void In_whole_raids_no_guard_ends_his_turn_in_plain_sight_without_cover_and_with_points_for_something_better()
     {
