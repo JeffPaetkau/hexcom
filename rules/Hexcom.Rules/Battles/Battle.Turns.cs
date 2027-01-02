@@ -185,6 +185,7 @@ public sealed partial class Battle
         soldier.Bank = 0;
         soldier.Ran = soldier.Winded = false;
         _shotsOut.Remove(soldier.Id);
+        _seenToFireBack.Remove(soldier.Id);
         soldier.Heat = Math.Max(0, soldier.Heat - soldier.Weapon.CoolsPerTurn);
         DropArc(soldier);
         if (Overcome(soldier)) return;

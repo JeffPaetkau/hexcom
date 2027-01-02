@@ -398,7 +398,7 @@ public sealed partial class Battle
         var start = run.Tick + (atHand ? 0 : dumbstruck ? Rules.Quiet.Stares : Rules.Reactions.SurpriseDelay);
 
         if (Of(reactor, subject).InView)
-            foreach (var mode in reactor.Weapon.Modes)
+            foreach (var mode in AtOnce(reactor))
             {
                 var cost = costs.Shot(mode.Ap);
                 if (cost > purse || WeaponRefusal(reactor, mode) is not null) continue;

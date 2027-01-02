@@ -283,6 +283,12 @@ public sealed class Soldier
     /// <summary>A guard who has been suspicious once and found nothing: he notices from further off from then on.</summary>
     public bool Warier { get; internal set; }
 
+    /// <summary>
+    /// A guard who knows that one of his own is down, or has heard one of them shot at: for the rest of the raid he does not take it for nothing any more, and stays suspicious however
+    /// quiet it is.
+    /// </summary>
+    public bool Shaken { get; internal set; }
+
     /// <summary>What a guard knows: whether he has any idea of the squad.</summary>
     public Awareness Awareness => MindReading.Of(Alertness);
 
