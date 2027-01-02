@@ -47,6 +47,9 @@ public sealed partial class Playback
         bool Starts(object item) => !_ofBurst && item is (GrenadeBurst or GasGrew or SmokeGrew) || item is ShotFired { Round: <= 1 } or ShotGlimpsed or GrenadeThrown or Knifed or TurnBegan or Stepped or Reacted;
     }
 
+    /// <summary>Whether the knife is shown from near by. Off until how they move with it bears being looked at from there; <c>--knife-places</c> is for working on that.</summary>
+    internal static bool KnifeFromNear { get; set; }
+
     /// <summary>A cut for what is about to be shown. True when it was made: the event begins a moment later, so that one sees first who it is.</summary>
     private bool CutTo(BattleEvent e)
     {
@@ -79,7 +82,7 @@ public sealed partial class Playback
                 // Long enough to read who fires at whom.
                 Hold(0.35);
                 return true;
-            case Knifed { Down: true } k when Drawn(k.By) is { } hand && Drawn(k.Soldier) is { Down: false } other:
+            case Knifed { Down: true } k when KnifeFromNear && Drawn(k.By) is { } hand && Drawn(k.Soldier) is { Down: false } other:
                 if (!action.Beside(hand, other)) { Note($"no cut: {action.Told}; knife"); return false; }
                 Note($"{action.Told}; knife");
                 // A breath before it, and nothing written over it.
