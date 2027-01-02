@@ -65,7 +65,7 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
         var below = head.Lerp(one.Feet + Vector3.Up * 0.1f, Mathf.Clamp(0.3f / Mathf.Max(0.3f, head.Y - one.Feet.Y), 0, 0.5f));
         var right = lens.GlobalBasis.X * 0.17f;
         var met = _met;
-        var why = new[] { head, below - right, below + right }.Select(at => Hinders(lens, at, one, 0.55f)).ToList();
+        var why = new[] { head, below - right, below + right }.Select(at => { _met = ""; return Hinders(lens, at, one, 0.55f) is { } what ? _met == "" ? what : _met : null; }).ToList();
         _met = met;
         if (why.Count(w => w is null) >= 2) return true;
         // For whoever asks why: how low he is by then, and what is before which of the three.

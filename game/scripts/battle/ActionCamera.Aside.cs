@@ -13,7 +13,17 @@ public sealed partial class ActionCamera
     private Vector3 _step, _stepTo;
     private Actor? _stepFor;
 
+    /// <summary>Where the lens was last.</summary>
+    private Vector3 _stands;
+
     private LensPose Aside(LensPose lens, float delta)
+    {
+        var now = Step(lens, delta);
+        _stands = now.At;
+        return now;
+    }
+
+    private LensPose Step(LensPose lens, float delta)
     {
         if (_since <= delta || _stepFor != Of) (_step, _stepTo, _stepFor) = (Vector3.Zero, Vector3.Zero, Of);
         // Of a burst he is lost in the dust anyway, and on the way to somebody new nobody is shot at.
@@ -49,6 +59,9 @@ public sealed partial class ActionCamera
         }
         return true;
     }
+
+    /// <summary>The picture is of him, and he is no longer to be seen in it well enough for a hit: nor would a step help, or it had been taken.</summary>
+    public bool Loses(Actor man) => Holding && _flight is null && Of == man && !Seen(_stands, man);
 
     private bool Room(Vector3 from, Vector3 step)
         => step.LengthSquared() < 1e-4f || _solids.First(from, step.Normalized(), step.Length() + OffWalls) is null && _solids.Depth(from + step) < -0.1f && _solids.Roof(from, from + step, Opens) is null;
