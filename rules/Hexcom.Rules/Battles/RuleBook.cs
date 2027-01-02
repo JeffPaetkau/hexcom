@@ -422,8 +422,26 @@ public sealed record ShootingRules
     /// <summary>Each point of aim over ten.</summary>
     public double PerAim { get; init; } = 0.03;
 
-    /// <summary>On how much of the target shows: less than one makes a sliver easier than its size.</summary>
-    public double ExposurePower { get; init; } = 0.85;
+    /// <summary>Points off against somebody with half cover towards the shooter: see <see cref="Grounds.Field.CoverOf"/>.</summary>
+    public int HalfCover { get; init; } = 20;
+
+    public int FullCover { get; init; } = 40;
+
+    /// <summary>Points more off if he crouches in it. In the open crouching is no use against a shot.</summary>
+    public int CrouchedInCover { get; init; } = 10;
+
+    /// <summary>Points for shooting down at somebody, from so many metres above him.</summary>
+    public int HighGround { get; init; } = 10;
+
+    public double HighGroundMetres { get; init; } = 2;
+
+    /// <summary>Points off through smoke that all but hides him; less of it takes less. Two metres of thick smoke hide him altogether.</summary>
+    public int Smoke { get; init; } = 40;
+
+    /// <summary>The share of a blast's damage that somebody takes with half cover towards it, and with full. At the very centre no cover is any use.</summary>
+    public double BlastBehindHalf { get; init; } = 0.5;
+
+    public double BlastBehindFull { get; init; } = 0.25;
 
     /// <summary>Added up close, falling to nothing at the weapon's best distance.</summary>
     public double CloseBonus { get; init; } = 0.2;
@@ -431,18 +449,17 @@ public sealed record ShootingRules
     /// <summary>How many shots from its end a move's forecast names.</summary>
     public int ShotsForecast { get; init; } = 3;
 
-    public double CrouchedShooter { get; init; } = 1.05;
-
     /// <summary>Off the chance of each round of a burst after the first, and again for each after that: the muzzle climbs.</summary>
     public double PerFurtherRound { get; init; } = 0.12;
 
     /// <summary>Off the chance of a man's every shot after his first in the same turn, whoever's turn it is. A grenade that hurts counts as a shot.</summary>
     public double PerFurtherShot { get; init; } = 0.20;
 
-    /// <summary>Against somebody on the move.</summary>
-    public double Moving { get; init; } = 0.85;
+    /// <summary>Points off against somebody on the move.</summary>
+    public int Moving { get; init; } = 10;
 
-    public double Least { get; init; } = 0.02;
+    /// <summary>However bad it is, if there is a line there is this much.</summary>
+    public double Least { get; init; } = 0.05;
     public double Most { get; init; } = 0.95;
 
     /// <summary>Within this distance, in the open, nobody misses.</summary>
@@ -456,6 +473,19 @@ public sealed record ShootingRules
 
     /// <summary>Points a near miss takes out of a man's bank.</summary>
     public int Suppression { get; init; } = 5;
+
+    /// <summary>What a weapon does at a distance in the open, fired that way by somebody so good with it, in points of a hundred.</summary>
+    public int WeaponPoints(Firearm weapon, FireMode mode, double metres, int skill)
+    {
+        if (metres > weapon.Range) return 0;
+        var reach = metres <= weapon.Optimal
+            ? 1 + CloseBonus * (1 - metres / weapon.Optimal)
+            : 1 - (1 - weapon.FarShare) * (metres - weapon.Optimal) / (weapon.Range - weapon.Optimal);
+        if (metres < weapon.Clumsy) reach *= 0.5 + 0.5 * metres / weapon.Clumsy;
+        return (int)Math.Round(100 * Math.Clamp(weapon.Accuracy * reach * mode.Aim * (1 + PerAim * (skill - 10)), 0, Most));
+    }
+
+    public int CoverPoints(Grounds.Cover cover) => cover switch { Grounds.Cover.Half => HalfCover, Grounds.Cover.Full => FullCover, _ => 0 };
 }
 
 public sealed record ReactionRules
@@ -493,7 +523,7 @@ public sealed record ReactionRules
     /// </summary>
     public double SecondThought { get; init; } = 2;
 
-    /// <summary>Getting down must hide this much of a man to be worth asking about.</summary>
+    /// <summary>Getting down must take this share of the other's chance to be worth asking about.</summary>
     public double WorthDucking { get; init; } = 0.1;
 
     /// <summary>The aim bonus of a held arc: 60 degrees, 120, 180.</summary>

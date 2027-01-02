@@ -43,7 +43,7 @@ public class CombatTests
             {
                 var row = new List<double>();
                 foreach (var metres in new[] { 2.0, 5, 10, 20, 30, 40, 60, 80 })
-                    row.Add(Seen(5).HitChance(weapon, metres, 1, mode, 10, Stance.Standing, 1, false));
+                    row.Add(RuleBook.Default.Shooting.WeaponPoints(weapon, mode, metres, 10) / 100.0);
                 _out.WriteLine($"   {mode.Name,-9}{string.Join(" ", row.Select(c => $"{c,5:P0}"))}");
                 for (var i = 4; i < row.Count; i++) Assert.True(row[i] <= row[i - 1] + 1e-9);
             }

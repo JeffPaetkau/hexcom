@@ -46,7 +46,7 @@ public sealed partial class Battle
             var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m, targetLeans: Leans(contact, hex), winded: move.Gait == Gait.Run || s.Winded)).MaxBy(p => p.ExpectedDamage)!;
 
             var refusal = ShotRefusal(best) ?? (find > 0 ? "He will not have picked him out yet" : WeaponRefusal(s, best.Mode));
-            shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, turn, best.StoppedBy, contact.RoundsOld, refusal, find, contact.InView) { Leaning = best.LeansTo is not null }, best.ExpectedDamage));
+            shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, turn, best.StoppedBy, contact.RoundsOld, refusal, find, contact.InView) { Leaning = best.LeansTo is not null, Behind = best.Behind, Flanked = best.Flanked }, best.ExpectedDamage));
         }
 
         return shots.OrderByDescending(x => x.Shot.Refusal is null && x.Shot.Affordable).ThenByDescending(x => x.Shot.InView).ThenByDescending(x => x.Worth).ThenBy(x => x.Shot.Enemy)
@@ -210,7 +210,11 @@ public sealed partial class Battle
         {
             var (his, ours) = (WouldLean(contact), s.Alertness >= Alertness.Alert);
             if (field.Exposure(contact.Place, contact.Stance, from, stance, his, ours) >= Rules.Noticing.LeastExposure) continue;
-            var (chance, stopper, sees) = HisShot(contact, from, moving: false, field.LookThrough(id, contact.Place, contact.Stance, from, stance, his, ours));
+            var look = field.LookThrough(id, contact.Place, contact.Stance, from, stance, his, ours);
+            if (look.Eyes < Rules.Noticing.LeastExposure) continue;
+
+            // The door is no cover any more once it is open.
+            var (chance, stopper, sees) = field.Suppose(id, true, () => HisShot(contact, from, stance, moving: false, look));
             if (sees) lines.Add(new Threat(contact.Subject, chance, 0, stopper, contact.InView, contact.RoundsOld));
         }
 
@@ -274,7 +278,7 @@ public sealed partial class Battle
     /// <summary>About what a standard shot of a known opponent's would have at somebody in a hex, and what stops it. He leans for it if he must.</summary>
     /// <param name="leans">The one in the hex would put his head out to look at him.</param>
     internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Where hex, Stance stance, bool moving, bool leans)
-        => HisShot(contact, hex, moving, FieldOf(_everyone[contact.Observer].Side).LookAt(contact.Place, contact.Stance, hex, stance, eyeLeans: true, leans));
+        => HisShot(contact, hex, stance, moving, FieldOf(_everyone[contact.Observer].Side).LookAt(contact.Place, contact.Stance, hex, stance, eyeLeans: true, leans));
 
     /// <summary>What most of a side carry, which is what a stranger is taken to have in his hands. If no two of them have the same it is a plain rifle.</summary>
     internal Firearm UsualWeapon(Side side)
@@ -282,11 +286,11 @@ public sealed partial class Battle
 
     private readonly Firearm?[] _usual = new Firearm?[2];
 
-    internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Where hex, bool moving, Look look)
+    internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Where hex, Stance stance, bool moving, Look look)
     {
         // Until he has been recognised he is taken to carry what most of them carry.
         var weapon = contact.Identified ? _everyone[contact.Subject].Main : UsualWeapon(_everyone[contact.Subject].Side);
-        var chance = HitChance(weapon, Metres(contact.Place, hex), look.For(weapon.Family), weapon.Mode("Standard") ?? weapon.Modes[0], 10, contact.Stance, 1, moving);
+        var chance = FirstRound(FieldOf(_everyone[contact.Observer].Side), weapon, weapon.Mode("Standard") ?? weapon.Modes[0], 10, contact.Place, hex, stance, look, Metres(contact.Place, hex), moving: moving);
         return (chance, look.StoppedBy(weapon.Family), look.Eyes >= Rules.Noticing.LeastExposure);
     }
 }

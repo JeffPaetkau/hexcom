@@ -33,6 +33,11 @@ public sealed record Exposure(Contact Enemy, double Metres, double OfMe, double 
     /// </summary>
     public bool MayWatch { get; init; }
 
+    /// <summary>What somebody there would have between them, and by which side of the hex, or -1. None: this one has him flanked.</summary>
+    public Cover Behind { get; init; }
+
+    public int BehindSide { get; init; } = -1;
+
     /// <summary>He would look and shoot leaning out past something, and <see cref="Eye"/> is where his head would be.</summary>
     public bool Leaning { get; init; }
 
@@ -218,9 +223,9 @@ public sealed partial class SideView
             var toRounds = theirs.For(weapon.Family);
             var watching = !contact.MayHaveTurned && contact.Heading is { } h && (Bearing.Of(contact.Place, hex) is not { } b || Bearing.Apart(h, b) <= Rules.Noticing.FrontArc / 2 + 0.01);
             lines.Add(new Exposure(contact, metres, theirs.Eyes, toRounds, ours.Eyes, watching,
-                _battle.HisShot(contact, hex, moving: false, theirs).Chance,
+                _battle.HisShot(contact, hex, stance, moving: false, theirs).Chance,
                 Field.EyeOf(contact.Place, contact.Stance, theirs), Field.HeadOf(hex, stance, theirs) ?? Body.Chest(spot, stance), theirs.StoppedBy(weapon.Family))
-                { MayWatch = contact.MayHaveTurned, Leaning = theirs.Leaning, ShowsLeaning = theirs.AtLeaning, SeenLeaning = ours.Leaning });
+                { MayWatch = contact.MayHaveTurned, Leaning = theirs.Leaning, ShowsLeaning = theirs.AtLeaning, SeenLeaning = ours.Leaning, Behind = Field.CoverAgainst(hex.Hex, Field.Stand(contact.Place).Plan, out var side), BehindSide = side });
         }
 
         return new HexReport(hex.Hex, spot, stance, Field.CanStand(hex.Hex), Field.BuildingAt(hex.Hex)?.Id, lines.Count == 0 ? 0 : lines.Max(l => l.OfMe), lines.Sum(l => l.HitChance), lines);
