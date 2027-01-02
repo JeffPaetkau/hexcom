@@ -303,8 +303,12 @@ internal sealed class SiteWorks
         // The deck: joists, planks with gaps between them, a kick rail; and the parapet.
         foreach (var x in new[] { -w / 2 + 0.05f, 0, w / 2 - 0.05f }) _k.Box(new Vector3(x, h - 0.15f, 0), new Vector3(0.08f, 0.16f, d + 0.1f), iron, 0.005f);
         var planks = Mathf.RoundToInt(d / 0.19f);
-        for (var i = 0; i < planks; i++) _k.Box(new Vector3(0, h - 0.035f, -d / 2 + d * (i + 0.5f) / planks), new Vector3(w + 0.08f, 0.05f, d / planks - 0.014f), new Finish(Stuff.Cast, new Color(0.44f, 0.385f, 0.31f), 0.95f).Darker(0.86f + 0.22f * ((i * 5) % 7) / 6f), 0.004f);
-        var sheet = new Finish(Stuff.Iron, new Color(0.50f, 0.49f, 0.47f), 0.8f, 0.1f);
+        for (var i = 0; i < planks; i++) _k.Box(new Vector3(0, h - 0.035f, -d / 2 + d * (i + 0.5f) / planks), new Vector3(w + 0.08f, 0.05f, d / planks - 0.014f), new Finish(Stuff.Dark, new Color(0.415f, 0.368f, 0.305f), 0.95f).Darker(0.86f + 0.22f * ((i * 5) % 7) / 6f), 0.004f);
+        var sheet = new Finish(Stuff.Steel, new Color(0.515f, 0.505f, 0.480f), 0.72f, 0.06f);
+        // Folded and galvanised after: its edges do not rust through.
+        var trim = new Finish(Stuff.Dark, new Color(0.345f, 0.340f, 0.325f), 0.62f, 0.10f);
+        var hessian = new Finish(Stuff.Cloth, new Color(0.492f, 0.442f, 0.366f), 0.97f);
+        var rng = new Random(77);
         for (var side = 0; side < 4; side++)
         {
             float run = side % 2 == 0 ? w : d, off = (side % 2 == 0 ? d : w) / 2;
@@ -312,14 +316,23 @@ internal sealed class SiteWorks
             // Side two is towards the ladder, and has a gap in the middle.
             foreach (var (c, l) in side == 2 ? new[] { (-run / 2 + (run / 2 - 0.5f) / 2, run / 2 - 0.5f), (run / 2 - (run / 2 - 0.5f) / 2, run / 2 - 0.5f) } : new[] { (0f, run) })
             {
-                _k.Ribbed(new Vector3(c - l / 2, h + 0.02f, off + 0.05f), new Vector3(l, 0, 0), new Vector3(0, 0.92f, 0), Vector3.Back, sheet, 0.16f, 0.022f);
-                _k.Ribbed(new Vector3(c - l / 2, h + 0.02f, off + 0.025f), new Vector3(l, 0, 0), new Vector3(0, 0.92f, 0), Vector3.Forward, sheet.Darker(0.85f), 0.16f, 0.022f);
-                _k.Bar(new Vector3(c - l / 2, h + 1.00f, off + 0.04f), new Vector3(c + l / 2, h + 1.00f, off + 0.04f), 0.028f, iron, 8);
-                foreach (var x in new[] { c - l / 2, c + l / 2 }) _k.Bar(new Vector3(x, h - 0.1f, off + 0.0f), new Vector3(x, h + 1.0f, off + 0.0f), 0.026f, iron, 6);
-                _k.Decal(Marks.RustRuns, new Vector3(c, h + 0.55f, off + 0.055f), Vector3.Back, Vector3.Up, l * 0.9f, 0.8f, new Color(1, 1, 1, 0.8f), 0, 0.004f);
-                // Two courses of sandbags along the inside of it.
-                var bags = Mathf.RoundToInt(l / 0.5f);
-                for (var c2 = 0; c2 < 2; c2++) for (var i = 0; i < bags; i++) _k.Block(new Vector3(c - l / 2 + l * (i + 0.5f) / bags, h + c2 * 0.15f, off - 0.17f), new Vector3(l / bags - 0.01f, 0.17f, 0.27f), Paints.Canvas.Darker(0.95f + 0.12f * ((i * 3 + c2) % 4) / 3f), 0.07f);
+                // Roofing iron bolted to the frame: its raw edge above goes into a folded channel, and below behind a board, as anybody does who has to lean on it.
+                _k.Corrugated(new Vector3(c - l / 2, h + 0.03f, off + 0.045f), new Vector3(l, 0, 0), new Vector3(0, 0.93f, 0), Vector3.Back, sheet, rng);
+                _k.Box(new Vector3(c, h + 0.965f, off + 0.045f), new Vector3(l + 0.05f, 0.075f, 0.050f), trim, 0.012f);
+                _k.Box(new Vector3(c, h + 1.012f, off + 0.045f), new Vector3(l + 0.05f, 0.024f, 0.085f), trim.Darker(1.08f), 0.010f);
+                _k.Box(new Vector3(c, h + 0.055f, off + 0.072f), new Vector3(l + 0.04f, 0.15f, 0.022f), new Finish(Stuff.Dark, new Color(0.395f, 0.355f, 0.300f), 0.95f), 0.006f);
+                _k.Box(new Vector3(c, h + 0.50f, off + 0.018f), new Vector3(l, 0.045f, 0.030f), trim.Darker(0.85f), 0.006f);
+                foreach (var x in new[] { c - l / 2, c + l / 2 }) _k.Box(new Vector3(x, h + 0.45f, off + 0.006f), new Vector3(0.05f, 1.1f, 0.05f), trim.Darker(0.85f), 0.008f);
+                for (var x = c - l / 2 + 0.21f; x < c + l / 2; x += 0.34f) foreach (var y in new[] { 0.50f, 0.90f })
+                {
+                    _k.Push(new Transform3D(new Basis(Vector3.Right, Vector3.Back, Vector3.Down), new Vector3(x, h + y, off + 0.054f)));
+                    _k.Lathe(new Vector2[] { new(0.017f, 0), new(0.015f, 0.003f), new(0.008f, 0.004f), new(0.007f, 0.009f), new(0, 0.010f) }, Paints.Iron, 8);
+                    _k.Pop();
+                }
+                _k.Decal(Marks.RustRuns, new Vector3(c, h + 0.55f, off + 0.058f), Vector3.Back, Vector3.Up, l * 0.9f, 0.8f, new Color(1, 1, 1, 0.8f), 0, 0.006f);
+                // Two courses of sandbags along the inside of it. At a corner one side's run through below and the other's above; by the gap they end in a whole one.
+                bool low = Mathf.Abs(c - l / 2 + run / 2) < 0.01f, high = Mathf.Abs(c + l / 2 - run / 2) < 0.01f;
+                Parts.Sacks(_k, c - l / 2 + 0.02f, c + l / 2 - 0.02f, h - 0.008f, off - 0.175f, 2, hessian, rng, low ? 0.31f : 0, high ? 0.31f : 0);
             }
             _k.Pop();
         }

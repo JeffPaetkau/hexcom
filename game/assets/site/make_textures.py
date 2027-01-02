@@ -209,6 +209,99 @@ def surfaces():
 
 # Decals ------------------------------------------------------------------------------------------------------------------------
 
+def stuck_up(put, plate, font):
+    """What hangs indoors: signs, a plan, two sheets that people fill in, and the front of a panel. All of it could be read, and none of it need be."""
+    white, black, red, green, blue, cream = (214, 210, 200), (34, 33, 32), (150, 48, 38), (62, 104, 78), (64, 88, 112), (206, 202, 188)
+    # Nothing rains on these.
+    clean = lambda *a: plate(*a, grime=.16)
+    ink = lambda c: c + (255,)
+
+    def fire(d, k):
+        d.text((128 * k, 52 * k), "FIRE POINT", font=font(42 * k), fill=ink(white), anchor="mm")
+        d.rounded_rectangle([84 * k, 104 * k, 124 * k, 222 * k], 12 * k, fill=ink(white))
+        d.rectangle([96 * k, 90 * k, 112 * k, 106 * k], fill=ink(white))
+        d.line([(108 * k, 92 * k), (146 * k, 92 * k), (152 * k, 132 * k)], fill=ink(white), width=7 * k)
+        d.polygon([(178 * k, 120 * k), (198 * k, 158 * k), (196 * k, 200 * k), (172 * k, 218 * k), (152 * k, 200 * k), (152 * k, 166 * k), (166 * k, 176 * k)], fill=ink(white))
+    put(clean(256, 256, red, white, fire), 3, 1)
+
+    def out(d, k):
+        d.rectangle([150 * k, 44 * k, 222 * k, 156 * k], fill=ink(white))
+        d.ellipse([86 * k, 40 * k, 108 * k, 62 * k], fill=ink(white))
+        for line in (((94, 66), (84, 106)), ((84, 106), (112, 126), (106, 156)), ((84, 106), (66, 128), (40, 130)), ((94, 70), (120, 84), (136, 76)), ((92, 70), (66, 76), (56, 96))):
+            d.line([(x * k, y * k) for x, y in line], fill=ink(white), width=11 * k, joint="curve")
+        d.text((128 * k, 204 * k), "WAY OUT", font=font(46 * k), fill=ink(white), anchor="mm")
+    put(clean(256, 256, green, white, out), 4, 1)
+
+    def staff(d, k):
+        d.rectangle([10 * k, 10 * k, 246 * k, 84 * k], fill=ink(blue))
+        d.text((128 * k, 47 * k), "NOTICE", font=font(44 * k), fill=ink(white), anchor="mm")
+        for n, t in enumerate(("WATCH STAFF ONLY", "BEYOND THIS POINT", "SIGN IN AND OUT")): d.text((128 * k, (120 + 40 * n) * k), t, font=font(24 * k), fill=ink(black), anchor="mm")
+    put(clean(256, 256, white, None, staff), 6, 3)
+
+    def circuits(d, k):
+        r = np.random.default_rng(301)
+        d.text((16 * k, 14 * k), "CIRCUITS  DB-4", font=font(20 * k), fill=ink(black))
+        names = ("LIGHTS CORRIDOR", "LIGHTS STORE", "SOCKETS N", "SOCKETS S", "FANS", "SPARE", "RELAY A", "RELAY B", "DOORS", "HEATERS", "SPARE", "GATE", "ALARM")
+        for n, t in enumerate(names):
+            y = (46 + 15 * n) * k
+            d.line([(14 * k, y), (242 * k, y)], fill=(130, 126, 116, 255), width=k)
+            d.text((18 * k, y + k), f"{n + 1:02d}", font=font(12 * k), fill=ink(black))
+            d.text((52 * k, y + k), t, font=font(12 * k), fill=ink(blue if r.random() < .3 else black))
+            d.text((204 * k, y + k), str(int(r.choice([6, 10, 16, 32]))), font=font(12 * k), fill=ink(black))
+        d.line([(50 * k, 128 * k), (150 * k, 124 * k)], fill=ink(red), width=2 * k)
+    put(clean(256, 256, cream, None, circuits), 7, 3)
+
+    def plan(d, k):
+        d.rectangle([10 * k, 10 * k, 246 * k, 48 * k], fill=ink(green))
+        d.text((128 * k, 29 * k), "IN CASE OF FIRE", font=font(25 * k), fill=ink(white), anchor="mm")
+        wall = lambda *p: d.line([(x * k, y * k) for x, y in p], fill=ink(black), width=3 * k)
+        wall((22, 64), (234, 64), (234, 122), (168, 122), (168, 172), (22, 172), (22, 64))
+        wall((22, 110), (234, 110)); wall((22, 122), (168, 122)); wall((94, 64), (94, 110)); wall((162, 64), (162, 110)); wall((94, 122), (94, 172))
+        d.line([(70 * k, 90 * k), (70 * k, 116 * k), (30 * k, 116 * k)], fill=ink(green), width=4 * k)
+        d.line([(130 * k, 90 * k), (130 * k, 116 * k), (200 * k, 116 * k), (200 * k, 134 * k)], fill=ink(green), width=4 * k)
+        d.ellipse([124 * k, 76 * k, 136 * k, 88 * k], fill=ink(red))
+        for n, w in enumerate((190, 204, 150, 176)): d.rectangle([22 * k, (186 + 14 * n) * k, (22 + w) * k, (191 + 14 * n) * k], fill=(112, 110, 104, 255))
+    put(clean(256, 256, white, None, plan), 6, 4)
+
+    def sheet_of(title, colour, cols, rows, seed, cross):
+        def draw(d, k):
+            r = np.random.default_rng(seed)
+            d.rectangle([0, 0, 256 * k, 44 * k], fill=ink(colour))
+            d.text((16 * k, 22 * k), title, font=font(26 * k), fill=ink(white), anchor="lm")
+            x0, y0, w, h = 14, 58, 228 / cols, 184 / rows
+            for a in range(cols + 1): d.line([((x0 + a * w) * k, y0 * k), ((x0 + a * w) * k, (y0 + 184) * k)], fill=(140, 136, 126, 255), width=k)
+            for b in range(rows + 1): d.line([(x0 * k, (y0 + b * h) * k), ((x0 + 228) * k, (y0 + b * h) * k)], fill=(140, 136, 126, 255), width=k)
+            for b in range(rows):
+                for a in range(cols):
+                    x, y, n = x0 + a * w, y0 + b * h, b * cols + a
+                    if cross:
+                        if n < 31: d.text(((x + 4) * k, (y + 2) * k), str(n + 1), font=font(14 * k), fill=ink(black))
+                        if n < 12: d.line([((x + 5) * k, (y + h - 5) * k), ((x + w - 5) * k, (y + 5) * k)], fill=ink(red), width=3 * k)
+                    elif r.random() < (.95 if a == 0 else .5):
+                        q = [((x + 4 + (w - 9) * i / 7) * k, (y + h * .55 + r.normal(0, h * .16)) * k) for i in range(8)]
+                        d.line(q, fill=(52, 60, 96, 255), width=2 * k, joint="curve")
+        return draw
+    put(clean(256, 256, cream, None, sheet_of("WATCHES", (92, 90, 84), 5, 9, 303, False)), 7, 4)
+    put(clean(256, 256, white, None, sheet_of("JANUARY", (122, 60, 46), 7, 5, 304, True)), 6, 5)
+
+    def panel(d, k):
+        d.rectangle([0, 0, 256 * k, 256 * k], fill=(74, 77, 77, 255))
+        for n in range(2):
+            x = 20 + 112 * n
+            d.rectangle([x * k, 18 * k, (x + 96) * k, 84 * k], fill=(208, 206, 196, 255), outline=ink(black), width=3 * k)
+            d.arc([(x + 12) * k, 32 * k, (x + 84) * k, 104 * k], 205, 335, fill=ink(black), width=2 * k)
+            a = np.radians(232 + 46 * n)
+            d.line([((x + 48) * k, 78 * k), ((x + 48 + 40 * np.cos(a)) * k, (78 + 40 * np.sin(a)) * k)], fill=ink(red), width=2 * k)
+        for b in range(2):
+            for a in range(6):
+                x, y = 20 + 37 * a, 104 + 62 * b
+                d.rectangle([x * k, y * k, (x + 28) * k, (y + 40) * k], fill=(38, 39, 39, 255))
+                d.rectangle([(x + 9) * k, (y + (4 if (a * 3 + b) % 5 else 20)) * k, (x + 19) * k, (y + (20 if (a * 3 + b) % 5 else 36)) * k], fill=(150, 150, 142, 255))
+                d.rectangle([x * k, (y + 44) * k, (x + 28) * k, (y + 51) * k], fill=(196, 192, 178, 255))
+        d.text((20 * k, 232 * k), "RELAY SUPPLY  400 V", font=font(16 * k), fill=ink(white))
+    put(clean(256, 256, (74, 77, 77), None, panel), 7, 5)
+
+
 def decals():
     """A sheet of 2048 in cells of 256; the table in Kit.cs (Marks) says what is where. Small, worn, and only what somebody had a reason to put there."""
     S, C = 2048, 256
@@ -244,26 +337,27 @@ def decals():
         a = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float) / 255
         return tint(a * (1 - wear + wear * smooth(.18, .42, worn[:h, :w])), colour)
 
-    def plate(w, h, back, edge=None, draw=None):
+    def plate(w, h, back, edge=None, draw=None, grime=.38):
         k = 4
         im = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
         d.rounded_rectangle([3 * k, 3 * k, (w - 3) * k, (h - 3) * k], 8 * k, fill=back + (255,), outline=edge + (255,) if edge else None, width=5 * k)
         if draw: draw(d, k)
         a = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float)
-        grime = .62 + .38 * smooth(.1, .6, worn[40:40 + h, 90:90 + w])[..., None]
+        grime = 1 - grime + grime * smooth(.1, .6, worn[40:40 + h, 90:90 + w])[..., None]
         a[..., :3] *= grime
         return Image.fromarray(a.astype("uint8"), "RGBA")
 
     # Rows 0 and 1: what is written on freight containers, four owners' numbers and four tables of weights.
-    for i, (owner, number, kind) in enumerate((("KTLU 204117", "3", "22G1"), ("HNSU 881402", "6", "22G1"), ("GRDU 550963", "1", "22G1"), ("KTLU 318840", "9", "22G1"))):
-        put(lettering([(owner, 74, 8, 4), (number, 74, 440, 4), (kind, 46, 330, 80)], 512, 128, wear=.65), (i % 2) * 2, (i // 2) * .5)
+    for i, (owner, number, kind) in enumerate((("KTLU 204117", "3", "22G1"), ("HNSU 881402", "6", "22G1"), ("GRDU 550963", "1", "22G1"), ("KTLU 318840", "9", "22G1"), ("ORVU 117305", "8", "22G1"), ("HNSU 440276", "2", "22G1"))):
+        put(lettering([(owner, 66, 8, 8), (number, 66, 446, 8), (kind, 46, 330, 80)], 512, 128, wear=.65), *(((i % 2) * 2, (i // 2) * .5) if i < 4 else (2, 5 + (i - 4) * .5)))
+        if i > 3: continue
         r = np.random.default_rng(i)
         put(lettering([(a + f"  {int(r.integers(2100, 30480)):>6} KG  {int(r.integers(4900, 67200)):>6} LB", 21, 8, 4 + 24 * n) for n, a in enumerate(("MAX GROSS", "TARE     ", "NET      ", "CU CAP   "))], 512, 128, wear=.6, weight=b"Regular"), 4 + (i % 2) * 2, (i // 2) * .5)
     # Row 1: a notice for the fence, a small voltage plate, a flammable one, a map and three sheets of paper.
     def notice(d, k):
         d.rectangle([10 * k, 10 * k, 246 * k, 74 * k], fill=red + (255,))
-        d.text((128 * k, 42 * k), "RESTRICTED AREA", font=font(30 * k), fill=white + (255,), anchor="mm")
+        d.text((128 * k, 42 * k), "RESTRICTED AREA", font=font(27 * k), fill=white + (255,), anchor="mm")
         for n, t in enumerate(("NO ENTRY WITHOUT", "AUTHORITY.", "PHOTOGRAPHY", "PROHIBITED.")): d.text((128 * k, (102 + 32 * n) * k), t, font=font(26 * k), fill=black + (255,), anchor="mm")
     put(plate(256, 256, white, black, notice), 0, 1)
 
@@ -279,6 +373,7 @@ def decals():
     flame(ImageDraw.Draw(im), 4)
     put(im.resize((256, 256), Image.LANCZOS), 2, 1)
 
+    stuck_up(put, plate, font)
     h = noise(3.0, seed=121)[:512, :512]
     lines = np.abs((h * 26) % 1 - .5) * 2
     chart = np.dstack([.80 - .10 * h, .80 - .05 * h, .70 - .14 * h]) * np.where(lines > .93, .74, 1)[..., None]
