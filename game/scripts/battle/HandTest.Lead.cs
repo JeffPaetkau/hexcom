@@ -121,6 +121,12 @@ public sealed partial class HandTest
             case "say": Screen(say); break;
             case "bar": say("bar: " + string.Join("; ", _hud.State.Actions.Select(a => $"{a.Id} {a.Name}{(a.Pace is { } p ? $" ({p})" : "")} {a.Cost}{(a.Refusal is null ? "" : " NO: " + a.Refusal)}"))); break;
             case "map": Map(w[1].Split(',').Select(int.Parse).ToArray(), say); break;
+            // Where he can get to that has cover of these quarters on a side, in metres for "at x,z": "cover 1 3".
+            case "cover":
+                foreach (var of in w.Skip(1).Select(int.Parse))
+                    say($"cover {of}: " + string.Join("; ", (_referee.View.Active is { } walker ? _referee.View.Reach(walker, _intent.Pace).All : []).Select(r => r.Hex).Where(h => Enumerable.Range(0, 6).Any(i => (int)_referee.View.Field.CoverOf(h)[i] == of))
+                        .Take(12).Select(h => $"{h.Centre.X:0.0},{h.Centre.Z:0.0} [{string.Join(" ", Enumerable.Range(0, 6).Select(i => (int)_referee.View.Field.CoverOf(h)[i]))}]")));
+                break;
             case "log":
                 foreach (var e in _referee.View.EventsFrom(_toldUpTo)) say($"  {e.GetType().Name} {e}");
                 _toldUpTo = _referee.View.LogLength;
