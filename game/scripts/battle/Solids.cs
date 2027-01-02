@@ -264,7 +264,7 @@ public sealed class Solids : IRoom
         {
             if (Math.Max(a.Y, b.Y) < top - 0.8f || Math.Min(a.Y, b.Y) > top + 1f || !round.Grow(0.5f).Intersects(new Rect2(start, Vector2.Zero).Expand(end).Grow(0.05f))) continue;
             for (var i = 0; i < outline.Length; i++)
-                if (Geometry2D.GetClosestPointsBetweenSegments(start, end, outline[i], outline[(i + 1) % outline.Length]) is { Length: 2 } near && near[0].DistanceTo(near[1]) < 0.75f) return true;
+                if (Geometry2D.GetClosestPointsBetweenSegments(start, end, outline[i], outline[(i + 1) % outline.Length]) is { Length: 2 } near && near[0].DistanceTo(near[1]) < 0.4f) return true;
         }
         return false;
     }

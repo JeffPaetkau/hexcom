@@ -37,6 +37,9 @@ public sealed partial class ActionCamera
     /// <summary>It is on its way, or looks at both from above: the houses, the things in the way and the sharpness are as they are for the player's own view.</summary>
     public bool Flies => _flight is { } f && f.Leg != Leg.With;
 
+    /// <summary>On the way to him.</summary>
+    public bool Comes => _flight is { Leg: Leg.There };
+
     /// <summary>All of it, the picture of him in the middle as well.</summary>
     public bool Meeting => _flight is not null;
 

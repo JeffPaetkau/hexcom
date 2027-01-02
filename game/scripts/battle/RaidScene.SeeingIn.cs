@@ -54,8 +54,8 @@ public partial class RaidScene
                 if (_action?.Opens == building.Id) _openBuildings.Add(building.Id);
                 continue;
             }
-            // Flying below its roof, the same: it is over the lens, and nobody has to be seen from above.
-            if (_action is { Flies: true } && eye.Y < _site.GroundAt((float)building.Outline[0].X, (float)building.Outline[0].Z) + (float)building.RoofHeight) continue;
+            // Come down below its roof on the way to him, the same, for it is over the lens; and on the way up again it is off before the lens is there.
+            if (_action is { Comes: true } && 1f + eye.Y < _site.GroundAt((float)building.Outline[0].X, (float)building.Outline[0].Z) + (float)building.RoofHeight) continue;
             if (opens) _openBuildings.Add(building.Id);
             if (sinks) _lowBuildings.Add(building.Id);
         }
