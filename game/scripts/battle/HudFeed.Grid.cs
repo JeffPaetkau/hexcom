@@ -43,16 +43,18 @@ public sealed partial class HudFeed
         _marks.ShowGrid(_view);
     }
 
+    private static Vector3 Under(Actor man) => man.Feet + (man.Figure is SoldierFigure figure ? figure.Off : Vector3.Zero);
+
     /// <summary>A ring under everybody who is drawn, wherever he is on his way: asked every frame, and put up again only when somebody has moved.</summary>
     private void Rings()
     {
         var chosen = _stage.Turn == Hexcom.Rules.Side.Player ? _intent.Chosen ?? _stage.Active : null;
         var units = new List<GridUnit>();
         foreach (var own in _stage.Own.Where(o => o.InPlay))
-            if (_cast.Of(own.Id) is { Down: false, Through: null, Climbs: false } one) units.Add(new GridUnit(new GridHex(own.Hex, one.Feet.Y), own.Id == chosen ? UnitKind.Chosen : UnitKind.Ours, At: one.Feet));
+            if (_cast.Of(own.Id) is { Down: false, Through: null, Climbs: false } one) units.Add(new GridUnit(new GridHex(own.Hex, one.Feet.Y), own.Id == chosen ? UnitKind.Chosen : UnitKind.Ours, At: Under(one)));
         foreach (var contact in _stage.Contacts.Where(Cast.Drawn))
             if (_cast.Of(contact.Subject) is { Down: false, Through: null, Climbs: false, Showing: not Showing.Hidden } one)
-                units.Add(new GridUnit(new GridHex(contact.Place, one.Feet.Y), UnitKind.Theirs, contact.Mind.Awareness switch { Rules.Battles.Awareness.Alerted => Fx.NoticeLevel.Alerted, Rules.Battles.Awareness.Suspicious => Fx.NoticeLevel.Suspicious, _ => null }, one.Feet));
+                units.Add(new GridUnit(new GridHex(contact.Place, one.Feet.Y), UnitKind.Theirs, contact.Mind.Awareness switch { Rules.Battles.Awareness.Alerted => Fx.NoticeLevel.Alerted, Rules.Battles.Awareness.Suspicious => Fx.NoticeLevel.Suspicious, _ => null }, Under(one)));
         if (units.SequenceEqual(_view.Units)) return;
         _marks.ShowGrid(_view = _view with { Units = units });
     }
