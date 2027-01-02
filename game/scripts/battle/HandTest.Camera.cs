@@ -31,7 +31,7 @@ public sealed partial class HandTest
 
     private async Task Snap(string name)
     {
-        if (DisplayServer.GetName() == "headless") return;
+        if (DisplayServer.GetName() == "headless" || OS.GetCmdlineUserArgs().Contains("--measure")) return;
         await Frames(2);
         _pictures.Save(this, System.IO.Path.Combine(_folder, $"camera-{_taken++:000}-{name}.png"), "");
     }
@@ -265,6 +265,31 @@ public sealed partial class HandTest
             await Fly(1.4f);
             Check($"and the {look} is whole again after it", !site.Through(prop.Id));
         }
+
+        // The one who is chosen, looked at over whatever stands nearest to him.
+        var chosen = _cast.Of(_referee.View.Active!.Id)!;
+        var turned = _camera.Own.Yaw;
+        await Move(screen * new Vector2(0.5f, 0.8f));
+        foreach (var (prop, ground) in site.Hiding.OrderBy(t => new Vector2((float)t.Prop.Centre.X - chosen.Feet.X, (float)t.Prop.Centre.Z - chosen.Feet.Z).Length()).Take(6))
+        {
+            var beside = new Vector3((float)prop.Centre.X, chosen.Feet.Y, (float)prop.Centre.Z);
+            _camera.GlideTo(new Vector2(chosen.Feet.X, chosen.Feet.Z), 14f);
+            _camera.Face(Mathf.DegToRad(Bearings.From(beside, chosen.Feet)));
+            await Fly(1.8f);
+            // Whether it hides him is asked of the picture: a straight line in steps, and not the way the game does it.
+            var (eye, hidden) = (_camera.Lens.GlobalPosition, false);
+            for (var i = 0; i <= 400 && !hidden; i++)
+            {
+                var at = eye.Lerp(chosen.Chest, i / 400f);
+                var (x, z) = Rules.Sites.Plan.ToLocal(prop.Centre, prop.TurnDegrees, new Rules.Sites.Point(at.X, at.Z));
+                hidden = Math.Abs(x) < prop.Width / 2 && Math.Abs(z) < prop.Depth / 2 && at.Y > ground && at.Y < ground + prop.Height;
+            }
+            if (!hidden) continue;
+            Check("what stands before the chosen man is seen through", site.Through(prop.Id), prop.Id);
+            await Snap($"past-to-him-{prop.Look}");
+            break;
+        }
+        _camera.Face(turned);
 
         var me = _referee.View.Active!;
         _camera.GlideTo(new Vector2(_cast.Of(me.Id)!.Feet.X, _cast.Of(me.Id)!.Feet.Z) + new Vector2(0, 60));
