@@ -414,10 +414,11 @@ public partial class Soldier
         _stride = stride;
         // Two hands on it and a sling: the weapon goes with the chest, late, and does not follow the hips at all.
         p.Gun += new Vector3(stride.Place.X * -0.30f, stride.Place.Y * -0.30f, 0);
-        if (_sprint <= 0) return;
+        float swings = Mathf.Max(_sprint, 0.7f * _gait.Running * (1 - _crouch) * (1 - p.Aiming));
+        if (swings <= 0) return;
         // Both hands are on it, so his arms can only swing together: his shoulders go round with every step, the weapon goes across to the side of the boot that is
         // down, and the elbow on the other side drives back.
-        float swing = Mathf.Sin(Mathf.Pi * (_gait.Phase + 0.12f)) * (_gait.First == 0 ? -1 : 1) * _sprint * walks, twice = Mathf.Cos(Mathf.Tau * (_gait.Phase + 0.05f)) * _sprint * walks;
+        float swing = Mathf.Sin(Mathf.Pi * (_gait.Phase + 0.12f)) * (_gait.First == 0 ? -1 : 1) * swings * walks, twice = Mathf.Cos(Mathf.Tau * (_gait.Phase + 0.05f)) * swings * walks;
         p.Chest.Y += 9 * swing; p.Chest.Z += 2.5f * swing; p.Hip.Y -= 3 * swing; p.Head.Y -= 1.5f * swing;
         p.Gun += new Vector3(0.028f * swing, -0.010f * twice, 0.008f * twice);
         p.RightElbow.Z += 0.30f * swing; p.LeftElbow.Z -= 0.30f * swing;
