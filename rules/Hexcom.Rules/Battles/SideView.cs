@@ -6,16 +6,6 @@ using Hexcom.Rules.Sites;
 
 namespace Hexcom.Rules.Battles;
 
-/// <summary>A place in the turn order. The guards' shows only those they know about, the squad's everybody: see <see cref="SideView.StripComplete"/>.</summary>
-/// <param name="Soldier">His id, or his <paramref name="Key"/> while he has not been found.</param>
-/// <param name="Name">His name, or null for a figure not yet identified.</param>
-/// <param name="Key">Lasts the whole raid, before and after he is found. It says nothing about him.</param>
-public sealed record StripEntry(int Soldier, Side Side, string? Name, Role? Role, bool Acted, bool Active, int Key)
-{
-    /// <summary>Nobody has found him yet: all that is told is that there is one more of them, and when he acts.</summary>
-    public bool Unfound => Side == Side.Hostile && Soldier == Key;
-}
-
 /// <summary>A line between a hex somebody might stand in and one known opponent.</summary>
 /// <param name="OfMe">The share of somebody standing there that the opponent's eyes could reach. What is left is cover.</param>
 /// <param name="ToRounds">The share his weapon could reach, light walls counting half.</param>
@@ -95,6 +85,15 @@ public sealed partial class SideView
     /// <summary>The one whose turn it is, if he is ours.</summary>
     public Soldier? Active => _battle.Active is { } a && a.Side == Side ? a : null;
 
+    /// <summary>It is this side's turn.</summary>
+    public bool OurTurn => _battle.Phase != Phase.Over && _battle.Turn == Side;
+
+    /// <summary>Orders go to this one from now on, and <see cref="Plan"/> is for him: see <see cref="Battle.Choose"/>.</summary>
+    public bool Choose(int soldier) => Side == Side.Player && _battle.Choose(soldier);
+
+    /// <summary>All of ours wait: there is nothing left but to end the turn.</summary>
+    public bool AllThrough => _battle.AllThrough;
+
     /// <summary>The window waiting for this side, if one is.</summary>
     public ReactionWindow? Window => _battle.Window is { } w && w.Asked == Side ? w : null;
 
@@ -145,34 +144,6 @@ public sealed partial class SideView
 
     /// <summary>What one of ours holds himself. A mind decides for a soldier from these, not from the side's.</summary>
     public IReadOnlyList<Contact> ContactsOf(int observer) => _battle.ContactsOf(Ours(observer));
-
-    /// <summary>Every opponent who is on the ground and up has his place in <see cref="Strip"/>, found or not. Those the siren calls join it when they arrive.</summary>
-    public bool StripComplete => Side == Side.Player && _battle.Rules.Turns.EveryEnemyInOrder;
-
-    /// <summary>The turn order, as far as this side can know it.</summary>
-    public IReadOnlyList<StripEntry> Strip
-    {
-        get
-        {
-            var strip = new List<StripEntry>();
-            foreach (var s in _battle.TurnOrder)
-            {
-                if (!s.InPlay && s.Side == Side) continue;
-                var active = s == _battle.Active;
-                if (s.Side == Side) strip.Add(new StripEntry(s.Id, s.Side, s.Name, s.Role, s.Acted, active, _battle.OrderKey(s)));
-                else if (StripComplete)
-                {
-                    if (!s.InPlay) continue;
-                    var (met, named) = (_battle.Met(Side, s), _battle.Knew(Side, s));
-                    strip.Add(new StripEntry(met ? s.Id : _battle.OrderKey(s), s.Side, named ? s.Name : null, named ? s.Role : null, s.Acted, active, _battle.OrderKey(s)));
-                }
-                else if (_battle.ContactOf(Side, s) is { Rung: >= Rung.Searching } c)
-                    strip.Add(new StripEntry(s.Id, s.Side, c.Mind.Name, c.Mind.Role, s.Acted, active && c.InView, _battle.OrderKey(s)));
-            }
-
-            return strip;
-        }
-    }
 
     /// <summary>The gas this side knows of. Nobody goes through it on his way somewhere else.</summary>
     public IReadOnlyList<GasCloud> Gas => _battle.GasKnownTo(Side);

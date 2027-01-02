@@ -124,10 +124,10 @@ public class AskingTests
         Battle Watching(bool loud, bool overwatch)
         {
             var ours = Rosters.Ours(new(-15, 0), overwatch ? 90 : 140, Armoury.LongRifle);
-            var battle = new Battle(Plans.Empty(60, Corner), new[] { ours, Rosters.Theirs(new(15, 8), 0), Rosters.Theirs(new(-22, 0), 270, name: "Other") with { Stats = new SoldierStats { Initiative = 0 } } }, 5);
+            var battle = new Battle(Plans.Empty(60, Corner), new[] { ours, Rosters.Theirs(new(15, 8), 0), Rosters.Theirs(new(-22, 0), 270, name: "Other") }, 5);
             if (loud) battle.Commit(new ThrowOrder(battle.Field.Nearest(new(-15, 20))!.Value));
             battle.Commit(overwatch ? new OverwatchOrder(90, 60) : new EndTurnOrder());
-            while (battle.Active!.Id != 1) battle.Commit(new EndTurnOrder());
+            while (battle.Active!.Id != 1 && !battle.Choose(1)) battle.Commit(new EndTurnOrder());
             WalkOut(battle, -5);
             return battle;
         }

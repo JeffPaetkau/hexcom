@@ -60,9 +60,6 @@ public sealed record SoldierStats
 {
     public static readonly SoldierStats Default = new();
 
-    /// <summary>How early in a round he tends to act.</summary>
-    public int Initiative { get; init; } = 10;
-
     /// <summary>How well he looks and listens.</summary>
     public int Perception { get; init; } = 10;
 
@@ -243,7 +240,8 @@ public sealed class Soldier
 
     public bool CarriesCore { get; internal set; }
 
-    /// <summary>Whether he has had his turn this round.</summary>
+    /// <summary>A guard: he has had his turn this round. One of the squad: he waits with what he has left, by a <see cref="PassOrder"/> or to watch, until the turn ends or he is told
+    /// something else.</summary>
     public bool Acted { get; internal set; }
 
     /// <summary>He has run this turn, and keeps less of what he has left.</summary>

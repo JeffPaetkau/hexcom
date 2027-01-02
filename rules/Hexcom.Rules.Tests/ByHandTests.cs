@@ -11,7 +11,7 @@ namespace Hexcom.Rules.Tests;
 public class ByHandTests
 {
     private static Battle Alone(params Wall[] walls)
-        => new(Plans.Empty(30, walls), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(28, 28), 90) }, 1);
+        => new(Plans.Empty(30, walls), new[] { Rosters.Ours(new(0, 0), 0), Rosters.Theirs(new(28, 28), 90) }, 1);
 
     private static Spot Feet(Battle battle, int who = 0) => battle.Field.Stand(battle.Everyone[who].Where);
 
@@ -142,7 +142,7 @@ public class ByHandTests
         foreach (var how in sure.Keys)
         {
             var away = 6 + seed % 20;
-            var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(-away, -3 + seed % 5), 90 + seed % 7 * 20) }, seed);
+            var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, 0), 0), Rosters.Theirs(new(-away, -3 + seed % 5), 90 + seed % 7 * 20) }, seed);
             for (var metre = 0; metre < 7 && battle.Phase == Phase.Order && battle.Active!.Side == Side.Player; metre++)
                 if (how == "hexes") battle.Commit(new MoveOrder(battle.Active.Hex.Neighbour(4), gait));
                 else
@@ -185,7 +185,7 @@ public class ByHandTests
     public void Somebody_nobody_had_seen_stops_him_and_he_has_back_what_he_did_not_spend()
     {
         // Right behind him, and he walks backwards into the man.
-        var battle = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(0, 1), 180) }, 1, Rosters.FeetOnly);
+        var battle = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0), Rosters.Theirs(new(0, 1), 180) }, 1, Rosters.FeetOnly);
         var points = battle.Active!.Ap;
         var from = Feet(battle);
         var plan = battle.Commit(new StrideOrder(180, 1, KeepFacing: true));
@@ -200,7 +200,7 @@ public class ByHandTests
     {
         var wall = new[] { new Wall("l", new(-10, -2), new(-0.5, -2), 3), new Wall("r", new(0.5, -2), new(10, -2), 3) };
         var site = Plans.Empty(20, wall) with { Doors = new[] { new Door("d", new(-0.5, -2), new(0.5, -2)) } };
-        var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(18, 18), 90) }, 1);
+        var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0), 0), Rosters.Theirs(new(18, 18), 90) }, 1);
         var plan = battle.Commit(new StrideOrder(0, 1));
         for (var i = 0; i < 3 && plan.Allowed; i++) plan = battle.Commit(new StrideOrder(0, 1));
         Assert.Equal("The door is shut", plan.Refusal);
@@ -216,7 +216,7 @@ public class ByHandTests
     [Fact]
     public void At_a_corner_every_piece_shows_him_a_little_more_and_a_little_more_of_him()
     {
-        var battle = new Battle(Plans.Empty(20, new Wall("w", new(-10, -2), new(0, -2), 3)), new[] { Rosters.Ours(new(-2, -1), 0, initiative: 40), Rosters.Theirs(new(-4, -12), 90) }, 1);
+        var battle = new Battle(Plans.Empty(20, new Wall("w", new(-10, -2), new(0, -2), 3)), new[] { Rosters.Ours(new(-2, -1), 0), Rosters.Theirs(new(-4, -12), 90) }, 1);
         var shown = new List<double>();
         for (var i = 0; i < 16; i++)
         {
@@ -243,7 +243,7 @@ public class ByHandTests
     {
         for (var seed = 0; seed < 20; seed++)
         {
-            var battle = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(6, 0), 270, alertness: Alertness.Alert, initiative: 30) }, seed);
+            var battle = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0), Rosters.Theirs(new(6, 0), 270, alertness: Alertness.Alert) }, seed);
             for (var i = 0; i < 2; i++) Do(battle, new StrideOrder(seed * 18));
             Do(battle, new EndTurnOrder());
             var him = battle.Active!;
@@ -296,7 +296,7 @@ public class ByHandTests
         // Two hold the lane he crosses; a wall keeps the second from seeing him until he has gone some way.
         var battle = new Battle(Plans.Empty(40, new Wall("w", new(8, -16), new(8, 1), 3)), new[]
         {
-            Rosters.Ours(new(0, 6), 0, initiative: 1), Rosters.Theirs(new(20, 2), 270, alertness: Alertness.Combat, initiative: 30), Rosters.Theirs(new(-20, -5), 90, alertness: Alertness.Combat, initiative: 25),
+            Rosters.Ours(new(0, 6), 0), Rosters.Theirs(new(20, 2), 270, alertness: Alertness.Combat), Rosters.Theirs(new(-20, -5), 90, alertness: Alertness.Combat),
         }, 2);
         for (var i = 0; i < 2; i++) Assert.True(battle.Commit(new OverwatchOrder(battle.Active!.Id == 1 ? 270 : 90, 60)).Allowed);
         Assert.Equal(0, battle.Active!.Id);
@@ -343,7 +343,7 @@ public class ByHandTests
     /// <summary>Somebody crosses a gap between two walls, two metres behind each, before a guard who holds it and always takes the best shot he is offered.</summary>
     private static Battle Gap(int metres, int seed) => new(
         Plans.Empty(40, new Wall("a", new(3, 0.4), new(3, 20), 3), new Wall("b", new(3, -metres - 0.4), new(3, -20), 3)),
-        new[] { Rosters.Ours(new(0, 2), 0, initiative: 1), Rosters.Theirs(new(20, -metres / 2.0), 270, alertness: Alertness.Combat, initiative: 30) }, seed);
+        new[] { Rosters.Ours(new(0, 2), 0), Rosters.Theirs(new(20, -metres / 2.0), 270, alertness: Alertness.Combat) }, seed);
 
     /// <summary>He goes so far, clicked or by hand, and halts. What was fired at him, at what chance, and what hit him.</summary>
     private static (int Shots, double Chance, int Hits) Cross(int gap, double metres, string how, int seeds, Order? instead = null)
@@ -451,7 +451,7 @@ public class ByHandTests
         {
             var rules = RuleBook.Default with { Reactions = new ReactionRules { SecondThought = twice } };
             var battle = new Battle(Plans.Empty(60, new Wall("low", new(-40, 0), new(3, 0), 1.5)),
-                new[] { Rosters.Ours(new(0, 1), 0, initiative: 1), Rosters.Theirs(new(0, -30), 180, alertness: Alertness.Combat, initiative: 40) }, 3, rules);
+                new[] { Rosters.Ours(new(0, 1), 0), Rosters.Theirs(new(0, -30), 180, alertness: Alertness.Combat) }, 3, rules);
             battle.Commit(new OverwatchOrder(180, 60));
             Assert.Equal(0, battle.Active!.Id);
             var chances = new List<double>();

@@ -20,7 +20,7 @@ public class ThrowInTests
         {
             battle.Commit(new EndTurnOrder());
             Settle(battle);
-        } while (battle.Active!.Id != 0);
+        } while (battle.Active!.Id != 0 && !battle.Choose(0));
         return battle;
     }
 
@@ -137,7 +137,7 @@ public class ThrowInTests
         Assert.Equal("That is not behind the door", Why(battle, x: 0));
         Assert.Equal("Locked", Why(AtTheDoor(hut with { Doors = hut.Doors.Select(d => d with { Locked = true }).ToArray() }, Guard(-20, 20, 180))));
         Assert.Equal("Too far away", Why(On(hut, null, Thrower(x: 0), Guard(-20, 20, 180))));
-        var crowded = AtTheDoor(Hut(open: true), Guard(-20, 20, 180), Ours(0, 0, 90, "Mate", 15));
+        var crowded = AtTheDoor(Hut(open: true), Guard(-20, 20, 180), Ours(0, 0, 90, "Mate"));
         crowded.Everyone[2].Hex = Hex.At(4.3, 0.5);
         Assert.Equal("Mate stands in the doorway: it cannot be shut", Why(crowded));
 
@@ -153,7 +153,7 @@ public class ThrowInTests
     public void Somebody_awake_who_faces_the_door_may_shoot_before_it_is_shut_and_what_has_left_the_hand_goes_off_all_the_same(GrenadeKind kind, bool thrown)
     {
         // The shot comes at 38: the canister has just gone, the grenade takes longer.
-        var battle = AtTheDoor(Hut(open: false), Guard(6.5, 0, 270, Alertness.Alert), Ours(-10, 0, 90, "Mate", 15));
+        var battle = AtTheDoor(Hut(open: false), Guard(6.5, 0, 270, Alertness.Alert), Ours(-10, 0, 90, "Mate"));
         battle.Everyone[0].HitPoints = 1;
         battle.Commit(new ThrowInOrder("d", At(battle, 6.5, 0), kind));
         Assert.Equal(Side.Hostile, battle.Window?.Asked);
@@ -206,7 +206,7 @@ public class ThrowInTests
         // He stands at the door and to one side of it, somebody is looking at him from there, and smoke outside would hide him best.
         var battle = On(Hut(open: false), null, Ours(3.6, -1.3, 90) with { Smokes = 1 }, Guard(6, -14, 180));
         Study(battle);
-        while (battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Id != 0 && !battle.Choose(0)) battle.Commit(new EndTurnOrder());
         var outside = At(battle, 5, -3.2);
         Assert.Equal("That is not behind the door", battle.Plan(new ThrowInOrder("d", outside, GrenadeKind.Smoke)).Refusal);
         foreach (var kind in new[] { GrenadeKind.Smoke, GrenadeKind.Gas })
@@ -220,8 +220,8 @@ public class ThrowInTests
     [Fact]
     public void A_guard_may_do_it_as_well()
     {
-        var battle = On(Hut(open: false), null, Ours(6.5, 0, 90), Guard(2.7, 0, 90, initiative: 40) with { Grenades = 1, Stance = Stance.Standing });
-        while (battle.Active!.Id != 1) battle.Commit(new EndTurnOrder());
+        var battle = On(Hut(open: false), null, Ours(6.5, 0, 90), Guard(2.7, 0, 90) with { Grenades = 1, Stance = Stance.Standing });
+        while (battle.Active!.Id != 1 && !battle.Choose(1)) battle.Commit(new EndTurnOrder());
         var plan = battle.Plan(new ThrowInOrder("d", At(battle, 6.5, 0), GrenadeKind.Frag));
         Assert.True(plan.Allowed, plan.Refusal);
         battle.Commit(plan.Order);

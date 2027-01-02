@@ -42,19 +42,19 @@ public abstract record BattleEvent
 
 public sealed record RoundBegan(int Round) : BattleEvent;
 
-/// <summary>Known to an opponent only when he has the soldier in view.</summary>
+/// <summary>The squad's turn, in which any of them may be given orders, or the guards', who act one by one. A round is the one and then the other.</summary>
+public sealed record SideTurnBegan(Side Side, int Round) : BattleEvent;
+
+public sealed record SideTurnEnded(Side Side) : BattleEvent;
+
+/// <summary>A guard acts. The squad is told only if it has him in view. Of ours there is none of these: they act in the order they are given orders.</summary>
 public sealed record TurnBegan(int Soldier) : BattleEvent;
 
+/// <summary>A guard is through.</summary>
 public sealed record TurnEnded(int Soldier, int Banked) : BattleEvent;
 
 /// <summary>A move, a shot or a trap has come to a moment that can be answered. See <see cref="Battle.Window"/>.</summary>
 public sealed record WindowOpened(Side Asked, int Subject) : BattleEvent;
-
-/// <summary>
-/// Somebody of theirs has fallen and has no place in the turn order any more: told at once, even if nobody saw it, and then this is all that is told.
-/// </summary>
-/// <param name="Key">Which one: <see cref="StripEntry.Key"/>.</param>
-public sealed record LeftTheOrder(int Key) : BattleEvent;
 
 // ---- bodies ----
 

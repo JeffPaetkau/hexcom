@@ -40,7 +40,7 @@ public class UnseenTests
         {
             var battle = new Battle(Plans.Empty(60), new[]
             {
-                Rosters.Ours(new(0, 0), 90, Armoury.LongRifle), Rosters.Theirs(new(12, 0), faces, alertness: sees ? Alertness.Combat : Alertness.Relaxed) with { Stats = new SoldierStats { Initiative = 1, HitPoints = seed % 2 == 0 ? 5 : 90 } },
+                Rosters.Ours(new(0, 0), 90, Armoury.LongRifle), Rosters.Theirs(new(12, 0), faces, alertness: sees ? Alertness.Combat : Alertness.Relaxed) with { Stats = new SoldierStats { HitPoints = seed % 2 == 0 ? 5 : 90 } },
             }, seed, Rosters.FeetOnly);
             CombatTests.Until(battle, 0);
             Assert.Equal(sees, battle.View(Side.Hostile).ContactOn(0) is { InView: true });
@@ -62,7 +62,7 @@ public class UnseenTests
         var walls = wall ? new[] { new Wall("w", new(6, -20), new(6, 20), 2.5) } : Array.Empty<Wall>();
         var battle = new Battle(Plans.Empty(60, walls), new[]
         {
-            Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(12, 0), wall ? 90 : 270, alertness: wall ? Alertness.Relaxed : Alertness.Combat) with { Stats = new SoldierStats { Initiative = 1, HitPoints = 60 } },
+            Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(12, 0), wall ? 90 : 270, alertness: wall ? Alertness.Relaxed : Alertness.Combat) with { Stats = new SoldierStats { HitPoints = 60 } },
         }, 1, Rosters.FeetOnly);
         CombatTests.Until(battle, 0);
         Assert.Equal(!wall, battle.View(Side.Hostile).ContactOn(0) is { InView: true });
@@ -91,7 +91,7 @@ public class UnseenTests
         {
             var battle = new Battle(Plans.Empty(90), new[]
             {
-                Rosters.Ours(new(0, 0), 90, Armoury.AutoRifle), Rosters.Ours(new(55, 1), 90, name: "Friend", initiative: 5) with { Stance = Stance.Crouching }, Rosters.Theirs(new(20, 0), 0),
+                Rosters.Ours(new(0, 0), 90, Armoury.AutoRifle), Rosters.Ours(new(55, 1), 90, name: "Friend") with { Stance = Stance.Crouching }, Rosters.Theirs(new(20, 0), 0),
             }, seed, Rosters.FeetOnly);
             CombatTests.Until(battle, 0);
             Assert.True(battle.Commit(new FireOrder(2, "Burst")).Allowed);

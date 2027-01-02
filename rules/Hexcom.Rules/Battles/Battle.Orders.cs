@@ -29,8 +29,12 @@ public sealed partial class Battle
         switch (order)
         {
             case EndTurnOrder:
-                // Somebody who was watching an arc, or lying in ambush, and has done nothing else since, goes on with it.
+                // Somebody who was watching an arc, or lying in ambush, and has done nothing else since, goes on with it. In the squad's turn this is for the one chosen;
+                // the others do as their own plans would say.
                 return s.Watches is { } arc && PlanHold(s, order, costs.Handle(arc.Ambush ? prices.ArmAmbush : prices.Overwatch), arc.Degrees) is { Allowed: true } again ? again with { Keeps = arc } : Yes(order, 0, warning: LetsHimFinish(s, s.Ap));
+
+            case PassOrder:
+                return s.Side != Side.Player ? No(order, "Not his to say") : s.Acted ? No(order, "He is waiting already") : Yes(order, 0);
 
             case DeclareOrder:
                 return Yes(order, 0);
@@ -468,8 +472,18 @@ public sealed partial class Battle
         if (!plan.Allowed) return plan;
 
         var s = Active!;
-        s.Ap -= plan.Cost;
-        if (order is not (EndTurnOrder or DeclareOrder)) s.Watches = null;
+        if (order is not EndTurnOrder || s.Side == Side.Hostile) s.Ap -= plan.Cost;
+        if (order is not (EndTurnOrder or PassOrder or DeclareOrder))
+        {
+            // One of ours who was told to wait, or to watch, and is given something else to do after all.
+            s.Watches = null;
+            if (s.Side == Side.Player)
+            {
+                s.Acted = false;
+                DropArc(s);
+            }
+        }
+
         _startled.Clear();
         if (order is not (StrideOrder or DeclareOrder)) Halt();
         if (order is not (LeanOrder or Battles.TurnOrder or FireOrder or ThrowOrder or CallOrder or ReadyWeaponOrder or DrawOrder or SpringAmbushOrder or DeclareOrder or DoorOrder { To: DoorState.Crack })) LeanBack(s);
@@ -486,7 +500,7 @@ public sealed partial class Battle
 
         // While he is at it, what the others had begun goes on. It may be the end of him.
         LetGo(s, order);
-        if (order is not (EndTurnOrder or DeclareOrder or MoveOrder or StrideOrder or HaltOrder or ThrowInOrder or WithdrawOrder)) Overtake(done - 1);
+        if (order is not (EndTurnOrder or PassOrder or DeclareOrder or MoveOrder or StrideOrder or HaltOrder or ThrowInOrder or WithdrawOrder)) Overtake(done - 1);
         if (!s.InPlay)
         {
             Run(new Running(s, Clock, Array.Empty<PathStep>()));
@@ -500,6 +514,14 @@ public sealed partial class Battle
 
         switch (order)
         {
+            case PassOrder:
+                Through(s);
+                return;
+
+            case EndTurnOrder when s.Side == Side.Player:
+                EndOurs();
+                return;
+
             case EndTurnOrder:
                 if (plan.Keeps is { } same) Hold(s, same, done);
                 else EndTurn();
@@ -674,13 +696,23 @@ public sealed partial class Battle
         SettleAll(s);
     }
 
+    /// <summary>He watches, and that is all he does this turn. One of ours waits with it for the end of the turn: until then he may still be told something else.</summary>
     private void Hold(Soldier s, HeldArc arc, int done)
+    {
+        TakeUp(s, arc);
+        Clock = done;
+        EndTurn();
+    }
+
+    private void TakeUp(Soldier s, HeldArc arc)
     {
         if (Bearing.Apart(s.Facing, arc.Bearing) > 1) Face(s, arc.Bearing, 4);
         s.Held = arc;
         s.Watches = arc;
         Note(new ArcHeld(s.Id, arc), s.Side.Flag());
-        Clock = done;
-        EndTurn();
     }
+
+    /// <summary>Whether one of ours who has done nothing since goes on watching when the turn ends, and at what price.</summary>
+    private (HeldArc Arc, int Cost)? KeepsWatching(Soldier s)
+        => s.Watches is { } arc && s.Stats.Costs.Handle(arc.Ambush ? Rules.Prices.ArmAmbush : Rules.Prices.Overwatch) is var price && PlanHold(s, new EndTurnOrder(), price, arc.Degrees).Allowed ? (arc, price) : null;
 }

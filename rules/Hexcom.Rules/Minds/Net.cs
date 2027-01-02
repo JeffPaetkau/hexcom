@@ -697,7 +697,7 @@ internal sealed partial class Net
         if (people.Any(p => p.Id == InCharge)) return;
         // Whoever saw him fall takes a while to see that it is up to him now. Whoever only wondered at the silence has had some of that already.
         bool Ready(Soldier p) => _lostSince.TryGetValue(p.Id, out var since) && view.Round - since >= (KnowsDown(p.Id, _officer) ? _model.Leaderless : (_model.Leaderless + 1) / 2);
-        var next = people.Where(p => DutyOf(p.Id) is not Role.Watchman && Ready(p)).OrderByDescending(p => p.Name.StartsWith("Sgt", StringComparison.Ordinal) ? 100 : p.Stats.Initiative).ThenBy(p => p.Id).FirstOrDefault();
+        var next = people.Where(p => DutyOf(p.Id) is not Role.Watchman && Ready(p)).OrderByDescending(p => p.Name.StartsWith("Sgt", StringComparison.Ordinal) ? 100 : p.Stats.Perception).ThenBy(p => p.Id).FirstOrDefault();
         if (next is null) return;
         InCharge = next.Id;
         _trace.Settle(view, $"{next.Name} takes over");
