@@ -493,6 +493,46 @@ public partial class BattleHud : CanvasLayer
     /// <summary>A panel lies there, and not the map.</summary>
     public bool Covers(Vector2 at) => Under(at) is { } under && under.Part != _tags && (under.Zone?.Click is not null || under.Part.Covers(at));
 
+    // ---- Looking over to somebody a card names
+
+    /// <summary>What the zone of a name on a card is called: this, and the id.</summary>
+    internal const string Name = "name:";
+
+    private string? _glance, _sought;
+    private ulong _sinceSought;
+
+    /// <summary>With the key held the camera is away: the card stays as it is, and nothing under the cursor means anything.</summary>
+    public bool Glancing => _sought is not null;
+
+    /// <summary>Those the card before him names, the worst first.</summary>
+    private List<string> Named()
+    {
+        var who = new List<string>();
+        if (State.Target is { } t) who.AddRange((t.Back?.Who ?? Array.Empty<string>()).Concat(t.Stir?.Who ?? Array.Empty<string>()));
+        else if (State.Knife is { } k) who.AddRange(k.Stir?.Who ?? Array.Empty<string>());
+        else if (State.Hover is { } h) who.AddRange(h.Risks.OrderBy(r => r.Level).SelectMany(r => r.Who).Concat(h.Perhaps.Select(p => p.Id).OfType<string>()));
+        who.AddRange(State.Team.FirstOrDefault(m => m.Id == State.Chosen)?.HalfSeenBy ?? Array.Empty<string>());
+        return who.Distinct().ToList();
+    }
+
+    /// <summary>To the first of them, and pressed again at once to the next.</summary>
+    private void Seek()
+    {
+        var who = Named();
+        if (who.Count == 0) return;
+        var now = Time.GetTicksMsec();
+        _sought = who[now - _sinceSought < 1200 && _soughtLast is { } last ? (who.IndexOf(last) + 1) % who.Count : 0];
+        (_soughtLast, _sinceSought) = (_sought, now);
+        Glance(_sought);
+    }
+
+    private string? _soughtLast;
+
+    private void Glance(string? id)
+    {
+        if (_glance != id) RaiseGlance(_glance = id);
+    }
+
     private void Hover()
     {
         var (under, tagged) = (Under(Cursor), _tags.Hot);
@@ -502,6 +542,8 @@ public partial class BattleHud : CanvasLayer
         CursorOnInterface = under is { } on && on.Part != _tags && (on.Zone?.Click is not null || on.Part.Covers(Cursor));
         var unit = under is { Part: TagLayer or HeadRow or TeamPart } ? under?.Zone?.Id : null;
         if (unit != _hovered) UnitHovered?.Invoke(_hovered = unit);
+        if (_sought is not null && State.Phase != HudPhase.Orders) _sought = null;
+        if (_sought is null) Glance(under?.Zone?.Id is { } zone && zone.StartsWith(Name) ? zone[Name.Length..] : null);
         var react = under is { } w && w.Part == _reaction ? w.Zone?.Id : null;
         if (_weighed is not null) _reaction.SetHot(react = _weighed);
         if (react != ReactionHot) ReactionPointedAt?.Invoke(ReactionHot = react);
@@ -586,6 +628,7 @@ public partial class BattleHud : CanvasLayer
         if (key == Key.Ctrl) { More = e.Pressed; return; }
         if (key == Key.Shift) { Elsewhere = e.Pressed; return; }
         if (key == Key.Z && !e.Pressed) { RangeKey(false); return; }
+        if (key == Key.O && !e.Pressed) { if (_sought is not null) { _sought = null; Glance(null); } return; }
         if (!e.Pressed || e.CtrlPressed || e.AltPressed || e.MetaPressed) return;
 
         if (Page is { } page)
@@ -598,6 +641,7 @@ public partial class BattleHud : CanvasLayer
         }
         if (e.Echo) return;
 
+        if (key == Key.O && State.Phase == HudPhase.Orders) { Seek(); Used(); return; }
         if (key == Key.L) { ToggleLog(); Used(); return; }
         if (key == Key.Z) { RangeKey(true); Used(); return; }
 

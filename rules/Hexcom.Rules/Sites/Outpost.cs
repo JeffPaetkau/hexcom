@@ -138,7 +138,8 @@ public static class Outpost
         // Against the walls outside.
         b.Prop(f, "main-cooler-a", "cooler", -1.6, -7.0, 2.4, 1.0, 1.1);
         b.Prop(f, "main-cooler-b", "cooler", 2.2, -7.0, 2.4, 1.0, 1.1);
-        b.Prop(f, "porch-crate", "crate", 9.9, 2.4, 1.2, 1.2, 1.1, 8, Matter.Light);
+        // Hard against the wall: with half a metre between them a man crouching there stood in both.
+        b.Prop(f, "porch-crate", "crate", 9.9, 1.84, 1.2, 1.2, 1.1, 2, Matter.Light);
     }
 
     /// <summary>Bunks at the blind west end, the mess at the east, where the door is. Its north door is ten strides from the gap in the fence.</summary>

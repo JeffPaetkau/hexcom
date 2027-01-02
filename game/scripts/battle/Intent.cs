@@ -668,6 +668,8 @@ public sealed partial class Intent : Node
 
     private void Point()
     {
+        // The camera is away looking at somebody the card names: what lies under the cursor meanwhile is not meant.
+        if (_hud.Glancing && Open) return;
         var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn);
         Hover = null;
         HoverUnit = null;

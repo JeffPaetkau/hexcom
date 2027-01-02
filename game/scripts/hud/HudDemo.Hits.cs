@@ -86,6 +86,7 @@ public partial class HudDemo
         _hud.SoldierCentred += id => heard.Add($"centre {id}");
         _hud.TargetChosen += id => heard.Add($"aim {id}");
         _hud.ReactionAnswered += id => heard.Add($"answer {id ?? "hold"}");
+        _hud.Glanced += id => heard.Add(id is null ? "look back" : $"look at {id}");
 
         void Press(Key key, bool shift = false) { foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down, ShiftPressed = shift }); Input.FlushBufferedEvents(); }
         void Click(Vector2 at, bool twice = false)
@@ -128,6 +129,19 @@ public partial class HudDemo
         Press(Key.Backspace);
         await Wait(4.3);
         await Said("late", "", () => Press(Key.Backspace));
+        // Whom the card names, one after the other, and back again. The key is held for it.
+        void Hold(Key key, bool down) { Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }); Input.FlushBufferedEvents(); }
+        await At("hover-back");
+        await Said("O held", "look at officer", () => Hold(Key.O, true), 0.2);
+        Check("and the card stays as it is", _hud.Glancing);
+        await Said("O let go", "look back", () => Hold(Key.O, false));
+        await Said("O again at once", "look at tower, look back", () => Press(Key.O));
+        await At("orders");
+        await Said("O with nobody named", "", () => Press(Key.O));
+        await At("aiming-back");
+        await Said("the cursor on a name of the aiming card", "look at officer", () => _hud.PointAt(_hud.PlaceOf("name:officer")), 0.2);
+        await Said("and off it", "look back", () => _hud.PointAt(new Vector2(-50, -50)), 0.2);
+        _hud.LetGo();
         await At("spent");
         await Said("End turn with nobody who can act", "end", () => Press(Key.Backspace));
         await At("orders", s => s with { Phase = HudPhase.Busy });

@@ -19,10 +19,9 @@ public enum ChanceKind
     Moving,
     Smoke,
     EarlierShot,
-    Breath,
 
-    /// <summary>A pane takes the first round of a burst, and the next is that much wilder.</summary>
-    Burst,
+    /// <summary>A pane takes the first round. Of a burst the next is that much wilder; a single shot hits nobody.</summary>
+    Glass,
 
     /// <summary>Somebody stands in the way and may take it instead.</summary>
     InTheWay,
@@ -48,7 +47,8 @@ public sealed partial class Battle
         /// <summary>The shooter stands well above him.</summary>
         public bool FromAbove { get; init; }
 
-        public bool Moving { get; init; }
+        /// <summary>How he goes, if he is on the move.</summary>
+        public Gait? Goes { get; init; }
 
         /// <summary>How much the smoke takes of him, 0 to 1.</summary>
         public double Smoke { get; init; }
@@ -57,7 +57,6 @@ public sealed partial class Battle
         public double Held { get; init; }
 
         public int Fired { get; init; }
-        public bool Winded { get; init; }
     }
 
     /// <summary>Within arm's reach and nothing to get behind: nobody misses.</summary>
@@ -72,7 +71,7 @@ public sealed partial class Battle
         var r = Rules.Shooting;
         var weapon = r.WeaponPoints(a.Weapon, a.Mode, a.Metres, a.Skill);
         return weapon + Points(weapon / 100.0 * a.Held) - r.CoverPoints(a.Cover) - (a.Cover != Cover.None && a.Crouching ? r.CrouchedInCover : 0)
-               + (a.FromAbove ? r.HighGround : 0) - (a.Moving ? r.Moving : 0) - Points(a.Smoke * r.Smoke / 100.0);
+               + (a.FromAbove ? r.HighGround : 0) - r.OnTheMove(a.Goes) - Points(a.Smoke * r.Smoke / 100.0);
     }
 
     /// <summary>The chance of a round, the first being 0. Whether there is a line to him at all is for whoever asks.</summary>
@@ -80,7 +79,7 @@ public sealed partial class Battle
     {
         if (a.Metres > a.Weapon.Range) return 0;
         var r = Rules.Shooting;
-        var points = Aimed(a) - round * Points(r.PerFurtherRound) - a.Fired * Points(r.PerFurtherShot) - (a.Winded ? Points(Rules.Paces.OutOfBreath) : 0);
+        var points = Aimed(a) - round * Points(r.PerFurtherRound) - a.Fired * Points(r.PerFurtherShot);
         return Math.Clamp(points, Points(r.Least), CannotMiss(a) ? 100 : Points(r.Most)) / 100.0;
     }
 
@@ -101,14 +100,20 @@ public sealed partial class Battle
             Add(ChanceKind.Cover, a.Cover == Cover.Full ? "Full cover" : "Half cover", -r.CoverPoints(a.Cover));
             if (a.Cover != Cover.None && a.Crouching) Add(ChanceKind.Crouching, "Crouching behind it", -r.CrouchedInCover);
             if (a.FromAbove) Add(ChanceKind.Height, "Height", r.HighGround);
-            if (a.Moving) Add(ChanceKind.Moving, "On the move", -r.Moving);
+            Add(ChanceKind.Moving, a.Goes == Gait.Run ? "Running" : "On the move", -r.OnTheMove(a.Goes));
             Add(ChanceKind.Smoke, "Smoke", -Points(a.Smoke * r.Smoke / 100.0));
         }
 
         Add(ChanceKind.EarlierShot, a.Fired switch { 1 => "Second attack this turn", 2 => "Third attack this turn", 3 => "Fourth attack this turn", _ => "One more attack this turn" }, -a.Fired * Points(r.PerFurtherShot));
-        if (a.Winded) Add(ChanceKind.Breath, "Out of breath", -Points(Rules.Paces.OutOfBreath));
-        Add(ChanceKind.Burst, "First round on the glass", -first * Points(r.PerFurtherRound));
+        Add(ChanceKind.Glass, "First round on the glass", -first * Points(r.PerFurtherRound));
         var (sum, chance) = (terms.Sum(t => t.Points), Chance(a, first));
+        if (first >= a.Mode.Rounds)
+        {
+            terms.RemoveAll(t => t.Kind == ChanceKind.Glass);
+            Add(ChanceKind.Glass, "Only breaks the glass", -terms.Sum(t => t.Points));
+            return terms;
+        }
+
         Add(ChanceKind.Limit, sum < Points(chance) ? "Never less" : "Never more", Points(chance) - sum);
         if (share > 0) Add(ChanceKind.InTheWay, $"{inTheWay ?? "Somebody"} in the way", Points(chance * (1 - share)) - Points(chance));
         return terms;
@@ -134,11 +139,11 @@ public sealed partial class Battle
     private bool FromAbove(Field field, Where shooter, Where target) => field.Stand(shooter).Y - field.Stand(target).Y >= Rules.Shooting.HighGroundMetres;
 
     /// <summary>The chance of the first round that could hit somebody standing somewhere, as <see cref="ShotPlan.Chance"/> has it, if there is a line. Asks nothing that a battle under way changes.</summary>
-    internal double FirstRound(Field field, Firearm weapon, FireMode mode, int skill, Where from, Where at, Stance stance, Look look, double metres, int fired = 0, bool winded = false, bool moving = false)
-        => look.For(weapon.Family) <= 0 || metres > weapon.Range ? 0
+    internal double FirstRound(Field field, Firearm weapon, FireMode mode, int skill, Where from, Where at, Stance stance, Look look, double metres, int fired = 0, Gait? goes = null)
+        => look.For(weapon.Family) <= 0 || metres > weapon.Range || look.Glass && mode.Rounds <= 1 ? 0
             : Chance(new Aiming(weapon, mode, metres, skill)
             {
-                Cover = CoverOf(field, from, at, look, OffGuard.No, out _), Crouching = stance == Stance.Crouching, FromAbove = FromAbove(field, from, at), Moving = moving, Smoke = look.Haze,
-                Fired = fired, Winded = winded,
-            }, look.Glass && mode.Rounds > 1 ? 1 : 0);
+                Cover = CoverOf(field, from, at, look, OffGuard.No, out _), Crouching = stance == Stance.Crouching, FromAbove = FromAbove(field, from, at), Goes = goes, Smoke = look.Haze,
+                Fired = fired,
+            }, look.Glass ? 1 : 0);
 }

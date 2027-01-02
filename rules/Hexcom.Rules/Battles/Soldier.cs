@@ -240,17 +240,8 @@ public sealed class Soldier
     /// something else.</summary>
     public bool Acted { get; internal set; }
 
-    /// <summary>He has run this turn, and keeps less of what he has left.</summary>
+    /// <summary>He has run this turn: no aimed shot for him until the next.</summary>
     public bool Ran { get; internal set; }
-
-    /// <summary>Metres he has run this turn: see <see cref="PaceRules.LongRun"/>.</summary>
-    public double MetresRun { get; internal set; }
-
-    /// <summary>Points fewer he began this turn with, or his last one if it is not his turn, because of a long run in the turn before.</summary>
-    public int TiredBy { get; internal set; }
-
-    /// <summary>Out of breath: his next shot this turn is worse.</summary>
-    public bool Winded { get; internal set; }
 
     /// <summary>Hurt too badly to go on, or out cold.</summary>
     public bool Down => HitPoints <= 0 || OutCold;
@@ -282,6 +273,12 @@ public sealed class Soldier
 
     /// <summary>A guard who has been suspicious once and found nothing: he notices from further off from then on.</summary>
     public bool Warier { get; internal set; }
+
+    /// <summary>
+    /// A guard who knows that one of his own is down, or has heard one of them shot at: for the rest of the raid he does not take it for nothing any more, and stays suspicious however
+    /// quiet it is.
+    /// </summary>
+    public bool Shaken { get; internal set; }
 
     /// <summary>What a guard knows: whether he has any idea of the squad.</summary>
     public Awareness Awareness => MindReading.Of(Alertness);

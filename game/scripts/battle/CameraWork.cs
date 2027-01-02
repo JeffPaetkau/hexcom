@@ -59,6 +59,9 @@ public sealed class CameraWork
     /// <summary>The same, but only when he is all but off it: for one of ours on the move.</summary>
     public void Keep(Vector3 at) => Show(new Rect2(0.08f, 0.17f, 0.84f, 0.58f), at);
 
+    /// <summary>Whether that place is on the screen.</summary>
+    public bool Sees(Vector3 at) => Inside(new Rect2(0, 0, 1, 1), at);
+
     /// <summary>Get two places into the free middle of the screen, stepping back if they are far apart.</summary>
     /// <param name="asked">The player asked for it, by aiming: their hand on the camera a moment ago does not count against it.</param>
     public void LookAtBoth(Vector3 first, Vector3 second, bool asked = false)

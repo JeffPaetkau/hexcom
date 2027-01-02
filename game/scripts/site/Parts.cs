@@ -26,11 +26,11 @@ internal static partial class Parts
             case "crate-tall": TallCrate(k, w, d, h, rng); break;
             case "barrier": Barrier(k, p, w, d, h, rng); break;
             case "block": ConcreteBlock(k, w, d, h); break;
-            case "container": Container(k, w, d, h, rng, 0); break;
+            case "container": Container(k, w, d, h, rng, 0, Coded(p)); break;
             case "container-stack":
-                Container(k, w, d, h / 2, rng, 0);
+                Container(k, w, d, h / 2, rng, 0, Coded(p));
                 k.Push(new Vector3(0.09f, h / 2, 0.04f), 0.8f);
-                Container(k, w, d, h / 2, rng, 1);
+                Container(k, w, d, h / 2, rng, 1, Coded(p) + 3);
                 k.Pop();
                 break;
             case "carrier": Walker(k, w, d, h); break;
@@ -249,7 +249,7 @@ internal static partial class Parts
         {
             var t = i / (float)down;
             // Narrow at the collar, broad where the shoulders were, drawn in, and wider again to the hem.
-            float half = Mathf.Lerp(0.045f, 0.125f, Mathf.SmoothStep(0f, 0.16f, t)) - 0.020f * Mathf.SmoothStep(0.2f, 0.5f, t) + 0.035f * t, deep = Mathf.Lerp(0.030f, 0.052f, Mathf.SmoothStep(0f, 0.3f, t)) + 0.012f * t;
+            float half = Mathf.Lerp(0.055f, 0.168f, Mathf.SmoothStep(0f, 0.13f, t)) - 0.026f * Mathf.SmoothStep(0.2f, 0.5f, t) + 0.035f * t, deep = Mathf.Lerp(0.030f, 0.052f, Mathf.SmoothStep(0f, 0.3f, t)) + 0.012f * t;
             for (var j = 0; j <= round; j++)
             {
                 var a = Mathf.Tau * j / round;
@@ -267,7 +267,7 @@ internal static partial class Parts
             for (var j = 0; j <= m; j++)
             {
                 float t = i / (float)n, a = Mathf.Tau * j / m, r = Mathf.Lerp(0.046f, 0.036f, t) * (1 + 0.10f * Mathf.Sin(7 * t * Mathf.Pi + a * 2 + phase)) * (i == 0 ? 0.55f : 1);
-                q[i, j] = hook + P(s * (0.078f + 0.056f * Mathf.SmoothStep(0f, 0.35f, t)) + swing * t + Mathf.Cos(a) * r, -0.055f - 0.58f * longer * t, 0.070f + 0.014f * t + Mathf.Sin(a) * r * 0.8f);
+                q[i, j] = hook + P(s * (0.118f + 0.064f * Mathf.SmoothStep(0f, 0.35f, t)) + swing * t + Mathf.Cos(a) * r, -0.055f - 0.58f * longer * t, 0.070f + 0.014f * t + Mathf.Sin(a) * r * 0.8f);
             }
             k.Net(q, cloth.Darker(0.94f), hook + P(s * 0.13f, -0.35f, 0.085f), true);
         }

@@ -45,6 +45,8 @@ public partial class GridDemo : Node3D
         // The shot goes behind the barracks; smoke lies over the grid.
         ["roof"] = new(-12, 1, -12, 1, 0, -21, 1) { Guards = [(-31, -1, 90)], Shoots = true, Distance = 32 },
         ["smoke"] = new(-7, 12, -5.5, 5.5, 20, -4, 7) { Mates = [(-9, 13), (-4, 10)], Smoke = (-3, 8) },
+        // Three who know more and more, each looking another way.
+        ["guards"] = new(-7, 12, -7, 12, 20, -3, 5) { Guards = [(-5, 3, 300), (-1, 4, 90), (2, 2, 200)] },
         ["marks"] = new(-7, 9, -7, 5, 20, -5, 7) { Distance = 8, Pitch = 45, Marked = true },
         // Somebody gets over whatever low thing is nearest to the place.
         ["vault"] = new(-7, 7, -7, 5, 20, -6, 6.5) { Distance = 14, Over = true },
@@ -231,7 +233,7 @@ public partial class GridDemo : Node3D
         var view = new GridView
         {
             Units = stage.Mates.Select(m => new GridUnit(Place(Free(m.X, m.Z)), UnitKind.Ours)).Append(new GridUnit(Place(me), UnitKind.Chosen))
-                .Concat(guards.Select((g, i) => new GridUnit(Place(g.At), UnitKind.Theirs, i == 0 ? null : (NoticeLevel)(i % 2)))).ToList(),
+                .Concat(guards.Select((g, i) => new GridUnit(Place(g.At), UnitKind.Theirs, i == 0 ? null : (NoticeLevel)(i % 2), Facing: g.Facing))).ToList(),
             Reach = without.Contains("reach") ? null : new GridReach(hexes, cost.Where(c => c.Value.Cost > all).Select(c => Place(c.Key)).Concat(taken.Select(Place)).ToList()),
             Zones = without.Contains("zones") ? [] : zones,
             Cover = without.Contains("cover") ? [] : cover,

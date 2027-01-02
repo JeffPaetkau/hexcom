@@ -349,7 +349,7 @@ public partial class RaidScene : Node3D
         _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers) { Treads = (at, way) => { if (_playback.Under(at) == Fx.Surface.Dirt) _effects.Tread(at, way); } }, barriers);
         AddChild(_cast);
 
-        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch && !_asked.CameraWatch, Barriers = barriers };
+        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.Timed && !_asked.WallWatch && !_asked.CameraWatch, Barriers = barriers, Accounts = _asked.Auto || _asked.HandTest };
         AddChild(_playback);
         _action = new ActionCamera(new Solids(_site, fences: true), (x, z) => _site.GroundAt(x, z), () => _cast.All.Where(a => !a.Down && a.Showing != Showing.Hidden));
         _camera.Holder = _action;
@@ -1063,6 +1063,7 @@ public partial class RaidScene : Node3D
         _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null && Time.GetTicksMsec() - _askedAt > 500);
         _playback.Paused = _menu || !_started;
         _playback.TurnedTo = _intent.Chosen;
+        if (_playback.Strolling && _intent.Mode == Mode.Aim) _playback.AimedAt(_intent.Target);
         // A picture of its own: nothing is written over it, and nothing drawn on the ground.
         var elsewhere = _camera.Holder is { Holding: true };
         if (elsewhere && _hud.PageOpen) { _action!.CutBack(); elsewhere = false; }
@@ -1114,7 +1115,7 @@ public partial class RaidScene : Node3D
         Lap("uncover");
         Listen();
         Overhear(delta);
-        if (_asked.When is { } when && !_pictures.Waiting && (_playback.Sign == when || _feed.State.Hover?.Risks.Any(r => r.Contains(when)) == true || _feed.State.Markers.Any(m => m.Label == when) || _feed.State.Hover?.Shot?.Note?.Contains(when) == true || when == "perhaps" && _feed.State.Hover?.Perhaps.Count > 0 || when == "ago" && (_feed.State.Blast?.Caught.Any(c => c.SeenAgo > 0) == true || _feed.State.Smoke?.Cuts.Any(c => c.SeenAgo > 0) == true))) _pictures.Ready();
+        if (_asked.When is { } when && !_pictures.Waiting && (_playback.Sign == when || _feed.State.Hover?.Risks.Any(r => r.Words.Contains(when)) == true || _feed.State.Markers.Any(m => m.Label == when) || _feed.State.Hover?.Shot?.Note?.Contains(when) == true || when == "perhaps" && _feed.State.Hover?.Perhaps.Count > 0 || when == "ago" && (_feed.State.Blast?.Caught.Any(c => c.SeenAgo > 0) == true || _feed.State.Smoke?.Cuts.Any(c => c.SeenAgo > 0) == true))) _pictures.Ready();
         Lap("listen");
         if (_asked.Unattended && !_asked.HandTest && !_asked.Headless && _intent.CursorAt is { } at) _hud.PointAt(_camera.Lens.UnprojectPosition(at));
         Lap("point");
@@ -1199,16 +1200,17 @@ public partial class RaidScene : Node3D
         Lap("reopen");
         // Somebody who knows of him has him in view: that is what the smoke is for.
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Awareness is Awareness.Alerted);
-        _tips.Say(pressed ? "smoke" : _feed.State.CanAct == 0 || _battle.Active.Ap < 30 ? "end" : "move");
+        _tips.Opens(_battle.Round, pressed, _feed.State.CanAct == 0 || _battle.Active.Ap < 30);
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         // For a picture of a text that hangs on where one points: the first place it holds.
         if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
             && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)
             _intent.CursorAt = _footing.At(there.Hex);
-        if (_asked is { When: "fire on the way" or "Nobody has looked" or "An open door", Scenario: not null } && _survey.Reach is { } about
+        if (_asked is { When: "fire on the way" or "Nobody has looked" or "An open door" or "Heard by" or "grow suspicious" or "would see him", Scenario: not null } && _survey.Reach is { } about
             && about.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p
-                && (_asked.When[0] == 'f' ? p.CouldFire.Any(t => t.OnTheWay > 0.05) : _asked.When[0] == 'N' ? p.Door is { Unseen: true } : p.Door?.Lines.Any(t => t.Chance > 0.05) == true)) is { Cost: > 0 } risky)
+                && (_asked.When[0] == 'f' ? p.Back.Any(t => t.Chance > 0.05) : _asked.When[0] == 'N' ? p.Door is null && _survey.EndsBlind(p)
+                    : _asked.When[0] == 'H' ? _survey.NoticedBy(r.Hex) is { Count: > 0 } ears && ears.All(n => n.ByEar) : _asked.When[0] is 'g' or 'w' ? _survey.NoticedBy(r.Hex).Any(n => !n.ByEar && n.InView && n.Notice == (_asked.When[0] == 'g' ? Rules.Battles.NoticeLevel.Suspicious : Rules.Battles.NoticeLevel.Alerted)) : p.Door?.Lines.Any(t => t.Chance > 0.05) == true)) is { Cost: > 0 } risky)
             _intent.CursorAt = _footing.At(risky.Hex);
         if (_asked is { When: "picked", Scenario: not null } && _survey.Reach is { } near
             && near.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true, Move.Shots: { Count: > 0 } shots } && shots[0].Refusal?.Contains("picked") == true) is { Cost: > 0 } blind)

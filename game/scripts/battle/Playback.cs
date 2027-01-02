@@ -28,9 +28,9 @@ public sealed partial class Playback : Node
     /// <summary>How much faster while the player holds the key for it.</summary>
     private const float Hurry = 5f;
 
-    private readonly List<object> _waiting = new();
-    private readonly List<Act> _acts = new();
-    private readonly List<Act> _begun = new();
+    private List<object> _waiting = new();
+    private List<Act> _acts = new();
+    private List<Act> _begun = new();
     private readonly Referee _referee;
     private readonly Stage _stage;
     private readonly Cast _cast;
@@ -87,10 +87,10 @@ public sealed partial class Playback : Node
 
     public bool Paused { get; set; }
 
-    /// <summary>Everything handed over has been played.</summary>
     /// <summary>Nobody of theirs is in view and none of them knows of the squad: a walk through the dark, which should not take long to watch.</summary>
     public bool Quiet => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting && _knewUs.Values.All(r => r == Awareness.Unaware) && !_stage.Contacts.Any(Cast.Drawn);
 
+    /// <summary>Everything handed over has been played. Somebody of theirs may still be on his beat.</summary>
     public bool Idle => Action is not { Holding: true } && _waiting.Count == 0 && _acts.Count == 0 && _begun.Count == 0 && _referee.Drained;
 
     /// <summary>The buildings something seen just happened in, with the seconds left to keep them open to view.</summary>
@@ -128,9 +128,9 @@ public sealed partial class Playback : Node
     }
 
     /// <summary>Who is on his way: metres a second as the rules have it, and the most he may be drawn at.</summary>
-    private readonly Dictionary<int, (float Pace, float Most, double Since, double Until)> _afoot = new();
+    private Dictionary<int, (float Pace, float Most, double Since, double Until)> _afoot = new();
 
-    public bool Walks(int soldier) => _afoot.ContainsKey(soldier);
+    public bool Walks(int soldier) => _afoot.ContainsKey(soldier) || _strolls.Any(s => s.Who == soldier && s.Afoot.Count > 0);
 
     /// <summary>With Space held a walk becomes a run of 6 m/s, and no more.</summary>
     private const float InHaste = 6f / 3.2f;
@@ -169,6 +169,8 @@ public sealed partial class Playback : Node
         var left = Math.Min(seconds, 0.5);
         var holding = false;
         foreach (var act in _acts) holding |= act.Holds;
+        if (_stage.Turn == Rules.Side.Hostile) Spent(holding, delta);
+        if (_strolls.Count > 0) Saunter(left);
         // It stands still while the player thinks. Let it run on, and his next order is long overdue by the time it is given: the man is there at once.
         if (!holding && _acts.Count > 0) _clock += left * TicksPerSecond * ClockRate / Rate;
 
@@ -244,6 +246,12 @@ public sealed partial class Playback : Node
             var next = (BattleEvent)_waiting[0];
             if (next.At > _clock && (_acts.Count > 0 || _begun.Count > 0 || !Reach(next.At))) return;
 
+            if (_attended != next.Index && next switch { TurnBegan t => t.Soldier, Stepped s => s.Soldier, _ => (int?)null } is { } who && !_stage.IsOurs(who))
+            {
+                if (SendsOff(who) is not { } sent) return;
+                if (sent) continue;
+            }
+            if (_strolls.Count > 0 && !Meanwhile(next)) { _soon ??= 0.8; return; }
             if (_attended != next.Index && Elsewhere(next)) return;
             if (_attended != next.Index)
             {

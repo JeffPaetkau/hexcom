@@ -123,12 +123,12 @@ public sealed partial class Battle
             => Priced(s, o, cost, witnesses ?? Nobody) with { Warning = warning };
     }
 
-    private OrderPlan No(Order order, string why) => new(order, why, 0, Active?.Ap ?? 0, Active is null ? 0 : Kept(Active, Active.Ap), Nobody);
+    private OrderPlan No(Order order, string why) => new(order, why, 0, Active?.Ap ?? 0, Active is null ? 0 : Kept(Active.Ap), Nobody);
 
     private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses) => Priced(s, order, cost, witnesses, s.Ap);
 
-    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses, int points, bool runs = false)
-        => new(order, cost > points ? "Not enough points" : null, cost, points - cost, Kept(s, Math.Max(0, points - cost - (NewsFor(s, points - cost).Count > 0 ? RadioCost(s) : 0)), runs), witnesses);
+    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses, int points)
+        => new(order, cost > points ? "Not enough points" : null, cost, points - cost, Kept(Math.Max(0, points - cost - (NewsFor(s, points - cost).Count > 0 ? RadioCost(s) : 0))), witnesses);
 
     private Soldier? Someone(int id) => id >= 0 && id < _everyone.Count ? _everyone[id] : null;
 
@@ -155,13 +155,14 @@ public sealed partial class Battle
         var spotted = new List<Spotted>();
         var witnesses = WitnessesOf(s, steps, move.Gait, spotted);
         var shots = ShotsAfter(s, steps, move, stanceAfter, witnesses);
-        var plan = Priced(s, order, steps[^1].Tick, witnesses, s.Ap, runs: move.Gait == Gait.Run);
+        var plan = Priced(s, order, steps[^1].Tick, witnesses, s.Ap);
         return plan with
         {
-            CouldFire = FiredAtBy(s, steps, stanceAfter, spotted),
+            CouldFire = FiredAtBy(s, steps, move.Gait, stanceAfter, spotted),
+            Back = BackOnTheWay(s, steps, move.Gait, stanceAfter, spotted),
             Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Where, stanceAfter)).FirstOrDefault(),
             Move = new MovePlan(move.Gait, steps, stance, shots) { EndFacing = steps[^1].Facing },
-            TiresBy = move.Gait == Gait.Run && TiresBy(s) == 0 ? TiresAfter(s.MetresRun + steps.Zip(steps.Skip(1), (a, b) => a.Where.Plan.DistanceTo(b.Where.Plan)).Sum()) : 0,
+            Running = move.Gait == Gait.Run ? $"Running: heard to {Rules.Noise.Run * s.Stats.Loudness:0} m, no aimed shot this turn" : null,
             Warning = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)) ? InKnownGas(s.Side, move.To) ? "Into the gas: he will cough, and is out cold if he is still there next turn" : "Through the gas: he will cough"
                 : steps.Skip(1).Any(p => p.Door is not null) ? NothingLeft(s, plan) : null,
         };
@@ -233,8 +234,8 @@ public sealed partial class Battle
 
         return plan with
         {
-            Witnesses = ShotWitnesses(s, target, weapon),
-            Warning = shot.Risk >= 0.01 ? "May hit " + string.Join(", ", shot.Risks.Where(r => r.Chance >= 0.01).Select(r => $"{r.Name} {100 * r.Chance:0}%")) : shot.BreaksGlass ? "The first round only breaks the glass" : null,
+            Witnesses = ShotWitnesses(s, target, weapon, shot),
+            Warning = shot.Risk >= 0.01 ? "May hit " + string.Join(", ", shot.Risks.Where(r => r.Chance >= 0.01).Select(r => $"{r.Name} {100 * r.Chance:0}%")) : shot.BreaksGlass ? shot.Rounds.Count == 0 ? "It only breaks the glass" : "The first round only breaks the glass" : null,
         };
     }
 
@@ -247,7 +248,7 @@ public sealed partial class Battle
         if (!plan.Allowed) return Drawing(s, sidearm) > 0 ? plan with { Refusal = $"{plan.Cost} points needed to take it in hand and wait, {s.Ap} left" } : plan;
 
         // Watching comes before talking: his report waits for his next turn, and the bank is as promised.
-        plan = plan with { BankAfter = Kept(s, plan.ApAfter), Warning = LetsHimFinish(s, s.Ap) };
+        plan = plan with { BankAfter = Kept(plan.ApAfter), Warning = LetsHimFinish(s, s.Ap) };
         var cheapest = weapon.Modes.Min(m => s.Stats.Costs.Shot(m.Ap));
         if (plan.BankAfter < cheapest) return plan with { Refusal = "Too few points left to shoot with" };
         return WeaponRefusal(s, weapon.Modes.OrderBy(m => m.Rounds).First(), weapon) is { } why ? plan with { Refusal = why } : plan;
@@ -341,6 +342,7 @@ public sealed partial class Battle
         }
 
         _startled.Clear();
+        MarkTheAlerted();
         if (order is not (LeanOrder or Battles.TurnOrder or FireOrder or ThrowOrder or CallOrder or ReadyWeaponOrder or DrawOrder or SpringAmbushOrder or DeclareOrder or DoorOrder { To: DoorState.Crack })) LeanBack(s);
         Carry(s, order, plan);
         Flush();
@@ -388,7 +390,7 @@ public sealed partial class Battle
 
             case MoveOrder:
                 if (plan.Move!.StanceCost > 0) TakeStance(s, StanceOf(plan.Move.Gait), plan.Move.StanceCost);
-                if (plan.Move.Gait == Gait.Run) s.Ran = s.Winded = true;
+                if (plan.Move.Gait == Gait.Run) s.Ran = true;
                 Run(new Running(s, Clock, plan.Move.Steps) { Gait = plan.Move.Gait });
                 return;
 

@@ -310,7 +310,7 @@ internal sealed partial class Net
         {
             var runner = (from s in left.Values.Concat(roused)
                           where DutyOf(s.Id) is not Role.Watchman && !(AtCore(HomeOf(s.Id)) && DutyOf(s.Id) is not Role.Officer)
-                          where _alarmFor.Contains(s.Id) || s.Id == InCharge && _alarmOrdered || _sure.Contains(s.Id) && OnHisOwn(s.Id, round)
+                          where _alarmFor.Contains(s.Id) || s.Id == InCharge && _alarmOrdered || (_sure.Contains(s.Id) || LossKnown(s.Id) is not null) && OnHisOwn(s.Id, round)
                           from p in Panels
                           let walk = _lay.Walk(s.Hex, p.Hex)
                           where walk is not null && walk <= _model.AlarmRun && _known[s.Id].All(f => _lay.Metres(f.At, p.Hex) > 7)
@@ -423,7 +423,7 @@ internal sealed partial class Net
         _toSend = null;
         var again = order.Counted;
         if (!again) _given++;
-        if (_given >= _model.AlarmOnOrder || KnowsCoreGone(order.Caller))
+        if (_given >= _model.AlarmOnOrder || KnowsCoreGone(order.Caller) || LossKnown(order.Caller) is { } lost && view.Round - lost >= _model.AlarmAfterLoss)
         {
             _alarmOrdered = true;
             _alarmFor.UnionWith(order.Reached);
@@ -432,6 +432,13 @@ internal sealed partial class Net
         if (fronts.Count == 0 || view.Mission.AlarmRaised) return;
         var go = people.Where(p => order.Reached.Contains(p.Id) && p.Alertness < Alertness.Combat && !_sent.ContainsKey(p.Id) && DutyOf(p.Id) is Role.Trooper or Role.Patrolman && _known[p.Id].Count > 0)
             .OrderBy(p => _lay.Walk(p.Hex, _known[p.Id][0].At) ?? 999).ThenBy(p => p.Id).Take(_model.SentAtOnce).ToList();
+
+        // With a man down and nobody to send there is nothing left to him but to have them all out.
+        if (go.Count == 0 && !again && LossKnown(order.Caller) is not null && people.All(p => DutyOf(p.Id) is not (Role.Trooper or Role.Patrolman) || _sent.ContainsKey(p.Id)))
+        {
+            _alarmOrdered = true;
+            _alarmFor.UnionWith(order.Reached);
+        }
 
         // Nobody who is free has made anything of it yet: whoever does first is the one to go.
         if (go.Count == 0 && view.Round - order.Round < 2) _toSend = order with { Counted = true };

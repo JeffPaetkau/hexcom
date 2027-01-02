@@ -418,7 +418,7 @@ public sealed partial class HandTest : Node
     {
         await Frames(3);
         // While one of ours walks the next order is open already; a test that looks at what came of it waits until he is there.
-        for (var i = 0; i < 6000 && !(_intent.Open && (_early || _playback.Idle)); i++)
+        for (var i = 0; i < 6000 && !(_intent.Open && (_early || _playback is { Idle: true, Strolling: false })); i++)
         {
             if (_referee.Battle.Phase == Phase.Over && !_referee.Busy)
             {

@@ -177,11 +177,11 @@ public sealed partial class Battle
             return;
         }
 
-        // A guard who is alerted stays so. One who was only suspicious and has found nothing goes back to his post, and is the warier for it.
+        // A guard who is alerted stays so, and who has lost a mate does not calm down. One who was only suspicious and has found nothing goes back to his post, and is the warier for it.
         if (before != Alertness.Alert || quiet < Rules.Noticing.AlertCools) return;
         soldier.Warier = true;
         foreach (var o in Opponents(soldier).ToList()) Forget(Of(soldier, o));
-        Become(soldier, Alertness.Wary);
+        if (!soldier.Shaken) Become(soldier, Alertness.Wary);
     }
 
     /// <summary>Where somebody thinks the one is whom he is surest of.</summary>

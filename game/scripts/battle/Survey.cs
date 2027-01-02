@@ -118,6 +118,7 @@ public sealed class Survey
     public void Forget()
     {
         _plans.Clear();
+        _blind.Clear();
         _throws.Clear();
         _throwsIn.Clear();
         _peaks.Clear();
@@ -153,8 +154,8 @@ public sealed class Survey
     /// <summary>Within this distance nobody misses.</summary>
     public double Adjacent => _view.Rules.Shooting.Adjacent;
 
-    /// <summary>What he will lack in his next turn for having run far in this one.</summary>
-    public int TiresBy(Soldier soldier) => _view.TiresBy(soldier);
+    /// <inheritdoc cref="SideView.Surest"/>
+    public FireMode Surest(Soldier soldier, Firearm weapon, int? target) => _view.Surest(soldier, weapon, target);
 
     private readonly Dictionary<Gait, IReadOnlyDictionary<Hex, NoticeLevel>> _noticed = new();
 
@@ -164,6 +165,24 @@ public sealed class Survey
             : _noticed[Gait] = _view.Hidden && _view.Contacts.Count > 0 ? Timed("noticed", () => _view.NoticeMarks(reach.All.Select(r => r.Hex), Gait)) : NoHexes;
 
     private static readonly Dictionary<Hex, NoticeLevel> NoHexes = new();
+
+    /// <summary>Who colours that hex, and whether by ear: nothing where the ground says nothing.</summary>
+    public IReadOnlyList<Noticed> NoticedBy(Hex hex) => Noticed.ContainsKey(hex) ? _view.Notices(hex, Gait) : Array.Empty<Noticed>();
+
+    /// <summary>Who of theirs has half an eye on one of ours where he stands. Nobody once somebody is alerted.</summary>
+    public IReadOnlyList<Noticed> HalfSeen(int soldier) => _view.Hidden ? _view.NoticesHim(soldier).Where(n => n.Notice == NoticeLevel.Suspicious).ToList() : Array.Empty<Noticed>();
+
+    /// <summary>Whether one of theirs still has his shot out of turn, as far as the squad can know.</summary>
+    public bool? MayFireBack(int enemy) => _view.MayFireBack(enemy);
+
+    /// <summary>Its way ends before a room nobody of ours has looked into.</summary>
+    public bool EndsBlind(OrderPlan move)
+    {
+        if (_blind.TryGetValue(move.Order, out var blind)) return blind;
+        return _blind[move.Order] = Timed("blind", () => _view.EndsBlind(move));
+    }
+
+    private readonly Dictionary<Order, bool> _blind = new();
 
     public Reach? Reach => Active is { } a ? _reach ??= Timed("reach", () => _view.Reach(a, Gait)) : null;
 

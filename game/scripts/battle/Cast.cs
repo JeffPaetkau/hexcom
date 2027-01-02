@@ -73,6 +73,9 @@ public sealed class Actor
     /// <summary>A step has him in the picture whatever the contacts say, until it ends.</summary>
     public bool Held { get; set; }
 
+    /// <summary>He walks on though the contacts have him at the end of his way already.</summary>
+    public bool Strolls { get; set; }
+
     public Vector3 Chest => Feet + Vector3.Up * (Crouched ? 0.8f : 1.2f);
 }
 
@@ -169,7 +172,7 @@ public sealed partial class Cast : Node3D
             if (!Drawn(contact)) continue;
             var at = _footing.At(contact.Place);
             var actor = Need(contact.Subject, at, (float)(contact.Heading ?? 0));
-            if (actor.Down) continue;
+            if (actor.Down || actor.Strolls) continue;
             actor.Feet = at;
             if (contact.Heading is { } heading) actor.Wanted = (float)heading;
             actor.Crouched = contact.Stance == Stance.Crouching;
@@ -205,7 +208,7 @@ public sealed partial class Cast : Node3D
     {
         if (_stage.ArrivedOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
         // Whoever one of ours sees, all see.
-        return actor.Down || actor.Held || _stage.Best(actor.Id) is { } best && Drawn(best) ? Showing.Solid : Showing.Hidden;
+        return actor.Down || actor.Held || actor.Strolls || _stage.Best(actor.Id) is { } best && Drawn(best) ? Showing.Solid : Showing.Hidden;
     }
 
     /// <summary>Change a stranger's figure for the right one once we know what he is.</summary>
