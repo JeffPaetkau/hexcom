@@ -92,6 +92,7 @@ public sealed partial class ActionCamera : ILensHolder
 
     public LensPose? Carry(float delta, LensPose free)
     {
+        _free = free;
         if (_flight is not null) return Fly(delta, free);
         if (_shot is not { } shot) return null;
         _since += delta;
