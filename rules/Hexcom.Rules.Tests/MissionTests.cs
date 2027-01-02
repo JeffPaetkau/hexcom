@@ -83,7 +83,7 @@ public class MissionTests
     {
         var battle = new Battle(Small(), new[]
         {
-            Rosters.Ours(new(3, 0), 90), Rosters.Ours(new(5, 0), 270, name: "Mate"),
+            Rosters.Ours(new(3, 0), 90), Rosters.Ours(new(4.3, 0.5), 270, name: "Mate"),
             Rosters.Theirs(new(8, 3), 90), Rosters.Theirs(new(20, 3), 90, name: "Far"),
         }, 1, RuleBook.Default with { Prices = new PriceList { TakeCore = 150 } });
         battle.Commit(new TurnOrder(100));
@@ -108,7 +108,7 @@ public class MissionTests
     [Fact]
     public void So_much_of_the_work_can_be_done_in_a_round_however_many_hands_there_are()
     {
-        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0)), Rosters.Ours(new(5, 0), name: "Mate"), Rosters.Theirs(new(25, 25), 90) }, 1,
+        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0)), Rosters.Ours(new(4.3, 0.5), name: "Mate"), Rosters.Theirs(new(25, 25), 90) }, 1,
             RuleBook.Default with { Prices = new PriceList { TakeCore = 95, CoreARound = 50 } });
         var first = battle.Commit(new UseOrder("core"));
         Assert.Equal((50, 45), (first.Cost, first.WorkLeft));
@@ -125,7 +125,7 @@ public class MissionTests
     /// <summary>One of ours at the core, a mate near it, and a guard at the panel who goes first and raises the alarm.</summary>
     private static Battle Alarmed(RuleBook? rules = null)
     {
-        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0)), Rosters.Ours(new(5, 0), name: "Mate"), Rosters.Theirs(new(20, 0), 90) }, 1, rules ?? RuleBook.Default with { Mission = new MissionRules { StandLocks = true } });
+        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0)), Rosters.Ours(new(4.3, 0.5), name: "Mate"), Rosters.Theirs(new(20, 0.5), 90) }, 1, rules ?? RuleBook.Default with { Mission = new MissionRules { StandLocks = true } });
         while (battle.Active!.Id != 2 && !battle.Choose(2)) Next(battle);
         Assert.True(battle.Commit(new UseOrder()).Allowed);
         Next(battle);
@@ -205,7 +205,7 @@ public class MissionTests
     [Fact]
     public void The_alarm_brings_a_relief_team_some_rounds_later()
     {
-        var battle = Raid(Rosters.Theirs(new(20, 0), 90), Rosters.Theirs(new(25, 20)) with { Relief = true, Name = "Relief" });
+        var battle = Raid(Rosters.Theirs(new(20, 0.5), 90), Rosters.Theirs(new(25, 20)) with { Relief = true, Name = "Relief" });
         Assert.False(battle.Everyone[2].InPlay);
         battle.Commit(new EndTurnOrder());
         Assert.True(battle.Commit(new UseOrder()).Allowed);
@@ -242,7 +242,7 @@ public class MissionTests
         {
             Doors = new[] { new Door("d", new(5, -0.7), new(5, 0.7), Locked: true) },
         };
-        var battle = new Battle(site, new[] { Rosters.Ours(new(3.8, 0)), Rosters.Theirs(new(12, 0), 90) }, 1);
+        var battle = new Battle(site, new[] { Rosters.Ours(new(4.3, 0.5)), Rosters.Theirs(new(12, 0), 90) }, 1);
         Assert.False(battle.Plan(new MoveOrder(battle.Field.Nearest(new(7, 0))!.Value)).Allowed);
         Assert.Contains("kick", battle.Plan(new DoorOrder("d")).Warning);
         battle.Commit(new EndTurnOrder());
