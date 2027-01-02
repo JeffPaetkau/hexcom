@@ -259,7 +259,7 @@ side by side.
   time, the best shot first, the next when that one has landed: one window after another, each with one offer.
 - **Glass.** The chance of a single round through a pane is 0 (`ShotPlan.BreaksGlass`, `Rounds` empty), of a burst what is left after the first round; the same in forecasts, range and for guards.
 - `view.Surest(soldier, weapon, target)`: the slowest way of firing he can still pay for, drawing it included. The pistol comes up with that.
-  Letting nobody run with the core in his arms was tried and dropped: a bot that only runs won 28 % so and 26 % without, of 320 raids each.
+  Whoever has the core pays for a run what a walk costs.
 - The guard of the core goes to where he sees it when smoke comes up within 14 m of it, and holds the door on that side (`MindModel.KeepsCoreInSmoke`). Who is sent to cut
   off somebody who has the core walks the last 20 m and keeps 45 points, of which the bank makes a shot (`ShotKept`); no guard runs a way under 15 m in a fight
   (`WalksUnder`), but for the alarm.

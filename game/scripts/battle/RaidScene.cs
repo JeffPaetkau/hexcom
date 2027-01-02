@@ -978,7 +978,8 @@ public partial class RaidScene : Node3D
         var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
         _smoothed = Mathf.Lerp(_smoothed, gpu, Math.Min(1, delta * 2));
         _slow = _smoothed > 15.5 ? _slow + delta : 0;
-        _quick = _smoothed < 12.5 ? _quick + delta : 0;
+        // A step finer costs a millisecond and a half at 4K, and after it there is to be something left for a fight.
+        _quick = _smoothed < 10.5 ? _quick + delta : 0;
         if (_slow > 2 && _sharpness > Coarsest + 0.01f) (_, _slow) = (Step(-0.05f), 0);
         else if (_quick > 15 && _sharpness < _finest - 0.01f) (_, _quick) = (Step(0.05f), 0);
 
@@ -1206,6 +1207,7 @@ public partial class RaidScene : Node3D
         _tips.Opens(_battle.Round, pressed, _feed.State.CanAct == 0 || _battle.Active.Ap < 30);
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
+        if (_asked is { When: "Heard by", Scenario: not null }) _survey.SetPace(Gait.Walk); // creeping, nobody hears him
         // For a picture of a text that hangs on where one points: the first place it holds.
         if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
             && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)
@@ -1214,7 +1216,10 @@ public partial class RaidScene : Node3D
             && about.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p
                 && (_asked.When[0] == 'f' ? p.Back.Any(t => t.Chance > 0.05) : _asked.When[0] == 'N' ? p.Door is null && _survey.EndsBlind(p)
                     : _asked.When[0] == 'H' ? _survey.NoticedBy(r.Hex) is { Count: > 0 } ears && ears.All(n => n.ByEar) : _asked.When[0] is 'g' or 'w' ? _survey.NoticedBy(r.Hex).Any(n => !n.ByEar && n.InView && n.Notice == (_asked.When[0] == 'g' ? Rules.Battles.NoticeLevel.Suspicious : Rules.Battles.NoticeLevel.Alerted)) : p.Door?.Lines.Any(t => t.Chance > 0.05) == true)) is { Cost: > 0 } risky)
+        {
             _intent.CursorAt = _footing.At(risky.Hex);
+            GD.Print($"when: \"{_asked.When}\" holds at {risky.Hex}");
+        }
         if (_asked is { When: "picked", Scenario: not null } && _survey.Reach is { } near
             && near.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true, Move.Shots: { Count: > 0 } shots } && shots[0].Refusal?.Contains("picked") == true) is { Cost: > 0 } blind)
             _intent.CursorAt = _footing.At(blind.Hex);
@@ -1238,7 +1243,7 @@ public partial class RaidScene : Node3D
         if (_asked.Shot is null || _asked.When is not null || _pictures.Waiting) return;
         if (_asked.Scenario is { } scenario)
         {
-            if (_asked.Pin is null && Scenarios.Then(scenario) is { } action) _intent.Choose(action);
+            if (_asked is { Pin: null, When: not ("Heard by" or "grow suspicious" or "would see him") } && Scenarios.Then(scenario) is { } action) _intent.Choose(action);
             if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target)
                 _intent.CursorAt = scenario == "smoke" ? _footing.At(Smoker.Before(_battle.Active!.Hex, _stage.Best(t)!.Place)) : target.Feet;
             if (_asked.Hover is null && scenario == "gas" && Scenarios.Roomful(_battle) is { } room) _intent.CursorAt = _footing.At(room.Place);

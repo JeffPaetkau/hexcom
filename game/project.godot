@@ -41,6 +41,18 @@ sky_light={
 "type": "vec3",
 "value": Vector3(0.10, 0.11, 0.13)
 }
+room_map={
+"type": "sampler2D",
+"value": "res://assets/site/room_none.png"
+}
+room_from={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+room_size={
+"type": "vec2",
+"value": Vector2(1, 1)
+}
 roof_off={
 "type": "float",
 "value": 0.0

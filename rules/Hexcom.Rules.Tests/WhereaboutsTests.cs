@@ -147,4 +147,45 @@ public sealed class WhereaboutsTests
         var alarm = battle.View(Side.Player).EventsFrom(0).OfType<AlarmRaised>().Single();
         Assert.Equal((null, null), (alarm.PanelId, alarm.By));
     }
+
+    [Fact]
+    public void A_body_come_upon_says_nothing_of_a_killer_who_was_seen_going_away_after_it()
+    {
+        // The finder stands behind a screen. A mate sees the guard put the third man down and go behind a second screen, and then that he is not at its corner any more.
+        var site = Plans.Empty(60, new Wall("near", new(3, -12), new(3, 12), 2.5), new Wall("far", new(30, -6), new(30, 8), 2.5), new Wall("last", new(36, -2), new(36, 20), 2.5));
+        var battle = new Battle(site, new[]
+        {
+            Rosters.Ours(new(0, 0), 90, name: "Finder"), Rosters.Ours(new(20, 15), 180, name: "Mate"), Rosters.Ours(new(20, 0), 90, name: "Victim") with { Stats = new SoldierStats { HitPoints = 1 } },
+            Rosters.Theirs(new(23, 0), 270, alertness: Alertness.Combat),
+        }, 1);
+        for (var turn = 0; turn < 6 && battle.Everyone[2].InPlay; turn++)
+        {
+            CombatTests.Turn(battle, 3);
+            while (battle.Everyone[2].InPlay && battle.Active?.Id == 3 && battle.Plan(new FireOrder(2, "Snap")).Allowed) Do(battle, new FireOrder(2, "Snap"));
+        }
+
+        Assert.True(battle.Everyone[2].Down && battle.Everyone[3].InPlay);
+        CombatTests.Turn(battle, 3);
+        Do(battle, new MoveOrder(battle.Field.Nearest(new(33, -1))!.Value, Gait.Run));
+        CombatTests.Until(battle, 3);
+        Do(battle, new MoveOrder(battle.Field.Nearest(new(38, 2))!.Value, Gait.Run));
+        CombatTests.Until(battle, 0);
+        var last = battle.View(Side.Player).ContactOn(3)!;
+        Assert.False(last.InView);
+
+        // The mate goes to where he sees that place, and not the guard: there is nobody.
+        CombatTests.Turn(battle, 1);
+        var (guard, field) = (battle.Everyone[3].Hex, battle.Field);
+        var look = battle.View(Side.Player).Reach(battle.Everyone[1], Gait.Run).All.Select(r => r.Hex)
+            .First(h => field.Exposure(h, Stance.Standing, last.Place, Stance.Standing, true) > 0.9 && field.Exposure(h, Stance.Standing, guard, Stance.Standing, true, true) < 0.01);
+        Do(battle, new MoveOrder(look, Gait.Run));
+        Assert.Null(battle.View(Side.Player).ContactOn(3));
+        CombatTests.Turn(battle, 0);
+
+        Do(battle, new MoveOrder(battle.Field.Nearest(new(2, -13))!.Value, Gait.Run));
+        CombatTests.Until(battle, 0);
+        Do(battle, new MoveOrder(battle.Field.Nearest(new(6, -11))!.Value, Gait.Run));
+        Assert.True(battle.SawFall(0, 2), "he never came upon him");
+        Assert.DoesNotContain(battle.Log, e => e is ContactChanged { Contact.How: LearnedBy.Body });
+    }
 }
