@@ -212,10 +212,12 @@ public sealed class ActionCamera : ILensHolder
     {
         var chest = who.Chest;
         var toward = Level(from - chest);
+        // Whoever falls is hit first: of him all of it is wanted, and where he lies as well.
+        var body = new[] { (chest, 0.35f), (who.Feet + Vector3.Up * 0.5f, 0.35f) };
         return Best(from turn in new[] { 38f, -38f, 62f, -62f, 95f, -95f, 140f, -140f } from away in falls ? new[] { 4.6f, 3.8f, 5.6f, 3f } : new[] { 3.7f, 2.8f, 4.6f }
                     let way = toward.Rotated(Vector3.Up, Mathf.DegToRad(turn))
                     let at = chest + way * away + Vector3.Up * 0.35f
-                    select (at, chest.Lerp(who.Feet, falls ? 0.4f : 0.25f), 38f, at - way * 0.5f), new[] { (chest, 0.35f), (who.Feet + Vector3.Up * 0.5f, 0.35f) }, null, who, true, chest);
+                    select (at, chest.Lerp(who.Feet, falls ? 0.4f : 0.25f), 38f, at - way * 0.5f), falls ? Struck(who, from).Concat(body).ToArray() : body, null, who, true, chest);
     }
 
     /// <summary>
