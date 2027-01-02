@@ -34,7 +34,7 @@ public partial class ActionBar : HudPart
         ActionKind.Stand or ActionKind.Crouch => "9",
         ActionKind.Pace => "H",
         ActionKind.CallIn => "0",
-        ActionKind.TakeCore or ActionKind.Use or ActionKind.Door or ActionKind.Leave => "X",
+        ActionKind.TakeCore or ActionKind.Use or ActionKind.Door or ActionKind.Window or ActionKind.Leave => "X",
         _ => "",
     };
 

@@ -80,6 +80,9 @@ public sealed record PriceList
     /// <summary>To pull a door shut after something thrown in, all in one movement: half of what it is by itself.</summary>
     public double PullShut { get; init; } = 4;
 
+    /// <summary>To break a pane with the butt and clear the frame. The climb is for the legs, and comes on top.</summary>
+    public double Pane { get; init; } = 12;
+
     public double Overwatch { get; init; } = 5;
     public double ArmAmbush { get; init; } = 10;
     public double Signal { get; init; } = 2;
@@ -243,6 +246,9 @@ public sealed record NoiseRules
     /// <summary>A door opened a crack, or shut again from there.</summary>
     public double Crack { get; init; } = 3;
 
+    /// <summary>A pane broken with the butt.</summary>
+    public double Pane { get; init; } = 15;
+
     /// <summary>Working the core loose, each time somebody goes at it.</summary>
     public double Work { get; init; } = 8;
 
@@ -367,7 +373,7 @@ public sealed record ShootingRules
     /// <summary>Within this distance, in the open, nobody misses.</summary>
     public double Adjacent { get; init; } = 1.8;
 
-    /// <summary>The share of its damage a round keeps through something light.</summary>
+    /// <summary>The share of its damage a round keeps through something light, when nothing of the man shows past it.</summary>
     public double ThroughLight { get; init; } = 0.5;
 
     /// <summary>The chance that a stray round hits somebody it passes within a hand's breadth of.</summary>

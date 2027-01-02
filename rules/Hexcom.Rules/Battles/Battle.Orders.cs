@@ -42,6 +42,9 @@ public sealed partial class Battle
             case MoveOrder move:
                 return PlanMove(s, move);
 
+            case WindowOrder window:
+                return PlanWindow(s, window);
+
             case LeanOrder lean:
                 return PlanLean(s, lean);
 
@@ -131,6 +134,26 @@ public sealed partial class Battle
         => new(order, cost > points ? "Not enough points" : null, cost, points - cost, Kept(Math.Max(0, points - cost - (NewsFor(s, points - cost).Count > 0 ? RadioCost(s) : 0))), witnesses);
 
     private Soldier? Someone(int id) => id >= 0 && id < _everyone.Count ? _everyone[id] : null;
+
+    private OrderPlan PlanWindow(Soldier s, WindowOrder window)
+    {
+        var (field, id) = (FieldOf(s.Side), window.PaneId);
+        if (!Site.Walls.Any(w => w.Id == id && w.Matter == Matter.Glass)) return No(window, "No such window");
+        if (field.IsBroken(id)) return No(window, "The pane is out already");
+        if (field.ThroughPane(s.Hex, id) is not { } step) return No(window, Field.ToDoor(id, Field.Stand(s.Where).Plan) > Rules.Mission.Reach ? "Too far away" : "He has to stand right before it");
+        if (Fallen(step.To) is { } lies && KnownFallen(s.Side, lies)) return No(window, "Somebody lies there");
+        if (Standing(step.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there))) return No(window, "Somebody is there");
+
+        var facing = Bearing.Of(s.Where, step.To) ?? s.Facing;
+        var broken = StanceCost(s, window.Gait) + s.Stats.Costs.Handle(Rules.Prices.Pane);
+        var steps = new[] { new PathStep(s.Hex, Field.Stand(s.Hex), broken, facing, StepKind.Walk), new PathStep(step.To, Field.Stand(step.To), broken + (int)Math.Round(step.Price * RateOf(s, window.Gait)), facing, step.Kind) };
+        var plan = Going(s, window, new MoveOrder(step.To, window.Gait), steps);
+        return plan with
+        {
+            Witnesses = Hearers(s, s.Where, Rules.Noise.Pane).Concat(plan.Witnesses).GroupBy(w => w.Enemy).Select(g => g.OrderByDescending(w => w.After).First()).ToList(),
+            Warning = $"Breaks the glass: heard {Rules.Noise.Pane:0} m", TurnsTo = facing,
+        };
+    }
 
     private OrderPlan PlanMove(Soldier s, MoveOrder move)
     {
@@ -356,7 +379,7 @@ public sealed partial class Battle
 
         // While he is at it, what the others had begun goes on. It may be the end of him.
         LetGo(s, order);
-        if (order is not (EndTurnOrder or PassOrder or DeclareOrder or MoveOrder or ThrowInOrder or WithdrawOrder)) Overtake(done - 1);
+        if (order is not (EndTurnOrder or PassOrder or DeclareOrder or MoveOrder or ThrowInOrder or WindowOrder or WithdrawOrder)) Overtake(done - 1);
         if (!s.InPlay)
         {
             Run(new Running(s, Clock, Array.Empty<PathStep>()));
@@ -393,6 +416,10 @@ public sealed partial class Battle
                 if (plan.Move!.StanceCost > 0) TakeStance(s, StanceOf(plan.Move.Gait), plan.Move.StanceCost);
                 if (plan.Move.Gait == Gait.Run) s.Ran = true;
                 Run(new Running(s, Clock, plan.Move.Steps) { Gait = plan.Move.Gait });
+                return;
+
+            case WindowOrder window:
+                ThroughTheWindow(s, window, plan.Move!);
                 return;
 
             case LeanOrder:
@@ -540,6 +567,6 @@ public sealed partial class Battle
     }
 
     /// <summary>Whether one of ours who has done nothing since goes on watching when the turn ends, and at what price.</summary>
-    private (HeldArc Arc, int Cost)? KeepsWatching(Soldier s)
+    internal (HeldArc Arc, int Cost)? KeepsWatching(Soldier s)
         => s.Watches is { } arc && s.Stats.Costs.Handle(arc.Ambush ? Rules.Prices.ArmAmbush : Rules.Prices.Overwatch) is var price && PlanHold(s, new EndTurnOrder(), price, arc.Degrees).Allowed ? (arc, price) : null;
 }

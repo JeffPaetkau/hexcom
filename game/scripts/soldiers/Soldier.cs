@@ -34,6 +34,7 @@ public partial class Soldier : Node3D
     private SoldierLook _look = SoldierLook.Squad(SoldierRole.Leader);
     private WeaponSpec _weapon = WeaponSpec.Of(WeaponKind.EnergyCarbine);
     private SoldierBody? _body;
+    internal SoldierBody? Body => _body;
     private Motion? _motion;
     private FallMotion? _fallen;
 
@@ -763,6 +764,9 @@ public partial class Soldier : Node3D
         _solver.Press = Mathf.MoveToward(_solver.Press, _firing > 0 ? 1 : 0, life / (_firing > 0 ? 0.09f : 0.2f));
         // Hips that a boot left behind has pulled down come up again when it is off the ground, and do not spring.
         _sags = Mathf.Max(0, _sags - 1.3f * dt); p.Pelvis.Y -= _sags;
+        // Nobody has his weight on a knee whose boot is in the air.
+        if (_feet[0].Moving) p.DownL = 0;
+        if (_feet[1].Moving) p.DownR = 0;
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         _sags = _motion?.Share == null ? Mathf.Min(0.2f, _sags + _solver.Pulled) : 0;
         if (Squeeze()) _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);

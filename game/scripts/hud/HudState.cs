@@ -212,7 +212,7 @@ public sealed record ApPreview(int Spend, int Banked);
 public enum ActionKind
 {
     Move, SnapShot, StandardShot, AimedShot, Burst, Overwatch, Ambush, Crouch, Stand, Reload, Cool, Grenade,
-    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke, Knife, Pistol, Gas,
+    Use, Door, Window, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke, Knife, Pistol, Gas,
 
     /// <summary>How he goes: <see cref="ActionView.Paces"/> from the slowest to the fastest and <see cref="ActionView.Pace"/>, the one he has. Each click is the next.</summary>
     Pace,

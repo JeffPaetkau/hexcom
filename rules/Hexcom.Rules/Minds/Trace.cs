@@ -42,6 +42,7 @@ public sealed class Trace
         ThrowOrder t => $"throws {(t.Kind == GrenadeKind.Smoke ? "smoke " : "")}at {t.At}",
         ThrowInOrder t => $"throws {t.Kind.ToString().ToLowerInvariant()} in at door {t.DoorId}, at {t.At}",
         DoorOrder d => $"door {d.DoorId}",
+        WindowOrder w => $"through window {w.PaneId}",
         LeaveOrder => "leaves",
         EndTurnOrder => "ends his turn",
         PassOrder => "waits",

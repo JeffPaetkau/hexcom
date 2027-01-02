@@ -255,10 +255,12 @@ public partial class RaidScene : Node3D
 
         _madeFor = Wanted;
         _roster = OutpostRoster.Build(_plan, _seed, Way, Model, Force);
+        if (_asked.Place is { } put && _roster.FirstOrDefault(r => r.Side == Side.Player) is { } first)
+            _roster = _roster.Select(r => r == first ? r with { At = new(put.X, put.Y), Stance = Stance.Standing } : r).ToList();
         var again = false;
         for (var attempt = 0; ; attempt++)
         {
-            _battle = new Battle(_plan, _roster, _seed, Book, start: Way);
+            _battle = new Battle(_plan, _roster, _seed, Book, start: _asked.Place is null ? Way : null);
             _referee = new Referee(_battle, Opponent()) { Keeps = _asked.Lead is { } led ? System.IO.Path.Combine(led, "orders.txt") : null };
             if (reached is null)
             {
@@ -1001,6 +1003,8 @@ public partial class RaidScene : Node3D
         viewport.Scaling3DScale = share;
     }
 
+    private bool _closeBy;
+
     /// <summary>Hold sixty frames a second by drawing the world a little coarser when the card falls behind, and finer again when it has time to spare.</summary>
     private void KeepPace(double delta)
     {
@@ -1104,6 +1108,8 @@ public partial class RaidScene : Node3D
         if (elsewhere && _hud.PageOpen) { _action!.CutBack(); elsewhere = false; }
         _camera.Listening = !_hud.PageOpen && !elsewhere;
         foreach (var one in _cast.All) if (one.Figure is SoldierFigure man) man.Filmed = elsewhere;
+        // Strong sharpening makes brush strokes of cloth and skin as large as this; from above it keeps the small things apart.
+        if (elsewhere != _closeBy) GetViewport().FsrSharpness = (_closeBy = elsewhere) ? 0.9f : 0.2f;
         if (_focus != _action?.Focus)
         {
             _focus = _action?.Focus;
@@ -1448,6 +1454,7 @@ public partial class RaidScene : Node3D
 
     private Mark? _first, _last;
     private readonly List<double> _card = new();
+    private readonly List<double> _cardClose = new();
 
     private void Measure(double delta)
     {
@@ -1466,12 +1473,15 @@ public partial class RaidScene : Node3D
         _paused = paused;
         var viewport = GetViewport().GetViewportRid();
         _card.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport));
+        if (_closeBy) _cardClose.Add(_card[^1]);
         if ((_measured += delta) < 2) return;
         var card = _card.Order().ToList();
         _measures.Add($"fps {_frames / _measured:0.0} at {_sharpness:0.00} worst but for the bot {_worst * 1000:0.0} ms; gpu {_card.Average():0.0} ms on average, half under {card[card.Count / 2]:0.0}, 95% under {card[card.Count * 95 / 100]:0.0}; cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):0.0} ms; "
-            + $"draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}; slowest answer {_survey.SlowestWas} {_survey.Slowest:0.0} ms; {Note()}");
+            + $"draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}; slowest answer {_survey.SlowestWas} {_survey.Slowest:0.0} ms; {Note()}"
+            + (_cardClose.Count > 0 ? $"; action shots {_cardClose.Average():0.0} ms, at most {_cardClose.Max():0.0} over {_cardClose.Count} frames" : ""));
         if (_asked.Frames) _measures.Add("frames " + string.Join(' ', _card.Select(c => $"{c:0.0}")));
         _card.Clear();
+        _cardClose.Clear();
         _measured = _worst = 0;
         _frames = 0;
         if ((_length += 2) >= 40) Quit();
