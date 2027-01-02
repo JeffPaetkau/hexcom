@@ -427,3 +427,9 @@ side by side.
 - **The dark.** With the power off every guard is suspicious at once and the warier for good (`MissionRules.InTheDark`), they carry lamps (within 15 m before him a guard sees one who crouches as one who
   stands, `NoticeRules.LampMetres`), one of them goes to look to the core and calls it in if the stand is empty, and the relief comes 5 rounds later.
 - Nobody gets up and down again and again for a shot he does not get: once from each place.
+- **At arm's length.** Doors, windows, panels, the switch and the core are used from within `MissionRules.Reach`, 1.1 m from the middle of him to the nearest edge, and not through anything solid
+  (`Field.ToTouch`). At 1.0 five of the eleven doors could not be opened from beside the frame on one side; at 1.1 it is three: the front door of the command block from inside (1.15 m), the north door of the
+  barracks from outside (1.18 m), and the west door of the command block from inside, where the corridor is no wider than the door. There he stands before it.
+- **`GoToOrder(Then, Gait)`**: go to where he can do it from, and do it. One price: `First.Cost` is the way, the rest is the thing itself. He takes the place that costs the fewest points to get to, beside the frame
+  if two cost the same, and never goes through the door he is sent to. If somebody new comes into sight on the way, or he is hit, he does not do it (`StoppedBefore`) and keeps the points for it. If he can
+  do it from where he stands, he does.
