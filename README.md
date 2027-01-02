@@ -39,9 +39,11 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | H | at which pace he goes: crouched, walking, running |
 | Tab, during a question | the next answer, as if pointed at; Space gives it |
 | W A S D, arrows, screen edges | push the camera (Shift: faster) |
-| Q, E | turn it an eighth of a circle; held it goes on. The middle button held turns it freely |
+| Q, E | turn it an eighth of a circle; held it goes on |
+| Page Up, Page Down | tilt it while held: flatter, steeper |
+| Alt held, and the mouse moved | turns and tilts it freely, without a click; the middle button held does the same |
 | Wheel | nearer and further, from 8 to 45 metres: the nearer, the flatter it looks |
-| Home, or a double click on the ground | back to whoever is chosen |
+| Home, or a double click on the ground | back to whoever is chosen, and to the usual tilt |
 | C, F, or the wheel with Ctrl | all roofs off, and on again: then a house opens where one of ours or the pointer is in it, or somebody behind it |
 | Space, Escape or a click during an action shot | back to the camera from above at once. Two shots in five, every kill of ours, grenades among people and whoever is first seen are cut to; *Action shots* in the options switches it off |
 | F11 | window or fullscreen |

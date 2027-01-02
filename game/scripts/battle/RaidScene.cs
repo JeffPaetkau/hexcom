@@ -1114,6 +1114,7 @@ public partial class RaidScene : Node3D
         var elsewhere = _camera.Holder is { Holding: true };
         if (elsewhere && _hud.PageOpen) { _action!.CutBack(); elsewhere = false; }
         _camera.Listening = !_hud.PageOpen && !elsewhere;
+        _hud.Turning = _camera.Dragging;
         foreach (var one in _cast.All) if (one.Figure is SoldierFigure man) man.Filmed = elsewhere;
         // Strong sharpening makes brush strokes of cloth and skin as large as this; from above it keeps the small things apart.
         if (elsewhere != _closeBy) GetViewport().FsrSharpness = (_closeBy = elsewhere) ? 0.9f : 0.2f;
