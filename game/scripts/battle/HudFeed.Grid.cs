@@ -43,16 +43,18 @@ public sealed partial class HudFeed
         _marks.ShowGrid(_view);
     }
 
+    private static Vector3 Under(Actor man) => man.Feet + (man.Figure is SoldierFigure figure ? figure.Off : Vector3.Zero);
+
     /// <summary>A ring under everybody who is drawn, wherever he is on his way: asked every frame, and put up again only when somebody has moved.</summary>
     private void Rings()
     {
         var chosen = _stage.Turn == Hexcom.Rules.Side.Player ? _intent.Chosen ?? _stage.Active : null;
         var units = new List<GridUnit>();
         foreach (var own in _stage.Own.Where(o => o.InPlay))
-            if (_cast.Of(own.Id) is { Down: false, Through: null, Climbs: false } one) units.Add(new GridUnit(new GridHex(own.Hex, one.Feet.Y), own.Id == chosen ? UnitKind.Chosen : UnitKind.Ours, At: one.Feet));
+            if (_cast.Of(own.Id) is { Down: false, Through: null, Climbs: false } one) units.Add(new GridUnit(new GridHex(own.Hex, one.Feet.Y), own.Id == chosen ? UnitKind.Chosen : UnitKind.Ours, At: Under(one)));
         foreach (var contact in _stage.Contacts.Where(Cast.Drawn))
             if (_cast.Of(contact.Subject) is { Down: false, Through: null, Climbs: false, Showing: not Showing.Hidden } one)
-                units.Add(new GridUnit(new GridHex(contact.Place, one.Feet.Y), UnitKind.Theirs, contact.Mind.Awareness switch { Rules.Battles.Awareness.Alerted => Fx.NoticeLevel.Alerted, Rules.Battles.Awareness.Suspicious => Fx.NoticeLevel.Suspicious, _ => null }, one.Feet));
+                units.Add(new GridUnit(new GridHex(contact.Place, one.Feet.Y), UnitKind.Theirs, contact.Mind.Awareness switch { Rules.Battles.Awareness.Alerted => Fx.NoticeLevel.Alerted, Rules.Battles.Awareness.Suspicious => Fx.NoticeLevel.Suspicious, _ => null }, Under(one)));
         if (units.SequenceEqual(_view.Units)) return;
         _marks.ShowGrid(_view = _view with { Units = units });
     }
@@ -121,18 +123,24 @@ public sealed partial class HudFeed
         {
             if (!_field.CanStand(near) && near != me.Hex) continue;
             var cover = _field.CoverOf(near);
-            var flanked = near == hex && Flanked(near, me.Stance);
+            // A shield that stands there and is no help: somebody in sight has him without any, round it or along the wall. What does count against another stays as it is.
+            var (flanked, counts) = near == hex ? Against(near, me.Stance) : (false, new HashSet<int>());
             for (var side = 0; side < 6; side++)
                 if (cover[side] != Rules.Grounds.Cover.None || flanked)
-                    sides.Add(new CoverSide(On(near), side, cover[side] switch { Rules.Grounds.Cover.Half => CoverHeight.Half, Rules.Grounds.Cover.Full => CoverHeight.Full, _ => CoverHeight.None }, flanked));
+                    sides.Add(new CoverSide(On(near), side, cover[side] switch { Rules.Grounds.Cover.Half => CoverHeight.Half, Rules.Grounds.Cover.Full => CoverHeight.Full, _ => CoverHeight.None }, flanked && !counts.Contains(side)));
         }
         _covers = (hex, _field.Version, me.Stance, _stage.Version, sides);
         return sides;
     }
 
-    /// <summary>Somebody in sight could shoot at him there and he would have nothing between them.</summary>
-    private bool Flanked(Hex hex, Stance stance)
-        => _survey.Report(hex, stance).Lines.Any(l => l.ToRounds > 0.02 && Cast.Drawn(l.Enemy) && l.Enemy.Mind.Awareness == Rules.Battles.Awareness.Alerted && l.Behind == Rules.Grounds.Cover.None);
+    /// <summary>Whether somebody in sight would have him there without cover, and by which sides he has some against the others: the same as counts in the chance to hit him.</summary>
+    private (bool Flanked, HashSet<int> Counts) Against(Hex hex, Stance stance)
+    {
+        // While nobody is alerted it is not cover that matters but who would notice him, and that is marked by itself.
+        if (_stage.Hidden) return (false, new());
+        var lines = _survey.Report(hex, stance).Lines.Where(l => l.ToRounds > 0.02 && Cast.Drawn(l.Enemy)).ToList();
+        return (lines.Any(l => l.Behind == Rules.Grounds.Cover.None), lines.Where(l => l.Behind != Rules.Grounds.Cover.None).Select(l => l.BehindSide).ToHashSet());
+    }
 
     private static IEnumerable<Hex> Within(Hex hex, int far)
     {

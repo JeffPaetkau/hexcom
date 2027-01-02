@@ -955,7 +955,7 @@ public partial class PauseScreen : HudScreen
         }),
         ("The same by letter", new[]
         {
-            ("V  B", "Overwatch, ambush"), ("G  T", "Grenade, smoke"), ("R  H", "Reload, his pace"),
+            ("V  B", "Overwatch, ambush"), ("G  T", "Grenade, smoke"), ("R", "Reload"),
         }),
     };
 

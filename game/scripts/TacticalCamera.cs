@@ -108,6 +108,12 @@ public sealed partial class TacticalCamera : Node3D
         Gliding = true;
     }
 
+    /// <summary>Where it is, or is going.</summary>
+    public (Vector2 Focus, float Yaw, float Distance) Stand => (new Vector2(_east.To, _south.To), _yaw.To, Mathf.Exp(_away.To));
+
+    /// <summary>Gently round to this way of looking, the shorter way, radians.</summary>
+    public void Face(float yaw) { if (!Held) _yaw.To += Mathf.AngleDifference(_yaw.To, yaw); }
+
     private void Aim(Vector2 at)
     {
         if (Bounds is { } bounds) at = at.Clamp(bounds.Position, bounds.End);

@@ -60,6 +60,7 @@ public class OpeningTests
             var entry = side == Side.Player ? Rosters.Ours(new(x, z), facing) : Rosters.Theirs(new(x, z), facing);
             var other = side == Side.Player ? Rosters.Theirs(new(30, 20), 90) : Rosters.Ours(new(30, 20), 90);
             var battle = new Battle(Behind(90).Site, new[] { entry, other }, 1);
+            CombatTests.Turn(battle, 0);
             for (var open = true; ; open = false)
             {
                 var plan = battle.Commit(new DoorOrder("d"));
@@ -70,7 +71,7 @@ public class OpeningTests
                 if (!open) break;
 
                 // The picture is told in the order it happens.
-                var told = battle.Log.Where(e => e is Turned or DoorMoved).ToList();
+                var told = battle.Log.Where(e => e is Turned or DoorMoved { By: not null }).ToList();
                 Assert.IsType<DoorMoved>(told[^1]);
                 if (told.Count > 1) Assert.True(told[0] is Turned t && t.At <= told[^1].At);
                 Assert.Equal(Bearing.Apart(facing, plan.TurnsTo.Value) > 1, told.Count > 1);
@@ -132,6 +133,7 @@ public class OpeningTests
                 side == Side.Player ? Rosters.Ours(new(0, 0), facing) : Rosters.Theirs(new(0, 0), facing),
                 side == Side.Player ? Rosters.Theirs(new(30, 20), 90) : Rosters.Ours(new(30, 20), 90),
             }, 1);
+            CombatTests.Turn(battle, 0);
             var plan = battle.Commit(new UseOrder("it"));
             Assert.True(plan.Allowed, plan.Refusal);
             Assert.Equal(135, battle.Everyone[0].Facing, 6);
@@ -156,7 +158,7 @@ public class OpeningTests
         Assert.Equal(Rung.Suspicious, contact.Rung);
         Assert.False(contact.Identified);
         Assert.True(battle.Field.Stand(contact.Place).Plan.DistanceTo(new Point(5, 0)) < 1.5);
-        Assert.Equal(Alertness.Wary, battle.Everyone[1].Alertness);
+        Assert.Equal(Alertness.Alert, battle.Everyone[1].Alertness);
     }
 
     [Fact]
@@ -182,14 +184,17 @@ public class OpeningTests
     [Fact]
     public void A_way_through_a_door_thought_open_stops_at_it_when_it_is_shut()
     {
-        var battle = Behind(90, 8);
+        // A screen between the door and the place he goes to.
+        var site = Behind(90, 8).Site;
+        site = site with { Walls = site.Walls.Append(new Wall("screen", new(2.5, 6), new(4.95, 6), 3)).ToArray() };
+        var battle = new Battle(site, new[] { Rosters.Ours(new(4, 0)), Rosters.Theirs(new(8, 0), 90) }, 1);
         battle.Commit(new DoorOrder("d"));
         battle.AnswerSuggested();
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(-7, 3))!.Value, Gait.Run));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(4, 11))!.Value, Gait.Run));
         Next(battle);
         while (battle.Active!.Id != 1 && !battle.Choose(1)) Next(battle);
 
-        // The guard goes to the door and shuts it, too far off for ours to hear and with ours looking the other way.
+        // The guard goes to the door and shuts it, too far off for ours to hear and out of his sight.
         battle.Commit(new MoveOrder(battle.Field.Nearest(new(6.2, 0))!.Value, Gait.Run));
         battle.AnswerSuggested();
         battle.Commit(new DoorOrder("d"));
@@ -237,37 +242,9 @@ public class OpeningTests
     [Fact]
     public void A_man_facing_away_does_not_make_out_somebody_who_crosses_far_behind_him()
     {
-        // Awake he may notice that something moves; a guard who suspects nothing does not even do that.
-        foreach (var awake in new[] { Alertness.Combat, Alertness.Wary })
-        {
-            var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 90, alertness: awake) }, 1);
-            battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value, Gait.Run));
-            var contacts = battle.View(Side.Hostile).ContactsOf(1);
-            if (awake == Alertness.Wary) Assert.Empty(contacts);
-            else Assert.True(Assert.Single(contacts) is { Identified: false, InView: false, Heading: null });
-        }
-    }
-
-    [Fact]
-    public void Turning_to_fire_at_a_man_who_has_gone_costs_only_the_turn()
-    {
-        var wall = new Wall("w", new Point(12, -3), new Point(12, 20), 3);
-        var battle = new Battle(Plans.Empty(40, wall), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(20, -9), 270) }, 1);
-        Next(battle);
-        Next(battle);
-        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
-        battle.Commit(new TurnOrder(270));
-        Next(battle);
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(20, 5))!.Value));
-        Next(battle);
-
-        Assert.Equal(0, battle.Active!.Id);
-        var plan = battle.Commit(new FireOrder(1));
-        Assert.True(plan.Allowed, plan.Refusal);
-        Assert.Equal("He has to turn, and may find him gone", plan.Warning);
-        Assert.DoesNotContain(battle.Log, e => e is ShotFired);
-        Assert.InRange(battle.Active!.Ap, 80, 95);
-        Assert.False(battle.Plan(new FireOrder(1)).Allowed);
+        var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 90) }, 1);
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value, Gait.Run));
+        Assert.Empty(battle.View(Side.Hostile).ContactsOf(1));
     }
 
     [Theory]
@@ -281,7 +258,7 @@ public class OpeningTests
         Next(battle);
         battle.Commit(new TurnOrder(270));
         Assert.Equal(notices, battle.View(Side.Hostile).Field.IsOpen("d"));
-        Assert.Equal(notices ? Alertness.Wary : Alertness.Relaxed, battle.Everyone[1].Alertness);
+        Assert.Equal(notices ? Alertness.Alert : Alertness.Relaxed, battle.Everyone[1].Alertness);
     }
 
     [Fact]

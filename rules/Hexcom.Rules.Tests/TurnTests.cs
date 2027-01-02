@@ -58,7 +58,7 @@ public class TurnTests
     }
 
     [Fact]
-    public void The_guards_act_one_after_another_the_fighting_first_then_the_nearest_and_then_it_is_ours_again()
+    public void The_guards_act_one_after_another_the_fighting_first_and_then_it_is_ours_again()
     {
         var battle = Pitch();
         var order = new List<string>();
@@ -69,7 +69,8 @@ public class TurnTests
             Do(battle, new EndTurnOrder());
         }
 
-        Assert.Equal(new[] { "Near", "Far" }, order);
+        // Who knows of nobody does not go first for being near one of ours: that would give him away, or us.
+        Assert.Equal(battle.Everyone.Where(s => s.Side == Side.Hostile).Select(s => s.Name), order);
         Assert.Equal((Side.Player, 2), (battle.Turn, battle.Round));
         Assert.All(battle.Everyone.Where(s => s.Side == Side.Player), s => Assert.Equal((100, 0, false), (s.Ap, s.Bank, s.Acted)));
 

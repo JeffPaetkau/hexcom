@@ -374,6 +374,7 @@ public partial class RaidScene : Node3D
         _intent.Given += order =>
         {
             _ordered = true;
+            _eye.Forget();
             if (_asked.Pitch is null) _camera.LookDown();
             if (order is MoveOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
@@ -1065,7 +1066,8 @@ public partial class RaidScene : Node3D
         }
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)
-            _eye.LookWithin(_hud.FreeArea, _footing.At(shooter), enemy.Feet, true);
+            _eye.Aim(_hud.FreeArea, _footing.At(shooter), enemy.Feet);
+        else if (_intent is { Open: true, Mode: not Mode.Aim }) _eye.Back();
 
         // The prompt has to be up before it is known how much of the screen it leaves.
         if (_reframe > 0 && --_reframe == 0 && _intent.Offer is { } offer && _cast.Of(offer.Reactor) is { } reactor && _cast.Of(offer.Subject) is { } subject)

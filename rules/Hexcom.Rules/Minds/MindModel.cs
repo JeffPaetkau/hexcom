@@ -92,6 +92,9 @@ public sealed record MindModel
     /// <summary>How far he counts on somebody still being where he was a moment ago, when he thinks of going where he can shoot at him: one keeps out of sight for ever, the other comes on.</summary>
     public double Closes { get; init; } = 0.8;
 
+    /// <summary>Knowing of one of them this near, and with no line to him, somebody whom no post holds goes at once to where he has one.</summary>
+    public double ComesOnWithin { get; init; } = 30;
+
     /// <summary>With nobody to tell him anything he digs in where he is only if it is this near. From further off he comes, orders or none.</summary>
     public double DigsInWithin { get; init; } = 20;
 

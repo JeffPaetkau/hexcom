@@ -26,10 +26,10 @@ public sealed class CameraWork
     public bool OnItsWay => Free && _camera.Gliding;
 
     /// <summary>
-    /// Where the camera puts what it goes to, and where it lets things be. Both begin below the turn strip and the caption of a shot, with
-    /// room for the tag over a man's head.
+    /// Where the camera puts what it goes to, and where it lets things be. He comes a little above the middle, for the heads
+    /// of the enemies in sight stand below it, and above there is room for his tag.
     /// </summary>
-    private static readonly Rect2 Clear = new(0.12f, 0.31f, 0.76f, 0.45f), Roomy = new(0.06f, 0.26f, 0.88f, 0.55f);
+    private static readonly Rect2 Clear = new(0.12f, 0.24f, 0.76f, 0.42f), Roomy = new(0.06f, 0.17f, 0.88f, 0.58f);
 
     private const float Furthest = TacticalCamera.Furthest;
 
@@ -57,7 +57,7 @@ public sealed class CameraWork
     private ulong _greeted;
 
     /// <summary>The same, but only when he is all but off it: for one of ours on the move.</summary>
-    public void Keep(Vector3 at) => Show(new Rect2(0.08f, 0.25f, 0.84f, 0.55f), at);
+    public void Keep(Vector3 at) => Show(new Rect2(0.08f, 0.17f, 0.84f, 0.58f), at);
 
     /// <summary>Get two places into the free middle of the screen, stepping back if they are far apart.</summary>
     /// <param name="asked">The player asked for it, by aiming: their hand on the camera a moment ago does not count against it.</param>
@@ -78,6 +78,43 @@ public sealed class CameraWork
         var enough = slack ? part.GrowIndividual(-0.03f, -0.07f, -0.03f, -0.02f) : inner;
         if (!Inside(enough, first) || !Inside(enough, second)) Go(inner, true, first, second);
     }
+
+    /// <summary>A shot across the whole station has to be seen whole, further off than the wheel goes.</summary>
+    private const float FurthestShot = 72f;
+
+    private (Vector2 Focus, float Yaw, float Distance, ulong At)? _before;
+
+    /// <summary>
+    /// He takes aim: both on the screen, he low and the other above the middle, turned by eighths if it looks across or against the shot.
+    /// Where it was is kept for <see cref="Back"/>.
+    /// </summary>
+    public void Aim(Rect2 free, Vector3 shooter, Vector3 target)
+    {
+        if (!Free || _camera.Dragging) return;
+        var (focus, yaw, distance) = _camera.Stand;
+        _before ??= (focus, yaw, distance, 0);
+        _before = _before.Value with { At = Time.GetTicksMsec() };
+        var along = Mathf.DegToRad(Bearings.From(shooter, target));
+        if (Mathf.Abs(Mathf.AngleDifference(yaw, along)) > Mathf.DegToRad(40f)) _camera.Face(Mathf.Round(along / (Mathf.Pi / 4f)) * (Mathf.Pi / 4f));
+        var size = _camera.Lens.GetViewport().GetVisibleRect().Size;
+        // Above there is room for the other's tag, and below for the heads of those in sight.
+        var part = new Rect2(free.Position / size, free.Size / size).GrowIndividual(-0.06f, -0.09f, -0.05f, -0.13f);
+        var (to, away) = _camera.Fit(new[] { shooter, target }, part, FurthestShot);
+        _camera.GlideTo(to, away, firm: true);
+    }
+
+    /// <summary>He has thought better of it: back to where it was, unless the player has moved it since.</summary>
+    public void Back()
+    {
+        if (_before is not { } was) return;
+        _before = null;
+        if (!Free || _camera.SinceTouched < (Time.GetTicksMsec() - was.At) / 1000f) return;
+        _camera.Face(was.Yaw);
+        _camera.GlideTo(was.Focus, was.Distance, firm: true);
+    }
+
+    /// <summary>He has fired: it goes on from where it is.</summary>
+    public void Forget() => _before = null;
 
     private void Show(Rect2 enough, Vector3 at)
     {

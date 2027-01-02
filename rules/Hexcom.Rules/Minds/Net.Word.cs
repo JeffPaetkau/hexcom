@@ -259,7 +259,7 @@ internal sealed partial class Net
         }
 
         _wordsAnswered = _words;
-        _toSend = (round, caller, reached.ToList());
+        _toSend = (round, caller, reached.ToList(), false);
         _dirty = true;
     }
 

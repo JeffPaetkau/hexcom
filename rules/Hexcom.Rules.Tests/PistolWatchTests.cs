@@ -23,6 +23,7 @@ public class PistolWatchTests
         QuietTests.Study(battle);
         var toward = Bearing.Of(battle.Active!.Hex, battle.Everyone[1].Hex)!.Value;
         if (!battle.Commit(ambush ? new ArmAmbushOrder(toward, 120, true) : new OverwatchOrder(toward, 120, true)).Allowed) return null;
+        CombatTests.Turn(battle, 1);
         if (battle.Active is not { Id: 1 } || !battle.Commit(new MoveOrder(QuietTests.At(battle, goes.X, goes.Z), KeepFacing: true)).Allowed) return null;
         return battle.Window is { Asked: Side.Player } window && window.Open.FirstOrDefault(o => o.Kind is ReactionKind.Overwatch or ReactionKind.Ambush) is { } offer ? (battle, offer) : null;
     }
@@ -39,6 +40,7 @@ public class PistolWatchTests
         Assert.Equal(battle.Plan(new ArmAmbushOrder(90, 60)).Cost + 5, battle.Plan(new ArmAmbushOrder(90, 60, true)).Cost);
 
         battle.Commit(plan.Order);
+        CombatTests.Turn(battle, 1);
         Assert.Same(me.Sidearm, me.Weapon);
         Assert.Equal(62, me.Bank);
         Assert.NotNull(me.Held);

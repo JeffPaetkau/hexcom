@@ -278,13 +278,13 @@ public sealed class Audit
                 LearnedBy.Sight => near < c.Blur + 1.1 && ((s.Side == Side.Player ? Glimpsed(Side.Player, c.Subject) : Glimpsed(s, c.Subject)) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
                 LearnedBy.Sound => near <= c.Blur + 1.5,
                 LearnedBy.Flash => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject) && near <= c.Blur + 1.5,
-                LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && f.Aimed == s.Id) && near <= c.Blur + 1.5,
+                LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && (f.Aimed == s.Id || s.Side == Side.Player && _battle.Everyone[f.Aimed].Side == Side.Player)) && near <= c.Blur + 1.5,
                 LearnedBy.Told => _battle.Everyone.Any(f => f.Side == s.Side && f != s && (_held[f.Id].Any(h => h.Subject == c.Subject && h.Place == c.Place)
                                       || _battle.View(s.Side).ContactsOf(f.Id).Any(h => h.Subject == c.Subject && (h.Place == c.Place || h.InView))))
                                   || fresh.OfType<ContactChanged>().Any(e => e.Subject == c.Subject && e.Observer != s.Id && e.Contact.Place == c.Place)
                                   || fresh.OfType<WordPassed>().Any(e => e.About == c.Subject && e.Place == c.Place),
                 LearnedBy.Body => _battle.Everyone.Any(f => f.Side == s.Side && f.Down && Away(f.Hex, c.Place) < 1.5),
-                LearnedBy.Sign => c.Blur > 0 && !c.Identified || _battle.Site.Doors.Any(d => Middle(d.Id).DistanceTo(_battle.Field.Stand(c.Place).Plan) < 2) || _battle.Mission.PowerCut
+                LearnedBy.Sign => c.Blur > 0 || _battle.Site.Doors.Any(d => Middle(d.Id).DistanceTo(_battle.Field.Stand(c.Place).Plan) < 2) || _battle.Mission.PowerCut
                                   || _battle.Site.Walls.Any(w => w.Matter == Matter.Glass && Middle(w.Id).DistanceTo(_battle.Field.Stand(c.Place).Plan) < 2),
                 _ => false,
             };

@@ -87,7 +87,7 @@ public class PaceTests
             var battle = Alone();
             var plan = battle.Commit(new MoveOrder(new Point(0, 4).Hex(), gait));
             battle.Commit(new EndTurnOrder());
-            var kept = battle.Log.OfType<TurnEnded>().Last(e => e.Soldier == 0).Banked;
+            var kept = battle.Everyone[0].Bank;
             Assert.Equal(plan.BankAfter, kept);
             return kept;
         }

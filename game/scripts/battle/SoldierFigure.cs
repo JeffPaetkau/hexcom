@@ -88,6 +88,9 @@ public sealed class SoldierFigure : IFigure
 
     public bool Suppressed { set => _soldier.Suppressed = value; }
 
+    /// <summary>How far he stands off the middle of his hex to be beside what covers him.</summary>
+    public Vector3 Off => (_soldier.Aside with { Y = 0f }).Snapped(0.01f);
+
     public float? ShootsIn { set => _soldier.ShootsIn = value * _soldier.Speed; }
 
     public bool OnTarget => _soldier.OnTarget;

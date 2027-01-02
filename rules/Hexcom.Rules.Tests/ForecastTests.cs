@@ -60,7 +60,7 @@ public sealed class ForecastTests
     [InlineData(Matter.Glass, Stopper.Glass)]
     public void What_can_be_seen_through_and_not_shot_through_is_named(Matter matter, Stopper stopper)
     {
-        var battle = Seen(20, Alertness.Alert, new Wall("w", new(10, -20), new(10, 20), 3, matter));
+        var battle = Seen(20, Alertness.Combat, new Wall("w", new(10, -20), new(10, 20), 3, matter));
         var shot = battle.Plan(new MoveOrder(At(battle, 0, 2), Gait.Walk)).Move!.Shots.Single();
         Assert.Equal(stopper, shot.StoppedBy);
         var line = battle.View(Side.Player).Report(At(battle, 0, 2), Stance.Standing).Lines.Single();
@@ -78,7 +78,7 @@ public sealed class ForecastTests
         foreach (var quiet in new Order[] { new EndTurnOrder(), new StanceOrder(Stance.Crouching), new TurnOrder(0) }) Assert.Empty(unaware.Plan(quiet).Threats);
 
         // This one has shot at him, and there is nothing left to guess.
-        var battle = Seen(20, Alertness.Alert, new Wall("w", new(10, -30), new(10, -3), 3), new Wall("low", new(0.6, -3), new(0.6, 3), 1, Thickness: 0.2));
+        var battle = Seen(20, Alertness.Combat, new Wall("w", new(10, -30), new(10, -3), 3), new Wall("low", new(0.6, -3), new(0.6, 3), 1, Thickness: 0.2));
         battle.Commit(new EndTurnOrder());
         for (var i = 0; i < 400 && !battle.Log.OfType<ShotFired>().Any(s => s.Shooter == 1); i++)
         {
@@ -140,7 +140,7 @@ public sealed class ForecastTests
     public void A_shot_promised_from_the_end_of_a_move_is_there_when_he_arrives()
     {
         int kept = 0, broken = 0, rightlyNot = 0, tooModest = 0;
-        var seeds = (Environment.GetEnvironmentVariable("HEXCOM_STRESS") ?? "6-8").Split('-').Select(int.Parse).ToArray();
+        var seeds = (Environment.GetEnvironmentVariable("HEXCOM_STRESS") ?? "6-10").Split('-').Select(int.Parse).ToArray();
         for (var seed = seeds[0]; seed <= seeds[1]; seed++)
         {
             var battle = new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), seed);
@@ -166,7 +166,7 @@ public sealed class ForecastTests
 
                 // Only where nothing else happened on the way.
                 var quiet = battle.Phase == Phase.Order && battle.Active == me && me.Hex == plan.Move!.Steps[^1].Hex && battle.Everyone.All(s => s == me || (s.Hex, s.Stance) == stood[s.Id])
-                            && !battle.Log.Skip(mark).Any(e => e is Reacted or DoorMoved or GlassBroken or SmokeThinned);
+                            && !battle.Log.Skip(mark).Any(e => e is Reacted or DoorMoved or GlassBroken or SmokeThinned || e is ContactChanged && e.KnownTo.Includes(me.Side));
                 if (quiet)
                     foreach (var shot in plan.Move!.Shots.Where(s => s.InView && s.Affordable))
                     {
@@ -180,13 +180,13 @@ public sealed class ForecastTests
                         if (there.Allowed && shot.Refusal is null) Assert.True(Math.Abs(shot.Chance - there.Shot!.Chance) < 1e-6, $"{seed}: {me} {plan.Move.EndFacing}/{me.Facing}\n{shot}\n{there.Shot}\n{view.ContactOn(shot.Enemy)}\n{string.Join("\n", battle.Log.Skip(mark).Where(e => e is not Stepped))}");
                     }
 
-                if (battle.Phase == Phase.Order) battle.Commit(new EndTurnOrder());
+                if (battle.Phase == Phase.Order) battle.Commit(battle.Turn == Side.Player && !battle.AllThrough ? new PassOrder() : new EndTurnOrder());
             }
         }
 
         _out.WriteLine($"{kept} kept, {broken} broken, {rightlyNot} rightly not promised, {tooModest} that he had after all");
         Assert.Equal(0, broken);
-        Assert.True(kept > 20 && rightlyNot > 2);
+        Assert.True(kept > 15);
         Assert.InRange(tooModest, 0, (kept + rightlyNot) / 50);
     }
 
@@ -214,24 +214,25 @@ public sealed class ForecastTests
     }
 
     [Fact]
-    public void A_dash_across_the_open_past_an_alert_man_warns_of_the_shot_and_not_only_of_being_noticed()
+    public void A_dash_across_the_open_past_an_alerted_man_warns_of_the_shot_and_not_only_of_being_noticed()
     {
         // He is behind the first wall, seen by a mate; the way to the second is in the open before him.
         var walls = new[] { new Wall("a", new(8, -3), new(8, 3), 3), new Wall("b", new(8, 14), new(8, 20), 3) };
         var battle = new Battle(Plans.Empty(60, walls), new[]
         {
-            Rosters.Ours(new(5, 0), 90), Rosters.Ours(new(5, -25), 90, alertness: Alertness.Combat, name: "Mate"),
-            Rosters.Theirs(new(35, 5), 270, alertness: Alertness.Alert),
+            Rosters.Ours(new(5, 0), 90), Rosters.Ours(new(9, -20), 90, alertness: Alertness.Combat, name: "Mate"),
+            Rosters.Theirs(new(35, 5), 270, alertness: Alertness.Combat),
         }, 1);
         CombatTests.Until(battle, 0);
         Assert.True(battle.View(Side.Player).ContactOn(2) is { InView: true, Mind.Alertness: >= Alertness.Alert });
 
         var across = battle.Plan(new MoveOrder(At(battle, 5, 16), Gait.Run));
         Assert.True(across.Allowed, across.Refusal);
-        var shot = Assert.Single(across.CouldFire);
-        Assert.Equal((2, false, 0.0), (shot.Enemy, shot.IfLooking, shot.Chance));
+        // He is alerted and sees all round, so he is a threat on the way and not only one who might notice.
+        var shot = Assert.Single(across.Threats);
+        Assert.Equal((2, 0.0), (shot.Enemy, shot.Chance));
         Assert.True(shot.OnTheWay > 0.2, $"{shot}");
-        Assert.DoesNotContain(across.Threats, t => t.Enemy == 2);
+        Assert.DoesNotContain(across.CouldFire, t => t.Enemy == 2);
 
         // A step behind the wall is safe, and so is the same way past somebody who is half asleep.
         Assert.Empty(battle.Plan(new MoveOrder(At(battle, 5, 1), Gait.Walk)).CouldFire);

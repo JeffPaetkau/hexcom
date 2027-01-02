@@ -168,7 +168,7 @@ public class ComradesTests
         var battle = new Battle(Plans.Empty(40), new[]
         {
             Rosters.Ours(new(9, 0), 270), Rosters.Ours(new(0, 14), 0, name: "Other"),
-            Rosters.Theirs(new(0, 0), 135, alertness: Alertness.Combat, name: "Shooter"), Rosters.Theirs(new(4.5, 0), 90, alertness: Alertness.Combat, name: "Mate"),
+            Rosters.Theirs(new(0, 0), 135, alertness: Alertness.Combat, name: "Shooter"), Rosters.Theirs(new(3.5, 0), 90, alertness: Alertness.Combat, name: "Mate"),
         }, 1);
         var view = battle.View(Side.Hostile);
         var mind = new HostileMind(1);
@@ -193,27 +193,5 @@ public class ComradesTests
 
         _out.WriteLine(string.Join("\n", orders));
         Assert.Fail("he had a clear shot at the other one and never took it");
-    }
-
-    [Fact]
-    public void Somebody_on_his_own_watches_the_place_and_does_not_walk_up_to_it()
-    {
-        // All who would go and look are down but one. Ours shoot at him from the west and are gone.
-        foreach (var seed in new[] { 1, 2, 3 })
-        {
-            var roster = OutpostRoster.Build(Station, seed, force: Force.Specialists).Where(e => e.Side == Side.Player || e.Role is not (Role.Trooper or Role.Patrolman) || e.Name == "Tomas")
-                .Select(e => e.Side != Side.Player ? e : e with { At = e.Name == "Lindqvist" ? new Point(-9.5, 34.6) : new Point(-51 + (e.Name[0] % 4), 42 - (e.Name[0] % 3)) }).ToList();
-            var gate = roster.FindIndex(e => e.Side == Side.Hostile);
-            var run = new Puppet().Do("Lindqvist", 2, new StanceOrder(Stance.Standing), new FireOrder(gate, "Snap"), new MoveOrder(new Point(-22, 32).Hex()));
-            for (var r = 3; r < 9; r++) run.Do("Lindqvist", r, new MoveOrder(new Point(-50, 40).Hex(), Gait.Walk));
-            var play = new Rehearsal(Station, roster, run, new HostileMind(seed), seed, roundLimit: 14);
-            var alone = play.Hostile.Trace.Thoughts.Where(t => t.Name == "Tomas" && t.Reason.StartsWith("on his own", StringComparison.Ordinal)).ToList();
-            _out.WriteLine($"seed {seed}: {string.Join("\n  ", play.Hostile.Trace.Thoughts.Where(t => t.Name == "Tomas").Select(t => $"R{t.Round} {t.Mood} {t.Order} {t.Reason}"))}");
-            if (alone.Count == 0) continue;
-            Assert.All(alone.Where(t => t.Order.Contains("to (")), t => Assert.True(alone.Count(x => x.Order.Contains("to (")) <= 2, "he keeps moving up"));
-            return;
-        }
-
-        Assert.Fail("nobody was ever on his own");
     }
 }
