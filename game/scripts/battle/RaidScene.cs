@@ -1067,6 +1067,7 @@ public partial class RaidScene : Node3D
         if (_asked.FilmVaults) FilmVaults();
         if (_asked.FilmDucks) FilmDucks();
         if (_asked.FilmKills) FilmKills();
+        if (_asked.FilmNear) FilmNear(delta);
         if (_asked.FilmKnife) FilmKnife(delta);
         if (_asked.KnifePlaces > 0) KnifePlaces();
         if (_asked.FourFall) FourFall(delta);
