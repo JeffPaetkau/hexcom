@@ -126,15 +126,17 @@ public abstract partial class HudPart : Control
 
         // A page on its way out is painted no more: the first frames of a battle have enough to do.
         var leaves = this is HudScreen && !Wanted;
-        moving |= !leaves && Animate(step);
-        if (moving || _dirty)
+        var changed = !leaves && Animate(step);
+        if (moving || changed || _dirty)
         {
+            // A page comes in by growing less transparent, and for that it need not be drawn again.
+            changed |= _dirty || this is not HudScreen;
             _dirty = false;
             Arrange(Hud.Screen);
             Position = Home.Position + Slide * (1f - _reveal.Value);
             Size = Home.Size;
             Modulate = new Color(1, 1, 1, behind ? 0.003f : _reveal.Value * Strength);
-            if (!leaves) QueueRedraw();
+            if (changed && !leaves) QueueRedraw();
         }
     }
 
