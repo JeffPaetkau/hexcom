@@ -106,7 +106,7 @@ internal sealed class Struggle : Motion
         float low = _wins ? Mathf.SmoothStep(Gives, Laid, Time) : 0, up = _wins ? Mathf.SmoothStep(Laid + 0.2f, Rises, Time) : 0;
         low *= s.Stance == SoldierStance.Crouched ? 1 : 1 - up;
         (float push, float side, float twist) = Sways();
-        float near = _near * Mathf.SmoothStep(0.02f, Meets, Time) * (1 - (_wins ? 0.5f * Mathf.SmoothStep(Gives, Laid - 0.2f, Time) : 0)) * (1 - Mathf.SmoothStep(over - 0.5f, over, Time)) - 0.26f * parts * (1 - Mathf.SmoothStep(Over - 0.4f, Over, Time));
+        float near = _near * Mathf.SmoothStep(0.02f, Meets, Time) * (1 - (_wins ? 0.5f * Mathf.SmoothStep(Gives, Laid - 0.2f, Time) : 0)) * (_wins ? 1 - Mathf.SmoothStep(over - 0.5f, over, Time) : 1 - Mathf.SmoothStep(Ends - 0.02f, Ends + 0.34f, Time)) - 0.12f * parts * (1 - Mathf.SmoothStep(Ends + 0.3f, Over, Time));
         Pose q = p;
         q.Aiming = 0; q.RightOn = q.LeftOn = 0; q.Tense = 1; q.DownL = 0; q.DownR = Mathf.SmoothStep(0.6f, 0.95f, low);
         q.Hold(new(0.25f, -0.50f + 0.08f * low, 0.02f), 6, -80 + 25 * low, 0);
@@ -114,9 +114,10 @@ internal sealed class Struggle : Motion
         q.Pelvis = new Vector3(side, 0.885f - 0.42f * low - 0.03f * parts + (_near > 0 ? _rises * near / _near : 0), -near - push + 0.14f * low + 0.6f * _clear);
         q.Chest.X -= 40 * _clear; q.Chest.Z -= 30 * _clear;
         float steps = _near * (Time > 0.04f ? 1 : 0) * (1 - (_wins ? 0.5f * Mathf.SmoothStep(Gives + 0.1f, Laid - 0.3f, Time) : 0));
-        if (Time > over - 0.45f) steps = 0;
-        // Thrown back he catches himself on the hind boot.
-        s.Brace = (new(-0.19f, 8, -0.24f + 0.12f * low - steps + (parts > 0.1f ? 0.20f : 0)), new(0.21f, -30, 0.24f + 0.20f * low - steps + (parts > 0.1f ? 0.34f : 0)), 30 * (1 - low) + 58 * low);
+        if (_wins && Time > over - 0.45f) steps = 0;
+        s.Brace = (new(-0.19f, 8, -0.24f + 0.12f * low - steps), new(0.21f, -30, 0.24f + 0.20f * low - steps), 30 * (1 - low) + 58 * low);
+        // Thrown off he is back on his own ground with two short steps, and they are where he will stand or kneel: one way, and no second one.
+        if (parts > 0.04f) s.Brace = (p.FootL, p.FootR, p.HeelR);
 
         Basis b = s.GlobalBasis.Orthonormalized();
         Vector3 fore = -b.Z, right = b.X;

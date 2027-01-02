@@ -193,7 +193,7 @@ public partial class RaidScene
                     {
                         (hand.Feet, hand.Crouched, hand.Bearing, hand.Wanted, hand.Works, gone) = (feet, false, toward, toward, true, 0);
                         hand.Figure.CarryCore(false); Seen(hand);
-                    }, () => hand.Figure.BreaksPane(on, into, () => _playback.Shatter(pane.Id)), () => hand.Works = false, 2.9f, During: () =>
+                    }, () => hand.Figure.BreaksPane(on, into, mid.Y + (float)pane.Foot, () => _playback.Shatter(pane.Id), edge => _playback.Sweeps(pane.Id, edge, into)), () => hand.Works = false, 2.9f, During: () =>
                     {
                         if (hand.Figure.Handles || gone > 44) return;
                         var share = ++gone / 45f;

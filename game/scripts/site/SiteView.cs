@@ -306,6 +306,19 @@ public partial class SiteView : Node3D
         if (!_buildings.Panes.Remove(id, out var pane)) return;
         var whole = pane.Mesh;
         pane.Mesh = SiteBuildings.Shards(whole, id.Length * 7919);
+        _broken[id] = (pane, whole, new());
+    }
+
+    private readonly Dictionary<string, (MeshInstance3D Pane, Mesh Whole, List<(Vector3, float)> Swept)> _broken = new();
+
+    public bool IsSmashed(string id) => _broken.ContainsKey(id);
+
+    /// <summary>What still stands in the lower edge of a broken window is cleared there, so far on either side: before anybody puts his hands on it.</summary>
+    public void SweepSill(string id, Vector3 at, float wide)
+    {
+        if (!_broken.TryGetValue(id, out var b)) return;
+        b.Swept.Add((b.Pane.GlobalTransform.AffineInverse() * at, wide));
+        b.Pane.Mesh = SiteBuildings.Shards(b.Whole, id.Length * 7919, b.Swept);
     }
 
     /// <summary>Whether light is seen in the air of the rooms.</summary>
@@ -318,7 +331,6 @@ public partial class SiteView : Node3D
     /// <summary>The core is gone from its cradle, or back.</summary>
     public void SetCoreTaken(bool taken) => _core.Visible = !taken;
 
-    /// <summary>Where it stands; null once it has been taken, or where there is none.</summary>
     /// <summary>It as a thing by itself, its middle at the origin: in somebody's hands or on his back.</summary>
     public Node3D? CoreThing()
     {
@@ -334,6 +346,7 @@ public partial class SiteView : Node3D
     /// <summary>How high above its foot the middle of the core is.</summary>
     public const float CoreMiddle = 0.29f * CoreSize, CoreSize = 0.62f;
 
+    /// <summary>Where it stands; null once it has been taken, or where there is none.</summary>
     public Vector3? CoreAt => _core.Visible && _core.GetChildCount() > 0 ? _core.GlobalPosition : null;
 
     /// <summary>The lamps dip and flicker, and come back.</summary>

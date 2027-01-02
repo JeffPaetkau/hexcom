@@ -506,6 +506,10 @@ public sealed partial class Playback
         if (!ours) Reveal(to);
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
         if (crossing is not null) _crossings++;
+        // Nobody puts his hands on what still stands in the frame of a window that was broken before.
+        if (s.Kind == StepKind.Vault)
+            foreach (var w in _site.Site.Walls)
+                if (w.Matter == Matter.Glass && _site.IsSmashed(w.Id) && from.Lerp(to, 0.5f) is var mid && Plan.DistanceTo(w.A, w.B, new(mid.X, mid.Z)) < 0.5) _site.SweepSill(w.Id, mid, 0.45f);
         actor.Climbs = crossing is { Clear: > 1.2f };
         actor.Through = crossing is { Height: not null, Clear: <= 1.2f } ? crossing : null;
         _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched, s.Gait), s.At, s.At + s.Ticks);
@@ -1202,9 +1206,15 @@ public sealed partial class Playback
         man.Wanted = Bearings.From(Vector3.Zero, into, man.Bearing);
         man.Works = true;
         man.Figure.Covers(null);
-        if (!man.Figure.BreaksPane(new Vector3(on.X, high, on.Y), into, () => Shatter(wallId))) { man.Works = false; return false; }
+        if (!man.Figure.BreaksPane(new Vector3(on.X, high, on.Y), into, ground + (float)pane.Foot, () => Shatter(wallId), edge => Sweeps(wallId, edge, into))) { man.Works = false; return false; }
         HoldUntil(() => !man.Figure.Handles, 4 * Rate, () => man.Works = false);
         return true;
+    }
+
+    internal void Sweeps(string wallId, Vector3 edge, Vector3 into)
+    {
+        _site.SweepSill(wallId, edge, 0.16f);
+        _effects.SweepGlass(edge, into + Vector3.Up * 0.3f);
     }
 
     internal void Shatter(string wallId)

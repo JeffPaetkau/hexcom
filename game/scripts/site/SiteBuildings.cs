@@ -719,7 +719,8 @@ internal sealed class SiteBuildings
     }
 
     /// <summary>What is left when the pane is gone: a few teeth round the edge of the frame, and the rest of it on the ground on either side.</summary>
-    public static ArrayMesh Shards(Mesh pane, int seed)
+    /// <param name="swept">Where somebody has cleared the lower edge, and how far on either side.</param>
+    public static ArrayMesh Shards(Mesh pane, int seed, IReadOnlyList<(Vector3 At, float Wide)>? swept = null)
     {
         var corners = (Vector3[])((ArrayMesh)pane).SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex];
         var n = ((Vector3[])((ArrayMesh)pane).SurfaceGetArrays(0)[(int)Mesh.ArrayType.Normal])[0];
@@ -733,7 +734,10 @@ internal sealed class SiteBuildings
             {
                 if (rng.NextDouble() < 0.3) continue;
                 Vector3 p = a.Lerp(b, (float)i / steps), q = a.Lerp(b, (i + 1f) / steps);
-                v.AddRange(new[] { p, q, p.Lerp(q, (float)rng.NextDouble()) + inwards * (0.05f + 0.22f * (float)Math.Pow(rng.NextDouble(), 2)) });
+                var tip = p.Lerp(q, (float)rng.NextDouble()) + inwards * (0.05f + 0.22f * (float)Math.Pow(rng.NextDouble(), 2));
+                // The lower edge is the one from the third corner to the fourth.
+                if (e == 2 && swept is not null && swept.Any(s => ((p + q) / 2 - s.At) with { Y = 0 } is var off && off.Length() < s.Wide)) continue;
+                v.AddRange(new[] { p, q, tip });
             }
         }
         var normals = Enumerable.Repeat(n, v.Count).ToList();

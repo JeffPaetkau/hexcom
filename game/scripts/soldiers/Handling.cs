@@ -9,16 +9,24 @@ namespace Hexcom.Game.Soldiers;
 /// </summary>
 internal sealed class PaneBlow : Motion
 {
-    public const float Strikes = 0.50f, Over = 1.02f;
+    public const float Strikes = 0.50f, Sweeps = 0.72f, Swept = 1.04f, Over = 1.42f;
+    private const float Left = 0.42f, Right = 0.30f;
     private readonly Vector3 _pane, _into;
     private readonly Action? _breaks;
+    private readonly Action<Vector3>? _sweeps;
+    private readonly float _sill;
+    private int _cleared;
     private float _near, _waits;
     private bool _begun, _broke;
 
     public bool Begun => _begun;
 
     /// <param name="pane">Where the butt meets it, in the world; <paramref name="into"/> straight through it, away from him.</param>
-    public PaneBlow(Vector3 pane, Vector3 into, Action? breaks) => (_pane, _into, _breaks) = (pane, into, breaks);
+    /// <param name="sill">The height of its lower edge, in the world.</param>
+    public PaneBlow(Vector3 pane, Vector3 into, float sill, Action? breaks, Action<Vector3>? sweeps) => (_pane, _into, _sill, _breaks, _sweeps) = (pane, into, sill, breaks, sweeps);
+
+    /// <summary>Along the lower edge from his right to his left, a share of it.</summary>
+    private Vector3 Edge(float share) => (_pane + _into.Cross(Vector3.Up) * Mathf.Lerp(Right, -Left, share)) with { Y = _sill + 0.035f };
 
     public override bool AsInLife => true;
 
@@ -35,34 +43,44 @@ internal sealed class PaneBlow : Motion
 
         Time += dt;
         if (!_broke && Time >= Strikes) { _broke = true; _breaks?.Invoke(); s.Shy(_pane, 0.35f); }
+        // A third of it at a time, as the butt comes along.
+        while (_cleared < 4 && Time >= Mathf.Lerp(Sweeps, Swept, (_cleared + 0.5f) / 4)) _sweeps?.Invoke(Edge((_cleared++ + 0.5f) / 4));
         return Time >= Over;
     }
 
-    public override void End(Soldier s) { if (!_broke) _breaks?.Invoke(); }
+    public override void End(Soldier s)
+    {
+        if (!_broke) _breaks?.Invoke();
+        while (_cleared < 4) _sweeps?.Invoke(Edge((_cleared++ + 0.5f) / 4));
+    }
 
     public override void Shape(Soldier s, ref Pose p)
     {
         if (!_begun) return;
-        float on = Mathf.SmoothStep(0, 0.24f, Time) * (1 - Mathf.SmoothStep(Strikes + 0.16f, Over, Time));
+        float on = Mathf.SmoothStep(0, 0.24f, Time) * (1 - Mathf.SmoothStep(Swept + 0.02f, Over, Time));
         // Back slowly, forward in the twelfth of a second, and it gives: a little through, and out again.
         float back = Mathf.SmoothStep(0.14f, 0.38f, Time), blow = Mathf.Pow(Mathf.Clamp((Time - 0.40f) / (Strikes - 0.40f), 0, 1), 1.7f), out_ = Mathf.SmoothStep(Strikes + 0.04f, Strikes + 0.24f, Time);
         float gone = blow * (1 - 0.8f * out_), cocked = back * (1 - blow);
+        // Down to the lower edge on his right, and along it to his left.
+        float low = Mathf.SmoothStep(Strikes + 0.06f, Sweeps, Time), along = Mathf.SmoothStep(Sweeps - 0.03f, Swept + 0.02f, Time);
         Basis b = s.GlobalBasis.Orthonormalized();
         Vector3 fore = -b.Z, right = b.X;
         Pose q = p;
         q.Aiming = 0; q.RightOn = q.LeftOn = 1; q.Tense = 1; q.DownL = q.DownR = 0; q.LeftSlide = Vector3.Zero;
         q.Hip = new(4 + 6 * gone, -16 * cocked + 14 * gone, 0);
-        q.Chest = new(3 + 12 * gone - 3 * cocked, -30 * cocked + 24 * gone, -3 * gone);
+        q.Chest = new(3 + 12 * gone - 3 * cocked, -30 * cocked + 24 * gone + low * Mathf.Lerp(-4, 30, along), -3 * gone);
+        q.Chest.X += 13 * low;
         // He looks where it goes until the last moment; then his face is down behind his left shoulder.
-        float away = Mathf.SmoothStep(0.34f, 0.46f, Time) * (1 - Mathf.SmoothStep(Strikes + 0.20f, Strikes + 0.42f, Time));
-        q.Head = new(6 + 20 * away, 62 * away, -8 * away);
+        float away = Mathf.SmoothStep(0.34f, 0.46f, Time) * (1 - Mathf.SmoothStep(Strikes + 0.10f, Sweeps, Time));
+        q.Head = new(6 + 20 * away + 22 * low, 62 * away + low * Mathf.Lerp(-8, 14, along), -8 * away);
         float near = _near * Mathf.SmoothStep(0.05f, 0.46f, Time);
-        q.Pelvis = new Vector3(0, 0.90f - 0.03f * gone, -near + 0.07f * cocked - 0.07f * gone);
+        q.Pelvis = new Vector3(0, 0.90f - 0.03f * gone - 0.05f * low, -near + 0.07f * cocked - 0.07f * gone);
         float steps = Time > 0.06f ? _near : 0;
         s.Brace = (new(-0.16f, 6, -0.20f - steps), new(0.18f, -34, 0.26f - steps), 14 + 22 * gone);
 
         // The butt first, straight at the glass; the muzzle up past his left shoulder.
         Vector3 butt = _pane + _into * (0.05f * gone - 0.30f * cocked - (1 - back) * 0.22f - 0.10f * (1 - blow)) - Vector3.Up * 0.04f * cocked;
+        butt = butt.Lerp(Edge(along) + _into * 0.02f, low);
         Vector3 barrel = (fore * Mathf.Lerp(-0.34f, -0.66f, blow) + Vector3.Up * Mathf.Lerp(0.50f, 0.36f, blow) - right * Mathf.Lerp(0.80f, 0.64f, blow)).Normalized();
         Basis mine = b.Transposed(), chest = Rig.Turn(q.Chest).Transposed();
         Vector3 z = -(mine * barrel), x = (Vector3.Right * 0.9f + Vector3.Forward * 0.3f); x = (x - z * x.Dot(z)).Normalized();
