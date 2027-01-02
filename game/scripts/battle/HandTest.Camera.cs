@@ -248,7 +248,7 @@ public sealed partial class HandTest
             var (prop, ground) = all.MaxBy(t => t.Prop.Height);
             // A little beyond it, as one looks.
             _camera.GlideTo(new Vector2((float)prop.Centre.X, (float)prop.Centre.Z), 16f);
-            await Move(screen * new Vector2(0.5f, 0.8f));
+            await Move(screen * new Vector2(0.05f, 0.93f));
             await Fly(1.6f);
             var eye = _camera.Lens.GlobalPosition;
             var way = new Vector2((float)prop.Centre.X - eye.X, (float)prop.Centre.Z - eye.Z).Normalized();
@@ -256,12 +256,12 @@ public sealed partial class HandTest
             var place = new Vector2((float)prop.Centre.X, (float)prop.Centre.Z) + way * far;
             while (Rules.Sites.Plan.ToLocal(prop.Centre, prop.TurnDegrees, new Rules.Sites.Point(place.X, place.Y)) is var (x, z) && Math.Abs(x) < prop.Width / 2 + 0.3 && Math.Abs(z) < prop.Depth / 2 + 0.3) place += way * 0.3f;
             var spot = _camera.Lens.UnprojectPosition(new Vector3(place.X, site.HeightAt(place.X, place.Y), place.Y));
-            Check($"a {look} nobody is behind is whole", !site.Through(prop.Id));
+            Check($"a {look} nobody is behind is whole", !site.Through(prop.Id), $"{prop.Id} at {prop.Centre}, lens {_camera.Lens.GlobalPosition:0.0}, chosen {_intent.Chosen} at {(_intent.Chosen is { } c ? _cast.Of(c)!.Feet : default):0.0}, target {_intent.Target}, pointer at {_intent.Cursor:0.0}");
             await Move(spot);
             await Fly(0.6f);
             Check($"pointed at what is behind it, a {look} is seen through", site.Through(prop.Id), $"{prop.Id} {prop.Height:0.0} m, {spot}");
             await Snap($"past-{look}");
-            await Move(screen * new Vector2(0.5f, 0.8f));
+            await Move(screen * new Vector2(0.05f, 0.93f));
             await Fly(1.4f);
             Check($"and the {look} is whole again after it", !site.Through(prop.Id));
         }
@@ -269,7 +269,7 @@ public sealed partial class HandTest
         // The one who is chosen, looked at over whatever stands nearest to him.
         var chosen = _cast.Of(_referee.View.Active!.Id)!;
         var turned = _camera.Own.Yaw;
-        await Move(screen * new Vector2(0.5f, 0.8f));
+        await Move(screen * new Vector2(0.05f, 0.93f));
         foreach (var (prop, ground) in site.Hiding.OrderBy(t => new Vector2((float)t.Prop.Centre.X - chosen.Feet.X, (float)t.Prop.Centre.Z - chosen.Feet.Z).Length()).Take(6))
         {
             var beside = new Vector3((float)prop.Centre.X, chosen.Feet.Y, (float)prop.Centre.Z);
