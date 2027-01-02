@@ -48,7 +48,7 @@ public partial class RaidScene
             was.LeftLow = low ? Lingers : was.LeftLow - delta;
             _reasons[building.Id] = was;
             // Through somebody's own eyes, or close past his shoulder, roofs and walls are whole.
-            if (_head.Holding) continue;
+            if (_camera.Holder is { Holding: true }) continue;
             if (was.Left > 0) _openBuildings.Add(building.Id);
             if (was.LeftLow > 0) _lowBuildings.Add(building.Id);
         }

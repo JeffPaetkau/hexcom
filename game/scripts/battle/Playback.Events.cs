@@ -48,8 +48,6 @@ public sealed partial class Playback
     /// <summary>Send the camera where an event is about to happen, if it needs to go. True when the event should wait for it.</summary>
     private bool Attend(BattleEvent e)
     {
-        if (Four is { Works: true } four && (four.Split || e is TurnBegan)) return _eye.Follow && AttendFour(e, four);
-        if (_eye.Behind is { Holding: true } behind) return _eye.Follow && AttendBehind(e, behind);
         switch (e)
         {
             case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
@@ -120,7 +118,6 @@ public sealed partial class Playback
                 break;
 
             case TurnBegan t:
-                _raised.Clear();
                 Turn(t);
                 break;
 
@@ -147,7 +144,6 @@ public sealed partial class Playback
                 break;
 
             case ShotFired s:
-                _raised.RemoveAll(a => a.Id == s.Shooter);
                 Shoot(s);
                 break;
 
@@ -225,7 +221,7 @@ public sealed partial class Playback
                 Ear?.PlayAt(Cue.Gasp, startled.Chest + Vector3.Up * 0.4f);
                 Ear?.Still(s.Ticks / 10f / Mathf.Max(ClockRate, 0.5f) + 0.6f);
                 _hud.AddLog(new LogLine($"{Capital(NameOf(s.Soldier))} has just seen {NameOf(s.Whom)} and stares.", LogKind.Theirs));
-                if (!OnFoot) Hold(0.4);
+                Hold(0.4);
                 break;
 
             case RadioTalk t:
@@ -278,7 +274,6 @@ public sealed partial class Playback
 
             case Reacted r when Drawn(r.Soldier) is { } reactor:
                 _reaction = (r.Soldier, r.Kind);
-                if (r.Action == ReactionAction.Fire) Raise(reactor);
                 if (r.Action != ReactionAction.Hold)
                     _hud.Pop(reactor.Figure.HeadTop, r.Kind == ReactionKind.Surprise ? "Reacts" : r.Kind.ToString(), PopKind.Note);
                 break;
@@ -400,7 +395,7 @@ public sealed partial class Playback
         // Out of a handset near by, or out of our own.
         if (t.Place is { } near) Ear?.Heard(cue, At(near) + Vector3.Up, (float)t.Blur, 0f, id => id == t.Listener);
         else if (_cast.Of(Ear?.With ?? t.Listener) is { } set) Ear?.PlayAt(cue, set.Chest, -6f);
-        if (!OnFoot) Hold(0.5);
+        Hold(0.5);
     }
 
     private void Turn(TurnBegan t)
@@ -413,11 +408,6 @@ public sealed partial class Playback
     private void Step(Stepped s)
     {
         using var part = Stalls.Of("play.step");
-        if (s.Free)
-        {
-            Stride(s);
-            return;
-        }
         var from = s.FromSpot.ToVector();
         var to = s.ToSpot.ToVector();
         var ours = _stage.IsOurs(s.Soldier);
@@ -434,7 +424,7 @@ public sealed partial class Playback
         actor.Aiming = false;
         actor.Figure.Runs(s.Gait == Gait.Run);
         // Asked again as he goes: a key may be let go, or held, when he is half way.
-        void Stops() => actor.Figure.WillStop(crossing is null && !GoesOn(s.Soldier) && !_waiting.Take(16).TakeWhile(e => e is not TurnBegan).Any(e => e is Stepped more && more.Soldier == s.Soldier) ? to : null);
+        void Stops() => actor.Figure.WillStop(crossing is null && !_waiting.Take(16).TakeWhile(e => e is not TurnBegan).Any(e => e is Stepped more && more.Soldier == s.Soldier) ? to : null);
         Stops();
         (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Hand.Right);
         actor.Held = !ours;
@@ -957,7 +947,6 @@ public sealed partial class Playback
         {
             // As they stand: beside a wall both have made room and are not where their hexes are.
             hand.Wanted = Bearings.From(hand.Figure.Node.GlobalPosition, other.Figure.Node.GlobalPosition, hand.Bearing);
-            HeadCamera? with = null;
             if (k.Down && !other.Down && Drawn(k.Soldier) is not null && !Instant && hand.Figure.Takes(other.Figure, Stroke, () => Ear?.PlayAt(Cue.LaidDown, other.Feet)))
             {
                 // Seen from beginning to end, and nothing else meanwhile.
@@ -965,19 +954,10 @@ public sealed partial class Playback
                 _fell[k.Soldier] = Time.GetTicksMsec();
                 _cast.Taken(other);
                 hand.Grips = true;
-                with = Four is not { Split: true } && _eye.Behind is { Holding: true } behind && behind.Whom == k.By ? behind : null;
-                HoldUntil(() => { Follows(); return !hand.Figure.TakesOne; }, 6 * Rate, () => { hand.Grips = false; if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0); });
+                HoldUntil(() => !hand.Figure.TakesOne, 6 * Rate, () => { hand.Grips = false; if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0); });
                 return;
             }
             hand.Figure.Do(Deed.Use, 0.6f);
-
-            // Seen with him: he looks down after the man he lets down.
-            void Follows()
-            {
-                if (with is null || with.Whom != k.By) return;
-                var up = Mathf.Clamp((other.Figure.HeadTop.Y - other.Feet.Y) / 1.8f, 0f, 1f);
-                with.Look(other.Feet + Vector3.Up * Mathf.Lerp(-0.7f, 0.5f, up));
-            }
 
             void Stroke()
             {
@@ -1023,12 +1003,6 @@ public sealed partial class Playback
         var gone = d.OutCold ? "out cold" : "down";
         _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is {gone}, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is {gone}.", ours ? LogKind.Warning : LogKind.Ours));
         // Long enough to see him go; he comes to rest while the turn goes on.
-        // Seen with him: nothing else happens until that is over.
-        if (Four is not { Split: true } && _eye.Behind is { Holding: true } with && with.Whom == d.Soldier)
-        {
-            var begun = false;
-            HoldUntil(() => (begun |= with.Looking) && !with.Looking || !with.Holding || with.Whom != d.Soldier, 7 * Rate);
-        }
         Hold(ours ? 0.8 : 0.45);
     }
 
@@ -1140,7 +1114,7 @@ public sealed partial class Playback
             if (_told != (line, _stage.Round)) _hud.AddLog(new LogLine(line, LogKind.Warning));
             _told = (line, _stage.Round);
         }
-        if (n.Noise is not NoiseKind.Siren && !Quiet && !OnFoot) Hold(0.2);
+        if (n.Noise is not NoiseKind.Siren && !Quiet) Hold(0.2);
     }
 
     private void Notice(ContactChanged c, Contact? knew)
@@ -1174,7 +1148,7 @@ public sealed partial class Playback
 
             // Long enough to find him, whatever the speed of play: the camera goes back to the walk straight after.
             // Seen with him who has just put his head out he is before the player's eyes already, and to draw back must not have to wait.
-            if (!OnFoot) Hold(worth && _cast.Of(c.Observer) is not { Out: not null } ? 1.1 * Rate : 0.1);
+            Hold(worth && _cast.Of(c.Observer) is not { Out: not null } ? 1.1 * Rate : 0.1);
         }
 
         Thinks(contact);
@@ -1190,7 +1164,7 @@ public sealed partial class Playback
         Noticed++;
         _hud.Pop(him.Figure.HeadTop, noticed switch { Rung.Suspicious => "Noticed something", Rung.Searching => "Searching", _ => "Knows we are here" }, PopKind.Note);
         _hud.AddLog(new LogLine($"{Capital(NameOf(contact.Subject))} {(noticed switch { Rung.Suspicious => "has noticed something", Rung.Searching => "is looking for us", _ => "knows we are here" })}.", LogKind.Theirs));
-        if (!OnFoot) Hold(0.3);
+        Hold(0.3);
     }
 
     /// <summary>

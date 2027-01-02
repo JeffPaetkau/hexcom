@@ -51,7 +51,6 @@ public sealed class CommandLine
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
         Trials = Has("--trials");
-        FourTest = Has("--four");
         HandTest = Has("--hand-test") || Has("--camera-test") || Has("--behind-test") || Has("--step-test") || Has("--four-test") || Has("--ride-test") || Has("--look-test") || Has("--keys-test") || Has("--free-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
@@ -63,14 +62,8 @@ public sealed class CommandLine
         KnifeOnly = Text("--only-places")?.Split(',').Select(int.Parse).ToArray();
         FourFall = Has("--four-fall");
         Stage = Has("--stage");
-        FilmEyes = Has("--film-eyes");
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
-        AirTest = Has("--air-test");
-        AirFire = Text("--air-test") == "fire";
-        Other = Pair("--other");
-        Behind = Has("--behind") || Has("--step-test") || Has("--four-test") || Has("--look-test") || Has("--ride-test") || Has("--keys-test") || Has("--free-test");
-        CameraWatch = Has("--camera-watch") || (Has("--four-test") || Has("--look-test") || Has("--keys-test") || Has("--free-test") || Has("--step-test")) && DisplayServer.GetName() == "headless";
         NoHud = Has("--no-hud");
         Msaa = Has("--msaa");
         QuitTest = Text("--quit-test");

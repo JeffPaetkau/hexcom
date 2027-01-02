@@ -25,11 +25,6 @@ public sealed class Actor
 
     public float Bearing { get; set; }
 
-    /// <summary>Set while he is turned by a key: he goes round evenly over all the slices of it, and not each at once.</summary>
-    public EvenTurn? Even { get; set; }
-
-    /// <summary>The key is down and he can pay for more: he does not slow down between two slices.</summary>
-    public bool TurnsOn { get; set; }
     public bool Crouched { get; set; }
 
     /// <summary>The friend he squeezes past on this step, as the rules have it, and on which side of him.</summary>
@@ -324,7 +319,7 @@ public sealed partial class Cast : Node3D
             actor.Figure.Speed = Speed;
             var turn = Bearings.Difference(actor.Bearing, actor.Wanted);
             var most = TurnRate * Speed * (float)delta;
-            var by = actor.Even?.Step(turn, actor.TurnsOn, (float)delta * Mathf.Max(1f, Speed / 2f)) ?? Mathf.Clamp(turn, -most, most);
+            var by = Mathf.Clamp(turn, -most, most);
             actor.Bearing = Mathf.PosMod(actor.Bearing + by, 360f);
             var moving = frame - actor.MovedOn <= 1;
             if (actor.Down) continue;

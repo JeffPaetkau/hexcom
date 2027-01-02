@@ -33,23 +33,4 @@ public sealed partial class HudFeed
         _slotted = slots;
         return slots;
     }
-
-    private IReadOnlyList<QuarterView> Quarters() => _stage.Own.OrderBy(o => o.Id).Select(o =>
-    {
-        var news = _stage.NewsOf(o.Id);
-        var (words, grave) = StateOf(o);
-        return new QuarterView
-        {
-            Id = Id(o.Id), Name = o.Name, Hp = o.Hp, HpMax = o.HpMax, State = words, Grave = grave, Signal = o.Down ? Signal.Down : o.Left ? Signal.Out : Signal.Live,
-            Notices = news?.Words, ByEar = news?.ByEar == true,
-            Sees = _stage.Contacts.Where(c => _stage.ContactOf(o.Id, c.Subject) is { InView: true }).Select(c => Id(c.Subject)).ToArray(),
-        };
-    }).ToArray();
-
-    /// <summary>The one thing that matters most of how he is.</summary>
-    private (string Words, bool Grave) StateOf(OwnState o)
-        => _stage.UnderFire(o.Id) ? ("under fire", true)
-            : o.Held is { } held ? ((held.Ambush ? "ambush" : "overwatch") + (WithPistol(o) ? ", pistol" : ""), false)
-            : o.CarriesCore ? ("has the core", false)
-            : (o.Stance == Stance.Crouching ? "crouching" : "standing", false);
 }

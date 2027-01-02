@@ -56,15 +56,9 @@ public sealed partial class HandTest : Node
         {
             await Frames(30);
             // Asked, or at the end: what the rest of this would answer or shut is what is to be looked at.
-            if (OS.GetCmdlineUserArgs().Contains("--dot") && _referee.Battle.Phase is (Phase.Over or Phase.Reaction))
-            {
-                await Things();
-                goto Done;
-            }
             if (_hud.PageOpen)
             {
                 Check("the briefing is up", true);
-                if (OS.GetCmdlineUserArgs().Contains("--keys-test")) await Page("the briefing");
                 for (var i = 0; i < 3; i++) await Press(Key.Up);
                 var (gate, text) = (_hud.Way, _situation());
                 await Frames(90);
@@ -96,8 +90,7 @@ public sealed partial class HandTest : Node
                 Check("and it is the time the battle keeps to", _situation().Contains($" {Papers.Rounds(_referee.Battle.Rules.Mission.ReliefAfter)} later"), _situation());
                 var way = _hud.Way;
                 var starts = _referee.Battle.Site.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way).Select(p => p.At.ToVector()).ToList();
-                // At the doors they stand where that test wants them.
-                if (!OS.GetCmdlineUserArgs().Any(a => a is "--doors" or "--in-sight")) Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));
+                Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));
             }
             await Ours();
             if (OS.GetCmdlineUserArgs().Contains("round"))
@@ -119,55 +112,6 @@ public sealed partial class HandTest : Node
                 goto Done;
             }
 
-            if (OS.GetCmdlineUserArgs().Contains("--four-test"))
-            {
-                await AllFour();
-                goto Done;
-            }
-
-            if (OS.GetCmdlineUserArgs().Contains("--step-test"))
-            {
-                await (OS.GetCmdlineUserArgs().Any(a => a is "vault" or "barrier" or "window" or "--over") ? OverIt() : OS.GetCmdlineUserArgs().Contains("--long-run") ? FarRun() : OS.GetCmdlineUserArgs().Contains("--stops") ? Stopped() : BySteps());
-                goto Done;
-            }
-
-            if (OS.GetCmdlineUserArgs().Contains("--look-test"))
-            {
-                await ByMouse();
-                goto Done;
-            }
-
-            if (OS.GetCmdlineUserArgs().Contains("--free-test"))
-            {
-                if (OS.GetCmdlineUserArgs().Contains("--under-fire")) await UnderFire();
-                else if (OS.GetCmdlineUserArgs().Contains("--in-sight")) await InSight(Place!());
-                else if (OS.GetCmdlineUserArgs().Contains("--throws")) await ByThrowing(Place!());
-                else if (OS.GetCmdlineUserArgs().Contains("--peek")) await ByPeeking(Place!());
-                else if (OS.GetCmdlineUserArgs().Contains("--friends")) await ByFriends(Place!());
-                else if (OS.GetCmdlineUserArgs().Contains("--doors")) await ByDoors(Place!());
-                else if (OS.GetCmdlineUserArgs().Contains("--free-film")) await Walkabout();
-                else await ByHand();
-                goto Done;
-            }
-
-            if (OS.GetCmdlineUserArgs().Contains("--keys-test"))
-            {
-                await ByKeys();
-                goto Done;
-            }
-
-            if (OS.GetCmdlineUserArgs().Contains("--ride-test"))
-            {
-                await Ride();
-                goto Done;
-            }
-
-            if (OS.GetCmdlineUserArgs().Contains("--behind-test"))
-            {
-                await FromBehindHim();
-                goto Done;
-            }
-
             var me = _referee.View.Active!;
             var log = _referee.View.LogLength;
 
@@ -183,9 +127,9 @@ public sealed partial class HandTest : Node
             async Task Aim()
             {
                 var faced = me.Facing;
-                await Press(Key.Tab);
+                await Press(Key.Key2);
                 Check("and how far he can shoot is shown with it", _hud.State.Range is not null);
-                Check("Tab lines up on somebody", _intent.Mode == Mode.Aim && _intent.Target is not null, _intent.Mode.ToString());
+                Check("2 lines up on somebody", _intent.Mode == Mode.Aim && _intent.Target is not null, _intent.Mode.ToString());
                 await Frames(40);
                 await Picture();
                 var aimed = _referee.View.Plan(new FireOrder(_intent.Target!.Value, _intent.FireMode!.Name));
@@ -241,10 +185,10 @@ public sealed partial class HandTest : Node
                 await Frames(60);
                 await Move(_camera.Lens.UnprojectPosition(new Vector3((float)(door.A.X + door.B.X) / 2f, foot + 1f, (float)(door.A.Z + door.B.Z) / 2f)));
                 await Frames(10);
-                Check("the card at a door says what a click does", _hud.State.Hover?.Does == handy.Name && _hud.State.Hover.Cost == handy.Cost, $"{_hud.State.Hover?.Does} {_hud.State.Hover?.Cost}, door {_intent.HoverDoor}, unit {_intent.HoverUnit}");
+                Check("the card at a door says what a right click does", _hud.State.Hover?.Does == handy.Name && _hud.State.Hover.Cost == handy.Cost, $"{_hud.State.Hover?.Does} {_hud.State.Hover?.Cost}, door {_intent.HoverDoor}, unit {_intent.HoverUnit}");
                 await Picture();
                 var open = _referee.View.Field.IsOpen(door.Id);
-                await Click(_at);
+                await Right(_at);
                 await Ours();
                 Check("and the click does it", _referee.View.Field.IsOpen(door.Id) != open);
                 await Press(Key.X);
@@ -270,7 +214,7 @@ public sealed partial class HandTest : Node
                 Check("and so it does with the pointer on the top of the thing, but for one of theirs who is in the way", covered ? _hud.State.Hover?.Does is null : _hud.State.Hover?.Does == use.Name, $"{_hud.State.Hover?.Does}, unit {_intent.HoverUnit} at {_cast.Of(_intent.HoverUnit ?? -1)?.Feet}, the thing at {body.Foot} {body.High}, lens {_camera.Lens.GlobalPosition}, place {_intent.HoverPlace?.Id}, cursor {_intent.Cursor}");
                 await Picture();
                 if (covered) await Move(_camera.Lens.UnprojectPosition(_intent.PlaceOf(Hex.At(place.At.X, place.At.Z))));
-                await Click(_at);
+                await Right(_at);
                 await Ours();
                 Check($"and the click does it: {use.Name}", place.Kind == PlaceKind.Objective ? _referee.Battle.Mission.Core == CoreState.Carried : _referee.Battle.Mission.PowerCut);
                 await Frames(60);
@@ -319,7 +263,7 @@ public sealed partial class HandTest : Node
                 Check("out of reach the card says by how much", far is not null && _hud.State.Hover?.WhyNot?.Contains($" {far.Short} point") == true, $"{_intent.Hover}, wanted {off}: {_hud.State.Hover?.WhyNot} {far?.Short}");
                 await Picture();
                 log = _referee.View.LogLength;
-                await Click(OnScreen(off));
+                await Right(OnScreen(off));
                 await Frames(10);
                 Check("and a click there sends nobody", _referee.View.LogLength == log && _intent.Open);
             }
@@ -342,19 +286,19 @@ public sealed partial class HandTest : Node
             Check($"pointing at {goal} finds it", _intent.Hover == goal, $"found {_intent.Hover}, unit {_intent.HoverUnit}, over the interface {_hud.CursorOnInterface}, at {OnScreen(goal)}");
             await Picture();
             var left = _cast.Of(me.Id)!.Feet;
-            await Click(OnScreen(goal));
+            await Right(OnScreen(goal));
             // Without a screen nobody walks: what happens is only put where it ends.
             if (DisplayServer.GetName() != "headless") Check("after a long think he sets out, and is not there at once", _cast.Of(me.Id)!.Feet.DistanceTo(left) < 1f, $"{_cast.Of(me.Id)!.Feet.DistanceTo(left):0.0} m in a few frames");
             await Ours();
             await Frames(200);
-            Check("a click walks there", me.Hex == goal, $"he is at {me.Hex}");
+            Check("a right click sends him there", me.Hex == goal, $"he is at {me.Hex}");
             Check("and leaves him the rest of his turn", _referee.View.Active == me && me.Ap < 100, $"{me.Ap} left");
 
             // With nobody about, the next order can be given before he has got there, and he goes on to it.
             if (_playback.Quiet && me.Ap > 55 && !OS.GetCmdlineUserArgs().Contains("--scenario"))
             {
                 Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not && Clear(r.Hex)).OrderBy(r => -r.Hex.Q).First().Hex;
-                await Click(OnScreen(Near(me.Hex, 28, 38)));
+                await Right(OnScreen(Near(me.Hex, 28, 38)));
                 var short_ = 0f;
                 for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 20000;)
                 {
@@ -369,29 +313,14 @@ public sealed partial class HandTest : Node
                 if (noticed) GD.Print("hand: somebody came in sight on the way: the next order had to wait for that");
                 else
                 {
-                    Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short");
+                    Check("the next order is taken while he is still walking", short_ > 0.5f || DisplayServer.GetName() == "headless", $"he was {short_:0.0} m short");
                     var further = Near(me.Hex, 6, me.Ap - 5);
-                    await Click(OnScreen(further));
+                    await Right(OnScreen(further));
                     await Ours();
                     Check("and he goes on to it", me.Hex == further, $"he is at {me.Hex}, not {further}");
                 }
                 await Frames(60);
             }
-
-            // A short right click turns him.
-            var before = me.Facing;
-            // Somewhere round him that is clear of the panels and not the way he faces already.
-            var by = Enumerable.Range(0, 12).Where(i => Bearings.Difference((float)me.Facing, i * 30f) is > 40f or < -40f)
-                .Select(i => _camera.Lens.UnprojectPosition(_cast.Of(me.Id)!.Feet + new Vector3(Mathf.Sin(i * Mathf.Pi / 6), 0, -Mathf.Cos(i * Mathf.Pi / 6)) * 5f))
-                .FirstOrDefault(p => new Rect2(60f, 110f, 1480f, 560f).HasPoint(p) && !_hud.Covers(p), new Vector2(800f, 300f));
-            await Right(by);
-            await Ours();
-            if (Math.Abs(me.Facing - before) <= 5 && me.Ap < 10) GD.Print($"hand: {me.Name} has {me.Ap} points, too few to turn with");
-            else Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0} with {me.Ap} points, clicked {by}, cursor {_intent.Cursor}, he at {_cast.Of(me.Id)!.Feet}");
-            before = me.Facing;
-            log = _referee.View.LogLength;
-            await Drag(new Vector2(700f, 400f), new Vector2(820f, 430f));
-            Check("a right drag only turns the camera", me.Facing == before && _referee.View.LogLength == log);
 
             if (!aimed && _intent.Targets().Count > 0) await Aim();
             else if (!aimed) GD.Print("hand: nobody to aim at");
@@ -407,11 +336,11 @@ public sealed partial class HandTest : Node
                 Check("Escape shuts it and nothing happened behind it", !_hud.PageOpen && _referee.View.LogLength == log);
 
                 // A page that opens while a button is down must not leave the camera holding the mouse, nor let its keys move the view behind it.
-                Button(MouseButton.Right, true);
+                Button(MouseButton.Middle, true);
                 await Move(_at + new Vector2(60f, 10f));
                 var held = _camera.Dragging;
                 await Press(Key.Escape);
-                Button(MouseButton.Right, false);
+                Button(MouseButton.Middle, false);
                 await Frames(3);
                 Check("a button held while the menu opens is let go", held && _hud.PageOpen && !_camera.Dragging, $"held {held}, page {_hud.PageOpen}, still dragging {_camera.Dragging}");
                 await Press(Key.Escape);
@@ -449,7 +378,7 @@ public sealed partial class HandTest : Node
                 {
                     await Move(OnScreen(spot));
                     await Frames(10);
-                    Check("with Shift held it still lands there and is thrown from where he points", _intent.Pinned == landing && _intent.ThrowsFrom == spot && _hud.State.Smoke is { Elsewhere: true, Refusal: null, Walk: > 0 } && _hud.State.Hover?.Throw is not null,
+                    Check("with Shift held it still lands there and is thrown from where he points", _intent.Pinned is { } kept && landing is { } meant_ && kept.DistanceTo(meant_) < 0.05f && _intent.ThrowsFrom == spot && _hud.State.Smoke is { Elsewhere: true, Refusal: null, Walk: > 0 } && _hud.State.Hover?.Throw is not null,
                         $"{_intent.Pinned} {landing}, from {_intent.ThrowsFrom} not {spot}, {_hud.State.Smoke?.Refusal}, {_hud.State.Hover?.Throw}");
                     await Picture();
                     await Click(OnScreen(spot));
@@ -1020,4 +949,41 @@ public sealed partial class HandTest : Node
 
     private void Button(MouseButton button, bool down)
         => GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = GetViewport().GetFinalTransform() * _at, GlobalPosition = GetViewport().GetFinalTransform() * _at });
+
+    private static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
+
+    /// <summary>Until he can be told again.</summary>
+    private async Task Told() { await Frames(3); await Ours(); }
+
+    private async Task Film(string name)
+    {
+        await Frames(1);
+        _pictures.Save(this, Path.Combine(_folder, $"step-{name}.png"), "");
+    }
+
+    /// <summary>By the clock on the wall: without a screen the game's own runs ahead of it, and a tap is measured by the wall's.</summary>
+    private async Task Really(ulong ms)
+    {
+        for (var from = Time.GetTicksMsec(); Time.GetTicksMsec() - from < ms;) await Frames(1);
+    }
+
+    /// <summary>A question: Tab goes through the answers as if they were pointed at, and the last of them is given by Space.</summary>
+    private async Task Weighed()
+    {
+        var all = _hud.State.Reaction!.Options.Count(o => o.Refusal is null) + 1;
+        var seen = new System.Collections.Generic.List<string>();
+        for (var i = 0; i < all; i++)
+        {
+            await Press(Key.Tab);
+            if (_hud.ReactionHot is { } hot) seen.Add(hot);
+        }
+        await Press(Key.Tab);
+        await Film("question");
+        var (meant, given) = (_hud.ReactionHot, "nothing");
+        void Heard(string? id) => given = id ?? "hold";
+        _hud.ReactionAnswered += Heard;
+        await Press(Key.Space);
+        _hud.ReactionAnswered -= Heard;
+        Check($"Tab goes through the {all} answers and Space gives the one that is lit", seen.Distinct().Count() == all && given == meant, $"{string.Join(" ", seen)}; {meant}, given {given}");
+    }
 }

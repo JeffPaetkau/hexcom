@@ -720,7 +720,6 @@ public partial class BattleHud : CanvasLayer
             case Key.R: Pick(ActionKind.Reload, ActionKind.Cool); break;
             case Key.G: Pick(ActionKind.Grenade); break;
             case Key.T: Pick(ActionKind.Smoke); break;
-            case Key.C: Pick(ActionKind.Crouch, ActionKind.Stand); break;
             case Key.P: Pick(ActionKind.Pistol); break;
             case Key.K: Pick(ActionKind.Knife); break;
             case Key.N: Pick(ActionKind.Gas); break;

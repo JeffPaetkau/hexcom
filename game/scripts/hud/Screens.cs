@@ -921,7 +921,8 @@ public partial class PauseScreen : HudScreen
     {
         ("Orders", new[]
         {
-            ("Click", "Go there, use it, take the shot"),
+            ("Right click", "Go there, use it; or back out"),
+            ("Click", "Choose him, aim, shoot, throw"),
             ("1  2  3", "The weapon’s ways to fire"),
             ("P  K", "Silenced pistol, knife"),
             ("4  5", "Overwatch, ambush"),
@@ -932,8 +933,8 @@ public partial class PauseScreen : HudScreen
             ("0", "Call it in"),
             ("X", "Door, core, switch, way out"),
             ("Space", "Do it"),
-            ("Esc / Right-click", "Back out"),
-            ("Tab", "Next target"),
+            ("Esc", "Back out"),
+            ("Tab", "Next soldier; aiming, next target"),
             ("O", "Next in the order of play"),
             ("Bksp", "End turn"),
         }),
@@ -947,26 +948,18 @@ public partial class PauseScreen : HudScreen
         ("Looking", new[]
         {
             ("Space", "Hold to hurry what others do"),
-            ("W A S D", "From above: move the view"),
-            ("Q  E", "From above: turn it"),
-            ("Wheel", "From above: nearer, further"),
-            ("Right drag", "Swing round"),
-            ("F", "Back to the soldier"),
-            ("M", "From above or behind him: tap or hold"),
+            ("W A S D", "Move the view, as at the screen's edge"),
+            ("Q  E", "Turn it; or hold the middle button"),
+            ("Wheel", "Nearer, further"),
+            ("Home", "Back to the soldier"),
+            ("C  F", "Roofs off, roofs on"),
             ("Ctrl", "Hold to show everything known"),
             ("Z", "How far he can shoot and see: tap or hold"),
             ("L", "What happened"),
         }),
-        ("Behind his head", new[]
-        {
-            ("Mouse", "He looks; Alt, tap or hold: the pointer"),
-            ("W A S D", "He walks as long as you hold it"),
-            ("Q  E", "He turns: tap or hold"),
-            ("Wheel, H", "Crouch, walk, run"),
-        }),
         ("The same by letter", new[]
         {
-            ("V  B", "Overwatch, ambush"), ("G  T", "Grenade, smoke"), ("R  C", "Reload, stand or crouch"),
+            ("V  B", "Overwatch, ambush"), ("G  T", "Grenade, smoke"), ("R  H", "Reload, his pace"),
         }),
     };
 
