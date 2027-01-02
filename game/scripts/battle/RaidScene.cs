@@ -1039,6 +1039,7 @@ public partial class RaidScene : Node3D
         if (elsewhere && _hud.PageOpen) { _action!.CutBack(); elsewhere = false; }
         _camera.Listening = !_hud.PageOpen && !elsewhere;
         foreach (var one in _cast.All) if (one.Figure is SoldierFigure man) man.Filmed = elsewhere;
+        _hud.InCut = elsewhere && !_asked.NoHud;
         if (!_asked.NoHud && _hud.Visible == elsewhere) (_hud.Visible, _marks.Visible) = (!elsewhere, !elsewhere);
         if (elsewhere && _asked.Action && !_asked.Measure && _action!.Since >= 0.25f + 0.55f * _actionShown && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
         else if (!elsewhere) _actionShown = 0;

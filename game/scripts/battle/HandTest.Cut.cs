@@ -25,6 +25,7 @@ public sealed partial class HandTest
             await Frames(2);
             Check("the shot is cut to", action.Holding && action.Cuts == cuts + 1 && !_hud.Visible, $"{action.Cuts - cuts} cuts, {action.Blocked} without a place, the interface {(_hud.Visible ? "there" : "away")}");
             if (!action.Holding) return;
+            Check("and it says who fires, at whom and the chance", _hud.Cut.Line.Contains(" at ") && _hud.Cut.Line.EndsWith('%'), $"\"{_hud.Cut.Line}\"");
             await Frames(20);
             var (orders, mode, who) = (_referee.View.LogLength, _intent.Mode, _intent.Chosen);
             if (round == 0)
@@ -38,9 +39,16 @@ public sealed partial class HandTest
             else
             {
                 var began = Time.GetTicksMsec();
-                while (action.Holding && Time.GetTicksMsec() - began < 8000) await Frames(1);
+                var told = "";
+                while (action.Holding && Time.GetTicksMsec() - began < 8000) { await Frames(1); if (_hud.Cut.Result != "") told = _hud.Cut.Result; }
+                var shot = _referee.Battle.Log.OfType<ShotFired>().Last();
+                var hit = _referee.Battle.Log.Skip(shot.Index).OfType<Hurt>().FirstOrDefault(h => h.Soldier == shot.Aimed);
+                var fell = hit is not null && _referee.Battle.Everyone[shot.Aimed].Down;
+                Check("what came of it is said, and it is so", told == (shot.StruckSoldier is null ? "Miss" : fell ? "Killed" : $"Hit {hit?.Damage}"), $"\"{told}\", {shot.StruckSoldier}, {hit}");
                 Check("and left alone it ends by itself", Time.GetTicksMsec() - began < 5000, $"{(Time.GetTicksMsec() - began) / 1000.0:0.0} s");
             }
+            await Frames(2);
+            Check("nothing of it stays", _hud.Cut.Line == "" && _hud.Cut.Result == "");
             await Told();
             Check("then the interface is there, and his turn goes on", _hud.Visible && _intent.Open && _referee.Battle.Log.OfType<ShotFired>().Count() > log, $"{_intent.Mode}");
             Check("and the camera is as it was turned", Mathf.Abs(Mathf.AngleDifference(yaw, _camera.Own.Yaw)) < 0.02f && _camera.Lens.GlobalPosition.DistanceTo(_camera.Own.At) < 0.05f, $"{yaw:0.00} {_camera.Own.Yaw:0.00}, {Flat(new Vector3(focus.X - _camera.Focus.X, 0, focus.Z - _camera.Focus.Z)):0.0} m on");

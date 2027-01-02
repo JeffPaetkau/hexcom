@@ -791,6 +791,7 @@ public sealed partial class Playback
         if (_reaction is { } reaction && reaction.Soldier == first.Shooter) how = $"{reaction.Kind}: {char.ToLowerInvariant(how[0])}{how[1..]}";
 
         var (outcome, result) = (ExchangeResult.Pending, "");
+        var lost = 0;
         // Of somebody out of sight nobody knows whether he was hit, and the words are the same for both.
         if (landed && hits.Count == 0) (outcome, result) = (ExchangeResult.Miss, Drawn(first.Aimed) is null ? "No hit seen" : "Missed");
         else if (landed)
@@ -803,15 +804,21 @@ public sealed partial class Playback
                 if (item is Hurt h && h.Soldier == target) damage += h.Damage;
                 if (item is WentDown d && d.Soldier == target) down = true;
             }
+            lost = damage;
             var count = first.Rounds > 1 ? $"{hits.Count} of {first.Rounds} hit" : "Hit";
             outcome = down ? ExchangeResult.Down : ExchangeResult.Hit;
             result = down ? _stage.IsOurs(target) ? $"{NameOf(target)} is down" : "Down" : damage > 0 ? $"{count}, {damage} damage" : count;
         }
         var ours = _stage.IsOurs(first.Shooter);
+        var mode = first.Mode.ToLowerInvariant();
+        if (_stage.OwnOf(first.Shooter) is { } own && own.Main.Name != first.Weapon) mode = $"{first.Weapon.ToLowerInvariant()}, {mode}";
+        if (_reaction is { } inTurn && inTurn.Soldier == first.Shooter) mode = $"{inTurn.Kind.ToString().ToLowerInvariant()}, {mode}";
+        var had = _stage.OwnOf(target) is { } his ? (his.Hp, his.HpMax) : _stage.HealthOf(target) is { } known ? (known.Left, known.Most) : ((int, int)?)null;
         return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target))
         {
             // Whoever is not drawn is not marked either; the round went where everybody saw it go.
             ShooterAt = Drawn(first.Shooter)?.Chest, TargetAt = Drawn(target)?.Chest ?? first.End.ToVector(),
+            TargetSeen = Drawn(target) is not null, Mode = ours ? mode : null, Chance = ours ? _referee.OddsOf(first) : null, Damage = lost, HpBefore = had?.Item1, HpMax = had?.Item2,
         };
     }
 

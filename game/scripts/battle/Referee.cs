@@ -123,7 +123,17 @@ public sealed class Referee
 
     public void Begin() => Run(() => { });
 
-    public void Submit(Order order) => Run(() => Battle.Commit(order));
+    public void Submit(Order order) => Run(() =>
+    {
+        var from = Battle.Log.Count;
+        if (Battle.Commit(order) is { Allowed: true, Shot: { } shot }) _odds.Enqueue((from, shot.Shooter, shot.Target, (float)shot.Chance));
+    });
+
+    /// <summary>What the player was told when he had one of ours fire, and from which event on it counts: the shot itself says nothing of it.</summary>
+    private readonly ConcurrentQueue<(int From, int Shooter, int Target, float Chance)> _odds = new();
+
+    /// <summary>The chance one of ours had at somebody, as it was shown when this shot was ordered. Null if it was not by an order or an answer of the player's.</summary>
+    public float? OddsOf(ShotFired shot) => _odds.Where(o => o.From <= shot.Index && o.Shooter == shot.Shooter && o.Target == shot.Aimed).Select(o => (float?)o.Chance).LastOrDefault();
 
     /// <summary>No order, and no time goes by: only all that can be asked about now is worked out.</summary>
     public void Rest() => Run(() => { });
@@ -131,7 +141,11 @@ public sealed class Referee
     /// <summary>Orders go to this one from now on. No time goes by either, and what can be asked about him is worked out with it.</summary>
     public void Choose(int soldier) => Run(() => Battle.Choose(soldier));
 
-    public void Answer(int reactor, ReactionOption option) => Run(() => Battle.Answer(reactor, option));
+    public void Answer(int reactor, ReactionOption option) => Run(() =>
+    {
+        if (option.Shot is { } shot) _odds.Enqueue((Battle.Log.Count, reactor, shot.Target, (float)shot.Chance));
+        Battle.Answer(reactor, option);
+    });
 
     /// <summary>Play on without a picture, both sides by minds, until a condition holds: how a scenario is reached.</summary>
     public void Wind(IMind squad, Func<Battle, bool> enough, int roundLimit)

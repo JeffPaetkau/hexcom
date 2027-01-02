@@ -171,6 +171,7 @@ public partial class BattleHud : CanvasLayer
     private readonly BannerPart _banner = new();
     private readonly ExchangePart _exchange = new();
     private readonly TipPart _tips = new();
+    private readonly CutLayer _cut;
     private readonly RangeLegend _range = new();
     private readonly BriefingScreen _briefing = new();
     private readonly DebriefScreen _debrief = new();
@@ -191,6 +192,7 @@ public partial class BattleHud : CanvasLayer
             part.Hud = this;
             AddChild(part);
         }
+        AddChild(_cut = new CutLayer(this));
         _tags.Wanted = _banner.Wanted = true;
         ProcessMode = ProcessModeEnum.Always;
     }
@@ -241,10 +243,25 @@ public partial class BattleHud : CanvasLayer
     /// Who shoots at whom, under the clock; banners make room below it. Another one takes its place at once. It goes two and a half
     /// seconds after its result, or after eight without one.
     /// </summary>
-    public void ShowExchange(Exchange exchange) { _exchange.Say(exchange); _tags.Shot(exchange, false); }
+    public void ShowExchange(Exchange exchange) { _exchange.Say(exchange); _tags.Shot(exchange, false); _cut.Fired(); }
 
     /// <summary>The same exchange, its result now known.</summary>
-    public void UpdateExchange(Exchange exchange) { _exchange.Tell(exchange); _tags.Shot(exchange, true); }
+    public void UpdateExchange(Exchange exchange) { _exchange.Tell(exchange); _tags.Shot(exchange, true); _cut.After(exchange); }
+
+    /// <summary>
+    /// The picture is cut to somewhere, and this is hidden: then a layer of its own says the least there is to say. Set it every frame as the camera has it. What it says comes from
+    /// <see cref="CutTo"/> before the shot and from <see cref="ShowExchange"/> and <see cref="UpdateExchange"/> as at any other time.
+    /// </summary>
+    public bool InCut { set => _cut.On(value); }
+
+    /// <summary>It is cut to this shot, which is about to be fired.</summary>
+    public void CutTo(Exchange exchange) { _cut.On(true); _cut.Before(exchange); }
+
+    /// <summary>Somebody is hurt in the picture by something else than a shot. Says nothing outside a cut.</summary>
+    public void CutHurt(HudHurt hurt) => _cut.Hurt(hurt);
+
+    /// <summary>For tests and pictures.</summary>
+    internal CutLayer Cut => _cut;
 
     /// <summary>For tests: the shot that is marked on the picture now.</summary>
     internal Exchange? ShotShown => _tags.ShotShown;
@@ -303,7 +320,7 @@ public partial class BattleHud : CanvasLayer
     public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
 
     /// <summary>Drop every banner, exchange, rising number and tip still waiting or showing, for a restart.</summary>
-    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _exchange.Clear(); _sweep.Clear(); HideTip(); }
+    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _exchange.Clear(); _sweep.Clear(); _cut.Clear(); HideTip(); }
 
     public void ToggleLog() => _log.Toggle();
 
