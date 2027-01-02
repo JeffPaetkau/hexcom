@@ -236,7 +236,7 @@ def beret():
 
 # ---- the squad's closed helmet, its visor, and what he has along his spine ----------------------------------------------
 HOOD = V(0, 1.793, -.0705)
-OLIVE, PALE, IRON_ = (.098, .106, .104), (.44, .41, .33), (.196, .204, .200)
+OLIVE, PALE, IRON_ = (.098, .106, .104), (.44, .41, .33), (.118, .126, .112)
 
 
 def composite(rgb=OLIVE, dark=None, bolts=None, dust=.24, rough=.70, printed=False, bare=None):
@@ -646,27 +646,70 @@ def web_belt():
 
 # ---- the guards: another army of the same age ---------------------------------------------------------------------------
 def drum():
-    """Their helmet: one closed moulded shell, straight sides and a flat crown, down over ears and nape; a narrow dark band of sensors where he would look out, the jaw open below it."""
-    C = V(0, 1.793, -.0705); hem = [(.105, 1.676), (-.056, 1.668), (-.080, 1.694), (-.106, 1.7390), (-.260, 1.7440), (-.260, 1.96), (.105, 1.96)]
+    """Their helmet: a deep shell, a little flat on top, flared over ears and nape, under a cover of their own cloth that an elastic band holds down. Screwed on: a rail and a shell over each
+    ear, a mount on the brow, a battery with its cable and the wheel that tightens it behind."""
+    C = V(0, 1.793, -.0705); hem = [(-.30, 1.8220), (-.150, 1.8200), (-.120, 1.8130), (-.1010, 1.7880), (-.0940, 1.7480), (-.0720, 1.7140), (-.0120, 1.6990), (.090, 1.6900), (.090, 1.97), (-.30, 1.97)]
+    ear = [(-.0860, 1.7300), (-.0860, 1.7740), (-.0720, 1.7900), (-.0120, 1.7900), (.0020, 1.7760), (.0020, 1.7320), (-.0120, 1.7170), (-.0700, 1.7170)]; wire = [(.052, 1.806), (.040, 1.800), (.022, 1.797), (.006, 1.800), (-.004, 1.805)]
+    sm = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))  # noqa: E731
 
-    def parts(p):
-        q = p - C; x, y, z = np.abs(q[:, 0]), p[:, 1], q[:, 2]; n = 3.3; r = (np.abs(x / .0985) ** n + np.abs(z / .118) ** n) ** (1 / n); up = np.clip((y - 1.80) / .11, 0, 1); u = np.arctan2(x / .0985, -z / .118) * .112; e = outline(y, p[:, 2], hem)
-        side_ = (r - 1.108 + .075 * up) * .108; top = y - 1.8985 - .070 * z; solid = meet(meet(side_, top, .004), (side_ + top + .0270) * .7071, .0030); return u, y, solid, e
+    def hull(p):
+        q = p - C; x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]; r = ((x / .1030) ** 2.5 + (np.abs(z) / .1225) ** 2.5) ** .4; s = (r ** 2.75 + np.clip(y / .1150, 0, None) ** 2.75) ** (1 / 2.75)
+        return (s - 1) * .107 - .0125 * sm((-y - .012) / .070) * sm((z + .060) / .05) - .0060 * sm((-z - .085) / .03) * sm((.060 - y) / .035)                  # out over the ears and nape, and a short brim
+    def seam(p): x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; return np.where(y > 1.852, np.abs(x - .0440 + .10 * (y - 1.87)), 9.), np.where((x > .040) & (y > 1.85), np.abs(z + .030), 9.)
+    def line(p): return p[:, 1] - 1.8420 + .03 * (p[:, 2] + .07)                                                               # the middle of the elastic
+    def round_(p): return np.arctan2(p[:, 0] / .103, -(p[:, 2] + .0705) / .1225) * .115
+    def flat_(p, off, t, e, g, soft=.0010): return meet(meet(skin(g - off, t), e, soft), (g - off - t / 2 + e + .0028) * .7071, soft)
+    def brow(p): x, y = np.abs(p[:, 0]), p[:, 1]; return np.maximum(np.maximum(x - .0310, np.abs(y - 1.8420) - .0165), (x + np.abs(y - 1.8420) - .0405) * .7071) + 9 * (p[:, 2] > -.10)
+    def rail(p): return np.maximum(np.abs(p[:, 1] - 1.8060 - .04 * (p[:, 2] + .04)) - .0072, np.abs(p[:, 2] + .0440) - .0420) + 9 * (np.abs(p[:, 0]) < .06)
+    def box_(p): x = np.abs(p[:, 0]); y = np.abs(p[:, 1] - 1.8000); return np.maximum(np.maximum(x - .0360, y - .0210), (x + y - .0480) * .7071) + 9 * (p[:, 2] < 0)
 
-    def band_(u, y): return np.maximum(np.abs(y - 1.7680) - .0105, u - .152)
     def f(p):
-        u, y, o, e = parts(p); b = band_(u, y); d = meet(meet(o + .0042 * step(-b, .0010), -(o + .0090), .0005), e, .0014); d = meet(d, (o + e + .0040) * .7071, .001)
-        near = o > -.0040; d = d - near * .0014 * step(.0045 - b) * step(b)                                                                 # the band lies in a frame
-        d = d + near * (.0022 * groove(y - 1.8320, .0016) + .0020 * groove(u - .176, .0014) * (y < 1.832) + .0018 * groove(np.abs(p[:, 0]) - .046, .0014) * (y > 1.832))
-        pad_ = outline(y, u, [(.192, 1.812), (.262, 1.812), (.270, 1.800), (.270, 1.728), (.252, 1.706), (.206, 1.706), (.186, 1.730), (.186, 1.804)]); d = join(d, meet(meet(skin(o - .0030, .0080), pad_, .001), (o - .0030 - .0040 + pad_ + .0040) * .7071, .001), .0005); d = d + .0016 * groove(np.maximum(np.abs(u - .228) - .020, np.abs(y - 1.758) - .026), .0014) * (o > .004)
-        slot = np.maximum(np.abs(u - .322) - .022, np.abs(y - 1.806) - .015); d = d + near * .0028 * np.clip(bands(y - 1.806, .0085, .0028), 0, 1) * step(-slot)
-        inner = np.maximum(np.maximum(o + .0066, e + .0020), -(o + .0200)); return join(d, inner, .0005)
+        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; g = hull(p); e = outline(y, z, hem); a, b = seam(p); near = g > -.0100; l = line(p); u = round_(p)
+        slack = np.clip(np.minimum(a, b) / .020, 0, 1) * np.clip(np.abs(l) / .014, 0, 1) * np.clip(-e / .012, 0, 1); pull = noise(np.stack([u * 1.0, y * .30, 0 * u], 1), .017) * np.exp(-np.abs(l) / .016)
+        d = g - near * (slack * (.0022 * fbm(p, .050) + .0020 * (1 - 2 * np.abs(noise(p * V(1, 1.3, 1), .030)))) + .0016 * pull) + near * .0015 * (groove(a, .0020) + groove(b, .0020))
+        d = d + near * .0011 * groove(e + .0125, .0016); d = meet(d, e, .0030)                                                  # its hem is turned in and sewn
+        d = d - near * (.0020 * within(l, -.0095, .0095) + .0016 * within((u % .0330) - .0165, -.0042, .0042) * within(l, -.0120, .0120) - .0012 * groove(np.abs((u % .0330) - .0165) - .0044, .0010) * within(l, -.0095, .0095))
+        d = join(d, meet(np.abs(e + .0014) - .0034, np.abs(g) - .0030, .001), .0006)                                          # rubber round the edge
+        m = flat_(p, .0035, .0110, brow(p), g); m = m + .0045 * step(.0062 - x) * within(y, 1.829, 1.853) * (g > .005) + .0014 * groove(np.hypot(x - .0215, y - 1.8420) - .0040, .0012); d = join(d, m, .0005)
+        r = flat_(p, .0045, .0110, rail(p), g) + .0030 * bands(z, .0115, .0030) * (g > .0070) * step(-np.abs(rail(p) + .0072) + .0050, .001); d = join(d, r, .0005)
+        o = outline(y, z, ear) + 9 * (x < .06); h = flat_(p, .0065, .0150, o, g); h = h + .0020 * step(-o - .0110, .0015) * (g > .0090) - .0016 * step(-o - .0185, .0015) * (g > .0090)
+        for bz, by in ((-.0735, 1.7780), (-.0095, 1.7780), (-.0095, 1.7290), (-.0705, 1.7290)): k = np.hypot(z - bz, y - by); h = h - .0012 * step(.0038 - k, .0010) * (x > .06) * (g > .0100) + .0012 * groove(k - .0044, .0010) * (x > .06)
+        d = join(d, h, .0005); t = flat_(p, .0080, .0200, box_(p), g); t = t + .0020 * np.clip(bands(y - 1.8000, .0078, .0022), 0, 1) * (x < .0200) * (np.abs(y - 1.8000) < .0150) * (g > .0120) + .0020 * groove(x - .0262, .0014) * (g > .0120); d = join(d, t, .0006)
+        w = np.where(z > 0, np.hypot(p[:, 0], y - 1.7440), 9.); w_ = meet(w - .0170, g - .0165, .002); w_ = w_ + .0016 * np.abs(np.sin(np.arctan2(p[:, 0], y - 1.7440) * 9)) * (w > .0135) - .0012 * step(.0080 - w) * (g > .012); d = join(d, np.where(g > -.004, w_, .05), .0006)
+        d = join(d, np.where((x > .030) & (z > -.03), np.hypot(g - .0035, stroke(z, y, wire)) - .0036, .05), .001)
+        return join(d, meet(meet(skin(g + .0125, .0170), np.maximum(y - 1.7060, 1.6620 - y), .005), -.006 - z, .004) - .0016 * np.clip(np.abs(np.sin(p[:, 0] * np.pi / .030)), 0, .6), .0008)                 # a pad on the nape
 
-    def dark(p, n): u, y, o, e = parts(p); return np.maximum.reduce([step(-band_(u, y)) * (o > -.0070) * (o < .0005), step(-o - .0096) * 1.0, step(-n[:, 1] - .75, .1) * (o < -.003)])
-    base = composite(rgb=IRON_, bare=(.36, .37, .35), dark=dark, dust=.20)
+    def soft(p): x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; g = hull(p); return np.maximum.reduce([1. * (np.abs(outline(y, z, hem) + .0014) < .0038) * (np.abs(g) < .0038), step(-g - .0115, .003), 1. * (y < 1.7068) * (z > -.008) * (outline(y, z, hem) > .0030)])
+    def screwed(p): x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; g = hull(p); return ((brow(p) < .0006) & (g > .0006) | (rail(p) < .0006) & (g > .0006) | (outline(y, z, ear) < .0006) & (x > .06) & (g > .0006) | (box_(p) < .0006) & (g > .0006) | (z > 0) & (np.hypot(p[:, 0], y - 1.7440) < .0178) & (g > .0030))
+    def dark(p, n): x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; g = hull(p); return np.maximum.reduce([soft(p), 1. * (rail(p) < .0006) * (g > .0012), 1. * (stroke(z, y, wire) < .0044) * (g > .0014) * (x > .030) * (z > -.02) * (z < .060), 1. * (x < .0062) * (np.abs(y - 1.841) < .0120) * (g > .003) * (z < -.1)])
+    def bolts(p, n): x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; return np.max([step(.0040 - np.hypot(z - a, y - b)) for a, b in ((-.0735, 1.7780), (-.0095, 1.7780), (-.0095, 1.7290), (-.0705, 1.7290))], 0) * (x > .06)
+    base = composite(rgb=IRON_, bare=(.34, .35, .32), dark=dark, bolts=bolts, dust=.22)
 
-    def paint(p, n, h): c = base(p, n, h); u, y, o, e = parts(p); k = step(-band_(u, y)) * (o > -.0070) * (o < .0005); c["rough"] = c["rough"] * (1 - k) + .34 * k; c["rgb"] = c["rgb"] * (1 - k[:, None]) + V(.020, .022, .025) * k[:, None]; c["dust"] = c["dust"] * (1 - .6 * k); return c
-    return Piece(f, C - V(.150, .135, .155), C + V(.150, .130, .160), paint, {"Head": 1}, 2600, .0023, field=headf, covers=lambda p: (p[:, 1] > 1.778) | (p[:, 1] > 1.725) & (p[:, 2] > -.045))
+    def paint(p, n, h):
+        c = base(p, n, h); x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; a, b = seam(p); s = np.minimum(a, b); e = outline(y, z, hem); l = line(p); u = round_(p); out, deep = edge(h, p, .0040), edge(h, p, .0090); big, mid, fine = fbm(p, .060), fbm(p + 5, .018), noise(p, .0030)
+        run = np.where(b < a, x + y, z + .6 * y); two = np.minimum(np.abs(s - .0036), np.abs(e + .0160)); thread = step(.00040 - two, .0003) * (np.mod(run, .0032) < .0021); stain = np.clip(fbm(p + 9, .035) - .25, 0, 1)
+        v = .56 * (1 + .12 * big + .09 * mid + .04 * fine) * (1 + .42 * np.clip(out * 4, 0, 1)) * (1 - .45 * np.clip((-deep - .008) * 8, 0, 1)) * (1 - .40 * np.exp(-(s / .0016) ** 2)) * (1 - .28 * stain) * (1 - .30 * np.exp(-np.clip(np.abs(l) - .0095, 0, 1) / .0030)) * (1 + .30 * thread)
+        band = np.abs(l) < .0098; weave_ = .25 * (1 + .10 * np.sin(u * 2 * np.pi / .0022)) * (1 - .30 * np.clip(1 - np.abs(np.abs(l) - .0070) / .0012, 0, 1)) * (1 + .10 * mid); loop = np.abs((u % .0330) - .0165) < .0044; v = np.where(band, np.where(loop, weave_ * 1.18, weave_), v)
+        k = (screwed(p) | (soft(p) > .3) | (dark(p, n) > .3))
+        cloth_ = dict(rgb=np.clip(v, 0, 1)[:, None] * np.ones(3), rough=np.full(len(p), .93), metal=np.zeros(len(p)), dye=np.where(band, .5, 1.), dust=np.clip(.26 * (.7 + .6 * mid) + .34 * np.clip(n[:, 1], 0, 1) ** 2 + .15 * big, 0, 1))
+        for q in c: c[q] = np.where(k[:, None] if c[q].ndim > 1 else k, c[q], cloth_[q])
+        return c
+    return Piece(f, C - V(.150, .138, .165), C + V(.150, .135, .160), paint, {"Head": 1}, 3600, .0021, field=headf, covers=lambda p: (hull(p) < -.008) & (outline(p[:, 1], p[:, 2], hem) < -.012))
+
+
+def slit():
+    """A ballistic glass before his eyes, for some of them: dark, curved, in a rubber frame that hangs from the brow on two arms. From afar it is the black bar they are known by."""
+    pane = [(-.02, 1.8060), (.050, 1.8060), (.0880, 1.8000), (.1060, 1.7900), (.1060, 1.7620), (.0780, 1.7460), (.0300, 1.7430), (.0130, 1.7520), (-.02, 1.7540)]
+    def surf(p): x, z = np.abs(p[:, 0]) / .0900, np.abs(p[:, 2] + .078) / .1210; return ((x ** 2.6 + z ** 2.6) ** (1 / 2.6) - 1) * .100 + .10 * np.clip(1.776 - p[:, 1], -.03, .04)
+    def way(p): return np.arctan2(np.abs(p[:, 0]) / .0900, -(p[:, 2] + .078) / .1210) * .105
+    def f(p):
+        g, u, y = surf(p), way(p), p[:, 1]; e = outline(y, u, pane); d = meet(skin(g, .0036), e, .0008); d = join(d, meet(skin(g - .0008, .0078), np.abs(e + .0030) - .0030, .0010), .0006)
+        return join(d, meet(skin(g - .0020, .0060), np.maximum(np.abs(u - .1010) - .0060, np.abs(y - 1.796) - .0200), .001), .0006)
+    def paint(p, n, g):
+        k = coat((.062, .063, .060), rough=.76, wear=(.16, .155, .14), dust=.30)(p, n, g); e = outline(p[:, 1], way(p), pane); a = step(-e - .0058) * (np.abs(surf(p)) < .0028) * (way(p) < .094); film = np.clip(.16 + .30 * fbm(p, .030) + .35 * np.exp(e / .006), 0, 1)
+        scratch = np.clip((noise(p @ np.linalg.qr(np.random.default_rng(4).normal(size=(3, 3)))[0] * V(.12, 1, 1), .0032) - 1.35) * 2, 0, 1)
+        k["rgb"] = k["rgb"] * (1 - a[:, None]) + (V(.012, .014, .016) + .030 * scratch[:, None]) * a[:, None]; k["rough"] = k["rough"] * (1 - a) + np.clip(.17 + .30 * film + .2 * scratch, 0, 1) * a; k["dust"] = k["dust"] * (1 - a) + .22 * film * a; return k
+    return Piece(f, (-.125, 1.720, -.225), (.125, 1.830, -.040), paint, {"Head": 1}, 760, .0019, field=headf, hide=lambda m, n: np.zeros(len(m), bool))
 
 
 def halfmask():
@@ -724,6 +767,11 @@ def breast():
         d = meet(meet(skin(h - .0060, .0070), e, .0008), (h - .0095 + e + .0045) * .7071, .0008) - .0018 * step(-i, .002) * (h > .003) + .0020 * groove(y - 1.440, .0015) * (e < -.002)
         st = np.where(y > 1.40, meet(skin(g - .0115, .0060), np.maximum(np.abs(x - .122 + .16 * np.clip(1.50 - y, 0, .12)) - .0190, y - 1.622), .001), .05); st = join(st, np.where(np.abs(y - 1.352) < .05, meet(skin(g - .0115, .0060), np.maximum(np.abs(y - 1.352) - .0170, x - .190), .001), .05), .001)
         k = p - bc; ax = np.abs(k); o = np.maximum(np.maximum(ax[:, 0] - .098, ax[:, 1] - .118), (ax[:, 0] + ax[:, 1] - .186) * .7071); b = meet(meet(o, ax[:, 2] - .027, .001), (o + ax[:, 2] - .027 + .009) * .7071, .001) + .0022 * groove(k[:, 1] - .038, .0016) * (k[:, 2] > .02)
+        # his set and its battery: ribs under a lid with two latches, a vent, rubber at the corners, and the strap that holds it
+        out_ = k[:, 2] > .018; ky, kx = k[:, 1], ax[:, 0]; b = b + .0024 * step(-np.maximum(kx - .074, np.abs(ky + .040) - .056), .0016) * out_ - .0030 * np.clip(bands(ky + .040, .0165, .0052), 0, 1) * (kx < .062) * (np.abs(ky + .040) < .050) * out_
+        b = b + .0030 * np.clip(bands(ky - .078, .0085, .0032), 0, 1) * (kx < .030) * (np.abs(ky - .078) < .0190) * out_ + .0014 * groove(np.hypot(kx - .062, ky - .094) - .0048, .0012) * out_
+        b = join(b, box(np.stack([kx - .052, ky - .038, k[:, 2] - .0285], 1), (.0100, .0150, .0042), .0015), .0005); b = join(b, box(np.stack([kx - .0880, np.abs(ky) - .0980, k[:, 2] - .004], 1), (.0140, .0180, .0265), .004), .0010)
+        b = join(b, meet(np.maximum(np.abs(kx - .0845) - .0105, ax[:, 1] - .1195), np.abs(k[:, 2]) - .0300, .001), .0005); b = join(b, np.maximum(np.hypot(ky - .1230, k[:, 2] - .006) - .0050, kx - .040), .002)
         dd, w, _ = along(q, U, L); v = np.angle(np.exp(1j * (w - np.pi / 2))) * .075; c, _ = limb(q, U, L, cap_, np.pi / 2, 0, .0070, lambda t: g - .0125 - .010 * np.clip(1 - np.abs(v) / .060, 0, 1), chamfer=.0030); c = c - .0016 * step(-outline(dd, v, [(a * .74, .043 + (b_ - .043) * .78) for a, b_ in cap_]), .002) * (g > .014)
         dd, w, _ = along(q, K, A); v = np.angle(np.exp(1j * (w - .08))) * .062; m, _ = limb(q, K, A, shin, .08, .0125, .0070, lambda t: g - .012 * np.clip(1 - np.abs(v) / .036, 0, 1), r=.062, chamfer=.003)
         u = q - K - V(.002, -.002, KNEES); e = np.maximum(ell(u * [1, .92, 1], (.060, .070, .063)), (np.abs(u[:, 0]) + np.abs(u[:, 1]) * .8 - .070) * .75); n = meet(meet(np.maximum(e, -(e + .0075)), u[:, 2] + .016, .002), -g + .003, .001)
@@ -732,12 +780,13 @@ def breast():
     def f(p): return np.minimum.reduce(parts(p))
 
     def paint(p, n, g):
-        k = np.argmin(parts(p), 0); c = composite(rgb=IRON_, bare=(.215, .225, .215), dust=.20)(p, n, g); w = webbing(shade=.46, dust=.35)(p, n, g)
-        for q in c: m = (k == 1)[:, None] if c[q].ndim > 1 else k == 1; c[q] = np.where(m, w[q], c[q])
+        k = np.argmin(parts(p), 0); r = p - bc; rx = np.abs(r[:, 0]); belt_ = (k == 2) & (np.abs(rx - .0845) < .0112) & (np.abs(r[:, 1]) < .0780); rubber = lambda p, n: 1. * (k == 2) * ((np.abs(np.abs(r[:, 1]) - .0980) < .0190) & (rx > .0735) | (rx < .032) & (np.abs(r[:, 1] - .078) < .0195) & (r[:, 2] > .018) | (r[:, 1] > .1205))
+        c = composite(rgb=IRON_, bare=(.215, .225, .215), dark=rubber, dust=.20)(p, n, g); w = webbing(shade=.46, dust=.35)(p, n, g)
+        for q in c: m = ((k == 1) | belt_)[:, None] if c[q].ndim > 1 else (k == 1) | belt_; c[q] = np.where(m, w[q], c[q])
         return c
 
     def bones(p):
-        k = np.argmin(parts(p), 0); w = np.zeros((len(p), 55), np.float32); w[k < 3, B["Chest"]] = 1
+        k = np.argmin(parts(p), 0); w = np.zeros((len(p), 55), np.float32); w[k < 3, B["Chest"]] = 1; w[k == 1, :23] = as_cloth("enemy")(p[k == 1])[:, :23] if (k == 1).any() else 0
         for m, s in ((p[:, 0] > 0, "R"), (p[:, 0] <= 0, "L")): w[(k == 3) & m, B["UpperArm" + s]] = .60; w[(k == 3) & m, B["Clavicle" + s]] = .40; w[(k == 4) & m, B["Shin" + s]] = 1; w[(k == 5) & m, 54 if s == "R" else 53] = 1
         return w
     return Piece(f, (-.44, .14, -.28), (.44, 1.70, .30), paint, bones, 4000, .0034, field=F, hide=lambda m, n: ((n * grad(F, m, .006)).sum(1) < -.55))
@@ -759,7 +808,7 @@ def garrison():
         for q in c: m = b[:, None] if c[q].ndim > 1 else b; c[q] = np.where(m, k[q], c[q])
         return c
 
-    def bones(p): w = np.zeros((len(p), 23), np.float32); u = p[:, 1] > .8; w[u, B["Pelvis"]] = 1; w[~u & (p[:, 0] > 0), B["ShinR"]] = 1; w[~u & (p[:, 0] <= 0), B["ShinL"]] = 1; return w
+    def bones(p): w = np.zeros((len(p), 23), np.float32); u = p[:, 1] > .8; w[u] = as_cloth("enemy")(p[u] * [1, 0, 1] + [0, y0 + .02, 0])[:, :23] * .5 if u.any() else 0; w[u, B["Pelvis"]] += .5; w[~u & (p[:, 0] > 0), B["ShinR"]] = 1; w[~u & (p[:, 0] <= 0), B["ShinL"]] = 1; return w
     return Piece(f, (-.36, .20, -.26), (.36, 1.09, .26), paint, bones, 1300, .0036, field=F)
 
 
@@ -840,14 +889,14 @@ def kit():
     """Everything that is not cloth cut and sewn or one of Morgan's own things: both armies' helmets and what hangs on them, webbing, packs and heads."""
     worn = {n for _, parts in WEARS.values() for n in parts}
     every = {"pot": helmet(False, True, mount=False), "pot_bare": helmet(False, False), "straps": straps(), "gaiter": balaclava(True),
-            "goggles_up": goggles(True), "glasses": glasses(), "hood": hood(), "visor_down": visor(False), "visor_up": visor(True), "mandible": mandible(), "spine": spine(.023, shirtf), "undervest": undervest(), "shells": shells(), "arms_": arms_(), "legs": legs(), "holds": holds(), "web_belt": web_belt(), "drum": drum(), "greatcoat": greatcoat(), "closure": closure(), "halfmask": halfmask(), "breast": breast(), "garrison": garrison(), "collar": collar(), "key": key_(), "torch": torch(), "roll": roll(), "flask_r": flask(1), "flask_l": flask(-1), **{f"tag{k}": tag(str(k), t) for k, t in zip(range(1, 7), (.05, -.07, .11, -.03, .08, -.12))}, "field_cap": field_cap(), "knit": knit(), "beret": beret(), "rig": rig_(), "belt": belt(), "ruck": ruck(back=jacketf), "radio": radio(-.13, 1.40),
+            "goggles_up": goggles(True), "glasses": glasses(), "hood": hood(), "visor_down": visor(False), "visor_up": visor(True), "mandible": mandible(), "spine": spine(.023, shirtf), "undervest": undervest(), "shells": shells(), "arms_": arms_(), "legs": legs(), "holds": holds(), "web_belt": web_belt(), "drum": drum(), "slit": slit(), "greatcoat": greatcoat(), "closure": closure(), "halfmask": halfmask(), "breast": breast(), "garrison": garrison(), "collar": collar(), "key": key_(), "torch": torch(), "roll": roll(), "flask_r": flask(1), "flask_l": flask(-1), **{f"tag{k}": tag(str(k), t) for k, t in zip(range(1, 7), (.05, -.07, .11, -.03, .08, -.12))}, "field_cap": field_cap(), "knit": knit(), "beret": beret(), "rig": rig_(), "belt": belt(), "ruck": ruck(back=jacketf), "radio": radio(-.13, 1.40),
             "rig_tee": rig_("off"), "belt_tee": belt("off"), "waist": waistband("off"), "tails_b": tails("enemy"), **{f"head_{k}": Head(k) for k in HEADS}}
     return {n: p for n, p in every.items() if n in worn}
 
 
 COAT = ["greatcoat", "closure", "breast", "garrison"]
 PLATES = ["undervest", "collar", "key", "shells", "arms_", "legs", "holds", "web_belt", "spine"]
-RIGID = ["shells", "arms_", "legs", "holds", "spine", "hood", "visor_up", "visor_down", "mandible", "drum", "halfmask", "breast", "key", "torch", "roll", "flask_r", "flask_l"] + [f"tag{k}" for k in range(1, 7)]                                                          # what does not swing
+RIGID = ["shells", "arms_", "legs", "holds", "spine", "hood", "visor_up", "visor_down", "mandible", "drum", "slit", "halfmask", "breast", "key", "torch", "roll", "flask_r", "flask_l"] + [f"tag{k}" for k in range(1, 7)]                                                          # what does not swing
 OURS, THEIRS = ["trousers", "boots", "gloves", "sewn_shirt"], ["trousers", "boots", "gloves", "sewn_jacket"]
 # what he wears of Morgan's and of the tailor's, and then his kit
 WEARS = {
@@ -857,12 +906,12 @@ WEARS = {
     "a3": (OURS + ["neckcloth"], ["head_c", "hood", "visor_down", "mandible", "tag4"] + PLATES),
     "a4": (OURS, ["head_i", "hood", "visor_up", "straps", "tag5", "flask_l", "torch"] + PLATES),
     "a5": (OURS + ["neckcloth"], ["head_h", "hood", "visor_up", "straps", "tag6", "roll"] + PLATES),
-    "b1": (THEIRS, ["head_d", "drum"] + COAT),
-    "b2": (THEIRS, ["head_e", "drum", "halfmask"] + COAT),
-    "b3": (THEIRS, ["head_f", "drum"] + COAT),
-    "b4": (THEIRS, ["head_g", "drum", "halfmask"] + COAT),                                      # soot round one eye: the helmet hides it
-    "b5": (THEIRS, ["head_j", "drum"] + COAT),
-    "b6": (THEIRS, ["head_g", "drum", "gaiter"] + COAT),
+    "b1": (THEIRS, ["head_d", "drum", "straps"] + COAT),
+    "b2": (THEIRS, ["head_e", "drum", "slit", "halfmask"] + COAT),
+    "b3": (THEIRS, ["head_f", "drum", "straps"] + COAT),
+    "b4": (THEIRS, ["head_g", "drum", "slit", "halfmask"] + COAT),                                      # soot round one eye: the helmet hides it
+    "b5": (THEIRS, ["head_j", "drum", "straps"] + COAT),
+    "b6": (THEIRS, ["head_g", "drum", "slit", "gaiter"] + COAT),
     "officer": (THEIRS, ["head_k", "beret", "greatcoat", "closure", "garrison"]),
     "off1": (["trousers", "boots", "gloves", "sewn_tee"], ["head_e", "knit", "waist"]),
     "off2": (["trousers", "boots", "gloves", "sewn_tee"], ["head_b", "rig_tee", "waist"]),

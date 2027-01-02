@@ -63,16 +63,21 @@ def sewn(name, level=0):
     d, k = cKDTree(np.concatenate(P)).query(low["v"], k=4); return low, fr, np.concatenate(w)[k].mean(1)
 
 
+V3 = np.array((.150, .142, .128), np.float32)                                  # the gloves, brought together
+
+
 def own_picture(name, px, dye):
     """His own picture of it, greyed or dyed as bake.spread does with a surface, and where dust lies."""
     low, fr, _ = part(name); stem = f"{R.MORGAN}/morgan_{FROM.get(name, name)}_"; pic = [np.asarray(Image.open(stem + k + ".png").convert("RGB").resize((px, px), Image.LANCZOS), np.float32) / 255 for k in ("base", "normal", "orm")]
     owner, bary = K.raster(low["uv"].copy(), px); at = np.argwhere(owner >= 0); t = owner[at[:, 0], at[:, 1]]; bc = bary[at[:, 0], at[:, 1]][..., None]; p = (low["v"][low["tri"][t]] * bc).sum(1); f = low["v"][low["tri"][t]]; n = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]) * np.sign((outward(low["v"], low["tri"])[low["tri"].reshape(-1)] * fr[0].reshape(-1, 3)).sum()); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
     lev, shade, keep = (0, 1, 1) if dye == "own" else dye; c, nm, o = pic; l = c.mean(2); m = np.median(l[at[:, 0], at[:, 1]])
+    if name == "gloves":                                                        # leather and knit, one colour each: dust in clouds makes plates and bones of his fingers
+        on = (owner >= 0).astype(np.float32)[..., None]; wide = ndimage.gaussian_filter(c * on, (px * .012, px * .012, 0)) / np.maximum(ndimage.gaussian_filter(on, (px * .012, px * .012, 0)), 1e-3); c = np.clip((wide * .55 + V3 * .45) * (1 + (c / np.maximum(wide, 1e-3) - 1) * .38), 0, 1)
     if lev == 1:                                                                # what lay in the shade of his own holsters is let out of it
         on = (owner >= 0).astype(np.float32); wide = ndimage.gaussian_filter(l * on, px * .02) / np.maximum(ndimage.gaussian_filter(on, px * .02), 1e-3); l = l * (m / np.maximum(wide, m * .2)) ** .75; near = ndimage.gaussian_filter(l * on, px * .006) / np.maximum(ndimage.gaussian_filter(on, px * .006), 1e-3); l = l * np.maximum(.80 * m / np.maximum(near, m * .15), 1) ** .85; o[..., 0] = .45 + .55 * o[..., 0]
     k = np.clip(l / m, .30 if lev < 1 else .40, 3) ** (.8 * keep); k = np.where(k > 1, 1 + (k - 1) * .5, k)
     C = np.zeros((px, px, 4), np.float32); C[..., :3] = (.5 * shade * k)[..., None]; C[..., 3] = lev; C[..., :3] = c * dict(boots=.66, knees=.74).get(name, .9) if dye == "own" else C[..., :3]; d = np.zeros((px, px), np.float32); d[at[:, 0], at[:, 1]] = K.dust(p, n); i = ndimage.distance_transform_edt(owner < 0, return_distances=False, return_indices=True); d = d[i[0], i[1]]
-    O = np.concatenate([o, d[..., None]], 2); O[..., 0] = .25 + .75 * O[..., 0]; O[..., 3] *= .4 if dye == "own" else 1; O[..., 1] = np.maximum(O[..., 1], .80 if lev == 1 else .62); return C, nm, O
+    O = np.concatenate([o, d[..., None]], 2); O[..., 0] = .25 + .75 * O[..., 0]; O[..., 3] *= .4 if dye == "own" else 1; O[..., 1] = np.maximum(O[..., 1], .80 if lev == 1 or name == "gloves" else .62); return C, nm, O
 
 
 def skin(name, level=0):
@@ -184,7 +189,7 @@ def seen(parts, have):
     for n in parts:
         c = have[n][0]["v"][have[n][0]["tri"]]; m = c.mean(1); keep[n] = np.zeros(len(c), bool)
         for w in [(1, 1, 1), (8, 1, 1), (1, 8, 1), (1, 1, 8), (5, 5, 1), (1, 5, 5), (5, 1, 5)]:                    # any corner of it will do: they are large
-            q = (c * (np.array(w) / sum(w))[None, :, None]).sum(1); d = far[tuple(np.round((q - LO) / STEP).astype(int).T)]; keep[n] |= (d < .0125) | (n in ("trousers", "gloves") or n[:5] == "sewn_") & (m[:, 1] < .92) & (d < .024)   # below the belt he bends, and shows more
+            q = (c * (np.array(w) / sum(w))[None, :, None]).sum(1); d = far[tuple(np.round((q - LO) / STEP).astype(int).T)]; keep[n] |= (d < .0125) | (n in ("trousers", "gloves") or n[:5] == "sewn_") & (m[:, 1] < (1.03 if n == "trousers" else .92)) & (d < .024)   # below the belt he bends, and shows more
     return keep
 
 
@@ -222,16 +227,21 @@ def padded(W):
     out = np.zeros((len(W), 55), np.float32); out[:, 53], out[:, 54] = W[:, R.B["ShinL"]], W[:, R.B["ShinR"]]; return out
 
 
-CROWN = 1.790, .72      # the guards' helmet was baked 3 cm taller: above this height it is pressed down to so much
+
+def girt(v, some):
+    """A belt goes where the cloth under it goes, or it stands off his back like a hoop as soon as he leans: the weights of shirt and trousers round each point, with what the thighs have left to the hips, and a fifth of it the hips alone, where his trousers hang. One height for all of it, so that it stays straight."""
+    under = [(some[n][0]["v"], some[n][2][:, :23]) for n in ("sewn_shirt", "trousers")]; p, w = np.concatenate([a for a, _ in under]), np.concatenate([b for _, b in under]); k = (p[:, 1] > .93) & (p[:, 1] < 1.16) & (np.abs(p[:, 0]) < .24)
+    o = w[k][cKDTree(p[k]).query(v * [1, 0, 1] + [0, 1.04, 0], k=40)[1]].mean(1); arms = [R.B[n + s] for n in ("Clavicle", "UpperArm", "LowerArm", "Hand", "Fingers") for s in "LR"]; legs = [R.B[n + s] for n in ("Thigh", "Shin") for s in "LR"]
+    o[:, R.B["Spine"]] += o[:, arms].sum(1); o[:, R.B["Pelvis"]] += o[:, legs].sum(1); o[:, arms + legs] = 0; o /= np.maximum(o.sum(1, keepdims=True), 1e-9); o *= .8; o[:, R.B["Pelvis"]] += .2; return o.astype(np.float32)
 
 
 def men():
     levels = 0, 1, 2; pieces = G.kit(); have = {}
     for k in levels:
-        some = {n: skin(n, k) if n in SKINS and (k or n != "gloves") else part(n) if PARTS[n][1] else sewn(n, k) for n in PARTS}; have[k] = {n: (*x, life(x[0], x[2], n)) for n, x in some.items()}
+        some = {n: skin(n, k) if n in SKINS and (k or n != "gloves") else part(n) if PARTS[n][1] else sewn(n, k) for n in PARTS}; some["belt"] = (*some["belt"][:2], girt(some["belt"][0]["v"], have.get(0, some))); have[k] = {n: (*x, life(x[0], x[2], n)) for n, x in some.items()}
     kit = {}
     for k in levels:
-        low = dict(np.load(f"{R.CACHE}/low_kit{suffix(k)}.npz")); names = [str(x) for x in low["names"]]; v = low["v"]; u = np.unique(low["tri"][low["piece"] == names.index("drum")]); y = v[u, 1]; v[u, 1] = np.where(y > CROWN[0], CROWN[0] + (y - CROWN[0]) * CROWN[1], y); KW = np.zeros((len(low["v"]), 55), np.float32)
+        low = dict(np.load(f"{R.CACHE}/low_kit{suffix(k)}.npz")); names = [str(x) for x in low["names"]]; v = low["v"]; KW = np.zeros((len(low["v"]), 55), np.float32)
         for j, n in enumerate(names):
             u = np.unique(low["tri"][low["piece"] == j])
             if len(u) and n in pieces: w = pieces[n].weights(low["v"][u].astype(float)); KW[u, :w.shape[1]] = w

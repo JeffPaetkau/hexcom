@@ -329,7 +329,7 @@ internal sealed class SoldierBody
         if (!_dressed || _figure.GetViewport() is not { } view || view.GetCamera3D() is not { } eye) return;
         int high = view switch { Window w => w.Size.Y, SubViewport v => v.Size.Y, _ => 1080 };
         float pixel = Mathf.Max(0, eye.GlobalPosition.DistanceTo(_hung) - 0.9f) * 2 * Mathf.Tan(Mathf.DegToRad(eye.Fov) / 2) / Mathf.Max(1, high * view.Scaling3DScale);
-        bool near = pixel < (_near ? 0.0024f : 0.0022f);
+        bool near = pixel < (_near ? 0.0064f : 0.0060f);
         if (near == _near) return;
         _near = near;
         for (int i = 0; i < Sheets.Length; i++) _figure.SetSurfaceOverrideMaterial(i, Solid(Sheets[i], _side, near));

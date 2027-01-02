@@ -63,7 +63,7 @@ void fragment() {
 	vec4 w = vec4(0.5, 0.5, 0.445, 0.5), k = vec4(0.5), g = vec4(0.5);
 #ifdef CLOSE_UP
 	float pixel = -VERTEX.z * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);      // metres
-	float fine = 1.0 - smoothstep(0.0007, 0.0016, pixel), folds = 1.0 - smoothstep(0.0010, 0.0022, pixel);
+	float fine = 1.0 - smoothstep(0.0007, 0.0016, pixel), folds = 1.0 - smoothstep(0.0030, 0.0060, pixel);
 	vec2 metre = thread + cut * 3.1;
 	if (folds > 0.0) k = texture(crumple_, metre / 0.40);
 	if (fine > 0.0 && dyed > 0.0) w = mix(w, texture(weave_, metre / 0.064), fine);
@@ -74,8 +74,11 @@ void fragment() {
 	vec3 cloth = mix(webbing, texture(print_, UV2 + cut).rgb * tone, printed) * washed;
 	cloth *= (0.83 + 0.38 * w.b) * (1.0 + 0.55 * (w.a - 0.5)) * (1.0 + folds * (0.26 * (k.b - 0.5) * slept_in + 0.42 * (k.a - 0.5)));
 	float head = smoothstep(0.11, 0.125, c.a) * (1.0 - dyed), bare = smoothstep(0.06, 0.10, c.a) * (1.0 - dyed) * (1.0 - head), flesh = max(head, bare);
-	vec3 colour = mix(c.rgb * mix(vec3(1.0), skin, bare), cloth * c.rgb * 4.67, dyed);
-	float d = clamp(o.a * dusty * 1.6 * (1.0 + 1.1 * folds * (k.a - 0.5)) - 0.12, 0.0, 0.85);
+	vec3 his = c.rgb * mix(vec3(1.0), skin, bare);
+	his = mix(his, vec3(dot(his, vec3(0.30, 0.55, 0.15))), 0.26 * flesh);     // skin in this light is duller than the pictures it was made from: orange is a doll's
+	vec3 colour = mix(his, cloth * c.rgb * 4.67, dyed);
+	// On cloth the dust is caught in the hollows and rubbed off the ridges; on what is hard it lies as a thin even film, and clouds of it look like rust. Less of it where one sees that it is dust.
+	float d = clamp(o.a * dusty * 1.6 - 0.12, 0.0, 0.85) * (1.0 + folds * printed * (0.9 * (0.5 - k.b) + 0.5 * (k.a - 0.5))) * mix(1.0, mix(0.50, 0.75, printed), folds);
 	float nap = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * dyed;     // the fuzz on cloth is seen where one looks along it
 	ALBEDO = mix(colour, dust * (0.55 + 0.45 * o.r), d * 0.6) * (1.0 + 0.22 * nap);
 	AO = o.r;
@@ -83,8 +86,10 @@ void fragment() {
 	float open = textureLod(bounce_map, stands.xz / 192.0 + 0.5, 0.0).a, edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_narrow) * (0.35 + 0.65 * o.r);
 	vec3 along_him = sky_light * (0.55 + 0.45 * faces.y) * clamp(1.15 + open, 0.15, 1.0) + sun_light * smoothstep(-0.35, 0.6, dot(faces, sun_way)) * max(open, 0.0) * 0.45;
 	// More of it from far off, where he is a few dozen pixels and has to be found; near by it would look painted on.
-	EMISSION = along_him * rim * edge * mix(0.7, 2.0, smoothstep(10.0, 36.0, -VERTEX.z)) * (0.12 + 0.6 * ALBEDO) + ALBEDO * bounced(stands, faces, 0.6) * o.r;
+	EMISSION = along_him * rim * edge * mix(mix(0.15, 0.7, smoothstep(4.0, 11.0, -VERTEX.z)), 2.0, smoothstep(10.0, 36.0, -VERTEX.z)) * (0.12 + 0.6 * ALBEDO) + ALBEDO * bounced(stands, faces, 0.6) * o.r;
 	AO_LIGHT_AFFECT = 0.2;
+	// The inside of a collar, a cuff or a hem: the cloth has no second side of its own, and next to no light gets in there.
+	if (!FRONT_FACING) { ALBEDO *= 0.42; AO *= 0.5; EMISSION = vec3(0.0); }
 	// Plastic is rubbed smooth here and scoured there; skin is dull but for the sweat on it; cloth does not shine at all.
 	float own = mix(o.g + folds * 0.30 * (k.a - 0.5) - 0.06 * folds, max(o.g, 0.76) + 0.16 * folds * (k.a - 0.5), flesh);
 	ROUGHNESS = clamp(mix(mix(own, 0.96, dyed), 0.95, d), 0.2, 1.0);

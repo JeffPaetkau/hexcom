@@ -56,7 +56,19 @@ def one(name):
     at = tuple(np.clip(np.round((m + n * .008 - LO) / STEP), 0, None).astype(int).T); keep = np.zeros(len(t), bool)                                      # what looks at his body, or at something else he wears, goes
     for parts, deep in SCENES:
         if name in parts: d = deep[at]; keep |= d < (.016 if name == "trousers" else .0045)
+    if name in ("trousers", "boots"): keep &= ~even(lining(m, n), t)
     n = len(t); keep = even(keep, t); v, t = tidy(v, t[keep]); np.savez(f"{R.CACHE}/gear_{name}.npz", **{name + ".v": v, name + ".t": t.astype(np.int32), name + ".n": np.array(tris)}); print("[wrap]", name, n, "seen", len(t), flush=True)
+
+
+BONES = [("Pelvis", "ThighL"), ("Pelvis", "ThighR"), ("ThighL", "ShinL"), ("ShinL", "FootL"), ("ThighR", "ShinR"), ("ShinR", "FootR"), ("FootL", "ToesL"), ("FootR", "ToesR")]
+
+
+def lining(m, n):
+    """What faces the bone it lies round: the inside of a trouser leg or a boot. Seven millimetres under the outside it came through the cloth wherever he bent."""
+    best, way = np.full(len(m), 9.), np.zeros_like(m)
+    for i, j in BONES:
+        p, q = R.REST[R.B[i]], R.REST[R.B[j]]; d = m - p - np.clip((m - p) @ (q - p) / ((q - p) @ (q - p)), 0, 1)[:, None] * (q - p); far = np.linalg.norm(d, axis=1); k = far < best; best[k] = far[k]; way[k] = d[k] / far[k, None]
+    return (way * n).sum(1) < -.25
 
 
 def even(keep, t):
