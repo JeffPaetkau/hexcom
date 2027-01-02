@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Hexcom.Game.Interface;
+using Hexcom.Rules;
 using Hexcom.Rules.Battles;
 
 namespace Hexcom.Game.Play;
@@ -42,11 +44,36 @@ public sealed partial class Intent
         ChooseSoldier(all[((at < 0 ? 0 : at + by) + all.Count) % all.Count]);
     }
 
+    /// <summary>What a right click on a hex of a way out could mean, while it is asked: he may leave at once, or only go there and wait for the others.</summary>
+    public IReadOnlyList<ChoiceRow>? Offered { get; private set; }
+    private Hex _offering;
+
+    private const string GoOut = "go-leave", GoOnly = "go-only";
+
+    /// <summary>Asked only once the core is ours. Before that nobody means to leave who walks there, and the button is at hand all the same.</summary>
+    private IReadOnlyList<ChoiceRow>? OutFrom(Hex hex)
+    {
+        if (hex == Me?.Hex || _survey.WayOut(hex) is null || _stage.Mission is not { Core: CoreState.Carried or CoreState.Out }) return null;
+        return _survey.GoesTo(new LeaveOrder(), hex) is { } out_ && _survey.Plan(new MoveOrder(hex, _survey.Gait)) is { Allowed: true } only
+            ? [new(GoOut, "Go and leave", out_.Cost), new(GoOnly, "Only go there", only.Cost)] : null;
+    }
+
+    private bool MeantBy(string id)
+    {
+        if (Offered is null) return false;
+        Offered = null;
+        Version++;
+        if (id == GoOut) Give(new GoToOrder(new LeaveOrder(), _survey.Going, _offering));
+        else if (id == GoOnly) Give(new MoveOrder(_offering, _survey.Gait));
+        return id is GoOut or GoOnly;
+    }
+
     private void RightClick()
     {
         if (!Open || Me is not { } me || _hud.CursorOnInterface || _hud.PageOpen) return;
-        if (Mode != Mode.Move) Cancel();
+        if (Mode != Mode.Move || Offered is not null) Cancel();
         else if (Direct is { } direct) Give(direct.Order);
+        else if (Hover is { } out_ && OutFrom(out_) is { } rows) { (_offering, Offered) = (out_, rows); Version++; }
         else if (Hover is { } hex && hex != me.Hex) Give(new MoveOrder(hex, _survey.Gait));
     }
 }

@@ -117,9 +117,10 @@ public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung
 
 /// <summary>A way out for one of ours.</summary>
 /// <param name="Metres">How far he would have to walk to where he can leave by it.</param>
+/// <param name="Cost">And what that costs him, walking.</param>
 /// <param name="Manned">One of them has been seen or heard by that way lately, and is not known to be down. False says nothing: nobody may have looked.</param>
 /// <param name="OrderedClosed">The round in which the squad last overheard the order to close it. Whether anybody has got there is not known.</param>
-public sealed record WayOut(Place Exit, double Metres, bool Manned, int? OrderedClosed);
+public sealed record WayOut(Place Exit, double Metres, int Cost, bool Manned, int? OrderedClosed);
 
 /// <summary>Whether a guard could still fire out of turn, as far as the squad can know.</summary>
 public enum FiresBack

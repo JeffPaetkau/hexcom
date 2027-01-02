@@ -29,6 +29,9 @@ public sealed record GridView
     /// <summary>Where a known guard would notice the soldier. Each hex once, with the worse of the two.</summary>
     public IReadOnlyList<NoticedHex> Zones { get; init; } = [];
 
+    /// <summary>The hexes of a way out from which he can still leave this turn: those he gets to with the price of leaving to spare. A light green, apart from the rest of the way out.</summary>
+    public IReadOnlyList<GridHex> Leaves { get; init; } = [];
+
     /// <summary>Everybody who is drawn, each with a quiet ring under him.</summary>
     public IReadOnlyList<GridUnit> Units { get; init; } = [];
 
