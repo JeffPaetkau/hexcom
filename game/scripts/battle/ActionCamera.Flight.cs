@@ -43,6 +43,9 @@ public sealed partial class ActionCamera
     /// <summary>On the way to him.</summary>
     public bool Comes => _flight is { Leg: Leg.There };
 
+    /// <summary>About to go up from him: the roof over the lens begins to open, or it would go through it.</summary>
+    public bool Leaves => _flight is { Leg: Leg.With } f && f.Gone > Lasts[(int)Leg.With] - 0.15f;
+
     /// <summary>All of it, the picture of him in the middle as well.</summary>
     public bool Meeting => _flight is not null;
 
