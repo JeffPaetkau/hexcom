@@ -86,12 +86,11 @@ public enum StepBy
 /// <param name="Over">How high what he goes over stands above the ground, metres. For a vault; 0 if it is not known.</param>
 public readonly record struct GridStep(GridHex Place, StepBy By = StepBy.Walk, float Over = 0f);
 
-public enum CoverHeight { None, Half, Full }
-
 /// <summary>One side of a hex.</summary>
 /// <param name="Side">0 to 5, as in <see cref="Hex.Directions"/>.</param>
+/// <param name="Quarters">How much of somebody it hides, 0 none to 4 all of him: so far its shield is filled, from below.</param>
 /// <param name="Flanked">A known enemy has him without cover in this hex, as things stand: its shields and its outline turn yellow, so say it on each of its sides.</param>
-public readonly record struct CoverSide(GridHex Place, int Side, CoverHeight Height, bool Flanked = false);
+public readonly record struct CoverSide(GridHex Place, int Side, int Quarters, bool Flanked = false);
 
 public enum NoticeLevel { Suspicious, Alerted }
 

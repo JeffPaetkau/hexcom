@@ -33,7 +33,7 @@ Hexes of 1 m, one soldier each, and nobody stands anywhere else: no walking by h
 - thin hex lines over all the ground the chosen soldier can reach, fading out beyond it, and the hex under the pointer plainly;
 - two borders: as far as he can go and still fire a standard shot, and as far as he can go at all;
 - the path, its price and what is left;
-- on the hex pointed at and those round it, a shield for each side that has cover: half or full.
+- on the hex pointed at and those round it, a shield for each side that has cover, filled from below by quarters: how much of him that side hides.
 
 Walls and things still stand at any angle; a hex is free or it is not, and what is drawn must make plain which.
 
