@@ -44,7 +44,8 @@ public partial class RaidScene
             var pointed = _intent is { Open: true, Cursor: { } c } && (Plan.Inside(building.Outline, new Point(c.X, c.Z)) || Between(building, eye, c + Vector3.Up * 0.3f));
             var was = _reasons.GetValueOrDefault(building.Id);
             was.Pointed = pointed ? was.Pointed + delta : 0;
-            was.Left = open || low || was.Pointed > Idly ? Lingers : was.Left - delta;
+            // An open one stays open when the pointer comes back to it, or it would shut and open again within a few frames.
+            was.Left = open || low || was.Pointed > Idly || pointed && was.Left > 0 ? Lingers : was.Left - delta;
             was.LeftLow = low ? Lingers : was.LeftLow - delta;
             _reasons[building.Id] = was;
             // Through somebody's own eyes, or close past his shoulder, roofs and walls are whole.
