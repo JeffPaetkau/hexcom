@@ -280,7 +280,7 @@ public sealed partial class HudFeed
         {
             Id = Id(id), Name = _stage.NameOf(id), Flanked = shot is { Flanked: true }, Mode = _intent.Pistol ? $"{w.Name}, {mode.Name.ToLowerInvariant()}" : mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
             Back = Back(plan), Mates = MatesOf(shot), MatesGrave = shot?.Risk > 0.1, InTime = plan.InTime, Drops = shot is { Unsuspecting: true } ? "One hit is enough: he is off his guard" : null,
-            Heard = w.Silenced ? (float)w.Loudness : null, Stir = w.Silenced ? StirOf(plan, id, $"heard {w.Loudness:0} m, no flash") : null,
+            Heard = w.Silenced ? (float)w.Loudness : null, Stir = w.Silenced ? StirOf(plan, id, $"heard {w.Loudness:0} m, no flash", _survey.Active is { } shooter ? At(shooter.Hex) : default, w.Loudness) : null,
             Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Rounds = mode.Rounds > 1 && shot is not null ? shot.Rounds.Select(r => (float)r).ToList() : Array.Empty<float>(), Reasons = reasons.Take(7).ToList(),
             DamageMin = least, DamageMax = most,
             HitsToDrop = Hits(most, id), HitsToDropAtWorst = Hits(least, id),
@@ -295,9 +295,8 @@ public sealed partial class HudFeed
 
     private int Hits(double damage, int id) => Math.Max(1, (int)Math.Ceiling((_stage.HealthOf(id)?.Left ?? Ordinary) / damage));
 
-    /// <summary>For something thrown: who could fire at him for it, and then who would be warned.</summary>
-    private IReadOnlyList<GivesAway> Given(OrderPlan plan)
-        => new[] { Back(plan) is { } back ? new GivesAway(GiveawayKind.Light, back.Words, true) : null, Warned(plan) }.OfType<GivesAway>().ToList();
+    /// <summary>For something thrown: who would be warned. Who could fire at him for it stands at the top of the card.</summary>
+    private IReadOnlyList<GivesAway> Given(OrderPlan plan) => Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>();
 
     private GivesAway? Warned(OrderPlan plan)
     {
@@ -320,7 +319,7 @@ public sealed partial class HudFeed
             Cost = plan.Cost, Refusal = plan.Refusal, Warning = plan.Warning, FallsShort = (float)blast.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Caught = blast.Victims.Select(v => new BlastCatch(_stage.NameOf(v.Soldier),
                 _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false }) { SeenAgo = Ago(v.Soldier) }).ToList(),
-            GivesAway = Given(plan), In = AtDoor(plan),
+            GivesAway = Given(plan), Back = Back(plan), In = AtDoor(plan),
         };
     }
 
@@ -340,7 +339,7 @@ public sealed partial class HudFeed
             Cost = plan.Cost, Refusal = plan.Refusal, ThinsRound = smoke.ThinsRound, GoneRound = smoke.GoneRound, FallsShort = (float)smoke.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Cuts = smoke.Cuts.Select(c => new SmokeCut(_stage.NameOf(c.Own), _stage.NameOf(c.Enemy),
                 (float)c.Before, (float)c.After, c.Hidden, _stage.Best(c.Enemy) is null or { InView: false }) { SeenAgo = Ago(c.Enemy) }).ToList(),
-            GivesAway = Given(plan), In = AtDoor(plan),
+            GivesAway = Given(plan), Back = Back(plan), In = AtDoor(plan),
         };
     }
 

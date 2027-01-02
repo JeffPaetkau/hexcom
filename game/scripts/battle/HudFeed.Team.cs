@@ -39,11 +39,11 @@ public sealed partial class HudFeed
     }
 
     /// <summary>Who of theirs still has his shot out of turn, as last asked. Of one who suspects nothing it is not said: he has nobody to fire at.</summary>
-    private readonly Dictionary<int, bool> _shotLeft = new();
+    private readonly Dictionary<int, ShotLeft> _shotLeft = new();
 
     private void LookWhoHasHisShot()
     {
-        foreach (var c in _stage.Contacts) _shotLeft[c.Subject] = How(c) != Known.Stranger && c.Mind.Awareness is not Rules.Battles.Awareness.Unaware && _survey.MayFireBack(c.Subject) == true;
+        foreach (var c in _stage.Contacts) _shotLeft[c.Subject] = How(c) != Known.Stranger && c.Mind.Awareness is not Rules.Battles.Awareness.Unaware && _survey.MayFireBack(c.Subject) == true ? ShotLeft.Yes : ShotLeft.No;
     }
 
     private string? HalfSeen(OwnState o)

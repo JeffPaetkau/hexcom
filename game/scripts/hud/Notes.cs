@@ -33,7 +33,7 @@ public partial class MissionLine : HudPart
         this.WordsOver(new Vector2(0, 0), m.Title, Body, 14, Soft);
         this.WordsOver(new Vector2(0, 17), Fit(m.Objective, Strong, 17, 366), Strong, 17, Ink);
         var y = 38f;
-        if (m.Next is { } next) { this.WordsOver(new Vector2(0, y), Fit(next, Body, 15, 366), Body, 15, Soft); y += 20; }
+        if (m.Next is { } next) { this.WordsOver(new Vector2(0, y), Fit(next, m.NextCounts ? Strong : Body, 15, 366), m.NextCounts ? Strong : Body, 15, m.NextCounts ? Ink : Soft); y += 20; }
         if (!Trouble(m)) return;
         var x = m.AlarmRaised ? this.WordsOver(new Vector2(0, y), "Alarm raised", Strong, 15, Red) + 10 : 0;
         var detail = m.ReliefIn switch { null => "", <= 0 => "Relief has arrived", 1 => "Relief next round", var n => $"Relief in {n} rounds" };

@@ -126,10 +126,11 @@ public partial class TargetPanel : HudPart
         if (t.InTime is { } time) { Say(Pad, y, QuietPaint.OfTime(time), Strong, 16, time ? Good : Red); y += Row; }
         if (t.Mates is { } mates)
         {
-            if (draw) DrawRect(new Rect2(8, y, W - 16, 26), (t.MatesGrave ? Red : Amber).Fade(0.16f));
+            var parts = Break(mates, Strong, 17, W - 2 * Pad - 21);
+            if (draw) DrawRect(new Rect2(8, y, W - 16, 6 + 20 * parts.Count), (t.MatesGrave ? Red : Amber).Fade(0.16f));
             if (draw) this.Icon("warning", new Vector2(Pad + 7, y + 12), 15, t.MatesGrave ? Red : Amber);
-            Say(Pad + 21, y + 3, mates, Strong, 17, t.MatesGrave ? Red : Amber);
-            y += 32;
+            foreach (var part in parts) { Say(Pad + 21, y + 3, part, Strong, 17, t.MatesGrave ? Red : Amber); y += 20; }
+            y += 12;
         }
 
         if (t.Stir is { } stir)

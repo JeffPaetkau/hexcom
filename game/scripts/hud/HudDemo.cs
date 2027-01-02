@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "blocked", "flanked", "mates", "refused", "head-none", "team", "spent", "end-asks", "yours", "theirs", "found", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "cut", "cut-hit", "cut-theirs", "cut-missed", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "cut", "cut-hit", "cut-theirs", "cut-missed", "gas-blind", "gas-near", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -412,7 +412,7 @@ public partial class HudDemo : Node3D
         Enemies = new EnemyTag[]
         {
             new() { Id = "tower", At = default, Name = "Tower watch", Knowledge = Knowledge.Mind, Doing = "Looking out", Awareness = Awareness.Unaware, Hp = 26, HpMax = 26 },
-            new() { Id = "gate1", At = default, Name = "Sentry 1", Knowledge = Knowledge.Mind, Doing = "Going to look", Awareness = Awareness.Suspicious, Hp = 26, HpMax = 26, ShotLeft = true },
+            new() { Id = "gate1", At = default, Name = "Sentry 1", Knowledge = Knowledge.Mind, Doing = "Going to look", Awareness = Awareness.Suspicious, Hp = 26, HpMax = 26, ShotLeft = ShotLeft.Yes },
             new() { Id = "gate2", At = default, Name = "Sentry 2", Knowledge = Knowledge.Mind, Doing = "On guard", Awareness = Awareness.Unaware, Hp = 12, HpMax = 26 },
         },
         Markers = new MarkerView[]
@@ -444,7 +444,7 @@ public partial class HudDemo : Node3D
         var state = new[] { 2, 2, 2, 2, 2, 1, 1, 0, 0, 0 };
         var enemies = ids.Select((id, i) => new EnemyTag
         {
-            Id = id, At = default, Name = names[i], Doing = doing[i], Awareness = (Awareness)state[i], Knowledge = Knowledge.Mind, Hp = i == 3 ? 11 : 26, HpMax = 26, ShotLeft = i < 6 && i % 2 == 0,
+            Id = id, At = default, Name = names[i], Doing = doing[i], Awareness = (Awareness)state[i], Knowledge = Knowledge.Mind, Hp = i == 3 ? 11 : 26, HpMax = 26, ShotLeft = i >= 6 ? ShotLeft.No : i % 2 == 0 ? ShotLeft.Yes : ShotLeft.Perhaps,
         }).ToArray();
         return With(Base(), "kade", m => m with { Hp = 7, Seen = true }) with
         {
@@ -607,6 +607,19 @@ public partial class HudDemo : Node3D
                     },
                 };
                 break;
+            // The worst card of a raid: nobody known inside, nobody had looked, and thirteen points of damage came out of it.
+            case "gas-blind":
+                state = Quietly(state) with
+                {
+                    Selected = "gas", Preview = new ApPreview(42, 33),
+                    Gas = new GasView
+                    {
+                        Cost = 42, Closed = true, GoneRound = 13, Heart = new Vector3(2, 0, -8.5f), Stir = new(Stir.Unsure, "Who would notice is not known", "canister and coughing are heard 8 m"),
+                        In = new DoorThrow { Heard = 8, Warning = "The core lies in it: nobody can stay in there before round 13", Unseen = true, Key = "N" },
+                    },
+                };
+                break;
+            case "gas-near": state = Quietly(state) with { Selected = "gas", Preview = new ApPreview(30, 45), Gas = new GasView { Cost = 30, Closed = true, GoneRound = 7, Heart = new Vector3(4.6f, 0, 5.4f), Stir = new(Stir.Unsure, "The officer may be near enough to notice", "canister and coughing are heard 8 m") } }; break;
             case "frag-door":
                 state = Quietly(state) with { Selected = "grenade", Preview = new ApPreview(57, 18), Blast = new BlastView { Cost = 57, In = new DoorThrow { Heard = 8, Unseen = true, Key = "6" } } };
                 break;

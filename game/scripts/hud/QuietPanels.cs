@@ -17,6 +17,9 @@ public enum Stir
 
     /// <summary>Somebody would see it for what it is.</summary>
     Known,
+
+    /// <summary>Nobody known of would, and there is something near that nobody knows enough of: a room not looked into, a man lost from sight. Never green.</summary>
+    Unsure,
 }
 
 /// <param name="Words">"Patrolman would hear him fall".</param>
@@ -108,6 +111,12 @@ public sealed record GasView
     public int? Walk { get; init; }
     public StirView? Stir { get; init; }
 
+    /// <summary>As <see cref="TargetView.Back"/>: who could fire at him for it.</summary>
+    public Danger? Back { get; init; }
+
+    /// <summary>What it spoils, when it does not go in at a door: "The core lies in it".</summary>
+    public string? Warning { get; init; }
+
     /// <summary>Set when it goes in at a shut door.</summary>
     public DoorThrow? In { get; init; }
     public string? Refusal { get; init; }
@@ -122,15 +131,14 @@ public sealed record GasDoor(Vector3 A, Vector3 B, bool Open);
 
 internal static class QuietPaint
 {
-    public static int Lines(StirView? s) => s is null ? 0 : s.Rest is null ? 1 : 2;
+    public static int Lines(StirView? s) => s is null ? 0 : Break(s.Words, Strong, 15, ThrowPanel.Inner).Count + (s.Rest is null ? 0 : 1);
 
     /// <summary>What it gives away: with its sign, since this is what the three are for.</summary>
     public static void Stirs(this CanvasItem on, StirView s, ref float y, float pad, float wide)
     {
-        var colour = s.Grade switch { Stir.None => Good, Stir.Look => Amber, _ => Red };
-        on.Icon(s.Grade == Stir.None ? "tick" : s.Grade == Stir.Look ? "ear" : "exclaim", new Vector2(pad + 7, y + 9), 14, colour);
-        on.Words(new Vector2(pad + 20, y), Fit(s.Words, Strong, 15, wide - 2 * pad - 20), Strong, 15, colour);
-        y += 19;
+        var colour = s.Grade switch { Stir.None => Good, Stir.Look or Stir.Unsure => Amber, _ => Red };
+        on.Icon(s.Grade switch { Stir.None => "tick", Stir.Unsure => "question", Stir.Look => "ear", _ => "exclaim" }, new Vector2(pad + 7, y + 9), 14, colour);
+        foreach (var part in Break(s.Words, Strong, 15, wide - 2 * pad - 20)) { on.Words(new Vector2(pad + 20, y), part, Strong, 15, colour); y += 19; }
         if (s.Rest is not { } rest) return;
         on.Words(new Vector2(pad + 20, y), Fit(rest, Body, 15, wide - 2 * pad - 20), Body, 15, Soft);
         y += 19;
@@ -153,7 +161,6 @@ public partial class KnifePanel : ThrowPanel
     private static List<(string Words, Color Colour)> Lines(KnifeView v)
     {
         var lines = new List<(string, Color)>();
-        if (v.Back is { } back) lines.Add((back.Words, back.Level <= DangerLevel.Found ? Red : Amber));
         if (v.InTime is { } time) lines.Add((QuietPaint.OfTime(time), time ? Good : Red));
         if (v.StepsIn) lines.Add(("One step up to him, in the price", Soft));
         if (v.WalkRisk is { } risk) lines.Add((risk, Amber));
@@ -165,7 +172,7 @@ public partial class KnifePanel : ThrowPanel
     {
         if (_shown is not { } v) return 100;
         if (v.Refusal is not null) return 148;
-        return 56 + 50 + Lines(v).Count * 19 + (v.Stir is null ? 4 : 14) + QuietPaint.Lines(v.Stir) * 19 + (v.Walk is null ? Foot - 20 : Foot);
+        return 56 + TallOf(Worst(null, v.Back)) + 50 + Lines(v).Count * 19 + (v.Stir is null ? 4 : 14) + QuietPaint.Lines(v.Stir) * 19 + (v.Walk is null ? Foot - 20 : Foot);
     }
 
     protected override void Paint()
@@ -182,6 +189,7 @@ public partial class KnifePanel : ThrowPanel
         }
 
         var y = 56f;
+        PaintWorst(ref y, Worst(null, v.Back));
         var tint = v.Chance is { } c ? OfChance(c) : Ink;
         var beside = v.Chance is null ? 14f : 112;
         if (v.Chance is null) { }
@@ -224,7 +232,7 @@ public partial class GasPanel : ThrowPanel
     {
         var lines = new List<(string, Color)>();
         // Always, for nobody can know: the list is of those the squad knows of.
-        lines.Add((v.Inside.Count == 0 ? "Nobody we know of would breathe it" : v.Thin ? "And whoever else is near" : "And whoever else is in there", Soft));
+        lines.Add((v.Inside.Count == 0 ? v.In?.Unseen == true ? "Who would breathe it is not known" : "Nobody we know of would breathe it" : v.Thin ? "And whoever else is near" : "And whoever else is in there", Soft));
         if (v.Leaning) lines.Add(("Leaning out", Soft));
         lines.Add((v.Thin ? "In the open: they cough, no more" : v.Closed ? $"Shut in: hangs until round {v.GoneRound}" : $"A door is open: gone in round {v.GoneRound}", v.Thin ? Amber : Soft));
         if (v.FallsShort >= WorthSaying) lines.Add(($"{Percent(v.FallsShort)} to catch on something first", Amber));
@@ -236,7 +244,7 @@ public partial class GasPanel : ThrowPanel
         if (_shown is not { } v) return 100;
         if (v.Refusal is not null) return RefusedTall;
         var rows = Math.Min(v.Inside.Count, Rows);
-        return 38 + (rows > 0 ? 20 + rows * 20 + 4 : 0) + 8 + Lines(v).Count * 19 + 8 + QuietPaint.Lines(v.Stir) * 19 + TallOf(v.In) + Foot + 8;
+        return 38 + TallOf(Worst(v.In, v.Back, v.Warning, true)) + (rows > 0 ? 20 + rows * 20 + 4 : 0) + 8 + Lines(v).Count * 19 + 8 + QuietPaint.Lines(v.Stir) * 19 + TallOf(v.In) + Foot + 8;
     }
 
     protected override void Paint()
@@ -246,6 +254,7 @@ public partial class GasPanel : ThrowPanel
         if (v.Refusal is { } no) { PaintRefusal(no, v.Elsewhere, v.In); return; }
 
         var y = 38f;
+        PaintWorst(ref y, Worst(v.In, v.Back, v.Warning, true));
         if (v.Inside.Count > 0)
         {
             const float coughs = W - Pad - 66;
@@ -264,7 +273,8 @@ public partial class GasPanel : ThrowPanel
             }
             y += 4;
         }
-        PaintRule(ref y);
+        if (v.Inside.Count > 0 || v.In is null) PaintRule(ref y);
+        else y += 8;
         foreach (var (words, colour) in Lines(v)) PaintLine(ref y, words, colour);
         y += 4;
         PaintRule(ref y);
