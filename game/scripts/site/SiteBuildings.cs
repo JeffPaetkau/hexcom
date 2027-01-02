@@ -446,11 +446,15 @@ internal sealed class SiteBuildings
         kit.Hung = 2.6f;
         Slab(kit, x0, x1, 2.66f, 2.70f, foot, top, z, 0.10f, Paints.Galvanised.Darker(0.85f), 0.004f);
         kit.Hung = was;
+        if (foot is > 0 and < 2) return;
+        kit.Hung = 2.6f;
+        // The cables lie in it all along the wall, over the doors as well.
+        for (var i = 0; i < 3; i++) kit.Bar(new Vector3(x0, 2.715f + 0.01f * i, z + side * (0.02f + 0.025f * i)), new Vector3(x1, 2.715f + 0.01f * i, z + side * (0.02f + 0.025f * i)), 0.011f, i == 1 ? Paints.Blanket : Paints.Rubber, 5, false);
+        kit.Hung = was;
         if (x1 - x0 < 0.7f || foot > 0) return;
         kit.Hung = 2.6f;
         var rng = new Random((int)(x0 * 91 + half * 700 + side * 13 + x1 * 7));
         var n = new Vector3(0, 0, side);
-        for (var i = 0; i < 3; i++) kit.Bar(new Vector3(x0, 2.715f + 0.01f * i, z + side * (0.02f + 0.025f * i)), new Vector3(x1, 2.715f + 0.01f * i, z + side * (0.02f + 0.025f * i)), 0.011f, i == 1 ? Paints.Blanket : Paints.Rubber, 5, false);
         // The one that was pulled in later was never clipped up: it hangs from tie to tie, and where it goes down to something it is taped.
         if (x1 - x0 > 1.5f && rng.NextDouble() < 0.7)
         {
