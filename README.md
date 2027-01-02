@@ -20,7 +20,8 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 |---|---|
 | Left click on one of ours or his picture, F1 to F4, Tab, Shift+Tab | choose him, the next, the one before; twice: the camera goes to him too |
 | Right click on the ground | send him there |
-| Right click on a door, the core, a panel or the generator switch beside him | use it |
+| Right click on a shut door, the core, a panel or the generator switch | use it; if it is further off he goes there first, for one price |
+| Right click on a hex of a way out, once the core is yours | asks: go and leave, or only go there |
 | Left click on an enemy or his head in the row | aim at him; Space or a second click fires, Tab is the next one |
 | Right click while aiming | back out of it |
 | 1 2 3, or the bar | the weapon's modes: snap, standard, aimed or burst |
@@ -28,7 +29,8 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | K, P | knife, silenced pistol |
 | 6, 7, N | grenade, smoke, gas (also G, T), and a left click throws. With a shut door in reach it goes in there, and the door is pulled shut: the same key again is an ordinary throw, a third time puts it away. The line in red ends at what is in the way |
 | Shift, held with one of them in hand | it still lands where the cursor was, and the cursor now chooses the place to throw it from: whether it clears from there, and a click goes there with it in hand |
-| 8 (or R), 9 | reload, stand or crouch |
+| 8 (or R) | reload |
+| 9 | crouch or stand up, for points. Held, or with the pointer on its button, it only shows how far he would get then |
 | 0 | call it in |
 | X | the thing in reach: door, core, panel, switch, way out |
 | Space | confirm, or take the suggested answer; held while things happen, hurries them (a walk becomes a run) |
@@ -36,12 +38,14 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Ctrl | show everything that is known |
 | Z | how far he can shoot and see, from here or from the end of the move pointed at: a tap switches it, or hold it |
 | L | the log |
-| H | at which pace he goes: crouched, walking, running |
+| H | standing: walk or run. Crouching he sneaks, and there is no other pace; with the core he walks |
 | Tab, during a question | the next answer, as if pointed at; Space gives it |
 | W A S D, arrows, screen edges | push the camera (Shift: faster) |
-| Q, E | turn it an eighth of a circle; held it goes on. The middle button held turns it freely |
+| Q, E | turn it an eighth of a circle; held it goes on |
+| Page Up, Page Down | tilt it while held: flatter, steeper |
+| Alt held, and the mouse moved | turns and tilts it freely, without a click; the middle button held does the same |
 | Wheel | nearer and further, from 8 to 45 metres: the nearer, the flatter it looks |
-| Home, or a double click on the ground | back to whoever is chosen |
+| Home, or a double click on the ground | back to whoever is chosen, and to the usual tilt |
 | C, F, or the wheel with Ctrl | all roofs off, and on again: then a house opens where one of ours or the pointer is in it, or somebody behind it |
 | Space, Escape or a click during an action shot | back to the camera from above at once. Two shots in five, every kill of ours, grenades among people and whoever is first seen are cut to; *Action shots* in the options switches it off |
 | F11 | window or fullscreen |

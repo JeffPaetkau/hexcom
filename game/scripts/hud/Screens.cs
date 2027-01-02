@@ -1020,11 +1020,11 @@ public partial class PauseScreen : HudScreen
             ("Click", "Choose him, aim, shoot, throw"),
             ("1  2  3", "The weapon’s ways to fire"),
             ("P  K", "Silenced pistol, knife"),
-            ("4  5", "Overwatch, ambush"),
-            ("6  7  N", "Grenade, smoke, gas; at a shut door in there, again: ordinary throw"),
+            ("4  5", "Overwatch (or V), ambush (or B)"),
+            ("6  7  N", "Grenade (or G), smoke (or T), gas; at a shut door in there, again: ordinary throw"),
             ("Shift", "Hold: throw it from another place"),
-            ("8  9  0", "Reload, stand or crouch, call it in"),
-            ("H", "Crouched, walk, run"),
+            ("8  9  0", "Reload (or R), crouch or stand up, call it in"),
+            ("H", "Walk or run; crouching he sneaks"),
             ("X", "Door, core, switch, way out"),
             ("Space", "Do it"),
             ("Esc", "Back out"),
@@ -1040,19 +1040,17 @@ public partial class PauseScreen : HudScreen
         ("Looking", new[]
         {
             ("W A S D", "Move the view, as at the screen's edge"),
-            ("Q  E", "Turn it; or hold the middle button"),
+            ("Q  E", "Turn it"),
+            ("PgUp PgDn", "Tilt it: flatter, steeper"),
+            ("Alt", "Hold, and the mouse turns and tilts it; or the middle button"),
             ("Wheel", "Nearer, further"),
-            ("Home", "Back to the soldier"),
+            ("Home", "Back to him, and the usual tilt"),
             ("C  F", "Roofs off, roofs on"),
             ("Space", "Hold to hurry what others do"),
             ("Ctrl", "Hold to show everything known"),
             ("Z", "How far he can shoot and see: tap or hold"),
             ("O", "Hold to look over to whom the card names; again for the next"),
             ("L", "What happened"),
-        }),
-        ("The same by letter", new[]
-        {
-            ("V  B", "Overwatch, ambush"), ("G  T", "Grenade, smoke"), ("R", "Reload"),
         }),
     };
 

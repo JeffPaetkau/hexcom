@@ -90,6 +90,7 @@ public static class HudIcons
         ActionKind.AimedShot => "Aimed",
         ActionKind.TakeCore => "Take core",
         ActionKind.CallIn => "Call it in",
+        ActionKind.Stand => "Stand up",
         ActionKind.HoldFire => "Hold",
         _ => kind.ToString(),
     };
@@ -138,6 +139,7 @@ public static class HudIcons
         ["crouch"] = "<path d=\"M7.8 5.400a3.6 3.6 0 0 1 7.2 0h1v1.200h-1.400a3.1 3.1 0 0 1-6.2 0h-.6z\"/><path d=\"M7.6 10h6.600l1 4.200H18v7.200h2v1.800h-5v-6H9.800l-3.2 6H2.200v-2.300h3z\"/><rect x=\"11\" y=\"10.6\" width=\"12\" height=\"1.8\"/>",
         // How he goes: bare figures without a weapon, not to be taken for the order to get down or up.
         ["creep"] = "<circle cx=\"17\" cy=\"8\" r=\"2.7\"/><path d=\"M13.6 11.500L7.600 13.300M7.600 13.300L12 17.300L10.800 21.800M7.600 13.300L6 18L2.600 21M13.400 12L14.800 16.200L18.400 16.800\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+        ["lock"] = "<path d=\"M7 11V7.500a5 5 0 0 1 10 0V11\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\"/><rect x=\"4.5\" y=\"10.5\" width=\"15\" height=\"11\"/>",
         ["walk"] = "<circle cx=\"12.5\" cy=\"3.8\" r=\"2.7\"/><path d=\"M12 8.400L11.500 14.200M11.500 14.200L8 21.800M11.500 14.200L14.600 17.400L15.800 21.800M12 8.800L8.400 12.800M12 8.800L16.200 12.400\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
         ["run"] = "<circle cx=\"16\" cy=\"3.8\" r=\"2.7\"/><path d=\"M13.600 8L10.600 14M10.600 14L15.200 16.600L13.600 21.800M10.600 14L7.800 18.600L3 18.600M13.600 8.200L17 12L20.600 10.600M13 8.200L8.400 8.200L6.600 11.800\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
         ["stand"] = "<path d=\"M7.3 3.900a3.3 3.3 0 0 1 6.6 0h1V5h-1.300a2.9 2.9 0 0 1-5.7 0h-.6z\"/><path d=\"M7 8.200h6.400l.9 4.3-.7 2.100L16.3 23h-3.100l-2.4-6.600L8.2 23H5l2.5-8.400z\"/><rect x=\"10.5\" y=\"8.8\" width=\"12.5\" height=\"1.8\"/><path d=\"M10.2 10.500h6.500v2h-6.500z\"/>",

@@ -254,7 +254,7 @@ side by side.
 - An ambush is sprung in our own turn with the points each has left, in theirs with what he kept.
 - `LeanOrder` and the crack of a door stay, with their prices; to see past a corner nobody needs the order any more, but from a crack the eye goes where it is put.
 
-- Three paces, `Gait`: `Walk` 6.5 points a metre, heard to 6 m; `Run` 4.3, heard to 12 m; `Crouched` 9, not heard (`MovePrices.At`, `NoiseRules.Of`). Whoever has run has no aimed
+- Three paces, `Gait`: `Walk` 6.5 points a metre, heard to 6 m; `Run` 4.3, heard to 12 m; `Crouched` 9, not heard; the player reads "sneak" (`MovePrices.At`, `NoiseRules.Of`). Whoever has run has no aimed
   shot (`FireMode.Careful`) for the rest of that turn, `Soldier.Ran`; on his way he is `ShootingRules.Running` 20 points harder to hit, a walker 10. Nothing of it reaches the next turn
   or the bank. `OrderPlan.Running` says it in words for a run.
 - **Shots out of turn hold what they promise.** `ReactionOption.Shot` is the chance at the worst place a guard may stop at before the shot lands (`IfHeStops`); if at one of them there is no
@@ -420,10 +420,23 @@ side by side.
   near a handset (that of a fallen guard counts), or is within earshot of whoever gives the orders by voice. `OrderSaid`: `Close` a way out (`ExitId`, `People`), `Follow` from a landmark, `GoTo` a landmark;
   `Close` first. It is what was said and nothing more: no place of anybody, no answer, no word of who arrived. Of a second order only what is new is said. Whoever leads settles who goes where before he
   speaks, so what is heard is what is ordered; if it is cut short, nobody hears it and nobody goes.
-- `view.WaysOut(soldier)`: every way out by walking distance, the nearest first. `Manned`: one of them was seen or heard within 12 m of its last 30 m in the last four rounds and is not known to be down; false
+- `view.WaysOut(soldier)`: every way out by walking distance, the nearest first, with what it costs him walking (`Cost`). `Manned`: one of them was seen or heard within 12 m of its last 30 m in the last four rounds and is not known to be down; false
   says nothing. `OrderedClosed`: the round in which the squad heard it ordered closed. Which one to take is for the player.
 - **Who has no idea of us does not fire.** `MayFireBack` is No for a guard who was not alerted when he was last read, as long as there is no alarm. He is in `Back` only if the order gives him away, and then
   with `IfHeNotices`: what there is to name is the notice (`Witnesses`). Whoever a grenade would hurt, or burst within 10 m of, is in `Back` with a snap shot.
 - **The dark.** With the power off every guard is suspicious at once and the warier for good (`MissionRules.InTheDark`), they carry lamps (within 15 m before him a guard sees one who crouches as one who
   stands, `NoticeRules.LampMetres`), one of them goes to look to the core and calls it in if the stand is empty, and the relief comes 5 rounds later.
 - Nobody gets up and down again and again for a shot he does not get: once from each place.
+- **Who sees one of ours in his own turn acts in that turn** (Jeff, 2 January 2027: "If he had AP when he saw me he should have done something intellegent with it. Either get behind cover or shoot me").
+  A guard's walk stops when one of ours comes into his own view, also if he is alerted already, and he plans again with the points he has left. Before he ends his turn, or holds his arc, in plain sight
+  (within 25 m, no half cover or better) he shoots if it is worth it, and within 6 m it nearly always is; else he gets down or out of the line, and shuts the door on them if he has his hand on it; else he
+  calls. Before this a guard had a 30 % chance to freeze at the first sight of anybody: the 45 points he did not use went into his bank, and he fired with them in our turn. That number is gone.
+- **The stare in his own turn.** A guard who expected nobody pays the two seconds out of his own points (`Stared`), and uses what is left at once. If he has not that much left he has nothing in the bank either.
+- **`RaidLog`** (Minds): a raid in words for a file, with the points each guard had left, whom he saw and what he had in mind when he ended his turn. It knows everything and is never for the screen.
+- **At arm's length.** Doors, windows, panels, the switch and the core are used from within `MissionRules.Reach`, 1.1 m from the middle of him to the nearest edge, and not through anything solid
+  (`Field.ToTouch`). At 1.0 five of the eleven doors could not be opened from beside the frame on one side; at 1.1 it is three: the front door of the command block from inside (1.15 m), the north door of the
+  barracks from outside (1.18 m), and the west door of the command block from inside, where the corridor is no wider than the door. There he stands before it.
+- **`GoToOrder(Then, Gait)`**: go to where he can do it from, and do it. One price: `First.Cost` is the way, the rest is the thing itself. He takes the place that costs the fewest points to get to, beside the frame
+  if two cost the same, and never goes through the door he is sent to. If somebody new comes into sight on the way, or he is hit, he does not do it (`StoppedBefore`) and keeps the points for it. If he can
+  do it from where he stands, he does.
+  With `LeaveOrder` it is "go and leave": to the hex pointed at (`To`), or without one to the nearest he can leave from. Whoever carries the core cannot be sent running.

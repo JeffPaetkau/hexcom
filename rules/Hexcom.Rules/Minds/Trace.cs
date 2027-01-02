@@ -31,7 +31,7 @@ public sealed class Trace
 
     public static string Say(Order order) => order switch
     {
-        MoveOrder m => $"{(m.Gait switch { Gait.Crouched => "creeps", Gait.Run => "runs", _ => "walks" })} to {m.To}",
+        MoveOrder m => $"{(m.Gait switch { Gait.Crouched => "sneaks", Gait.Run => "runs", _ => "walks" })} to {m.To}",
         TurnOrder t => $"turns {Grounds.Bearing.Name(t.Bearing)}",
         StanceOrder s => s.Stance == Stance.Crouching ? "gets down" : "stands up",
         FireOrder f => $"fires {f.Mode.ToLowerInvariant()} at #{f.Target}",
@@ -39,6 +39,7 @@ public sealed class Trace
         OverwatchOrder o => $"holds {o.Degrees:0} degrees {Grounds.Bearing.Name(o.Bearing)}",
         CallOrder c => $"calls by {c.Channel.ToString().ToLowerInvariant()}{(c.Topic == Topic.Contacts ? "" : ": " + c.Topic)}",
         UseOrder u => $"uses {u.PlaceId}",
+        GoToOrder g => $"goes there and {Say(g.Then)}",
         ThrowOrder t => $"throws {(t.Kind == GrenadeKind.Smoke ? "smoke " : "")}at {t.At}",
         ThrowInOrder t => $"throws {t.Kind.ToString().ToLowerInvariant()} in at door {t.DoorId}, at {t.At}",
         DoorOrder d => $"door {d.DoorId}",

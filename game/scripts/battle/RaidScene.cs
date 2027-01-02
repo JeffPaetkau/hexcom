@@ -196,7 +196,7 @@ public partial class RaidScene : Node3D
         if (_asked.NoHud) (_hud.Visible, _marks.Visible) = (false, false);
         if (_asked.Trials) AddChild(new Trials(_site, _marks, _cast, _hud, GetViewport()));
         if (_asked.UnseenTest) TestUnseen();
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Place = () => _site, Way = () => Way, LedFrom = _asked.Lead });
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Place = () => _site, Way = () => Way, LedFrom = _asked.Lead, PaintWays = () => _feed.WaysOut(), InWayOut = (id, h) => _marks.InWayOut(id, (float)h.Centre.X, (float)h.Centre.Z) });
     }
 
     private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };
@@ -408,7 +408,7 @@ public partial class RaidScene : Node3D
             _ordered = true;
             _eye.Forget();
             if (_asked.Pitch is null) _camera.LookDown();
-            if (order is MoveOrder) _tips.Done("move");
+            if (order is MoveOrder or GoToOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
         };
         _intent.Answered += () => _tips.Done("reaction");
@@ -624,7 +624,7 @@ public partial class RaidScene : Node3D
         }
         // A scenario is already at an order, and has its own things on the ground.
         var rehearsing = !_started && !_wanted && _asked.Scenario is null && !_referee.Busy;
-        if (rehearsing && _referee.View.Own.FirstOrDefault() is { } first) _feed.Rehearse(first, _referee.View.Reach(first, Gait.Crouched));
+        if (rehearsing && _referee.View.Own.FirstOrDefault() is { } first) _feed.Rehearse(first, _referee.View.Reach(first, first.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk));
         // One of each of them as well: making the first is dear, and he would come into view in the middle of somebody's turn.
         var strangers = new List<SoldierFigure>();
         var theirs = rehearsing ? _wardrobe.Theirs.ToList() : new List<Soldiers.SoldierLook>();
@@ -1114,6 +1114,7 @@ public partial class RaidScene : Node3D
         var elsewhere = _camera.Holder is { Holding: true };
         if (elsewhere && _hud.PageOpen) { _action!.CutBack(); elsewhere = false; }
         _camera.Listening = !_hud.PageOpen && !elsewhere;
+        _hud.Turning = _camera.Dragging;
         foreach (var one in _cast.All) if (one.Figure is SoldierFigure man) man.Filmed = elsewhere;
         // Strong sharpening makes brush strokes of cloth and skin as large as this; from above it keeps the small things apart.
         if (elsewhere != _closeBy) GetViewport().FsrSharpness = (_closeBy = elsewhere) ? 0.9f : 0.2f;
@@ -1260,8 +1261,8 @@ public partial class RaidScene : Node3D
         _tips.Opens(_battle.Round, pressed, _feed.State.CanAct == 0 || _battle.Active.Ap < 30);
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
-        if (_asked is { When: "Heard by" or "turns this way next", Scenario: not null }) _survey.SetPace(Gait.Walk); // creeping, nobody hears him
-        if (_asked is { When: "Heard on the way", Scenario: not null }) _survey.SetPace(Gait.Run);
+        if (_asked is { When: "Heard by" or "turns this way next", Scenario: not null }) _survey.Pretends = Gait.Walk; // sneaking, nobody hears him
+        if (_asked is { When: "Heard on the way", Scenario: not null }) _survey.Pretends = Gait.Run;
         // For a picture of a text that hangs on where one points: the first place it holds.
         if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
             && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)

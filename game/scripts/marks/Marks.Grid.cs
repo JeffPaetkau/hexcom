@@ -27,10 +27,10 @@ public partial class Marks
     {
         var (was, now) = (_grid, view ?? new GridView());
         _grid = now;
-        if (!ReferenceEquals(was.Reach, now.Reach) || !Same(was.Zones, now.Zones))
+        if (!ReferenceEquals(was.Reach, now.Reach) || !Same(was.Zones, now.Zones) || !Same(was.Leaves, now.Leaves))
         {
             // Some milliseconds of arithmetic, so it is done aside and put up a frame or two later.
-            _gridding = Task.Run(() => GridField.Build(now.Reach, now.Zones));
+            _gridding = Task.Run(() => GridField.Build(now.Reach, now.Zones, now.Leaves));
             _running.RemoveAll(t => t.IsCompleted);
             _running.Add(_gridding);
             if (Immediate) { _gridding.Wait(); PutUpGrid(); }

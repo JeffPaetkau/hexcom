@@ -25,7 +25,7 @@ public sealed class Survey
     private readonly Dictionary<(Hex, ThrowOrder), OrderPlan> _throws = new();
     private readonly Dictionary<(string, GrenadeKind), OrderPlan> _throwsIn = new();
     private readonly Dictionary<(Hex, Stance), HexReport> _reports = new();
-    private Reach? _reach;
+    private readonly Dictionary<Gait, Reach> _reaches = new();
     private List<Barrier> _tall = new();
     private int _tallOf = -1;
 
@@ -33,7 +33,8 @@ public sealed class Survey
     public Survey(SideView view)
     {
         _view = view;
-        foreach (var hex in view.Field.Standable()) if (view.ExitAt(hex) is { } exit) _exits[hex] = exit;
+        Standable = view.Field.Standable().ToHashSet();
+        foreach (var hex in Standable) if (view.ExitAt(hex) is { } exit) _exits[hex] = exit;
         _outs = _exits.GroupBy(e => e.Value.Id).ToDictionary(e => e.Key, e => e.Select(o => view.Field.Stand(o.Key).Plan).ToList());
     }
 
@@ -124,34 +125,39 @@ public sealed class Survey
         _peaks.Clear();
         _reports.Clear();
         _noticed.Clear();
-        _reach = null;
+        _reaches.Clear();
     }
 
-    /// <summary>He goes as he stands: a crouching soldier creeps.</summary>
-    public Gait Gait => Active is { CarriesCore: true, Stance: Stance.Standing } carrier && !_runsWithCore.Contains(carrier.Id) && Chosen == Gait.Run ? Gait.Walk : Chosen;
+    /// <summary>At what pace he goes as he is: crouching he sneaks, and there is no other way; standing he walks or runs as he was last told to.</summary>
+    public Gait Going => GoingAs(Active?.Stance ?? Stance.Standing);
 
-    /// <summary>Whoever takes the core walks with it until he is told to run again: it is no quicker then, and heard much further.</summary>
-    private readonly HashSet<int> _runsWithCore = new();
+    private Gait GoingAs(Stance stance) => stance == Stance.Crouching ? Gait.Crouched : Active is { } me && !BoundToWalk(me) ? _upright.GetValueOrDefault(me.Id, Gait.Walk) : Gait.Walk;
 
-    private Gait Chosen => Active is not { } me ? Gait.Walk : _paces.TryGetValue(me.Id, out var p) && p.At == me.Stance ? p.Pace : me.Stance == Stance.Crouching ? Gait.Crouched : p.Upright is { } up ? up : Gait.Walk;
+    /// <summary>He has the core. What he was told before, he goes by again once he is rid of it.</summary>
+    public bool BoundToWalk(Soldier me) => _view.Quickest(me) != Gait.Run;
 
-    /// <summary>The pace chosen for each of ours, and how he stood then: when he has ducked or got up since, he goes as he stands.</summary>
-    private readonly Dictionary<int, (Gait Pace, Stance At, Gait? Upright)> _paces = new();
+    /// <summary>Walk or run, for each of ours as last chosen. It outlasts his getting down and up again.</summary>
+    private readonly Dictionary<int, Gait> _upright = new();
 
     public void SetPace(Gait pace)
     {
-        if (Active is not { } me) return;
-        if (me.CarriesCore && pace == Gait.Run) _runsWithCore.Add(me.Id);
-        else _runsWithCore.Remove(me.Id);
-        _paces[me.Id] = (pace, me.Stance, pace == Gait.Crouched ? _paces.GetValueOrDefault(me.Id).Upright : pace);
-        _reach = null;
+        if (Active is { } me && pace != Gait.Crouched) _upright[me.Id] = pace;
     }
 
-    /// <summary>He is told to duck or to get up: from then on he goes as he stands.</summary>
-    public void KeepPace()
-    {
-        if (Active is { } me && _paces.TryGetValue(me.Id, out var p)) _paces[me.Id] = p with { At = me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing, Pace = me.Stance == Stance.Standing ? Gait.Crouched : p.Upright ?? Gait.Walk };
-    }
+    /// <summary>
+    /// What is asked about ways is answered as if he had got down, or up, already, at what that costs: for the ground to show it while the button for it is pointed at. He is
+    /// not to be sent anywhere meanwhile.
+    /// </summary>
+    public bool Foreshows { get; set; }
+
+    /// <summary>For a picture: at this pace, however he stands.</summary>
+    public Gait? Pretends { get; set; }
+
+    /// <summary>How he holds himself for what is shown.</summary>
+    public Stance Stands => (Active?.Stance ?? Stance.Standing) is var now && !Foreshows ? now : now == Stance.Standing ? Stance.Crouching : Stance.Standing;
+
+    /// <summary>The pace of what is shown, which is <see cref="Going"/> unless <see cref="Foreshows"/>.</summary>
+    public Gait Gait => Pretends ?? GoingAs(Stands);
 
     /// <summary>How often a man may fire out of turn before his own next turn; 0 for as often as he can pay for.</summary>
     public double FrontArc => _view.Rules.Noticing.FrontArc;
@@ -210,7 +216,7 @@ public sealed class Survey
 
     private readonly Dictionary<Order, bool> _blind = new();
 
-    public Reach? Reach => Active is { } a ? _reach ??= Timed("reach", () => _view.Reach(a, Gait)) : null;
+    public Reach? Reach => Active is not { } a ? null : _reaches.TryGetValue(Gait, out var known) ? known : _reaches[Gait] = Timed("reach", () => _view.Reach(a, Gait));
 
     /// <summary>Out to that side to look: past a corner, or to the gap of the door before him.</summary>
     public OrderPlan Peek(Hand side) => Told(_view.Peek(side));
@@ -227,7 +233,7 @@ public sealed class Survey
     {
         if (Active is not { } me) return Array.Empty<Wall>();
         var feet = _view.Field.Stand(me.Hex).Plan;
-        return _view.Field.Site.Walls.Where(w => w.Matter == Matter.Glass && !_view.Field.IsBroken(w.Id) && _view.Field.ToDoor(w.Id, feet) <= 1.5 && Plan(new WindowOrder(w.Id, Gait)).Move is not null)
+        return _view.Field.Site.Walls.Where(w => w.Matter == Matter.Glass && !_view.Field.IsBroken(w.Id) && _view.Field.ToTouch(w.Id, me.Hex) <= _view.Rules.Mission.Reach && Plan(new WindowOrder(w.Id, Gait)).Move is not null)
             .OrderBy(w => _view.Field.ToDoor(w.Id, feet)).ToList();
     }
 
@@ -239,12 +245,18 @@ public sealed class Survey
 
     public double ThrowReach => _view.Rules.Grenades.Reach;
 
+    /// <summary>What leaving costs him once he is there.</summary>
+    public int ToLeave => Plan(new LeaveOrder()).Cost;
+
+    /// <summary>Going to where he can do that, and doing it: one order, at the pace he goes at. Null where it is not to be had, or not this turn.</summary>
+    public OrderPlan? GoesTo(Order then, Hex? at = null) => !Foreshows && Plan(new GoToOrder(then, Going, at)) is { Allowed: true, First: not null } plan ? plan : null;
+
     /// <summary>The shut doors he can reach from where he stands, the nearest first.</summary>
     public IReadOnlyList<Door> ShutDoors()
     {
         if (Active is not { } me) return Array.Empty<Door>();
         var feet = _view.Field.Stand(me.Hex).Plan;
-        return _view.Field.Site.Doors.Where(d => !_view.Field.IsOpen(d.Id) && _view.Field.ToDoor(d.Id, feet) <= _view.Rules.Mission.Reach).OrderBy(d => _view.Field.ToDoor(d.Id, feet)).ToList();
+        return _view.Field.Site.Doors.Where(d => !_view.Field.IsOpen(d.Id) && _view.Field.ToTouch(d.Id, me.Hex) <= _view.Rules.Mission.Reach).OrderBy(d => _view.Field.ToDoor(d.Id, feet)).ToList();
     }
 
     public OrderPlan Plan(Order order)
@@ -287,6 +299,11 @@ public sealed class Survey
     private readonly Dictionary<Hex, Rules.Sites.Place> _exits = new();
 
     private readonly Dictionary<string, List<Rules.Sites.Point>> _outs;
+
+    public HashSet<Hex> Standable { get; }
+
+    /// <summary>The very hexes one can leave from by a way out: the ground is drawn round these and the order is given on these.</summary>
+    public HashSet<Hex> LeavesBy(Rules.Sites.Place exit) => _exits.Where(e => e.Value.Id == exit.Id).Select(e => e.Key).ToHashSet();
 
     /// <summary>All the ground a way out covers, by the middles of its hexes. It is the same for the whole raid.</summary>
     public IReadOnlyList<Rules.Sites.Point> GroundOf(Rules.Sites.Place exit) => _outs.TryGetValue(exit.Id, out var ground) ? ground : Array.Empty<Rules.Sites.Point>();

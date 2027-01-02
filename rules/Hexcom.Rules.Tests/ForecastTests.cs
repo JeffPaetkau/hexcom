@@ -294,7 +294,7 @@ public sealed class ForecastTests
         var site = Plans.Empty(40, walls) with { Doors = new[] { new Door("d", new(5, -0.7), new(5, 0.7), Building: "b") }, Buildings = new[] { room } };
         var battle = new Battle(site, new[]
         {
-            Rosters.Ours(new(3.5, 0), 90), Rosters.Ours(known ? new(11, 9) : new(-20, 9), 0, alertness: Alertness.Combat, name: "Mate"),
+            Rosters.Ours(new(4.3, 0.5), 90), Rosters.Ours(known ? new(11, 9) : new(-20, 9), 0, alertness: Alertness.Combat, name: "Mate"),
             Rosters.Theirs(new(15, 0), 90),
         }, 1);
         CombatTests.Until(battle, 0);

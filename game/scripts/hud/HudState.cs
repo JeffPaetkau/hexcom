@@ -55,6 +55,12 @@ public sealed record HudState
     /// <summary>Every enemy one of ours sees now, for the row of heads. Keep the order while they stay in sight; Tab goes through those with a chance while he aims.</summary>
     public IReadOnlyList<HeadView> Heads { get; init; } = Array.Empty<HeadView>();
 
+    /// <summary>Two or three things a click on the ground could mean, to choose from at the cursor. Null while nothing is asked.</summary>
+    public IReadOnlyList<ChoiceRow>? Choice { get; init; }
+
+    /// <summary>Who stands where he can leave, with the points for it, once that is what is wanted: End turn says so and asks once more.</summary>
+    public string? CanLeave { get; init; }
+
     /// <summary>How many of ours can still do something worth doing. Not zero, and End turn asks once more before <see cref="BattleHud.EndTurnPressed"/> comes.</summary>
     public int CanAct { get; init; }
 
@@ -247,6 +253,9 @@ public sealed record ActionView
     public IReadOnlyList<string> Paces { get; init; } = Array.Empty<string>();
     public string? Pace { get; init; }
 
+    /// <summary>The words under its sign where they are not the usual ones: "1 step short".</summary>
+    public string? Word { get; init; }
+
     /// <summary>A small count on the corner: grenades left, rounds used by a burst.</summary>
     public string? Badge { get; init; }
 }
@@ -357,13 +366,11 @@ public sealed record HexView
     /// <summary>AP that would be banked if the turn ended there.</summary>
     public int? Banked { get; init; }
 
-    /// <summary>How many known enemies there are to have cover from, and from how many of them this hex gives it.</summary>
-    public int KnownEnemies { get; init; }
-    public int CoveredFrom { get; init; }
-    public CoverGrade Cover { get; init; }
+    /// <summary>A hex one can leave from: what he would have left after it, or that he could not. It stands first, for at the end of a raid it is what is looked for.</summary>
+    public (string Words, bool Can)? Exit { get; init; }
 
-    /// <summary>How many of the known enemies could see him there.</summary>
-    public int SeenBy { get; init; }
+    /// <summary>He would stand before a door, where the wall covers him and the door does not.</summary>
+    public bool BeforeDoor { get; init; }
 
     /// <summary>Which ones, by <see cref="EnemyTag.Id"/>: a line goes from the hex to each and their badges light. Empty draws none.</summary>
     public IReadOnlyList<string> Watchers { get; init; } = Array.Empty<string>();
@@ -386,7 +393,7 @@ public sealed record HexView
     /// <summary>What else the move would risk, a line each, in any order: the card puts the worst first and has room for four.</summary>
     public IReadOnlyList<Danger> Risks { get; init; } = Array.Empty<Danger>();
 
-    /// <summary>Who might see him, on the way or there, but only if something holds that the squad cannot know. Quieter than what is known, and not counted in <see cref="SeenBy"/>.</summary>
+    /// <summary>Who might see him, on the way or there, but only if something holds that the squad cannot know. Quieter than what is known.</summary>
     public IReadOnlyList<PerhapsSeen> Perhaps { get; init; } = Array.Empty<PerhapsSeen>();
 
     /// <summary>What he could look past from there without stepping out: "Can lean out round the corner". Null where there is nothing.</summary>
@@ -432,7 +439,8 @@ public sealed record Danger(string Words, DangerLevel Level = DangerLevel.Grave)
     public IReadOnlyList<string> Who { get; init; } = Array.Empty<string>();
 }
 
-public enum CoverGrade { None, Low, High }
+/// <param name="Id">Comes back with <see cref="BattleHud.ActionChosen"/>.</param>
+public sealed record ChoiceRow(string Id, string Words, int Cost);
 
 /// <summary>How much the squad knows about an enemy. Each step includes the ones before.</summary>
 public enum Knowledge

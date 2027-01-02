@@ -50,7 +50,7 @@ public class PaceTests
     }
 
     [Fact]
-    public void With_the_core_in_his_arms_he_runs_no_faster_than_he_walks()
+    public void With_the_core_in_his_arms_he_walks_and_cannot_run()
     {
         OrderPlan To(Gait gait, bool core)
         {
@@ -60,8 +60,8 @@ public class PaceTests
         }
 
         Assert.True(To(Gait.Run, false).Cost < 0.7 * To(Gait.Walk, false).Cost);
-        Assert.Equal(To(Gait.Walk, true).Cost, To(Gait.Run, true).Cost);
-        Assert.EndsWith("no faster with the core", To(Gait.Run, true).Running);
+        Assert.True(To(Gait.Walk, true).Allowed && To(Gait.Crouched, true).Allowed);
+        Assert.Equal("Cannot run with the core", To(Gait.Run, true).Refusal);
     }
 
     [Fact]

@@ -47,7 +47,7 @@ internal sealed class GridField
 
     public required HexWindow Window { get; init; }
 
-    /// <summary>Red: height. Green: 1 to fire from, 0.8 only to reach, less and less beyond, 0 not free. Blue: 1 suspicious, 2 alerted. Alpha: 1 if the ground is open all round.</summary>
+    /// <summary>Red: height. Green: 1 to fire from, 0.8 only to reach, less and less beyond, 0 not free. Blue: 1 suspicious, 2 alerted, and 4 more if he can still leave from there. Alpha: 1 if the ground is open all round.</summary>
     public required Drawing Hexes { get; init; }
 
     /// <summary>Metres inside four borders: to fire from, to reach, to be noticed, to be alerted.</summary>
@@ -60,13 +60,13 @@ internal sealed class GridField
     public required float Lowest { get; init; }
     public required float Highest { get; init; }
 
-    public static GridField? Build(GridReach? reach, IReadOnlyList<NoticedHex> zones)
+    public static GridField? Build(GridReach? reach, IReadOnlyList<NoticedHex> zones, IReadOnlyList<GridHex> leaves)
     {
         var within = reach?.Hexes ?? [];
         var beyond = reach?.Beyond ?? [];
         if (within.Count == 0 && zones.Count == 0) return null;
 
-        var places = within.Select(h => h.Place).Concat(beyond).Concat(zones.Select(z => z.Place)).ToList();
+        var places = within.Select(h => h.Place).Concat(beyond).Concat(zones.Select(z => z.Place)).Concat(leaves).ToList();
         var window = HexWindow.Round(places.Select(p => p.Hex), 1);
         var dots = new float[window.Columns * window.Rows * 4];
         foreach (var p in places) { dots[window.At(p.Hex) * 4] = p.Y; }
@@ -79,6 +79,7 @@ internal sealed class GridField
 
         foreach (var hex in all) dots[window.At(hex) * 4 + 1] = fires.Contains(hex) ? 1f : 0.8f;
         foreach (var hex in noticed) dots[window.At(hex) * 4 + 2] = alerted.Contains(hex) ? 2f : 1f;
+        foreach (var place in leaves) dots[window.At(place.Hex) * 4 + 2] += 4f;
         var ring = all.ToList();
         var outside = free.Except(all).ToHashSet();
         for (var step = 0; step < Fade && outside.Count > 0; step++)
@@ -113,6 +114,27 @@ internal sealed class GridField
             Lowest = places.Min(p => p.Y),
             Highest = places.Max(p => p.Y),
         };
+    }
+
+    /// <summary>
+    /// A piece of ground by its hexes, with the same border as those of the grid: what lies within is these hexes and no part of another by more than that border slips.
+    /// </summary>
+    /// <param name="free">Where anybody can stand: a rock in the middle has no border of its own.</param>
+    public static SmokeShape Ground(HashSet<Hex> hexes, HashSet<Hex> free)
+    {
+        var low = new Vector2(float.MaxValue, float.MaxValue);
+        var high = -low;
+        foreach (var hex in hexes) { var (x, z) = hex.Centre; var at = new Vector2((float)x, (float)z); low = low.Min(at); high = high.Max(at); }
+        low -= Vector2.One * 1.5f; high += Vector2.One * 1.5f;
+        var large = Math.Max(high.X - low.X, high.Y - low.Y);
+        var side = Math.Clamp(Mathf.CeilToInt(large / 0.15f), 8, 420);
+        var texel = large / side;
+        var (inside, open) = (new Half[side * side * 4], new byte[side * side * 4]);
+        // Measured at the middle of a dot, as its picture is read.
+        Border(hexes, free, free, 0, low + Vector2.One * texel / 2f, texel, side, side, inside, open);
+        var far = new float[side * side];
+        for (var i = 0; i < far.Length; i++) far[i] = (float)inside[i * 4];
+        return new SmokeShape(far, side, new Rect2(low, Vector2.One * large));
     }
 
     /// <param name="reach">Everything he reaches, whichever border it is.</param>

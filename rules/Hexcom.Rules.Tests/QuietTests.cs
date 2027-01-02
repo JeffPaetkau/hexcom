@@ -305,13 +305,13 @@ public class QuietTests
     [Fact]
     public void Gas_in_a_closed_room_stands_three_rounds_and_comes_out_to_whoever_opens_the_door()
     {
-        var battle = On(Hut(open: true), null, Ours(2.6, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
+        var battle = On(Hut(open: true), null, Ours(3.4, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
         battle.Commit(new ThrowOrder(At(battle, 7.5, 0), GrenadeKind.Gas));
         Settle(battle);
         var open = Assert.Single(battle.View(Side.Player).Gas);
         Assert.Equal(battle.Round + 2, open.GoneRound);
 
-        var shut = On(Hut(open: false), null, Ours(2.6, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
+        var shut = On(Hut(open: false), null, Ours(3.4, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
         shut.Commit(new DoorOrder("d"));
         shut.Commit(new ThrowOrder(At(shut, 7.5, 0), GrenadeKind.Gas));
         Assert.True(shut.Everyone[0].Coughs, "It comes out through the door he stands in.");
@@ -320,7 +320,7 @@ public class QuietTests
     [Fact]
     public void Gas_that_comes_out_at_a_door_is_breathed_by_whoever_stands_outside_it()
     {
-        var battle = On(Hut(open: false), null, Ours(6.5, 0, 90), Guard(-20, 20, 180), Ours(2.6, 0, 90, "Mate"));
+        var battle = On(Hut(open: false), null, Ours(6.5, 0, 90), Guard(-20, 20, 180), Ours(3.4, 0, 90, "Mate"));
         battle.Commit(new ThrowOrder(At(battle, 7.5, 0), GrenadeKind.Gas));
         Settle(battle);
         Assert.True(battle.Choose(2));

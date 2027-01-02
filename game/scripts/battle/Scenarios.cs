@@ -67,6 +67,8 @@ public static class Scenarios
         "indoors" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main",
         // A few metres short of a way out, where Leave is on the bar and cannot be done yet.
         "leaving" => b => Ours(b) && b.Round > 1 && b.View(Side.Player) is var v && v.ExitAt(b.Active!.Hex) is null && b.Mission.Exits.Any(e => e.At.DistanceTo(b.Field.Stand(b.Active!.Hex).Plan) < 18),
+        // The core is ours and he could be out this very turn, from a few metres off.
+        "out" => b => Ours(b) && b.Mission.Core is CoreState.Carried or CoreState.Out && b.View(Side.Player) is var v && v.ExitAt(b.Active!.Hex) is null && v.Plan(new GoToOrder(new LeaveOrder())) is { Allowed: true, ApAfter: > 20 },
         // Somebody near who has no idea; somebody the silenced pistol is for; people in a room gas would fill; somebody who can still be stopped.
         "knife" => b => Ours(b) && Off(b, c => c.Mind.Awareness == Awareness.Unaware && Enumerable.Range(0, 6).Select(c.Place.Neighbour)
             .Any(b.View(Side.Player).Reach(b.Active!, b.Active!.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk).Contains)),
@@ -105,8 +107,7 @@ public static class Scenarios
     public static Door? AtDoor(Battle b, GrenadeKind? kind)
     {
         var view = b.View(Side.Player);
-        var feet = view.Field.Stand(b.Active!.Hex).Plan;
-        return b.Site.Doors.FirstOrDefault(d => !view.Field.IsOpen(d.Id) && view.Field.ToDoor(d.Id, feet) <= b.Rules.Mission.Reach && (kind is { } k ? view.BestThrowIn(d.Id, k).Allowed : view.Field.IsLocked(d.Id)));
+        return b.Site.Doors.FirstOrDefault(d => !view.Field.IsOpen(d.Id) && view.Field.ToTouch(d.Id, b.Active!.Hex) <= b.Rules.Mission.Reach && (kind is { } k ? view.BestThrowIn(d.Id, k).Allowed : view.Field.IsLocked(d.Id)));
     }
 
     private static bool Off(Battle b, Func<Contact, bool> so) => b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && so(c));

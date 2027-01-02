@@ -52,7 +52,7 @@ the game away first is the next thing to mend. The same for sound with the eyes 
   unless the option "Grid" has them off.
   Blue border: he can still fire from there; brass: he only gets there; both faint along a wall. Shields stand along their edge
   and never turn to the viewer; a bar on the ground says the same edge when one is seen edge-on, and is all the neighbouring hexes have. Both are filled by the quarters that side hides of him; solid is full cover, amber flanked.
-  Yellow and red wash: he would be noticed. `GridView` holds all of it, `Marks.ShowGrid` draws it: 0.7 ms at 4K.
+  Yellow and red wash: he would be noticed. Green tiles in a way out: from there he still gets away this turn; where a guard would see him they are only a frame, round the wash. `GridView` holds all of it, `Marks.ShowGrid` draws it: 0.7 ms at 4K.
 - **The one outline**: of ours and of enemies in sight, where a thing hides them from the camera, thin and dim, and nothing of it in the open.
 - **Marks stay**: the last 144 holes, 16 scorches, 600 footprints in soft ground, 320 chips under the walls. Nobody unseen leaves a print.
 - **A hit stands still** for 60 ms, one that ends somebody for 130 (`Effects.HitStop`), once for a burst.
@@ -69,7 +69,7 @@ the game away first is the next thing to mend. The same for sound with the eyes 
 ## Movement
 
 - From motion capture wherever there is a clip. Weight shifts before a step, starts and stops take time, no two people move in time with each other.
-- Nobody is drawn going faster than people go, whatever the battle speed: 3.2 m/s at the most, 1.8 crouched, 1.6 for a guard who suspects nothing,
+- Nobody is drawn going faster than people go, whatever the battle speed: 3.2 m/s at the most, 1.8 sneaking, 1.6 for a guard who suspects nothing,
   3.5 for one who knows; with Space held up to 6. The clock waits for them, so ticks may last longer on the screen (`Playback.ClockRate`).
 - Feet stay where they are put. Nothing goes through anything.
 - Trained people move economically: weapon low, head turning before the body, short rushes from cover to cover. Getting hit is sudden and ugly, not theatrical.

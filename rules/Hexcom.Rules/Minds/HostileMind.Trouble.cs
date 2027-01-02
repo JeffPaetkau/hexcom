@@ -139,13 +139,6 @@ public sealed partial class HostileMind
         var on = contacts.Where(c => c.Rung >= Rung.Alerted).OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).FirstOrDefault() ?? contacts[0];
         var where = _marks.Of(on.Place);
 
-        // The first shock costs some of them most of a turn. They get down, shout, and stare.
-        if (!head.HadHisFright)
-        {
-            head.HadHisFright = true;
-            if (head.Luck.NextDouble() < Model.HesitateChance) head.Frozen = Model.HesitateAp;
-        }
-
         // Going for the alarm comes before shooting back, unless they are on top of him.
         if (errand is { Job: Job.Alarm } && !contacts.Any(c => c.InView && _lay.Metres(c.Place, me.Hex) < 9)) return RunForAlarm(view, me, head, threats, errand);
 
@@ -168,7 +161,7 @@ public sealed partial class HostileMind
 
         if (Grenade(view, me, threats) is { } bomb) return Again(head, bomb, Activity.Fighting, $"grenade at the one {where}");
 
-        var ap = Math.Max(0, me.Ap - head.Frozen);
+        var ap = me.Ap;
         if (head.FutileAt != me.Hex) head.Futile.Clear();
         head.FutileAt = me.Hex;
         // A shot that comes to nothing from here (a mate in the way, too poor) is not weighed again from here: he takes another, or another place.

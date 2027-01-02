@@ -106,7 +106,7 @@ public sealed partial class SquadBot : IMind
     {
         var squad = view.Own.Where(s => s.InPlay).ToList();
         var mates = squad.Where(s => s.Id != me.Id).ToList();
-        _mover.Pace = _fighter!.Pace = _rash || (_loud && (view.Mission.Core != CoreState.InPlace || Hurry(view))) ? Gait.Run : Gait.Walk;
+        _mover.Pace = _fighter!.Pace = _rash || (_loud && (view.Mission.Core != CoreState.InPlace || Hurry(view))) ? view.Quickest(me) : Gait.Walk;
         var threats = view.Contacts.Select(c =>
         {
             // The bot may use what any of its people see, but he fires only at what he sees himself.
@@ -122,13 +122,13 @@ public sealed partial class SquadBot : IMind
 
         // Hands on the thing we came for.
         var take = new UseOrder(mission.Core == CoreState.InPlace ? view.Field.Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Objective)?.Id : null);
-        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 2.5 && view.Plan(take) is { Allowed: true } hands)
+        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 5 && InHand(view, take) is { } hands)
         {
             // It is work, and takes all he has: not with somebody before him whom he could shoot, unless it is done with that. And on his knees.
             var done = !hands.FreeNextTurn && hands.WorkLeft is null or 0;
-            if (done || _rash) return (take, "takes the core");
+            if (done || _rash) return (hands.Order, "takes the core");
             if (!threats.Any(t => t.Shootable && !futile.Contains(t.Id)))
-                return me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching)) ? (new StanceOrder(Stance.Crouching), "kneels at the core") : (take, "works at the core");
+                return me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching)) ? (new StanceOrder(Stance.Crouching), "kneels at the core") : (hands.Order, "works at the core");
         }
 
         if (Can(view, new LeaveOrder()) && (me.CarriesCore || mission.Core == CoreState.Out || (mission.Core == CoreState.Carried && Reach(mission) is { } c0 && _lay!.Metres(c0, me.Hex) < 6)))
@@ -187,13 +187,13 @@ public sealed partial class SquadBot : IMind
             // In dead ground, with nobody near enough to hear him, he walks. Creeping everywhere takes all night.
             var low = !_rash && !me.CarriesCore && InSightOfThem(view, me.Hex.Point()) && Exposed(view, me, threats);
             low |= !_loud && !_rash && _approach?.Low == true && _leg < _way.Count && InSightOfThem(view, me.Hex.Point());
-            var gait = low ? Gait.Crouched : !InSightOfThem(view, me.Hex.Point()) && threats.All(t => _lay.Metres(t.At, me.Hex) > 35) ? Gait.Run : _mover.Pace;
+            var gait = low ? Gait.Crouched : !InSightOfThem(view, me.Hex.Point()) && threats.All(t => _lay.Metres(t.At, me.Hex) > 35) ? view.Quickest(me) : _mover.Pace;
             if (!_loud && !_rash && !me.CarriesCore && gait != Gait.Run)
                 return Unnoticed(view, me, goal, me.Ap - 30, threats, mates, "goes on") ?? Finish(view, me, threats, goal);
 
             var spend = _rash ? me.Ap : me.CarriesCore ? me.Ap - 10 : me.Ap - 30;
             var leg = _mover.Covered(view, me, goal, spend, threats, mates, 1.5, gait);
-            if (gait == Gait.Walk && _loud && leg is { } far && _mover.Open(Mover.Way(view, far, gait), threats) > 3) gait = Gait.Run;
+            if (gait == Gait.Walk && _loud && leg is { } far && _mover.Open(Mover.Way(view, far, gait), threats) > 3) gait = view.Quickest(me);
             if (leg is { } l && l != me.Hex && Can(view, new MoveOrder(l, gait))) return (new MoveOrder(l, gait), "goes on");
         }
 
@@ -212,6 +212,10 @@ public sealed partial class SquadBot : IMind
     /// <summary>The relief is three rounds off or less and they have not got what they came for.</summary>
     private bool Hurry(SideView view)
         => !_rash && view.Mission is { Core: CoreState.InPlace, ReliefRound: { } due } && due - view.Round is >= 0 and <= 3 && _loudSince >= 0 && view.Round - _loudSince >= 1;
+
+    /// <summary>At the thing with his hands, or the few steps to where he can be.</summary>
+    private static OrderPlan? InHand(SideView view, Order order)
+        => view.Plan(order) is { Allowed: true } here ? here : view.Plan(new GoToOrder(order)) is { Allowed: true, First.Cost: < 30 } there ? there : null;
 
     private Hex Goal(SideView view, Soldier me, List<Soldier> squad, List<Threat> threats, out double room, out double pull)
     {

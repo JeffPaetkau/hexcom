@@ -100,7 +100,7 @@ public sealed partial class HudFeed
             Round = _stage.Round,
             Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
             Turn = _stage.Turn == Side.Player ? HudSide.Ours : HudSide.Theirs, Team = Team(sights), Chosen = (_intent.Chosen ?? _stage.Active) is { } chosen ? Id(chosen) : null,
-            Heads = Heads(me), CanAct = CanStill(), Hidden = _stage.Hidden, HiddenEndedBy = _stage.EndedBy,
+            Heads = Heads(me), CanAct = CanStill(), CanLeave = MayLeave(), Choice = open ? _intent.Offered : null, Hidden = _stage.Hidden, HiddenEndedBy = _stage.EndedBy,
             // In at a door it costs more than thrown, and one price is to stand everywhere.
             Actions = open ? _intent.Actions.Select(a => _intent.ThrowsIn is { } inside && a.Id == _intent.Selected ? a with { Cost = inside.Cost } : a).Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
@@ -378,25 +378,30 @@ public sealed partial class HudFeed
     private HexView? HoverOf(OrderPlan? move)
     {
         if (_intent.Hover is not { } hex || _survey.Active is not { } me || _intent.HoverUnit is not null) return null;
+        if (_intent.Direct is { } far1 && _survey.Plan(far1.Order) is { First: { } first } goes)
+        {
+            // The walk with all that can happen on it, and what he does at its end.
+            var ends = _survey.Report(first.At, _survey.Stands).Lines.Where(l => l.OfMe > 0.02 && l.Watching && How(l.Enemy) == Known.Firm).Select(l => l.Enemy.Subject).ToList();
+            var then = ((GoToOrder)far1.Order).Then;
+            return new HexView { At = At(hex), Cost = goes.Cost, Does = far1.Name, Thing = CornersOf(then), Way = $"{first.Cost} to go there, {goes.Cost - first.Cost} for that",
+                Note = then is UseOrder { PlaceId: { } core } && _field.Site.Places.Any(p => p.Id == core && p.Kind == Rules.Sites.PlaceKind.Objective) ? Intent.Laden : goes.IntoGas ? null : goes.Warning,
+                Runs = goes.Running, Risks = Risks(me, goes, first.At, ends) };
+        }
         if (_intent.Direct is { } direct)
         {
             var does = _survey.Plan(direct.Order);
             var shoots = Back(does) ?? InSights(does);
             return new HexView { At = At(hex), Cost = does.Cost, Does = direct.Name, Thing = CornersOf(direct.Order),
                 Gain = direct.Order is UseOrder { PlaceId: { } spot } && _field.Site.Places.Any(p => p.Id == spot && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.Dark : null,
-                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (does.Silences ? new Danger[] { Silence } : ComesOut(does) is { } gasses ? new[] { gasses } : Array.Empty<Danger>()).Concat(new[] { shoots }.OfType<Danger>()).Concat(AtTheDoor(does, shoots?.Who.ToHashSet()).Select(w => new Danger(w))).ToList() };
+                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning ?? (direct.Order is UseOrder { PlaceId: var taken } && (taken is null || _field.Site.Places.Any(p => p.Id == taken && p.Kind == Rules.Sites.PlaceKind.Objective)) ? Intent.Laden : null), Risks = (does.Silences ? new Danger[] { Silence } : ComesOut(does) is { } gasses ? new[] { gasses } : Array.Empty<Danger>()).Concat(new[] { shoots }.OfType<Danger>()).Concat(AtTheDoor(does, shoots?.Who.ToHashSet()).Select(w => new Danger(w))).ToList() };
         }
-        var report = _survey.Report(hex, me.Stance);
+        var report = _survey.Report(hex, _survey.Stands);
         var lines = report.Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();
         var somebody = report.Lines.Any(l => l.OfMe > 0.02 && (l.MayWatch || l.Watching) && How(l.Enemy) == Known.Stranger) ? new[] { new PerhapsSeen(Somebody) } : Array.Empty<PerhapsSeen>();
         var far = FarPlanned();
         // Where he stands already, a card is worth its room only if there is somebody to have cover from.
         if (move is null && far is null && (!report.Standable || lines.Count + somebody.Length == 0 && _survey.WayOut(hex) is null)) return null;
 
-        // The least he has against anybody who has a line to him there decides the word.
-        var open = lines.Where(l => l.ToRounds > 0.02).ToList();
-        var covered = lines.Count - open.Count(l => l.Behind == Rules.Grounds.Cover.None);
-        var least = open.Count == 0 ? Rules.Grounds.Cover.Full : open.Min(l => l.Behind);
         var here = hex == me.Hex;
         var looking = lines.Where(l => l.OfMe > 0.02 && (l.Watching || l.MayWatch)).ToList();
         var watchers = looking.Where(l => l.Watching && How(l.Enemy) == Known.Firm).Select(l => l.Enemy.Subject).ToList();
@@ -412,19 +417,21 @@ public sealed partial class HudFeed
         return new HexView
         {
             At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? Metres(way) : 0, Left = here ? null : move?.ApAfter, StillFires = !here && move is { Allowed: true } after && StillFires(me, after.ApAfter), Banked = here ? null : move?.BankAfter,
-            KnownEnemies = lines.Count, CoveredFrom = covered,
-            Cover = lines.Count == 0 || least == Rules.Grounds.Cover.None ? CoverGrade.None : least <= Rules.Grounds.Cover.Half ? CoverGrade.Low : CoverGrade.High,
-            SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = risks, Perhaps = perhaps.Where(p => !named.Contains(p.Id ?? "")).ToList(),
+            BeforeDoor = !here && lines.Count > 0 && move is { Allowed: true } && _field.CoverOf(hex).BeforeDoor,
+            Exit = Leaving && _survey.WayOut(hex) is not null && (here ? me.Ap : move is { Allowed: true } ? move.ApAfter : (int?)null) is { } then1 ? Out(then1) : null,
+            Watchers = watchers.Select(Id).ToList(), Risks = risks, Perhaps = perhaps.Where(p => !named.Contains(p.Id ?? "")).ToList(),
             Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
-            Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, me.Stance) : null,
+            Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, _survey.Stands) : null,
             Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots.Where(s => How(s.Enemy) != Known.Stranger).ToList()),
             WhyNot = far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
             Way = far?.Far?.By is { } by ? $"The way goes {by}" : null,
             Note = here ? null : move?.Refusal ?? (move is { IntoGas: true } ? null : move?.Warning),
             Runs = here || move is not { Allowed: true } ? null : move.Running,
-            Gain = (here || move is { Allowed: true }) && _survey.WayOut(hex) is not null ? "Can leave from here" : null,
         };
     }
+
+    private (string, bool) Out(int left)
+        => left >= _survey.ToLeave ? ($"Out from here: {_survey.ToLeave} AP, {left - _survey.ToLeave} left after it", true) : ($"Too few left to leave: {_survey.ToLeave} AP, he would have {left}", false);
 
     /// <summary>Whether he could look past something there with little of himself showing: worth knowing before he goes, and nothing in the picture tells it.</summary>
     private string? Leans(Hex hex, Stance stance)
@@ -541,7 +548,7 @@ public sealed partial class HudFeed
         if (action.Refusal is not null || _intent.OrderOf(action.Id) is not { } order || _survey.Plan(order) is not { Allowed: true } plan) return action;
         // A perhaps is for the card of the order he points at: as a sign on half the row it would be on all of it, and read by nobody.
         var danger = (ComesOut(plan) ?? Answers(plan) ?? InSights(plan))?.Words ?? AtTheDoor(plan).FirstOrDefault();
-        if (plan.Silences) (danger, action) = danger is null ? (Silence, action) : (danger, action with { Detail = $"{Silence}." });
+        if (plan.Silences) (danger, action) = danger is null ? (Silence, action) : (danger, action with { Detail = $"{Silence}. {Intent.Laden}." });
         return danger is null ? action : action with { Danger = danger };
     }
 
@@ -726,7 +733,19 @@ public sealed partial class HudFeed
     }
 
     private string Towards(OwnState who, WayOut way)
-        => $"{(way.Exit.Name is { } name ? char.ToLowerInvariant(name[0]) + name[1..] + ", " : "")}{Bearings.Words(Bearings.From(At(who), new Vector3((float)way.Exit.At.X, 0, (float)way.Exit.At.Z)))}, {way.Metres:0} m{(way.OrderedClosed is not null ? ", but they were sent there" : "")}";
+        => $"{(way.Exit.Name is { } name ? char.ToLowerInvariant(name[0]) + name[1..] + ", " : "")}{Bearings.Words(Bearings.From(At(who), new Vector3((float)way.Exit.At.X, 0, (float)way.Exit.At.Z)))}, {way.Metres:0} m, {Turns(who, way)}{(way.OrderedClosed is not null ? ", but they were sent there" : "")}";
+
+    /// <summary>In how many turns he is out, walking: this one counts with what he has left of it.</summary>
+    private string Turns(OwnState who, WayOut way)
+    {
+        var more = way.Cost + _survey.ToLeave - who.Ap;
+        return more <= 0 ? "this turn" : $"{1 + (more + Soldier.FullTurn - 1) / Soldier.FullTurn} turns";
+    }
+
+    /// <summary>Who stands where he can leave and has the points, once the core is ours: to end the turn there is most likely a slip.</summary>
+    private string? MayLeave()
+        => _stage.Turn != Side.Player || _stage.Mission is not { Core: CoreState.Carried or CoreState.Out } ? null
+            : _stage.Own.FirstOrDefault(o => o is { InPlay: true, Acted: false } && o.Ap >= _survey.ToLeave && _survey.WayOut(o.Hex) is not null)?.Name;
 
     private MissionView? Mission()
     {
@@ -889,7 +908,7 @@ public sealed partial class HudFeed
         {
             Actions = Enum.GetValues<ActionKind>().Take(10).Select((k, i) => new ActionView { Id = $"{k}", Kind = k, Name = $"{k} shot", Cost = 8 + 7 * i, Badge = "x3", Detail = "The quick brown fox jumps over the lazy dog, 0123456789 %." }).ToList(),
             Selected = $"{ActionKind.Grenade}", Preview = new ApPreview(38, 41),
-            Hover = new HexView { At = At(far.Hex), Cost = far.Cost, Strides = 12, Banked = 27, KnownEnemies = 2, CoveredFrom = 1, Cover = CoverGrade.Low, SeenBy = 1, Risks = new Danger[] { "Too little left to react" } },
+            Hover = new HexView { At = At(far.Hex), Cost = far.Cost, Strides = 12, Banked = 27, Risks = new Danger[] { "Too little left to react" } },
             Smoke = new SmokeView { Cost = 30, ThinsRound = 5, GoneRound = 6 },
         });
         Grid(me);
@@ -1066,24 +1085,8 @@ public sealed partial class HudFeed
 
     private void WayOut(Rules.Sites.Place exit)
     {
-        var ground = _survey.GroundOf(exit);
-        // Asked for every spot of a picture of forty metres, and for all the ways out in the one frame in which the core is taken: so by squares and not all through.
-        var near = new Lazy<Func<double, double, bool>>(() =>
-        {
-            var squares = ground.ToLookup(o => ((int)Math.Floor(o.X), (int)Math.Floor(o.Z)));
-            return (x, z) =>
-            {
-                int across = (int)Math.Floor(x), along = (int)Math.Floor(z);
-                var at = new Rules.Sites.Point(x, z);
-                for (var i = -1; i <= 1; i++)
-                    for (var j = -1; j <= 1; j++)
-                        foreach (var o in squares[(across + i, along + j)])
-                            if (o.DistanceTo(at) < 0.95) return true;
-                return false;
-            };
-        });
-        // As far as anybody has to see it: beyond that there is nothing but the edge of the map. Rounded, since the hexes are nobody's business.
-        var reach = Math.Min(ground.Select(o => o.DistanceTo(exit.At)).DefaultIfEmpty(0).Max() + 1, 20);
-        _marks.ShowWayOut(exit.Id, At(exit.At.Hex()), (float)reach, (x, z) => near.Value(x, z));
+        var hexes = _survey.LeavesBy(exit);
+        var heights = hexes.Select(h => At(h).Y).DefaultIfEmpty(0).ToList();
+        _marks.ShowWayOut(exit.Id, At(exit.At.Hex()), hexes, _survey.Standable, heights.Min(), heights.Max());
     }
 }

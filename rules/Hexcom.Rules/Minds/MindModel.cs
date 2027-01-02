@@ -248,9 +248,6 @@ public sealed record MindModel
     /// <summary>How far out his judgement of a place or an action can be, in hit points either way.</summary>
     public double Mistake { get; init; } = 2.8;
 
-    /// <summary>The chance that the first moment of a fight costs him most of a turn.</summary>
+    /// <summary>The chance that somebody who had no idea of anybody does nothing but stare when one of them comes before him out of his turn.</summary>
     public double HesitateChance { get; init; } = 0.3;
-
-    /// <summary>What he has lost of that turn, points.</summary>
-    public int HesitateAp { get; init; } = 45;
 }

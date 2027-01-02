@@ -32,6 +32,7 @@ public partial class GridDemo : Node3D
         public (double X, double Z)? Smoke { get; init; }
         public bool Over { get; init; }
         public bool Marked { get; init; }
+        public (double X, double Z)? Out { get; init; }
 
         /// <summary>A door to stand before, on the side where the building is; the places above do not count then.</summary>
         public string? Door { get; init; }
@@ -55,6 +56,8 @@ public partial class GridDemo : Node3D
         ["vault"] = new(-7, 7, -7, 5, 20, -6, 6.5) { Distance = 14, Over = true },
         // In the command block, before its shut front door. What covers him there has to be plain from everywhere.
         ["door"] = new(0, 0, 0, 0, 180, 0, 0) { Open = "main", Door = "main-front" },
+        // A way out round the place he looks at, half of it in sight of the guard.
+        ["leave"] = new(-7, 12, -5.5, 8.5, 20, -4, 7) { Guards = [(4, -1, 200)], Mates = [(-9, 13)], Out = (-3, 7) },
         ["throw"] = new(-7, 12, -7, 12, 20, -3, 5) { Guards = [(1, 1, 200)], Mates = [(-9, 13)], Blast = (0, 1) },
         ["shot"] = new(-7, 12, -7, 12, 20, -3, 5) { Guards = [(1, 1, 200)], Mates = [(-9, 13)], Shoots = true },
     };
@@ -261,6 +264,7 @@ public partial class GridDemo : Node3D
                 .Concat(guards.Select((g, i) => new GridUnit(Place(g.At), UnitKind.Theirs, i == 0 ? null : (NoticeLevel)(i % 2), Facing: g.Facing, Next: i == 0 ? null : g.Facing + 75f * i))).ToList(),
             Reach = without.Contains("reach") ? null : new GridReach(hexes, cost.Where(c => c.Value.Cost > all).Select(c => Place(c.Key)).Concat(taken.Select(Place)).ToList()),
             Zones = without.Contains("zones") ? [] : zones,
+            Leaves = stage.Out is { } out_ ? hexes.Select(r => r.Place).Where(p => p.Hex.DistanceTo(Hex.At(out_.X, out_.Z)) <= 4).ToList() : [],
             Cover = without.Contains("cover") ? [] : cover,
             Path = without.Contains("path") ? [] : path,
             Pointer = without.Contains("pointer") ? null : new GridPointer(Place(to)),
@@ -363,7 +367,7 @@ public partial class GridDemo : Node3D
         _without.Sort();
         GD.Print($"{_name} {_screen.Size}: card {_with[_with.Count / 2]:F2} ms with the grid, {_without[_without.Count / 2]:F2} without");
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (var i = 0; i < 20; i++) GridField.Build(_shown.Reach, _shown.Zones);
+        for (var i = 0; i < 20; i++) GridField.Build(_shown.Reach, _shown.Zones, _shown.Leaves);
         GD.Print($"its field: {clock.Elapsed.TotalMilliseconds / 20:F1} ms on another thread");
         GetTree().Quit();
     }

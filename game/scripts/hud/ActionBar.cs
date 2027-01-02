@@ -44,7 +44,7 @@ public partial class ActionBar : HudPart
     /// <summary>In the order of the keys, whatever order they were given in.</summary>
     private List<ActionView> Ordered()
     {
-        static float Rank(ActionKind kind) => KeyOf(kind) switch { "" => -1, "P" => 3.3f, "K" => 3.6f, "N" => 7.5f, "H" => 8.5f, "0" => 10, "X" => 11, var k => k[0] - '0' };
+        static float Rank(ActionKind kind) => KeyOf(kind) switch { "" => -1, "P" => 3.3f, "K" => 3.6f, "N" => 7.5f, "H" => 9.5f, "0" => 10, "X" => 11, var k => k[0] - '0' };
         return State.Actions.OrderBy(a => Rank(a.Kind)).ToList();
     }
 
@@ -53,14 +53,14 @@ public partial class ActionBar : HudPart
 
     private float WideOf(ActionView a)
     {
-        // His pace has one width whichever it is: a press of its key must not move the row.
-        var words = a.Kind == ActionKind.Pace && a.Paces.Count > 0 ? a.Paces.Max(p => HudStyle.Width(Title(p), Strong, 15)) : HudStyle.Width(NameOf(a), Strong, 15);
+        // One width whichever way he stands: a press of its key must not move the row.
+        var words = a.Kind is ActionKind.Crouch or ActionKind.Stand ? HudStyle.Width(HudIcons.Short(ActionKind.Stand), Strong, 15) : HudStyle.Width(NameOf(a), Strong, 15);
         return Mathf.Max(Least - 8 * _tight, words + 14 - 4 * _tight);
     }
 
     private static string Title(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
 
-    private static string NameOf(ActionView a) => a is { Kind: ActionKind.Pace, Pace: { } pace } ? Title(pace) : HudIcons.Short(a.Kind) + (a.Badge is { } badge ? " ×" + badge.TrimStart('x', '×') : "");
+    private static string NameOf(ActionView a) => a is { Kind: ActionKind.Pace, Pace: { } pace } ? Title(pace) : a.Word is { } word ? word : HudIcons.Short(a.Kind) + (a.Badge is { } badge ? " ×" + badge.TrimStart('x', '×') : "");
 
     private float WidthOf()
     {
@@ -105,7 +105,7 @@ public partial class ActionBar : HudPart
             }
             var cell = new Rect2(x, Head, WideOf(action), Tall);
             var selected = action.Id == chosen || (chosen is null && action.Kind == ActionKind.Move);
-            var hot = Hot == action.Id;
+            var hot = Hot == action.Id || Hud.StanceHeld && action.Kind is ActionKind.Crouch or ActionKind.Stand;
             var refused = action.Refusal is not null;
             if (hot || (selected && told is null)) told = action;
             PaintCell(cell, action, selected, hot, refused);
@@ -129,6 +129,7 @@ public partial class ActionBar : HudPart
         var left = cell.Position + new Vector2(7, Sign);
         this.Words(left + new Vector2(0, 4), NameOf(action), Strong, 15, refused ? Faint.Fade(0.75f) : selected || hot ? Ink : Soft.Lerp(Ink, 0.4f));
         // Seen without pointing at it: what is dangerous must not wait to be asked.
+        if (rung >= 0 && refused) this.Icon("lock", new Vector2(cell.End.X - 11, cell.Position.Y + 11), 12, Soft.Fade(0.8f));
         if (action.Danger is not null && !refused) this.Icon("warning", new Vector2(cell.End.X - 11, cell.Position.Y + 11), 12, Amber);
         this.Words(left + new Vector2(0, 22), KeyOf(action.Kind), Strong, 14, refused ? Faint.Fade(0.7f) : Soft);
         // As many strokes as he is fast, where the others have their price.
@@ -145,8 +146,7 @@ public partial class ActionBar : HudPart
     /// <summary>Which of his paces he has: 0 the slowest, 2 the fastest, and that is the one that is heard.</summary>
     internal static int Rung(ActionView a)
     {
-        for (var i = 0; i < a.Paces.Count; i++) if (a.Paces[i] == a.Pace) return i == a.Paces.Count - 1 ? 2 : Math.Min(i, 1);
-        return 1;
+        return a.Pace switch { "sneak" => 0, "run" => 2, _ => 1 };
     }
 
     /// <summary>Over the row: what the lit one is, what it costs and why it cannot be had.</summary>

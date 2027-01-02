@@ -45,6 +45,9 @@ public sealed partial class Battle
             case WindowOrder window:
                 return PlanWindow(s, window);
 
+            case GoToOrder there:
+                return PlanGoTo(s, there);
+
             case LeanOrder lean:
                 return PlanLean(s, lean);
 
@@ -88,7 +91,7 @@ public sealed partial class Battle
 
             case DoorOrder door:
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
-                if (Field.ToDoor(door.DoorId, Field.Stand(s.Where).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
+                if (!Touches(s, door.DoorId, s.Hex)) return No(order, "Too far away");
                 return PlanDoor(s, door);
 
             case UseOrder use:
@@ -139,8 +142,9 @@ public sealed partial class Battle
     {
         var (field, id) = (FieldOf(s.Side), window.PaneId);
         if (!Site.Walls.Any(w => w.Id == id && w.Matter == Matter.Glass)) return No(window, "No such window");
+        if (TooLaden(s, window.Gait) is { } laden) return No(window, laden);
         if (field.IsBroken(id)) return No(window, "The pane is out already");
-        if (field.ThroughPane(s.Hex, id) is not { } step) return No(window, Field.ToDoor(id, Field.Stand(s.Where).Plan) > Rules.Mission.Reach ? "Too far away" : "He has to stand right before it");
+        if (!Touches(s, id, s.Hex) || field.ThroughPane(s.Hex, id) is not { } step) return No(window, !Touches(s, id, s.Hex) ? "Too far away" : "He has to stand right before it");
         if (Fallen(step.To) is { } lies && KnownFallen(s.Side, lies)) return No(window, "Somebody lies there");
         if (Standing(step.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there))) return No(window, "Somebody is there");
 
@@ -161,6 +165,7 @@ public sealed partial class Battle
         if (!Field.CanStand(move.To)) return No(move, "Nobody can stand there");
         if (Fallen(move.To) is { } lies && KnownFallen(s.Side, lies)) return No(move, "Somebody lies there");
 
+        if (TooLaden(s, move.Gait) is { } laden) return No(move, laden);
         if (move is { KeepFacing: true, Gait: Gait.Run } && Bearing.Of(s.Where, move.To) is { } way && Bearing.Apart(way, s.Facing) > 90) return No(move, "He cannot run backwards");
 
         var steps = StepsTo(s, move.To, move.Gait, s.Ap);
@@ -186,7 +191,7 @@ public sealed partial class Battle
             Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Where, stanceAfter)).FirstOrDefault(),
             Move = new MovePlan(move.Gait, steps, stance, shots) { EndFacing = steps[^1].Facing },
             IntoGas = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)),
-            Running = move.Gait == Gait.Run ? $"Running: heard to {Rules.Noise.Run * s.Stats.Loudness:0} m, no aimed shot this turn{(s.CarriesCore && !Rules.Moving.CarrierRuns ? ", and no faster with the core" : "")}" : null,
+            Running = move.Gait == Gait.Run ? $"Running: heard to {Rules.Noise.Run * s.Stats.Loudness:0} m, no aimed shot this turn" : null,
             Warning = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)) ? InKnownGas(s.Side, move.To) ? "Into the gas: half his points gone, out cold if he stays" : "Through the gas: half his points gone"
                 : steps.Skip(1).Any(p => p.Door is not null) ? NothingLeft(s, plan) : null,
         };
@@ -200,8 +205,12 @@ public sealed partial class Battle
         return plan.ApAfter < quickest ? $"{plan.ApAfter} left: nothing to answer with" : null;
     }
 
-    /// <remarks>With the core in his arms nobody runs faster than he walks. At the price of a run a squad that only ran in and out won 35 raids of 60, and so 8.</remarks>
-    private double RateOf(Soldier s, Gait gait) => s.Stats.Costs.Movement * Rules.Moving.At(s.CarriesCore && gait == Gait.Run && !Rules.Moving.CarrierRuns ? Gait.Walk : gait) * (s.CarriesCore ? Rules.Moving.Carrying : 1);
+    /// <summary>With the core in his arms nobody runs. At the price of a run a squad that only ran in and out won 35 raids of 60, and so 8.</summary>
+    private string? TooLaden(Soldier s, Gait gait) => gait == Gait.Run && Quickest(s) != Gait.Run ? "Cannot run with the core" : null;
+
+    internal Gait Quickest(Soldier s) => s.CarriesCore && !Rules.Moving.CarrierRuns ? Gait.Walk : Gait.Run;
+
+    private double RateOf(Soldier s, Gait gait) => s.Stats.Costs.Movement * Rules.Moving.At(gait == Gait.Run ? Quickest(s) : gait) * (s.CarriesCore ? Rules.Moving.Carrying : 1);
 
     private int StanceCost(Soldier s, Gait gait) => StanceOf(gait) == s.Stance ? 0 : s.Stats.Costs.Turn(Rules.Prices.Stance);
 
@@ -352,9 +361,11 @@ public sealed partial class Battle
     {
         var plan = Plan(order);
         if (!plan.Allowed) return plan;
+        if (order is GoToOrder { Then: var then } && plan.First is null) return Commit(then);
 
+        // What he does when he has got there is paid for then.
         var s = Active!;
-        if (order is not EndTurnOrder || s.Side == Side.Hostile) s.Ap -= plan.Cost;
+        if (order is not EndTurnOrder || s.Side == Side.Hostile) s.Ap -= plan.First?.Cost ?? plan.Cost;
         if (order is not (EndTurnOrder or PassOrder or DeclareOrder))
         {
             // One of ours who was told to wait, or to watch, and is given something else to do after all.
@@ -380,7 +391,7 @@ public sealed partial class Battle
 
         // While he is at it, what the others had begun goes on. It may be the end of him.
         LetGo(s, order);
-        if (order is not (EndTurnOrder or PassOrder or DeclareOrder or MoveOrder or ThrowInOrder or WindowOrder or WithdrawOrder)) Overtake(done - 1);
+        if (order is not (EndTurnOrder or PassOrder or DeclareOrder or MoveOrder or GoToOrder or ThrowInOrder or WindowOrder or WithdrawOrder)) Overtake(done - 1);
         if (!s.InPlay)
         {
             Run(new Running(s, Clock, Array.Empty<PathStep>()));
@@ -389,7 +400,7 @@ public sealed partial class Battle
 
         // What he does to a door is settled before he turns to it, since then he may see that it is not as he thought.
         var stands = order is DoorOrder at ? Wanted(s, at) : default;
-        if (plan.TurnsTo is { } toward && Bearing.Apart(toward, s.Facing) > 1)
+        if (order is not GoToOrder && plan.TurnsTo is { } toward && Bearing.Apart(toward, s.Facing) > 1)
             Face(s, toward, Math.Min(plan.Cost, s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(toward, s.Facing) / 60)));
 
         switch (order)
@@ -417,6 +428,10 @@ public sealed partial class Battle
                 if (plan.Move!.StanceCost > 0) TakeStance(s, StanceOf(plan.Move.Gait), plan.Move.StanceCost);
                 if (plan.Move.Gait == Gait.Run) s.Ran = true;
                 Run(new Running(s, Clock, plan.Move.Steps) { Gait = plan.Move.Gait });
+                return;
+
+            case GoToOrder there:
+                GoTo(s, there, plan);
                 return;
 
             case WindowOrder window:

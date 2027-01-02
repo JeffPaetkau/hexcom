@@ -252,6 +252,7 @@ public sealed partial class Intent : Node
         if (!Open && Offer is null) return;
         Open = false;
         Offer = null;
+        Offered = null;
         Mode = Mode.Move;
         Selected = null;
         Target = null;
@@ -279,6 +280,13 @@ public sealed partial class Intent : Node
     public bool Give(Order order)
     {
         if (!Open || _referee.Busy) return false;
+        // What is shown is how far he would get once he is down, or up: no order changes that by itself.
+        if (order is MoveOrder && _survey.Foreshows)
+        {
+            Refuse(_survey.Stands == Stance.Crouching ? "He has to crouch first" : "He has to stand up first");
+            return false;
+        }
+        _survey.Foreshows = false;
         var plan = _survey.Plan(order);
         if (!plan.Allowed)
         {
@@ -286,7 +294,6 @@ public sealed partial class Intent : Node
             return false;
         }
         Sound.Instance?.Play(Cue.Tick);
-        if (order is StanceOrder) _survey.KeepPace();
         Shut();
         _referee.Submit(order);
         Given?.Invoke(order);
@@ -337,9 +344,9 @@ public sealed partial class Intent : Node
 
     public void Choose(string id)
     {
-        if (!Open || Me is not { } me) return;
+        if (!Open || Me is not { } me || MeantBy(id)) return;
         if (Actions.FirstOrDefault(a => a.Id == id) is not { } action) return;
-        if (id == "pace") { SetPace(Paces[(Paces.ToList().IndexOf(Pace) + 1) % Paces.Count]); return; }
+        if (id == "pace") { if (action.Refusal is { } fixedTo) Refuse(fixedTo); else SetPace(Pace == Gait.Run ? Gait.Walk : Gait.Run); return; }
         // A shot that cannot be taken still opens the panel, which says why, so long as there is somebody to aim at.
         var kind = id.Split(':')[0];
         if (action.Refusal is { } refusal && (kind is not ("fire" or "pistol") || Targets().Count == 0) && (kind != "knife" || KnifeTargets().Count == 0))
@@ -393,7 +400,7 @@ public sealed partial class Intent : Node
                 }
                 break;
             case "stance":
-                Give(new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing));
+                Give(Changed(me));
                 break;
             case "ready":
                 Give(new ReadyWeaponOrder());
@@ -493,6 +500,7 @@ public sealed partial class Intent : Node
 
     public void Cancel()
     {
+        if (Offered is not null) { Offered = null; Version++; return; }
         if (!Open || Mode == Mode.Move) return;
         SetMode(Mode.Move, null);
         Relist();
@@ -553,11 +561,7 @@ public sealed partial class Intent : Node
                 Badge = Mode == Mode.Ambush ? $"{Arc:0}°" : null,
             };
 
-        yield return new ActionView
-        {
-            Id = "pace", Kind = ActionKind.Pace, Name = "Pace", Paces = Paces.Select(Named).ToList(), Pace = Named(Pace),
-            Detail = "Crouched he is heard and seen least and goes slowest; running he is quickest, and a long run costs points of his next turn.",
-        };
+        yield return PaceOf(me);
 
         if (Handy(me) is { } handy) yield return handy;
 
@@ -594,13 +598,7 @@ public sealed partial class Intent : Node
             Detail = kinetic ? "Change the magazine." : "Let the cell cool so it does not lock.",
         };
 
-        var stance = _survey.Plan(new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing));
-        yield return new ActionView
-        {
-            Id = "stance", Kind = me.Stance == Stance.Standing ? ActionKind.Crouch : ActionKind.Stand, Name = me.Stance == Stance.Standing ? "Crouch" : "Stand",
-            Cost = stance.Cost, Refusal = stance.Refusal,
-            Detail = me.Stance == Stance.Standing ? "Lower, quieter and harder to hit; slower to move." : "Quicker to move, and easier to see.",
-        };
+        yield return StanceOf(me);
 
         var call = _survey.Plan(new CallOrder());
         yield return new ActionView { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = call.Cost, Refusal = call.Refusal, Detail = "Tell the others where everybody he knows of is." };
@@ -614,7 +612,7 @@ public sealed partial class Intent : Node
         return kind switch
         {
             "ready" => new ReadyWeaponOrder(),
-            "stance" => new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing),
+            "stance" => Changed(me),
             "use" => new UseOrder(),
             "door" => new DoorOrder(what),
             "pane" => new WindowOrder(what, Pace),
@@ -638,8 +636,21 @@ public sealed partial class Intent : Node
     private ActionView? Handy(Soldier me)
         => InReach(me) ?? (_stage.Mission is { } m && m.Exits.Any(e => _survey.WayOutMatters(e, m, _stage.Round, new[] { me.Hex }) && _survey.Outside(e, _field.Stand(me.Hex).Plan) <= 15) && _survey.Plan(new LeaveOrder()) is { Allowed: false } no
             // Shown before it can be done, or nobody would know that it is done with a key, nor what is wanting.
-            ? new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = no.Cost > 0 ? no.Cost : null, Refusal = no.Refusal, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." }
+            ? StepShort(me, no.Cost) ?? new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = no.Cost > 0 ? no.Cost : null, Refusal = no.Refusal, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." }
             : null);
+
+    /// <summary>He stands right before the ground he could leave from. That is said on the button itself: from above it looks as if he were there.</summary>
+    private ActionView? StepShort(Soldier me, int leaving)
+    {
+        if (_survey.WayOut(me.Hex) is not null) return null;
+        var step = Enumerable.Range(0, 6).Select(me.Hex.Neighbour).Where(h => _survey.WayOut(h) is not null).Select(h => _survey.Plan(new MoveOrder(h, Pace)))
+            .Where(p => p.Allowed || p.Far is not null).Select(p => (int?)(p.Far is { } far ? far.Cost : p.Cost)).Min();
+        return step is not { } there ? null : new ActionView
+        {
+            Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Word = "1 step short", Cost = there + leaving,
+            Refusal = $"One step short: {there} AP to go there, {leaving} to leave{(there + leaving > me.Ap ? $"; he has {me.Ap}" : "")}",
+        };
+    }
 
     private const string ThroughGlass = "Break the window and climb through";
 
@@ -658,12 +669,12 @@ public sealed partial class Intent : Node
             return new ActionView
             {
                 Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = use.WorkLeft > 0 ? "Work at the core" : core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
-                Detail = use.WorkLeft is > 0 and var left ? $"It is not free yet: {left} points of work left after this, for him or another. What is done stays done." : core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
+                Detail = use.WorkLeft is > 0 and var left ? $"It is not free yet: {left} points of work left after this, for him or another. What is done stays done. {Laden}." : core ? $"{Laden}." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
             };
         }
 
         var from = _field.Stand(me.Hex).Plan;
-        foreach (var door in _site.Site.Doors.Where(d => _field.ToDoor(d.Id, from) < 1.8).OrderBy(d => _field.ToDoor(d.Id, from)))
+        foreach (var door in _site.Site.Doors.Where(d => _field.ToTouch(d.Id, me.Hex) <= _referee.View.Rules.Mission.Reach).OrderBy(d => _field.ToDoor(d.Id, from)))
         {
             var plan = _survey.Plan(new DoorOrder(door.Id));
             if (!plan.Allowed) continue;
@@ -719,7 +730,10 @@ public sealed partial class Intent : Node
     {
         // The camera is away looking at somebody the card names: what lies under the cursor meanwhile is not meant.
         if (_hud.Glancing && Open) return;
+        Foreshow();
         var before = (Hover, HoverUnit, HoverDoor, HoverPane, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn);
+        // The way stays shown while he is asked about it.
+        if (Offered is not null) return;
         Hover = null;
         HoverUnit = null;
         HoverDoor = null;
@@ -745,7 +759,7 @@ public sealed partial class Intent : Node
                 HoverDoor = DoorUnder(origin, direction, origin.DistanceTo(at) + 0.5f);
                 Settle(at);
                 // The thing itself, and not only the ground at its foot: only what he can use from where he stands, for the rest is in the way of the ground.
-                HoverPlace ??= PlaceUnder(origin, direction);
+                _onThing = PlaceUnder(origin, direction) is { } thing && (HoverPlace = thing) is not null;
                 if (Open && Mode == Mode.Move && HoverDoor is null) HoverPane = _survey.Panes().FirstOrDefault(p => Crosses(p.A, p.B, p.Foot, p.Top, origin, direction) < origin.DistanceTo(at) + 0.5f)?.Id;
             }
         }
@@ -812,7 +826,10 @@ public sealed partial class Intent : Node
     private Rules.Sites.Place? PlaceUnder(Vector3 origin, Vector3 direction)
         => !Open || _referee.Busy || Mode != Mode.Move ? null : _site.Site.Places
             .Where(p => p.Kind is PlaceKind.Objective or PlaceKind.Alarm or PlaceKind.Power && Crate.OfPlace(_site.Site, p.Id, _footing.At)?.Met(origin, direction) is not null)
-            .FirstOrDefault(p => _survey.Plan(new UseOrder(p.Id)).Allowed);
+            .FirstOrDefault(p => _survey.Plan(new UseOrder(p.Id)).Allowed || _survey.GoesTo(new UseOrder(p.Id)) is not null);
+
+    /// <summary>It is the thing itself that is pointed at, and not the ground at its foot.</summary>
+    private bool _onThing;
 
     private string? DoorUnder(Vector3 origin, Vector3 direction, float limit)
     {
@@ -850,7 +867,7 @@ public sealed partial class Intent : Node
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (!Hands) return;
+        if (!Hands || _camera.Dragging) return;
         switch (@event)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true } when HoverUnit is null && Mode == Mode.Move:
@@ -904,6 +921,10 @@ public sealed partial class Intent : Node
             if (HoverPlace is { } place && _survey.Plan(new UseOrder(place.Id)).Allowed) return (new UseOrder(place.Id), Actions.FirstOrDefault(a => a.Id == "use")?.Name ?? "Use it");
             if (HoverDoor is { } door && Actions.FirstOrDefault(a => a.Id == $"door:{door}") is { } handy && _survey.Plan(new DoorOrder(door)).Allowed) return (new DoorOrder(door), handy.Name);
             if (HoverPane is { } pane && _survey.Plan(new WindowOrder(pane, Pace)) is { Allowed: true } through) return (through.Order, ThroughGlass);
+            // Further off: he goes there first. Only for what is pointed at itself, for the ground beside it is there to walk on, and not to shut a door he means to go through.
+            if (HoverPlace is { } thing && _onThing && _survey.GoesTo(new UseOrder(thing.Id)) is { } fetch)
+                return (fetch.Order, thing.Kind switch { PlaceKind.Objective => "Go, take the core", PlaceKind.Power => "Go, cut the power", _ => "Go, cut the alarm" });
+            if (HoverDoor is { } there && !_field.IsOpen(there) && _survey.GoesTo(new DoorOrder(there)) is { } opens) return (opens.Order, _field.IsLocked(there) ? "Go, kick door in" : "Go, open door");
             return null;
         }
     }

@@ -97,6 +97,8 @@ stares for two seconds before he does anything out of turn. A call then takes hi
 before, whenever one of ours has him in sight; ours wear their radios on their heads and are quicker. All that time the battle goes on: the one who was seen may
 use the points he has left, and whoever of ours has him in sight and points saved is asked. A hit, gas or a knife breaks a call off, and nobody has heard it. Ending the turn lets the
 time of the unused points go by. So haste, with nothing left, still wakes the station; somebody who opened the door with half a turn in hand has one good chance.
+That is for a guard who sees one of ours out of his turn. If he comes upon one of ours in his own turn, by opening a door or round a corner, he stares for the same two seconds of his own points, and then acts at once
+with what he has left: he shoots, gets behind something or out of the line, or calls. Nobody ends his turn standing before one of ours with points for any of these.
 
 What arrives is second hand: a rough place at a share of the caller's certainty. You cannot shoot what your own soldier does not see.
 
@@ -195,8 +197,9 @@ alarm makes it harder and does not end it.
   later, 11 on Easy, and 4 more when the squad came by the gate [ours].
 - Whoever guards the core can be read [ours]: two rounds he watches the one door of the room, one round the other, and every fourth (on Hard every sixth) he walks across the
   room and back with no door held, and his steps are heard. With somebody near him or in his sight he fights as anybody does.
-- **Paces**, points a metre: run 4.3, walk 6.5, crouched 9 [trial, 2 January 2027; at 6 nobody ran]. What a run costs besides: heard at 12 m instead of 6, no aimed shot that turn,
-  and he notices less to his sides; with the core in his arms he is no faster than at a walk. On the way he is 20 points harder to hit, walking 10. Nothing is left over for the next turn.
+- **Paces**, points a metre: run 4.3, walk 6.5, sneak 9 [trial, 2 January 2027; at 6 nobody ran]. The player settles the stance first, and the pace follows [Jeff, 2 January 2027]: standing he walks or runs,
+  crouching he sneaks, and no order of the player's changes the stance by itself. In the rules, and for the minds, one move may still do both. What a run costs besides: heard at 12 m instead of 6, no aimed shot that turn,
+  and he notices less to his sides; with the core in his arms he cannot run [Jeff, 2 January 2027]. On the way he is 20 points harder to hit, walking 10. Nothing is left over for the next turn.
 - The **specialists** are the same raid with everybody's own strengths and weapons: leader (energy carbine), scout (quick, quiet, SMG), gunner
   (automatic rifle), marksman (long rifle), and guards of several sorts. They wait until there is a way up to them, and a loadout screen [Jeff: "Or
   maybe a loadout screen"]. The rules keep both (`Force`).
@@ -255,6 +258,10 @@ alarm makes it harder and does not end it.
 
   Jeff found the specialists on Normal about right; before the paces the bot won 73 of 160 there, 115 on Easy and 22 on Hard.
 - Ends: out with the core (won, better with everyone alive), everyone down (lost), out without it (abandoned). Then a summary.
+
+**Out, and how much it takes.** A way out is drawn round exactly the hexes one can leave from. Once the core is ours, or somebody is near one, the hexes from which he still gets out this turn are marked
+apart, and the card of such a hex says first what he has left after leaving, or that it is too little. A right click there asks whether he is to go and leave or only to go, since leaving is not taken back. End
+turn says so once if somebody stands there with the points to leave. The line at the top says in how many turns whoever has the core is out, walking.
 
 ## Enemy minds
 
