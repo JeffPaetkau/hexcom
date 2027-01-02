@@ -123,6 +123,14 @@ internal static class Baked
                         var wet = Mathf.SmoothStep(0.80f, 0.52f, r + n * 0.42f + ray * 0.10f);
                         c = new Color(0.075f, 0.018f, 0.014f).Lerp(new Color(0.045f, 0.008f, 0.007f), Mathf.SmoothStep(0.6f, 0.2f, r + n * 0.3f)) with { A = 0.93f * wet };
                         break;
+                    case Stains.Kind.Dent:
+                        // A hole with its lip of bare steel, and the paint sprung off a finger's breadth round it.
+                        var through = Mathf.SmoothStep(0.25f, 0.19f, r + n * 0.03f);
+                        var lip = Mathf.SmoothStep(0.44f, 0.30f, r + n * 0.10f + ray * 0.10f);
+                        var sprung = Mathf.SmoothStep(0.72f, 0.46f, r + n * 0.30f + ray * 0.22f);
+                        c = new Color(0.17f, 0.155f, 0.145f).Lerp(new Color(0.42f, 0.41f, 0.40f), lip).Lerp(new Color(0.015f, 0.015f, 0.015f), through);
+                        c.A = Mathf.Max(Mathf.Max(through, lip), sprung * 0.55f);
+                        break;
                     case Stains.Kind.Scuff:
                         c = new Color(0.10f, 0.08f, 0.06f) { A = 0.75f * Mathf.SmoothStep(0.9f, 0.1f, r + ray * 0.4f + n * 0.3f) };
                         break;

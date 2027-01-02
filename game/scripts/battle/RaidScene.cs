@@ -304,7 +304,7 @@ public partial class RaidScene : Node3D
         // It settles this for itself on the way in, and knows only some of the ways to run unattended.
         if (_asked.Unattended) _sound.Muted = !_asked.SoundCheck;
         Stalls.Note("sound");
-        _effects = new Effects { Sound = _sound, GroundAt = _site.HeightAt, Indoors = at => _plan.Buildings.Any(b => Plan.Inside(b.Outline, new Rules.Sites.Point(at.X, at.Z))) };
+        _effects = new Effects { Sound = _sound, GroundAt = _site.HeightAt, Solid = at => _solids?.Shelter(at) ?? -0.6f, Lamps = _site.LampsBy, Indoors = at => _plan.Buildings.Any(b => Plan.Inside(b.Outline, new Rules.Sites.Point(at.X, at.Z))) };
         if (!_asked.Headless) await Breath();
         AddChild(_effects);
         Stalls.Note("effects");
@@ -1381,6 +1381,7 @@ public partial class RaidScene : Node3D
         // Who sees with a soldier hears with him, wherever the free camera was left.
         if (_script is not null) _sound.ListenWith(_script());
         else if (Hears is { } id && _cast.Of(id) is { } him) _sound.ListenWith(EarsOf(him));
+        else if (_camera.Holder is { Holding: true } && !_hud.PageOpen) _sound.ListenAt(_camera.Lens.GlobalTransform, ((IRoom)_solids).Inside(_camera.Lens.GlobalPosition));
         else
         {
             var at = _camera.Focus;
