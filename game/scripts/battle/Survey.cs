@@ -34,6 +34,7 @@ public sealed class Survey
     {
         _view = view;
         Standable = view.Field.Standable().ToHashSet();
+        _toLeave = view.Own.ToDictionary(s => s.Id, s => s.Stats.Costs.Handle(view.Rules.Prices.Leave));
         foreach (var hex in Standable) if (view.ExitAt(hex) is { } exit) _exits[hex] = exit;
         _outs = _exits.GroupBy(e => e.Value.Id).ToDictionary(e => e.Key, e => e.Select(o => view.Field.Stand(o.Key).Plan).ToList());
     }
@@ -259,8 +260,13 @@ public sealed class Survey
 
     public double ThrowReach => _view.Rules.Grenades.Reach;
 
-    /// <summary>What leaving costs him once he is there.</summary>
-    public int ToLeave => Plan(new LeaveOrder()).Cost;
+    /// <summary>
+    /// What leaving costs one of ours once he is there. Worked out once for the whole raid and not asked as a plan: the words on the screen want it at any moment, and while the next orders are
+    /// being prepared on another thread the plans are not to be touched.
+    /// </summary>
+    public int ToLeave(int soldier) => _toLeave[soldier];
+
+    private readonly IReadOnlyDictionary<int, int> _toLeave;
 
     /// <summary>Going to where he can do that, and doing it: one order, at the pace he goes at. Null where it is not to be had, or not this turn.</summary>
     public OrderPlan? GoesTo(Order then, Hex? at = null) => !Foreshows && Plan(new GoToOrder(then, Going, at)) is { Allowed: true, First: not null } plan ? plan : null;
