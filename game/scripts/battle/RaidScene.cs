@@ -351,7 +351,8 @@ public partial class RaidScene : Node3D
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.Timed && !_asked.WallWatch && !_asked.CameraWatch, Barriers = barriers, Accounts = _asked.Auto || _asked.HandTest };
         AddChild(_playback);
-        _action = new ActionCamera(new Solids(_site, fences: true), (x, z) => _site.GroundAt(x, z), () => _cast.All.Where(a => !a.Down && a.Showing != Showing.Hidden));
+        _action = new ActionCamera(new Solids(_site, fences: true), (x, z) => _site.GroundAt(x, z), () => _cast.All.Where(a => !a.Down && a.Showing != Showing.Hidden), (from, to) => _effects.Haze(from, to, soon: true), _site.Hinders);
+        _site.Shapes();
         _camera.Holder = _action;
         // Last of all, and so the first to be asked.
         AddChild(new ActionHands(_action));
@@ -882,6 +883,7 @@ public partial class RaidScene : Node3D
         => _feed?.Portraits.Where(p => p.Key.Faction == Wardrobe.Plain(side, role).Faction && p.Key.Role == Wardrobe.Plain(side, role).Role).Select(p => p.Value).FirstOrDefault();
 
     private ActionCamera? _action;
+    private CutWatch? _cutWatch;
     private int _actionShown;
 
     private void ApplySettings()
@@ -1079,6 +1081,7 @@ public partial class RaidScene : Node3D
         if (!_asked.NoHud && _hud.Visible == elsewhere) (_hud.Visible, _marks.Visible) = (!elsewhere, !elsewhere);
         if (elsewhere && _asked.Action && !_asked.Measure && _action!.Since >= 0.25f + 0.55f * _actionShown && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
         else if (!elsewhere) _actionShown = 0;
+        if (_asked.CutWatch) (_cutWatch ??= new CutWatch(_site, _action!, _effects, _cast)).Look(_camera.Lens);
         if (_retry) Again();
         _eye.Jolt(_effects.Shake);
 
