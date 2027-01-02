@@ -15,6 +15,8 @@ public sealed partial class Battle
 
     private void LearnNews(Soldier soldier, Topic topic) => _learned[(soldier.Id, topic)] = Round;
 
+    private static void Shake(Soldier guard) => guard.Shaken |= guard.Side == Side.Hostile;
+
     /// <summary>He looks about him: is the core where it should be?</summary>
     private void MissTheCore(Soldier observer)
     {
@@ -31,6 +33,7 @@ public sealed partial class Battle
         foreach (var friend in Friends(fallen).Where(f => KnowsOfFall(f, fallen)))
         {
             LearnNews(friend, Topic.ManDown);
+            Shake(friend);
             _sawFall.Add((friend.Id, fallen.Id));
             if (friend.Side == Side.Hostile) Rouse(friend, Alertness.Combat);
         }
@@ -79,6 +82,7 @@ public sealed partial class Battle
         foreach (var friend in reached)
         {
             if (call.Topic == Topic.CoreGone) LearnNews(friend, Topic.CoreGone);
+            if (call.Topic == Topic.ManDown) Shake(friend);
             if (call.Topic == Topic.Shooting) Rouse(friend, Alertness.Alert);
             else Word(caller, friend, call.Channel);
         }

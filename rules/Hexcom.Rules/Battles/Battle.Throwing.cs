@@ -66,10 +66,16 @@ public sealed partial class Battle
         foreach (var spot in field.LeansFrom(thrower, Stance.Standing)) yield return (spot, true);
     }
 
+    /// <summary>The peak of a throw that is as good as straight, metres.</summary>
+    private const double Flat = 0.3;
+
     /// <summary>What to say when there is no throw: what the usual one from where he stands runs into.</summary>
     private string ThrowRefusal(Field field, Where thrower, Where at, double peak)
     {
-        var hit = field.LobHits(Body.Eye(field.Stand(thrower), Stance.Standing), field.Stand(at), peak);
+        var (from, to) = (Body.Eye(field.Stand(thrower), Stance.Standing), field.Stand(at));
+        var hit = field.LobHits(from, to, peak);
+        // Thrown high it is the roof he strikes, and yet it is the wall below that he cannot get past: that is what he sees before him.
+        if (hit is { Id: { } top } && Site.Buildings.Any(b => b.Id == top)) hit = field.LobHits(from, to, Flat) ?? hit;
         return hit switch
         {
             { Id: { } id } when Site.Buildings.Any(b => b.Id == id) => "The roof is in the way",

@@ -33,9 +33,28 @@ public sealed partial class HostileMind
             && ((_lay.Walk(mate.Hex, place) ?? 99), mate.Id).CompareTo(((_lay.Walk(me.Hex, place) ?? 99), me.Id)) < 0)
             return CoverMate(view, me, head, threats, mate, place);
 
+        if (me.Alertness == Alertness.Combat && mate is null && Mates(view, me).All(m => _lay.Metres(m.Hex, me.Hex) > Model.AloneBeyond)) return Overlook(view, me, head, threats, place);
+
         var leash = head.Route.Count > 0 || _heads[me.Id].Duty == Role.Trooper || PostIsGone(head, me) ? 999 : Model.GuardLeash;
         if (IsLastAtCore(view, me)) leash = 4;
         return Search(view, me, head, threats, place, blur, age, leash);
+    }
+
+    /// <summary>
+    /// With nobody by him he does not walk up to where one of them is thought to be. He goes to where he sees it from behind something, and waits there for what comes.
+    /// </summary>
+    private Act Overlook(SideView view, Soldier me, Head head, List<Threat> threats, Hex place)
+    {
+        var words = $"on his own, watching {_marks.Of(place)}";
+        var believed = threats.Count > 0 ? threats : new List<Threat> { new(-1, place, 4, Stance.Standing, 0.4, false, false, 50, null) };
+        if (head.Moves == 0 && me.Ap > 30 && !(_lay.Peek(me.Hex, place) > 0.25 && Behind(me.Hex, place)) && LineTo(view, me, place, 26) is { } spot
+            && _mover.Covered(view, me, spot, me.Ap - 28, believed, Mates(view, me), 1.3) is { } leg && leg != me.Hex && _lay.Metres(leg, place) > 7)
+        {
+            head.Moves++;
+            return Again(head, new MoveOrder(leg, _mover.Pace), Activity.Searching, words);
+        }
+
+        return Settle(view, me, head, believed, Towards(me, place), Activity.Searching, words, hold: true);
     }
 
     /// <summary>His post was the core and the core is gone: nothing there is worth going back to.</summary>
@@ -74,7 +93,7 @@ public sealed partial class HostileMind
         var words = _lay.Metres(goal, place) < 6 ? $"going to look {_marks.Of(place)}" : $"searching {_marks.Of(goal)}";
         var believed = threats.Count > 0 ? threats : new List<Threat> { new(-1, place, blur, Stance.Standing, 0.4, false, false, 50, null) };
         // Over there he keeps enough back to answer what he finds. He need not as long as he is well away from it.
-        var spend = _lay.Metres(me.Hex, place) > Model.RunsUpTo ? me.Ap - 15 : 62 - (head.StartAp - me.Ap);
+        var spend = _lay.Metres(me.Hex, place) > (me.Shaken ? Model.CreepsUpFrom : Model.RunsUpTo) ? me.Ap - 15 : 62 - (head.StartAp - me.Ap);
         if (head.SearchSpot is not null && head.Moves < 2 && spend > 12)
         {
             head.Moves++;
@@ -384,6 +403,9 @@ public sealed partial class HostileMind
     private bool CouldHit(Soldier me, Hex from, Hex at)
         => _lay.Field.LookAt(from, Stance.Standing, at, Stance.Standing, eyeLeans: true).For(me.Weapon.Family) > 0.05;
 
+    /// <summary>What stands by a hex is on the side from which they would shoot.</summary>
+    private bool Behind(Hex hex, Hex from) => _lay.Field.CoverAgainst(hex, _lay.Field.Stand(from).Plan, out _) != Cover.None;
+
     private Hex? LineTo(SideView view, Soldier me, Hex trouble, double within)
     {
         var walk = _lay.Flood(me.Hex);
@@ -396,7 +418,7 @@ public sealed partial class HostileMind
             : Math.Max(0, 70 - Bearing.Apart(at, side)) * 0.15 - 8 * _lay.Exposure(h, Stance.Standing, trouble, Stance.Crouching);
         var spot = Lay.Around(trouble, 26).Where(h => _lay.Metres(h, trouble) <= within && walk[h] / 5 < 45 && _lay.Metres(h, trouble) > 7 && _lay.Metres(h, me.Hex) > 1.5 && _lay.HasCover(h) && _lay.Field.CanStand(h)
                                                       && mates.All(m => _lay.Metres(m, h) > 2))
-            .OrderBy(h => walk[h]).Take(90).OrderBy(h => walk[h] / 5 + Beside(h)).Where(h => _lay.Peek(h, trouble) > 0.3 && CouldHit(me, h, trouble)).Cast<Hex?>().FirstOrDefault();
+            .OrderBy(h => walk[h]).Take(300).OrderBy(h => walk[h] / 5 + Beside(h) + (Behind(h, trouble) ? 0 : 8)).Where(h => _lay.Peek(h, trouble) > 0.3 && CouldHit(me, h, trouble)).Cast<Hex?>().FirstOrDefault();
         if (spot is not null || _net.Trap(trouble, view.Round) || view.Field.BuildingAt(trouble) is not { } house) return spot;
         return view.Field.Site.Doors.Where(d => d.Building == house.Id).Select(d => _lay.Near(new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2), 2))
             .Where(h => h is not null && walk.Reaches(h.Value) && _lay.Metres(h.Value, me.Hex) > 1.5).OrderBy(h => walk[h!.Value] + _lay.Flood(trouble)[h.Value]).FirstOrDefault();

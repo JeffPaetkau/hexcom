@@ -30,7 +30,7 @@ public sealed class SoldierFigure : IFigure
         };
         if (solid is not null) (_soldier.Solid, _soldier.Lie) = (solid.Depth, solid.Ground);
         if (barrier is null) return;
-        _soldier.Barrier = barrier.Depth;
+        _soldier.Barrier = barrier.Depth; _soldier.Shelter = barrier.Shelter;
         _soldier.Away = barrier.Away;
         _soldier.SeatNear = barrier.Seat;
         _soldier.Things = barrier.Near;

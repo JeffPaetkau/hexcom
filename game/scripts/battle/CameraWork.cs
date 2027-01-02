@@ -59,6 +59,9 @@ public sealed class CameraWork
     /// <summary>The same, but only when he is all but off it: for one of ours on the move.</summary>
     public void Keep(Vector3 at) => Show(new Rect2(0.08f, 0.17f, 0.84f, 0.58f), at);
 
+    /// <summary>Whether that place is on the screen.</summary>
+    public bool Sees(Vector3 at) => Inside(new Rect2(0, 0, 1, 1), at);
+
     /// <summary>Get two places into the free middle of the screen, stepping back if they are far apart.</summary>
     /// <param name="asked">The player asked for it, by aiming: their hand on the camera a moment ago does not count against it.</param>
     public void LookAtBoth(Vector3 first, Vector3 second, bool asked = false)
@@ -113,8 +116,32 @@ public sealed class CameraWork
         _camera.GlideTo(was.Focus, was.Distance, firm: true);
     }
 
+    /// <summary>Where it was before the player looked over to somebody, and whether it has gone at all.</summary>
+    private (Vector2 Focus, float Distance, ulong At)? _glanced;
+
+    /// <summary>
+    /// The player points at the name of somebody off the screen: over to him, turned as it is, and with null back again. One after the other goes from him to
+    /// him and then back to where it began; a hand of the player on the camera meanwhile, and it stays. Who can be seen anyway is not gone to.
+    /// </summary>
+    public void Glance(Vector3? at)
+    {
+        if (at is { } place)
+        {
+            if (!Free || _camera.Dragging || Inside(Roomy, place)) return;
+            var (focus, _, distance) = _camera.Stand;
+            _glanced = (_glanced?.Focus ?? focus, _glanced?.Distance ?? distance, Time.GetTicksMsec());
+            var (to, _) = _camera.Fit(new[] { place }, Clear, Furthest);
+            _camera.GlideTo(to, distance, firm: true);
+            return;
+        }
+        if (_glanced is not { } was) return;
+        _glanced = null;
+        if (!Free || _camera.SinceTouched < (Time.GetTicksMsec() - was.At) / 1000f) return;
+        _camera.GlideTo(was.Focus, was.Distance, firm: true);
+    }
+
     /// <summary>He has fired: it goes on from where it is.</summary>
-    public void Forget() => _before = null;
+    public void Forget() => (_before, _glanced) = (null, null);
 
     private void Show(Rect2 enough, Vector3 at)
     {

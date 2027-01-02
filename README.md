@@ -68,6 +68,8 @@ bash run.sh 280 --auto --seed 11 --shot-every 1 --shots E:/somewhere # a bot pla
 bash run.sh 110 headless --auto --seed 11                            # a whole match in seconds, no window
 bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --frames adds every single frame, --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms, and how long the loading took
 bash run.sh 400 headless --hand-test --skip-briefing --seed 11        # a turn and then a whole raid by made-up mouse and keys, each answer checked; --turn-only: the turn alone; with --scenario round or knife: a grenade past a corner, the knife
+bash tools/lead.sh start NAME --seed 733 --way pad                     # a raid played from outside by words, mouse and keys behind them: then bash tools/lead.sh NAME "key F1" "at 20,-29" say; its orders are kept, and the next start goes on from there
+bash run.sh 400 headless --auto --timed --way pad --seed 733           # as long as it takes a player, without drawing; after each of their turns how long it was and for what
 bash run.sh 110 --camera-test --skip-briefing --seed 7 --shots E:/somewhere   # the camera by made-up keys, measured in every frame, and orders by the two buttons (also headless)
 bash run.sh 110 --auto --action --scenario firefight --seed 7 --shots E:/somewhere   # every shot from near by, with pictures of each and a line that says what it is of
 bash run.sh 100 --cut-test --scenario shot --seed 3   # what hands can do during an action shot: nothing but end it

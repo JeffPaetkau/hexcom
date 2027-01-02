@@ -21,7 +21,11 @@ public enum Stir
 
 /// <param name="Words">"Patrolman would hear him fall".</param>
 /// <param name="Rest">What is not known, or what else it hangs on, quieter: "nobody has looked in there".</param>
-public sealed record StirView(Stir Grade, string Words, string? Rest = null);
+public sealed record StirView(Stir Grade, string Words, string? Rest = null)
+{
+    /// <summary>As in <see cref="Danger.Who"/>.</summary>
+    public System.Collections.Generic.IReadOnlyList<string> Who { get; init; } = System.Array.Empty<string>();
+}
 
 /// <summary>A man in view who is in the middle of something that can still be stopped.</summary>
 /// <param name="Id">His <see cref="EnemyTag.Id"/>.</param>
@@ -33,6 +37,9 @@ public sealed record MomentView(string Id, string Words, float Seconds, float Sh
 /// <summary>The knife in hand: whom he goes for, how it stands, and what it takes to get there. <see cref="HudState.Knife"/>.</summary>
 public sealed record KnifeView
 {
+    /// <summary>As <see cref="TargetView.Back"/>: who could fire at him for it.</summary>
+    public Danger? Back { get; init; }
+
     public required string Id { get; init; }
     public required string Name { get; init; }
     public int Cost { get; init; }
@@ -146,6 +153,7 @@ public partial class KnifePanel : ThrowPanel
     private static List<(string Words, Color Colour)> Lines(KnifeView v)
     {
         var lines = new List<(string, Color)>();
+        if (v.Back is { } back) lines.Add((back.Words, back.Level <= DangerLevel.Found ? Red : Amber));
         if (v.InTime is { } time) lines.Add((QuietPaint.OfTime(time), time ? Good : Red));
         if (v.StepsIn) lines.Add(("One step up to him, in the price", Soft));
         if (v.WalkRisk is { } risk) lines.Add((risk, Amber));

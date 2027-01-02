@@ -32,17 +32,98 @@ internal static partial class Parts
         k.Pop();
     }
 
+    /// <summary>
+    /// A sandbag: filled by hand to three quarters, so that it lies like a cushion and not like a loaf. It is flat where it lies, sags into whatever gap is under it, its mouth
+    /// is folded and sewn, with two ears at the corners, and a seam runs down its one side. The bed says how high it lies at so far from its middle.
+    /// </summary>
+    public static void Sack(Kit k, Vector3 foot, float turn, float l, float w, float h, Finish f, int seed, Func<float, float>? bed = null)
+    {
+        const int long_ = 16, round = 20;
+        var noise = new Hexcom.Rules.Noise(seed);
+        float lean = 0.10f * (float)noise.Sample(3, 9), full = 1 + 0.10f * (float)noise.Sample(7, 2);
+        var p = new Vector3[long_ + 1, round + 1];
+        Vector3 On(float u, float a)
+        {
+            // From one sewn end to the other; within a hand of it the cloth is drawn together and lies in folds.
+            float end = Mathf.Abs(u), shut = Mathf.SmoothStep(0.70f, 1f, end), swell = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(end, 3.2f)), 0.55f);
+            float c = Mathf.Cos(a), s = Mathf.Sin(a);
+            var lump = 1 + 0.10f * (float)noise.Fbm(u * 2.1 + 4, c * 0.9 + 2, 2) + 0.05f * (float)noise.Fbm(u * 5.5, a * 1.3, 2);
+            var fold = shut * (1 - shut * 0.5f) * 0.10f * Mathf.Sin(9 * a + seed);
+            float half = w / 2 * (0.66f + 0.34f * swell) * (1 + fold) * Mathf.Lerp(lump, 1, shut), tall = h * full * Mathf.Max(0.075f, swell * (1 - 0.28f * shut)) * lump * (1 + fold * 2);
+            // Flat below, round above, the sides bulging low down.
+            float y = s < 0 ? tall * 0.34f * (1 - Mathf.Pow(-s, 0.55f)) : tall * (0.34f + 0.66f * Mathf.Pow(s, 0.85f));
+            float z = Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), 0.72f) * half * (1 - 0.10f * Mathf.Max(0, s));
+            float x = u * l / 2 * (1 - 0.05f * (1 - Mathf.Abs(c)) * (1 - shut));
+            return P(x, y + (bed?.Invoke(x) ?? 0) + lean * z * Mathf.Max(0, s), z);
+        }
+        k.Push(foot, turn);
+        for (var i = 0; i <= long_; i++)
+        for (var j = 0; j <= round; j++)
+        {
+            // Closer together towards the ends, where the shape is.
+            var t = 2f * i / long_ - 1;
+            p[i, j] = On(Mathf.Sign(t) * (1 - Mathf.Pow(1 - Mathf.Abs(t), 1.5f)), Mathf.Tau * j / round);
+        }
+        k.Net(p, f, P(0, h * 0.35f + (bed?.Invoke(0) ?? 0), 0), true, longwise: true);
+        var thread = f.Darker(0.62f);
+        // The mouth, folded over and sewn: a strip that stands out at each end, its corners hanging.
+        foreach (var s in new[] { -1f, 1f })
+        {
+            var hem = new Vector3[3, 7];
+            for (var j = 0; j < 7; j++)
+            {
+                var z = (j / 3f - 1) * w * 0.37f;
+                var y = 0.030f + (bed?.Invoke(s * l / 2) ?? 0) + 0.006f * (float)noise.Sample(j * 0.9, s * 3);
+                for (var i = 0; i < 3; i++) hem[i, j] = P(s * (l / 2 - 0.012f + 0.022f * i), y + (i == 1 ? 0.004f : -0.008f * i * (1 + 0.8f * Mathf.Abs(j / 3f - 1))), z * (1 + 0.03f * i));
+            }
+            k.Net(hem, f.Darker(0.90f), P(0, -5, 0));
+            k.Pipe(new[] { P(s * (l / 2 - 0.002f), 0.037f + (bed?.Invoke(s * l / 2) ?? 0), -w * 0.35f), P(s * (l / 2 - 0.002f), 0.039f + (bed?.Invoke(s * l / 2) ?? 0), 0), P(s * (l / 2 - 0.002f), 0.037f + (bed?.Invoke(s * l / 2) ?? 0), w * 0.35f) }, 0.0028f, thread, 0.02f, 4);
+        }
+        // The side seam, a cord's breadth proud, high on the side that shows.
+        foreach (var a in new[] { 0.75f, Mathf.Pi - 0.75f })
+        {
+            var seam = new List<Vector3>();
+            for (var i = 0; i <= 12; i++) { var u = (i / 6f - 1) * 0.95f; seam.Add(On(u, a) + P(0, 0.0005f, 0)); }
+            k.Pipe(seam, 0.0035f, thread, 0.01f, 4);
+        }
+        k.Pop();
+    }
+
+    /// <summary>
+    /// A wall of sandbags along x between two points, so many courses high, its faces towards z: laid like bricks, each over the gap between two, and the ones on top sink into it.
+    /// </summary>
+    public static void Sacks(Kit k, float x0, float x1, float y, float z, int courses, Finish f, Random rng, float keepLow = 0, float keepHigh = 0)
+    {
+        const float h = 0.145f, w = 0.29f;
+        for (var c = 0; c < courses; c++)
+        {
+            // At a corner the courses take turns in running through to the end of it.
+            float from = x0 + (c % 2 == 0 ? keepLow : 0), to = x1 - (c % 2 == 0 ? 0 : keepHigh);
+            if (keepLow == 0 && keepHigh == 0 && c % 2 == 1) { from += 0.11f; to -= 0.11f; }
+            var n = Mathf.Max(1, Mathf.RoundToInt((to - from) / 0.48f));
+            var l = (to - from) / n;
+            for (var i = 0; i < n; i++)
+            {
+                float At(float by) => by * 2 * ((float)rng.NextDouble() - 0.5f);
+                var sunk = c == 0 ? 0 : 0.016f + 0.010f * (float)rng.NextDouble();
+                var tone = f.Darker(0.90f + 0.20f * (float)rng.NextDouble());
+                if (rng.NextDouble() < 0.18) tone = tone with { Tint = new Color(tone.Tint.R * 0.92f, tone.Tint.G * 0.935f, tone.Tint.B * 0.95f) };
+                Sack(k, P(from + l * (i + 0.5f) + At(0.010f), y + c * (h - 0.022f), z + At(0.014f)), At(2.6f), l + 0.022f, w + At(0.012f), h + At(0.010f), tone, rng.Next(900), c == 0 ? null : x => -sunk * Mathf.Cos(Mathf.Clamp(x / l * 2, -1, 1) * Mathf.Pi * 0.5f));
+            }
+        }
+    }
+
     /// <summary>A net thrown over a load and left there: it sags between what holds it up, falls in folds and lies a little way out on the ground.</summary>
     private static void Tarp(Kit k, float w, float d, float h, Finish f, int seed, float slack = 0.06f)
     {
-        const int top = 14, side = 4;
+        const int top = 22, side = 9;
         var noise = new Hexcom.Rules.Noise(seed);
         var n = top + 2 * side + 1;
         var p = new Vector3[n, n];
         (float At, float Drop) Of(int i, float size)
         {
-            if (i < side) return (-size / 2, (float)(side - i) / side);
-            if (i > side + top) return (size / 2, (float)(i - side - top) / side);
+            if (i < side) return (-size / 2, Mathf.Min(1, (side - i) / (side - 1f)));
+            if (i > side + top) return (size / 2, Mathf.Min(1, (i - side - top) / (side - 1f)));
             return (-size / 2 + size * (i - side) / top, 0);
         }
         for (var i = 0; i < n; i++)
@@ -52,13 +133,26 @@ internal static partial class Parts
             var (z, dz) = Of(j, d - 0.12f);
             var drop = Mathf.Max(dx, dz);
             var fold = (float)noise.Fbm((x + z) * 2.3 + 5, (x - z) * 2.3, 2);
-            var y = h * (1 - drop) - (drop > 0 ? 0 : slack * (0.6f + (float)noise.Fbm(x * 1.7, z * 1.7, 2)));
-            var out1 = drop * (0.05f + 0.05f * fold) + (drop > 0.9f ? 0.05f : 0);
-            p[i, j] = new Vector3(x + Mathf.Sign(x) * (dx > 0 ? out1 : 0), Mathf.Max(0.015f, y + 0.012f * fold), z + Mathf.Sign(z) * (dz > 0 ? out1 : 0));
+            // What hangs hangs in folds: they begin at the edge as nothing, run down and grow, and no two are as far apart. At a corner there is too much cloth, and it stands out.
+            var run = dx > dz ? z : x;
+            var wave = Mathf.Sin(run * 11.5f + 2.6f * (float)noise.Fbm(run * 1.3 + (dx > dz ? 30 : 0), Mathf.Sign(dx > dz ? x : z) * 7, 2) + 1.1f * drop);
+            var corner = Mathf.Min(dx, dz);
+            var top1 = h - slack * (0.6f + (float)noise.Fbm(x * 1.7, z * 1.7, 2)) * Mathf.Min(1, 6 * Mathf.Min(w / 2 - 0.06f - Mathf.Abs(x), d / 2 - 0.06f - Mathf.Abs(z)) / w + 0.25f);
+            var y = drop > 0 ? h * (1 - drop) - 0.25f * slack * (1 - drop) : top1;
+            var out1 = drop * (0.014f + 0.02f * fold) + Mathf.Pow(drop, 0.7f) * 0.034f * wave * (1 - 0.35f * drop) + (drop > 0.93f ? 0.020f : 0) - corner * 0.02f;
+            // The last hand's breadth of it lies on the ground.
+            if (i == 0 || i == n - 1 || j == 0 || j == n - 1) out1 += 0.085f + 0.025f * wave;
+            p[i, j] = new Vector3(x + Mathf.Sign(x) * (dx > 0 ? out1 : 0), Mathf.Max(0.004f, y + 0.010f * fold * (1 - drop)), z + Mathf.Sign(z) * (dz > 0 ? out1 : 0));
         }
         k.Net(p, f, P(0, h * 0.4f, 0));
-        // Two ropes over it.
-        foreach (var x in new[] { -w * 0.24f, w * 0.26f }) k.Pipe(new[] { P(x, 0.05f, -d / 2 - 0.02f), P(x, h * 0.96f, -d / 2 + 0.06f), P(x + 0.03f, h - slack * 0.4f, 0), P(x, h * 0.96f, d / 2 - 0.06f), P(x, 0.05f, d / 2 + 0.02f) }, 0.010f, Paints.Rubber, 0.1f, 5);
+        // Two ropes over it, hauled tight: they lie in the cloth all the way.
+        foreach (var at in new[] { 0.26f, 0.76f })
+        {
+            var i = side + Mathf.RoundToInt(top * at);
+            var rope = new List<Vector3>();
+            for (var j = 1; j < n - 1; j += j < side || j >= n - side - 1 ? 1 : 3) rope.Add(p[i, j] + (j <= side ? P(0, 0.004f, -0.008f) : j >= side + top ? P(0, 0.004f, 0.008f) : P(0, 0.006f, 0)));
+            k.Pipe(rope, 0.011f, Paints.Rubber.Darker(1.7f), 0.03f, 6);
+        }
     }
 
     private static void Wheel(Kit k, Vector3 at, float r, float wide, Finish hub, bool tyre = true)
@@ -78,7 +172,7 @@ internal static partial class Parts
     // Freight ----------------------------------------------------------------------------------------------------------------------------
 
     /// <summary>A half-height steel box of the kind tools are sent out in, as big as a small shed.</summary>
-    private static void TallCrate(Kit k, float w, float d, float h, Random rng) => Container(k, w, d, h, rng, rng.Next(5));
+    private static void TallCrate(Kit k, float w, float d, float h, Random rng) => Container(k, w, d, h, rng, rng.Next(5), rng.Next(6));
 
     /// <summary>Two cast lengths of road barrier end to end, not quite in line.</summary>
     private static void Barrier(Kit k, Prop p, float w, float d, float h, Random rng)
@@ -122,6 +216,8 @@ internal static partial class Parts
     private static void Jersey(Kit k, float w, float d, float h, Finish f, int seed, int broken)
     {
         var noise = new Hexcom.Rules.Noise(seed);
+        // Poured against steel: dense and nearly smooth, its pits no bigger than a pea.
+        f = f with { Stuff = Stuff.Concrete };
         (float Z, float Y, float Edge)[] side = { (0.50f, 0, 0.3f), (0.50f, 0.045f, 0.35f), (0.49f, 0.085f, 0.45f), (0.40f, 0.19f, 0.2f), (0.29f, 0.325f, 0.5f), (0.245f, 0.50f, 0.1f), (0.21f, 0.72f, 0.1f), (0.180f, 0.945f, 1), (0.150f, 0.985f, 1.4f), (0.07f, 1.0f, 0.4f) };
         var round = side.Concat(side.Reverse().Select(q => (Z: -q.Z, q.Y, q.Edge))).ToArray();
         var n = Mathf.Max(6, Mathf.CeilToInt(w / 0.075f));
@@ -132,7 +228,7 @@ internal static partial class Parts
             var (z, y, edge) = round[j];
             var x = -w / 2 + w * i / n;
             // Knocks: rare, and deep where they are; everywhere else a mould leaves a surface nearly true.
-            var chip = edge * 0.075f * Mathf.Max(0, (float)noise.Fbm(x * 3.1 + 9, j * 0.31 + z * 2, 3) - 0.14f) * 2.6f + 0.004f * (float)noise.Sample(x * 7, j);
+            var chip = edge * 0.075f * Mathf.Max(0, (float)noise.Fbm(x * 3.1 + 9, j * 0.31 + z * 2, 3) - 0.21f) * 3.1f + 0.004f * (float)noise.Sample(x * 7, j);
             var at = P(x, y * h - chip * (y > 0.6f ? 1 : 0.1f), z * d - Mathf.Sign(z) * chip);
             if (broken != 0)
             {

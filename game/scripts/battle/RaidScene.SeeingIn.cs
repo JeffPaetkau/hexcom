@@ -12,8 +12,11 @@ public partial class RaidScene
     /// <summary>So long it takes before the pointer opens a house, and so long after the last reason for it a house shuts again: crossing one with the mouse, or turning past one, nothing flickers.</summary>
     private const double Idly = 0.14, Lingers = 0.8;
 
+    /// <summary>A house that has just shut is not opened again by the pointer for so long: it would only jerk.</summary>
+    private const double Rests = 0.7;
+
     private readonly HashSet<string> _openBuildings = new(), _lowBuildings = new();
-    private readonly Dictionary<string, (double Pointed, double Left, double LeftLow)> _reasons = new();
+    private readonly Dictionary<string, (Reason Open, Reason Low)> _reasons = new();
 
     /// <summary>All roofs off: F puts them back, and then they go where that is wanted.</summary>
     private bool _roofless;
@@ -42,19 +45,18 @@ public partial class RaidScene
                 else if (Between(building, eye, actor.Chest)) low = true;
             }
             var pointed = _intent is { Open: true, Cursor: { } c } && (Plan.Inside(building.Outline, new Point(c.X, c.Z)) || Between(building, eye, c + Vector3.Up * 0.3f));
-            var was = _reasons.GetValueOrDefault(building.Id);
-            was.Pointed = pointed ? was.Pointed + delta : 0;
-            was.Left = open || low || was.Pointed > Idly ? Lingers : was.Left - delta;
-            was.LeftLow = low ? Lingers : was.LeftLow - delta;
-            _reasons[building.Id] = was;
+            var (was, lower) = _reasons.TryGetValue(building.Id, out var known) ? known : (Reason.None, Reason.None);
+            var (opens, sinks) = (was.Goes(open || low, pointed, delta), lower.Goes(low, false, delta));
+            _reasons[building.Id] = (was, lower);
             // Through somebody's own eyes, or close past his shoulder, roofs and walls are whole.
             if (_camera.Holder is { Holding: true }) continue;
-            if (was.Left > 0) _openBuildings.Add(building.Id);
-            if (was.LeftLow > 0) _lowBuildings.Add(building.Id);
+            if (opens) _openBuildings.Add(building.Id);
+            if (sinks) _lowBuildings.Add(building.Id);
         }
         // Cut to another place the houses are there as they are to be, and do not open before one's eyes.
         _site.AtOnce = _action is { } cut && Engine.GetProcessFrames() - cut.CutOn <= 2;
         _site.Cutaway(_openBuildings, eye, _lowBuildings);
+        SeePast(eye, delta);
     }
 
     /// <summary>Whether a building stands between the lens and a place.</summary>

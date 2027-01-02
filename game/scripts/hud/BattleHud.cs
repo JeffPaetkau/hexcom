@@ -47,6 +47,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>The cursor came on to a tag or a portrait, or left it (null), so the figure can be lit.</summary>
     public event Action<string?>? UnitHovered;
 
+    /// <summary>The name of an enemy on a card is pointed at, by his id, or null again: the camera goes there and back.</summary>
+    public event Action<string?>? Glanced;
+
     /// <summary>The answer to a reaction by <see cref="ReactionOption.Id"/>; null is "hold fire".</summary>
     public event Action<string?>? ReactionAnswered;
 
@@ -171,6 +174,7 @@ public partial class BattleHud : CanvasLayer
     private readonly BannerPart _banner = new();
     private readonly ExchangePart _exchange = new();
     private readonly TipPart _tips = new();
+    private readonly CutLayer _cut;
     private readonly RangeLegend _range = new();
     private readonly BriefingScreen _briefing = new();
     private readonly DebriefScreen _debrief = new();
@@ -191,6 +195,7 @@ public partial class BattleHud : CanvasLayer
             part.Hud = this;
             AddChild(part);
         }
+        AddChild(_cut = new CutLayer(this));
         _tags.Wanted = _banner.Wanted = true;
         ProcessMode = ProcessModeEnum.Always;
     }
@@ -241,10 +246,25 @@ public partial class BattleHud : CanvasLayer
     /// Who shoots at whom, under the clock; banners make room below it. Another one takes its place at once. It goes two and a half
     /// seconds after its result, or after eight without one.
     /// </summary>
-    public void ShowExchange(Exchange exchange) { _exchange.Say(exchange); _tags.Shot(exchange, false); }
+    public void ShowExchange(Exchange exchange) { _exchange.Say(exchange); _tags.Shot(exchange, false); _cut.Fired(); }
 
     /// <summary>The same exchange, its result now known.</summary>
-    public void UpdateExchange(Exchange exchange) { _exchange.Tell(exchange); _tags.Shot(exchange, true); }
+    public void UpdateExchange(Exchange exchange) { _exchange.Tell(exchange); _tags.Shot(exchange, true); _cut.After(exchange); }
+
+    /// <summary>
+    /// The picture is cut to somewhere, and this is hidden: then a layer of its own says the least there is to say. Set it every frame as the camera has it. What it says comes from
+    /// <see cref="CutTo"/> before the shot and from <see cref="ShowExchange"/> and <see cref="UpdateExchange"/> as at any other time.
+    /// </summary>
+    public bool InCut { set => _cut.On(value); }
+
+    /// <summary>It is cut to this shot, which is about to be fired.</summary>
+    public void CutTo(Exchange exchange) { _cut.On(true); _cut.Before(exchange); }
+
+    /// <summary>Somebody is hurt in the picture by something else than a shot. Says nothing outside a cut.</summary>
+    public void CutHurt(HudHurt hurt) => _cut.Hurt(hurt);
+
+    /// <summary>For tests and pictures.</summary>
+    internal CutLayer Cut => _cut;
 
     /// <summary>For tests: the shot that is marked on the picture now.</summary>
     internal Exchange? ShotShown => _tags.ShotShown;
@@ -303,7 +323,7 @@ public partial class BattleHud : CanvasLayer
     public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
 
     /// <summary>Drop every banner, exchange, rising number and tip still waiting or showing, for a restart.</summary>
-    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _exchange.Clear(); _sweep.Clear(); HideTip(); }
+    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _exchange.Clear(); _sweep.Clear(); _cut.Clear(); HideTip(); }
 
     public void ToggleLog() => _log.Toggle();
 
@@ -416,6 +436,7 @@ public partial class BattleHud : CanvasLayer
     internal string? OwnHot => _tags.Hot;
     internal string? Pointed => _tags.Hot;
     internal void RaiseCancel() { if (State.Phase == HudPhase.Orders) Cancelled?.Invoke(); }
+    internal void RaiseGlance(string? id) => Glanced?.Invoke(id);
     internal void RaiseNext(int way) => NextTarget?.Invoke(way);
     internal void RaiseClick(string id) => UnitClicked?.Invoke(id);
 
@@ -472,6 +493,46 @@ public partial class BattleHud : CanvasLayer
     /// <summary>A panel lies there, and not the map.</summary>
     public bool Covers(Vector2 at) => Under(at) is { } under && under.Part != _tags && (under.Zone?.Click is not null || under.Part.Covers(at));
 
+    // ---- Looking over to somebody a card names
+
+    /// <summary>What the zone of a name on a card is called: this, and the id.</summary>
+    internal const string Name = "name:";
+
+    private string? _glance, _sought;
+    private ulong _sinceSought;
+
+    /// <summary>With the key held the camera is away: the card stays as it is, and nothing under the cursor means anything.</summary>
+    public bool Glancing => _sought is not null;
+
+    /// <summary>Those the card before him names, the worst first.</summary>
+    private List<string> Named()
+    {
+        var who = new List<string>();
+        if (State.Target is { } t) who.AddRange((t.Back?.Who ?? Array.Empty<string>()).Concat(t.Stir?.Who ?? Array.Empty<string>()));
+        else if (State.Knife is { } k) who.AddRange(k.Stir?.Who ?? Array.Empty<string>());
+        else if (State.Hover is { } h) who.AddRange(h.Risks.OrderBy(r => r.Level).SelectMany(r => r.Who).Concat(h.Perhaps.Select(p => p.Id).OfType<string>()));
+        who.AddRange(State.Team.FirstOrDefault(m => m.Id == State.Chosen)?.HalfSeenBy ?? Array.Empty<string>());
+        return who.Distinct().ToList();
+    }
+
+    /// <summary>To the first of them, and pressed again at once to the next.</summary>
+    private void Seek()
+    {
+        var who = Named();
+        if (who.Count == 0) return;
+        var now = Time.GetTicksMsec();
+        _sought = who[now - _sinceSought < 1200 && _soughtLast is { } last ? (who.IndexOf(last) + 1) % who.Count : 0];
+        (_soughtLast, _sinceSought) = (_sought, now);
+        Glance(_sought);
+    }
+
+    private string? _soughtLast;
+
+    private void Glance(string? id)
+    {
+        if (_glance != id) RaiseGlance(_glance = id);
+    }
+
     private void Hover()
     {
         var (under, tagged) = (Under(Cursor), _tags.Hot);
@@ -481,6 +542,8 @@ public partial class BattleHud : CanvasLayer
         CursorOnInterface = under is { } on && on.Part != _tags && (on.Zone?.Click is not null || on.Part.Covers(Cursor));
         var unit = under is { Part: TagLayer or HeadRow or TeamPart } ? under?.Zone?.Id : null;
         if (unit != _hovered) UnitHovered?.Invoke(_hovered = unit);
+        if (_sought is not null && State.Phase != HudPhase.Orders) _sought = null;
+        if (_sought is null) Glance(under?.Zone?.Id is { } zone && zone.StartsWith(Name) ? zone[Name.Length..] : null);
         var react = under is { } w && w.Part == _reaction ? w.Zone?.Id : null;
         if (_weighed is not null) _reaction.SetHot(react = _weighed);
         if (react != ReactionHot) ReactionPointedAt?.Invoke(ReactionHot = react);
@@ -565,6 +628,7 @@ public partial class BattleHud : CanvasLayer
         if (key == Key.Ctrl) { More = e.Pressed; return; }
         if (key == Key.Shift) { Elsewhere = e.Pressed; return; }
         if (key == Key.Z && !e.Pressed) { RangeKey(false); return; }
+        if (key == Key.O && !e.Pressed) { if (_sought is not null) { _sought = null; Glance(null); } return; }
         if (!e.Pressed || e.CtrlPressed || e.AltPressed || e.MetaPressed) return;
 
         if (Page is { } page)
@@ -577,6 +641,7 @@ public partial class BattleHud : CanvasLayer
         }
         if (e.Echo) return;
 
+        if (key == Key.O && State.Phase == HudPhase.Orders) { Seek(); Used(); return; }
         if (key == Key.L) { ToggleLog(); Used(); return; }
         if (key == Key.Z) { RangeKey(true); Used(); return; }
 

@@ -657,8 +657,19 @@ public sealed partial class Intent : Node
         _site.HoverPlace(Open && Mode == Mode.Move ? HoverPlace?.Id : null);
     }
 
+    /// <summary>The place on the ground, or on a deck, that a point of the screen shows. What stands on it is not in the way.</summary>
+    public Vector3? Meant(Vector2 screen) => OnDeck(_camera.Lens.ProjectRayOrigin(screen), _camera.Lens.ProjectRayNormal(screen)) ?? _camera.GroundUnder(screen);
+
+    /// <summary>What a guard the squad has found would make of him there.</summary>
+    public Rules.Battles.NoticeLevel NoticedAt(Hex hex) => _survey.Noticed.GetValueOrDefault(hex, Rules.Battles.NoticeLevel.Nothing);
+
+    /// <summary>Whether he can get there now.</summary>
+    public bool Reaches(Hex hex) => _survey.Reach?.Contains(hex) == true;
+
     private void Point()
     {
+        // The camera is away looking at somebody the card names: what lies under the cursor meanwhile is not meant.
+        if (_hud.Glancing && Open) return;
         var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn);
         Hover = null;
         HoverUnit = null;
@@ -676,7 +687,7 @@ public sealed partial class Intent : Node
             var mouse = _mouse;
             var origin = _camera.Lens.ProjectRayOrigin(mouse);
             var direction = _camera.Lens.ProjectRayNormal(mouse);
-            Cursor = OnDeck(origin, direction) ?? _camera.GroundUnder(mouse);
+            Cursor = Meant(mouse);
             HoverUnit = _cast.Under(origin, direction)?.Id;
             if (Cursor is { } at)
             {

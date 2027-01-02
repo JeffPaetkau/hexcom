@@ -468,10 +468,11 @@ public partial class Effects : Node3D
     }
 
     /// <summary>A bang on the ground. The blast is the radius that hurts. Done at the flash.</summary>
-    public Task Explode(Vector3 at, float blast)
+    /// <param name="rehearsed">Only so that it has been drawn once: nobody flinches.</param>
+    public Task Explode(Vector3 at, float blast, bool rehearsed = false)
     {
         if (_gone) return Task.CompletedTask;                              // the game was closed with it in the air
-        Burst?.Invoke(at);
+        if (!rehearsed) Burst?.Invoke(at);
         using var part = Stalls.Of("fx.explode");
         var size = Mathf.Clamp(blast / 3.5f, 0.4f, 2f);
         var up = Vector3.Up;

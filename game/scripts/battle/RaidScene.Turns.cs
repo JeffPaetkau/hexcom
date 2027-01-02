@@ -14,6 +14,9 @@ public partial class RaidScene
     /// <summary>Another is being handed the orders, which takes a frame or two: the screen stays as it is meanwhile.</summary>
     private bool _handing;
 
+    /// <summary>With fewer points than this nothing can be done at all: getting up or down costs as much.</summary>
+    private const int Nothing = 8;
+
     /// <summary>An order has been given since the last one was asked for.</summary>
     private bool _ordered;
 
@@ -34,7 +37,8 @@ public partial class RaidScene
     {
         var now = _battle.Active!;
         var wanted = _next is { } asked && _stage.OwnOf(asked) is { InPlay: true } ? asked : (int?)null;
-        if (wanted is null && _ordered && _bot is null && _stage.OwnOf(now.Id) is { } done && !HudFeed.CanAct(done))
+        // He stays chosen until he can do nothing more: with what one step costs he still can.
+        if (wanted is null && _ordered && _bot is null && _stage.OwnOf(now.Id) is { } done && (done is not { InPlay: true, Acted: false } || done.Ap < Nothing))
         {
             var others = _stage.Own.Where(o => o.Id != now.Id && HudFeed.CanAct(o)).OrderBy(o => o.Id <= now.Id).ThenBy(o => o.Id).ToList();
             wanted = others.Count > 0 ? others[0].Id : null;
@@ -42,7 +46,7 @@ public partial class RaidScene
         _next = null;
         _ordered = false;
         if (wanted is not { } id || id == now.Id) return false;
-        _handing = _playback.Idle;
+        _handing = _playback.Idle || _playback.OnlyWalking();
         _intent.Shut();
         _referee.Choose(id);
         return true;

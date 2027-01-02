@@ -63,6 +63,9 @@ public sealed record MindModel
     /// <summary>How often somebody on his own post does something in a round rather than just stand there.</summary>
     public double Restless { get; init; } = 0.6;
 
+    /// <summary>For how many rounds a sentry looks about the same way before he has a look to one side.</summary>
+    public int SameWayFor { get; init; } = 1;
+
     /// <summary>How far he turns his head from the way he should be looking, degrees either side.</summary>
     public double HeadSwing { get; init; } = 65;
 
@@ -95,11 +98,20 @@ public sealed record MindModel
     /// <summary>Knowing of one of them this near, and with no line to him, somebody whom no post holds goes at once to where he has one.</summary>
     public double ComesOnWithin { get; init; } = 30;
 
+    /// <summary>With no mate nearer than this an alerted guard is on his own, and does not walk up to a place where one of them may be: he watches it from behind something.</summary>
+    public double AloneBeyond { get; init; } = 25;
+
     /// <summary>With nobody to tell him anything he digs in where he is only if it is this near. From further off he comes, orders or none.</summary>
     public double DigsInWithin { get; init; } = 20;
 
     /// <summary>How many of those who are free are sent to see with one order.</summary>
     public int SentAtOnce { get; init; } = 2;
+
+    /// <summary>Once one of theirs is down or has been shot at, whoever is in charge sends more when those he sent have said nothing for so many rounds.</summary>
+    public int SendsMoreAfter { get; init; } = 2;
+
+    /// <summary>So many rounds after he knows that one of theirs is down he has the alarm raised, whatever he has heard since.</summary>
+    public int AlarmAfterLoss { get; init; } = 2;
 
     /// <summary>With which order whoever is in charge has the alarm raised as well.</summary>
     public int AlarmOnOrder { get; init; } = 3;
@@ -112,6 +124,12 @@ public sealed record MindModel
     /// is his turn the shape has faded a little, and nobody should be left searching by himself without a word to anyone.
     /// </summary>
     public double WorthTelling { get; init; } = 38;
+
+    /// <summary>How far from his own post a guard goes to see what it was that he noticed: as far as he can notice anything, or he would stand and stare at it from the end of his leash.</summary>
+    public double GoesToSee { get; init; } = 30;
+
+    /// <summary>Somebody sent to where shots were fired goes from cover to cover once he is this near.</summary>
+    public double CreepsUpFrom { get; init; } = 45;
 
     /// <summary>How far from his own post a guard will go to look into something.</summary>
     public double GuardLeash { get; init; } = 16;

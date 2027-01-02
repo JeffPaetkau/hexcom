@@ -82,18 +82,30 @@ public partial class Soldier
         {
             // With his shoulder turned all the way he is between a friend and a wall: kept as far from it as else he was pushed back out of the door frame.
             float room = Mathf.Lerp(WalkRoom, 0.14f, Mathf.Min(1, Mathf.Abs(Edge)));
-            if (_arrive > 0 && _hold is { } hold) _asideWanted = hold.Aside;
+            if (_nears && _hold is { } hold && covered > 0)
+            {
+                // To his place behind it by and by, all the way there: taken at once it threw his body forward, and his boots stayed behind.
+                _asideWanted = hold.Aside;
+                _drift = (hold.Aside - _aside) / Mathf.Max(_stillTo + covered, 0.25f);
+                _aside += _drift * covered;
+                return;
+            }
+
+            if (_arrive > 0 && _hold is { } held) _asideWanted = held.Aside;
             else if (covered > 0 && _drivenDir.LengthSquared() > 0.5f) { if (Drift(ground + Berth, room, covered)) return; }
             if (_arrive <= 0 || _hold == null) _asideWanted = Away(ground + Berth, room) + Berth;
         }
         // Making room for somebody he does not stand as he would for himself: that drew him back into the way.
-        else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : Berth.LengthSquared() > 0.02f ? Berth : _rest.Aside + Berth;
+        else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : Berth.LengthSquared() > 0.02f ? Berth : _rest.Aside + Given;
         float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
         Vector3 step = (_asideWanted - _aside) * k;
         float most = Mathf.Max(covered * 0.7f, (Berth.LengthSquared() > 0.02f ? 1.4f : 0.9f) * dt);
         _aside += step.LimitLength(most);
         _drift = covered > 1e-5f ? step.LimitLength(most) / covered : Vector3.Zero;
     }
+
+    /// <summary>What he makes room by, but not into what he is behind.</summary>
+    private Vector3 Given => _hold is { } hold && hold.Of.Kind != CoverKind.None ? Berth - hold.Wall * Mathf.Max(0, Berth.Dot(hold.Wall)) : Berth;
 
     /// <summary>
     /// Going past something he keeps off it to the side only, sets about it a step before he is there and does it by and by: thrown out by every corner,
@@ -140,7 +152,9 @@ public partial class Soldier
     private void PutAside()
     {
         float left = _lean == null ? 1 : 1 - Ease(Mathf.Clamp((_out - 0.42f) / 0.58f, 0, 1));
-        Vector3 now = (_aside + _squeeze) * left;
+        Vector3 now = (_aside + _squeeze) * left + _offBy, from = GlobalPosition - _asideIn;
+        // Beside his place on a slope he stands higher or lower.
+        now.Y = Under(from + now, from.Y) - Under(from, from.Y);
         GlobalPosition += now - _asideIn;
         _asideIn = now;
     }
@@ -330,7 +344,7 @@ public partial class Soldier
         _shot -= dt;
         PullIn(ref p, dt);
         if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
-            || Behind && _keeps > 0.8f || (p.Aiming > 0.05f || _short > 0) && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForRoom(p))
+            || Behind && _keeps > 0.8f && _hold!.Of.Kind != CoverKind.None || (p.Aiming > 0.05f || _short > 0) && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForRoom(p))
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
             if (_guard <= 0 || _fallen != null) return;
@@ -342,7 +356,7 @@ public partial class Soldier
             if (!quiet || (_guardAgain -= dt) <= 0)
             {
                 _guardAgain = 0.15f;
-                _guarded = Mathf.Abs(Edge) > 0.35f && _target == null || InTheWay(p);
+                _guarded = Mathf.Abs(Edge) > 0.35f && _target == null || InTheWay(p) || Hemmed;
             }
 
             _guard = Mathf.MoveToward(_guard, _guarded ? 1 : 0, dt / (_guarded ? 0.16f : 0.35f));
@@ -359,9 +373,10 @@ public partial class Soldier
             _highAgain = 0.15f;
             Pose up = p;
             up.Aiming = 0; HoldUpright(ref up);
-            _high = Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
+            _high = Hemmed || Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
         }
 
+        if (_guard < 0.1f && Hemmed) _highs = 1;
         _highs = Mathf.MoveToward(_highs, _high ? 1 : 0, dt / 0.25f);
         if (_highs > 0) { Pose up = q; HoldUpright(ref up); q = Pose.Lerp(q, up, Ease(_highs)); }
         // The hand that has something else to do goes on with it.
@@ -375,11 +390,14 @@ public partial class Soldier
         }
     }
 
+    /// <summary>He turns, or comes to a stand, with something at his shoulder.</summary>
+    private bool Hemmed => _beside is { } wall && Flat(GlobalPosition - wall.At) < 2.2f && (Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) > 0.35f || _arrive > 0.04f || _gait.Active && _nears && Flat(GlobalPosition - wall.At) < 1.45f);
+
     private float _shot, _short, _highAgain, _highs;
     private bool _high;
 
     /// <summary>For checks: how he carries his weapon for want of room.</summary>
-    internal string Room => $", raised {_guard:0.0} short {_short:0.0} crowded {Crowded:0.0}{(_shot > 0 ? $" shoots {_shot:0.0}" : "")}{(_target != null ? " on target" : "")}{(Leaning ? " leans" : "")}{(Seated ? " sits" : "")} {Doing}, muzzle {(Others is { } o ? o(Barrel.Muzzle) : 0) * 100:0} middle {(Others is { } m ? m(Barrel.Muzzle.Lerp(Barrel.Butt, 0.4f)) : 0) * 100:0}";
+    internal string Room => $", raised {_guard:0.0} short {_short:0.0} crowded {Crowded:0.0}{(_shot > 0 ? $" shoots {_shot:0.0}" : "")}{(_target != null ? " on target" : "")}{(Leaning ? " leans" : "")}{(Seated ? " sits" : "")} {Doing}, muzzle {(Others is { } o ? o(Barrel.Muzzle) : 0) * 100:0} middle {(Others is { } m ? m(Barrel.Muzzle.Lerp(Barrel.Butt, 0.4f)) : 0) * 100:0} [{HowHeHolds} {Gives} out {_out:0.00}{(_lean is { } l ? $" eye {l.Eye - Post:0.00} shift {l.Shift:0.00} rise {l.Rise:0.00}" : "")}]";
 
     /// <summary>For checks: each boot, whether it is in the air, how deep in one who lies there, and how far it would have to go to be beside him.</summary>
     internal string Boots() => string.Join("; ", new[] { 0, 1 }.Select(i =>
@@ -514,7 +532,7 @@ public partial class Soldier
     /// <summary>What of him came to be in something after all, a knee or an elbow going past, moves him aside by so much. His boots stay where they are.</summary>
     private bool Squeeze()
     {
-        if (Behind || _close <= 0 || Barrier is not { } barrier || Away is not { } away || _lean != null || Seated || _target != null || _fallen != null || _motion?.Share != null) return false;
+        if (_beside != null || _close <= 0 || Barrier is not { } barrier || Away is not { } away || _lean != null || Seated || _target != null || _fallen != null || _motion?.Share != null) return false;
         Vector3 push = Vector3.Zero;
         foreach (int i in Squeezed) Out(_solver.Joints[i]);
         for (int i = 0; i <= 3; i++) Out(_solver.Gun * _weapon.Butt.Lerp(_weapon.Muzzle, i / 3f));
@@ -541,6 +559,6 @@ public partial class Soldier
 
     private void ForgetWalls()
     {
-        _rest = default; _restedFor.At = Vector3.Inf; _aside = _asideWanted = _asideIn = _squeeze = Vector3.Zero; _guard = 0; _fresh = true;
+        _rest = default; _restedFor.At = Vector3.Inf; _aside = _asideWanted = _asideIn = _squeeze = Vector3.Zero; _guard = 0; _fresh = true; _beside = null; _off = _offSpeed = 0; _offBy = Vector3.Zero;
     }
 }

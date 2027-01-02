@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "blocked", "flanked", "mates", "refused", "head-none", "team", "spent", "end-asks", "yours", "theirs", "found", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "cut", "cut-hit", "cut-theirs", "cut-missed", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -412,7 +412,7 @@ public partial class HudDemo : Node3D
         Enemies = new EnemyTag[]
         {
             new() { Id = "tower", At = default, Name = "Tower watch", Knowledge = Knowledge.Mind, Doing = "Looking out", Awareness = Awareness.Unaware, Hp = 26, HpMax = 26 },
-            new() { Id = "gate1", At = default, Name = "Sentry 1", Knowledge = Knowledge.Mind, Doing = "Going to look", Awareness = Awareness.Suspicious, Hp = 26, HpMax = 26 },
+            new() { Id = "gate1", At = default, Name = "Sentry 1", Knowledge = Knowledge.Mind, Doing = "Going to look", Awareness = Awareness.Suspicious, Hp = 26, HpMax = 26, ShotLeft = true },
             new() { Id = "gate2", At = default, Name = "Sentry 2", Knowledge = Knowledge.Mind, Doing = "On guard", Awareness = Awareness.Unaware, Hp = 12, HpMax = 26 },
         },
         Markers = new MarkerView[]
@@ -444,7 +444,7 @@ public partial class HudDemo : Node3D
         var state = new[] { 2, 2, 2, 2, 2, 1, 1, 0, 0, 0 };
         var enemies = ids.Select((id, i) => new EnemyTag
         {
-            Id = id, At = default, Name = names[i], Doing = doing[i], Awareness = (Awareness)state[i], Knowledge = Knowledge.Mind, Hp = i == 3 ? 11 : 26, HpMax = 26,
+            Id = id, At = default, Name = names[i], Doing = doing[i], Awareness = (Awareness)state[i], Knowledge = Knowledge.Mind, Hp = i == 3 ? 11 : 26, HpMax = 26, ShotLeft = i < 6 && i % 2 == 0,
         }).ToArray();
         return With(Base(), "kade", m => m with { Hp = 7, Seen = true }) with
         {
@@ -461,7 +461,7 @@ public partial class HudDemo : Node3D
 
     private void Enter(string moment)
     {
-        _hud.StandIns = true;
+        _hud.StandIns = _hud.Visible = true;
         _bunched.Clear();
         _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false); _hud.ClearFeedback();
         var capture = _file is not null || _folder is not null || Array.IndexOf(OS.GetCmdlineUserArgs(), "--hits") >= 0;
@@ -472,14 +472,14 @@ public partial class HudDemo : Node3D
         var state = Base();
         _after = null;
         if (moment is "orders" or "hover" or "quiet-bar" or "knife" or "pistol" or "gas" or "head-none" or "hover-safe") state = state with { Hidden = true, Team = state.Team.Select(m => m with { Seen = false }).ToArray() };
-        var hover = new HexView { At = new Vector3(1, 0, 1), Cost = 35, Left = 40, StillFires = true, Watchers = new[] { "tower" }, Risks = new[] { "Tower watch would notice him there" } };
+        var hover = new HexView { At = new Vector3(1, 0, 1), Cost = 35, Left = 40, StillFires = true, Watchers = new[] { "tower" }, Risks = new Danger[] { "Tower watch would notice him there" } };
         switch (moment)
         {
             case "blocked": state = state with { Selected = "standard", Target = Aim("standard") with { Refusal = "No line to him: the gate house is in the way" } }; break;
             case "flanked": state = state with { Selected = "standard", Preview = new ApPreview(40, 24), Target = Aim("standard") with { Id = "gate2", Name = "Sentry 2", Flanked = true, Chance = 0.75f, Hp = 12, HitsToDrop = 1, HitsToDropAtWorst = 1, Reasons = new[] { new ChanceReason("Standard at 11 m", 75) }, Index = 2 } }; break;
             case "mates": state = state with { Selected = "standard", Preview = new ApPreview(40, 24), Target = Aim("standard") with { Mates = "May hit Morgan 35%", MatesGrave = true } }; break;
             case "head-none": if (capture) _after = () => _hud.PointAt(_hud.PlaceOf("tower")); break;
-            case "team": state = With(With(With(state with { Chosen = "voss", CanAct = 1 }, "reyes", m => m with { Hp = 0, Down = true }), "kade", m => m with { Hp = 8, Ap = 20, Seen = true, Core = true }), "voss", m => m with { Holds = Hold.Ambush, WithPistol = true, Pistol = Silenced8, Note = "Long run: 20 AP fewer next turn" }); break;
+            case "team": state = With(With(With(state with { Chosen = "voss", CanAct = 1 }, "reyes", m => m with { Hp = 0, Down = true }), "kade", m => m with { Hp = 8, Ap = 20, Seen = true, Core = true }), "voss", m => m with { Holds = Hold.Ambush, WithPistol = true, Pistol = Silenced8, Note = "Waits with the pistol" }); break;
             case "spent": foreach (var one in new[] { "reyes", "kade", "voss" }) state = With(state, one, m => m with { Ap = 3, CanAct = false }); state = state with { CanAct = 0, Actions = Bar(0, 0, 0, "Not enough points") }; break;
             case "end-asks": _after = () => _hud.RaiseEndTurn(); break;
             case "yours": _hud.Show(Theirs(state)); _hud.ClearFeedback(); state = state with { Round = 4 }; break;
@@ -535,6 +535,15 @@ public partial class HudDemo : Node3D
             case "shot-unseen":
                 _hud.StandIns = false;
                 _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "Reyes", null, "From the north-east", "Reyes is down", ExchangeResult.Down) { CameFrom = 45, TargetAt = _heads["reyes"] + Vector3.Down * 0.6f });
+                break;
+            case "cut" or "cut-hit" or "cut-theirs" or "cut-missed":
+                // As in the battle: all else is hidden, and the words hang on a layer of their own.
+                var mine = moment is "cut" or "cut-hit";
+                var shot = new Exchange(mine ? "Reyes" : "Sentry 2", null, mine, mine ? "Sentry 2" : "Reyes", null, "", "", ExchangeResult.Pending)
+                    { Mode = "aimed", Chance = 0.72f, ShooterAt = _heads[mine ? "reyes" : "gate2"] + Vector3.Down * 0.6f, TargetAt = _heads[mine ? "gate2" : "reyes"] + Vector3.Down * 0.6f, TargetHead = _heads[mine ? "gate2" : "reyes"], HpBefore = 24, HpMax = 26 };
+                _hud.CutTo(shot);
+                if (moment is "cut-hit" or "cut-missed") { _hud.ShowExchange(shot); _hud.UpdateExchange(moment == "cut-hit" ? shot with { Outcome = ExchangeResult.Hit, Damage = 14 } : shot with { Outcome = ExchangeResult.Miss }); }
+                _after = () => { _hud.Visible = false; _hud.Cut.Settle(0.4f); };
                 break;
             case "full-row":
                 // All there is at once: the row gives way before it reaches the end of the turn.
@@ -616,18 +625,41 @@ public partial class HudDemo : Node3D
             case "hover-perhaps":
                 state = state with
                 {
-                    Hover = hover with { Risks = new[] { "In sight of the sentry on the way" }, Perhaps = new PerhapsSeen[] { new("Sentry, if he is looking this way", "gate2"), new("Officer, if still there"), new("Patrolman, if he has turned"), new("Rifleman, if still there"), new("Rifleman, if he has turned") } },
+                    Hover = hover with { Risks = new Danger[] { "In sight of the sentry on the way" }, Perhaps = new PerhapsSeen[] { new("Sentry, if he is looking this way", "gate2"), new("Officer, if still there"), new("Patrolman, if he has turned"), new("Rifleman, if still there"), new("Rifleman, if he has turned") } },
                     Preview = new ApPreview(35, 28),
                 };
                 Point(new Vector3(1, 0, 1));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
+            case "hover-back":
+                state = state with { Hover = hover with { Left = 5, StillFires = false, Runs = "Running: heard to 12 m, no aimed shot this turn", Shot = new ShotFrom(0.72f, "sentry 2", "flanked"), Risks = new Danger[] { new("Too little left to react", DangerLevel.Minor), new("Tower watch can hit him there in their turn, 40%") { Who = new[] { "tower" } }, new("Officer can fire on the way, 55%", DangerLevel.Deadly) { Who = new[] { "officer" } } }, Perhaps = new PerhapsSeen[] { new("Patrolman 1, if he is looking this way") } }, Preview = new ApPreview(70, 4) };
+                Point(new Vector3(1, 0, 1));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
+                break;
+            case "hover-doorway":
+                state = state with { Hover = hover with { Cost = 61, Left = 39, StillFires = false, Watchers = Array.Empty<string>(), Risks = new Danger[] { "Nobody has looked in there yet" } }, Preview = new ApPreview(61, 39) };
+                Point(new Vector3(1, 0, 1));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
+                break;
+            case "hover-heard":
+                state = state with { Hidden = true, Team = Four.Select(m => m with { Seen = false }).ToArray(), Hover = hover with { Watchers = Array.Empty<string>(), Risks = new Danger[] { new("Heard by Sentry 1", DangerLevel.Noticed), new("Sentry 2 would grow suspicious, if still there", DangerLevel.Noticed) } }, Preview = new ApPreview(35, 28) };
+                Point(new Vector3(1, 0, 1));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
+                break;
+            case "hover-found":
+                state = state with { Hidden = true, Team = Four.Select(m => m with { Seen = false }).ToArray(), Hover = hover with { Watchers = new[] { "gate1" }, Risks = new Danger[] { new("Heard by Sentry 2", DangerLevel.Noticed), new("Sentry 1 would see him", DangerLevel.Found) } }, Preview = new ApPreview(35, 28) };
+                Point(new Vector3(1, 0, 1));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
+                break;
+            case "aiming-back": state = state with { Selected = "aimed", Target = Aim("aimed") with { Back = new("Officer can shoot back, 55%", DangerLevel.Deadly) { Who = new[] { "officer" } } }, Preview = new ApPreview(60, 10) }; break;
+            case "aiming-back-mild": state = state with { Selected = "standard", Target = Aim("standard") with { Mates = "May hit Morgan 8%", Back = new("Patrolman 2 and 1 more might shoot back if they look this way, 22%") }, Preview = new ApPreview(40, 10) }; break;
+            case "half-seen": state = state with { Hidden = true, Chosen = "kade", Team = Four.Select(m => m with { Seen = false, HalfSeen = m.Id is "kade" or "voss" ? "Sentry 1 half sees him" : null }).ToArray() }; break;
             case "hover-full":
                 state = state with
                 {
                     Hover = hover with
                     {
-                        Left = 5, StillFires = false, Risks = new[] { "Sentry 1 would notice on the way" }, Shot = new ShotFrom(0.72f, "sentry 2", "flanked"),
+                        Left = 5, StillFires = false, Risks = new Danger[] { "Sentry 1 would notice on the way" }, Shot = new ShotFrom(0.72f, "sentry 2", "flanked"),
                         Perhaps = new PerhapsSeen[] { new("Officer, if still there"), new("Patrolman 1, if he is looking this way") },
                     },
                     Preview = new ApPreview(70, 4),
@@ -636,7 +668,7 @@ public partial class HudDemo : Node3D
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
             case "hover-safe":
-                state = state with { Hover = hover with { Risks = Array.Empty<string>(), Watchers = Array.Empty<string>(), Shot = new ShotFrom(0, "", "No shot: the energy fence stops it") }, Preview = new ApPreview(35, 28) };
+                state = state with { Hover = hover with { Risks = Array.Empty<Danger>(), Watchers = Array.Empty<string>(), Shot = new ShotFrom(0, "", "No shot: the energy fence stops it") }, Preview = new ApPreview(35, 28) };
                 Point(new Vector3(1, 0, 1));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
@@ -663,7 +695,7 @@ public partial class HudDemo : Node3D
             case "door":
                 state = state with
                 {
-                    Hover = new HexView { At = new Vector3(4, 0, -12.2f), Cost = 12, Does = "Open door", Gain = "The way to the core", Risks = new[] { "Nobody has looked behind the door" }, Thing = _door },
+                    Hover = new HexView { At = new Vector3(4, 0, -12.2f), Cost = 12, Does = "Open door", Gain = "The way to the core", Risks = new Danger[] { "Nobody has looked behind the door" }, Thing = _door },
                     Preview = new ApPreview(12, 40), Actions = state.Actions.Append(new ActionView { Id = "door:1", Kind = ActionKind.Door, Name = "Open door", Cost = 4, Detail = "It opens inwards" }).ToArray(),
                 };
                 Point(new Vector3(4, 1.2f, -12.4f));

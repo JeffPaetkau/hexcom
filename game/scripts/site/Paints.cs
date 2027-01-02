@@ -54,7 +54,7 @@ internal sealed class Paints
             m.SetShaderParameter("albedo_map", albedo);
             m.SetShaderParameter("surface_map", surface);
             m.SetShaderParameter("noise_map", noise);
-            if (shader is "site_kit" or "site_wall" or "site_roof")
+            if (shader is "site_kit" or "site_wall" or "site_roof" or "site_foot" or "site_ghost")
             {
                 m.SetShaderParameter("scan_colour", scans);
                 m.SetShaderParameter("scan_surface", scanned);
@@ -65,6 +65,14 @@ internal sealed class Paints
         Outside = Of("site_kit");
         Inside = Of("site_kit");
         Inside.SetShaderParameter("weather", 0.12f);
+        for (var i = 0; i < 2; i++)
+        {
+            _feet[i] = Of("site_foot");
+            _ghosts[i] = Of("site_ghost");
+            // Before the marks on the ground, and before smoke and glass.
+            _ghosts[i].RenderPriority = -4;
+            if (i == 1) foreach (var m in new[] { _feet[i], _ghosts[i] }) m.SetShaderParameter("weather", 0.12f);
+        }
         WallOutside = Of("site_wall");
         WallInside = Of("site_wall");
         WallInside.SetShaderParameter("weather", 0.12f);
@@ -122,6 +130,11 @@ internal sealed class Paints
         Wire.RenderPriority = Glass.RenderPriority = -2;
     }
 
+    /// <summary>What a thing wears that is being seen through (<see cref="SiteView.SeeThrough"/>): out of doors and in a room.</summary>
+    public ShaderMaterial Foot(bool inside) => _feet[inside ? 1 : 0];
+    public ShaderMaterial Ghost(bool inside) => _ghosts[inside ? 1 : 0];
+    private readonly ShaderMaterial[] _feet = new ShaderMaterial[2], _ghosts = new ShaderMaterial[2];
+
     /// <summary>A floor painted this colour.</summary>
     public ShaderMaterial FloorOf(Color paint)
     {
@@ -133,14 +146,14 @@ internal sealed class Paints
 
     public void Alarm(float amount)
     {
-        foreach (var m in new[] { Outside, Inside, WallOutside, WallInside, RoofOutside, RoofInside, Glass, Field }) m.SetShaderParameter("alarm", amount);
+        foreach (var m in new[] { Outside, Inside, WallOutside, WallInside, RoofOutside, RoofInside, Glass, Field, _feet[0], _feet[1], _ghosts[0], _ghosts[1] }) m.SetShaderParameter("alarm", amount);
     }
 
     /// <summary>How much of their light the lit parts give: one with power, nearly nothing without.</summary>
     public void Power(float amount)
     {
-        foreach (var m in new[] { Outside, Inside, WallOutside, WallInside, RoofOutside, RoofInside, Glass }) m.SetShaderParameter("glow_scale", Mathf.Lerp(0.03f, 1f, amount));
-        foreach (var m in new[] { Inside, WallInside, RoofInside }) m.SetShaderParameter("unlit", 1 - amount);
+        foreach (var m in new[] { Outside, Inside, WallOutside, WallInside, RoofOutside, RoofInside, Glass, _feet[0], _feet[1], _ghosts[0], _ghosts[1] }) m.SetShaderParameter("glow_scale", Mathf.Lerp(0.03f, 1f, amount));
+        foreach (var m in new[] { Inside, WallInside, RoofInside, _feet[1], _ghosts[1] }) m.SetShaderParameter("unlit", 1 - amount);
         foreach (var m in _floors) m.SetShaderParameter("unlit", 1 - amount);
         DecalsInside.SetShaderParameter("sky", Mathf.Lerp(0.17f, 0.5f, amount));
     }

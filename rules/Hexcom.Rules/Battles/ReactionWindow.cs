@@ -55,6 +55,12 @@ public sealed record ReactionOption(
 {
     /// <summary>For the knife, how it stands.</summary>
     public KnifePlan? Knife { get; init; }
+
+    /// <summary>The chance is for the worst place the man may stop at before then: it is not less, and it may be more.</summary>
+    public bool IfHeStops { get; init; }
+
+    /// <summary>He may stop where there is no line to him. Then the shot is not fired, and the points are kept.</summary>
+    public bool MayHold { get; init; }
 }
 
 /// <summary>What one soldier may do about it.</summary>
