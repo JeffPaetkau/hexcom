@@ -83,7 +83,7 @@ public partial class TagLayer
         var grave = moment is { Grave: true };
 
         const float sign = 18f;
-        var left = e.ShotLeft ? 13f : 0f;
+        var left = e.ShotLeft != ShotLeft.No ? 13f : 0f;
         var (hp, most) = e.HpMax is { } full ? (e.Hp ?? full, full) : e.Health is { } share ? (Mathf.CeilToInt(share * 10), 10) : (0, 0);
         var pips = most > 0 ? PipsWide(most) : 0;
         var level = 2;
@@ -115,7 +115,7 @@ public partial class TagLayer
         {
             var end = x + sign + this.Words(new Vector2(x + sign, plate.Position.Y + 1), name, Strong, 15, (state is >= Awareness.Suspicious ? colour : meant ? Ink : Soft).Fade(strength));
             // His shot out of turn is still in him: one round beside his name.
-            if (left > 0) { this.Icon("round", new Vector2(end + 8, plate.Position.Y + 9.5f), 12, Theirs.Fade(strength)); end += left; }
+            if (left > 0) { this.Icon("round", new Vector2(end + 8, plate.Position.Y + 9.5f), 12, Theirs.Fade(e.ShotLeft == ShotLeft.Perhaps ? 0.38f : strength)); end += left; }
             if (level == 2 && doing != "") this.Words(new Vector2(end + 7, plate.Position.Y + 2), doing, Body, 14, grave ? Red : moment is not null ? Yellow : Soft);
         }
         if (pips > 0) Pips(this, new Rect2(Mathf.Round(seat.X - pips / 2), plate.End.Y - 8, pips, PipTall), hp, most, Theirs.Fade(strength));

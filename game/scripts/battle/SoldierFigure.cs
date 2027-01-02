@@ -143,6 +143,13 @@ public sealed class SoldierFigure : IFigure
         return true;
     }
 
+    public bool Grapples(IFigure him, bool wins, Action? stroke = null, Action? laid = null)
+    {
+        if (him is not SoldierFigure other || !_soldier.CanReach(other._soldier)) return false;
+        _ = _soldier.Struggle(other._soldier, wins, stroke, laid);
+        return true;
+    }
+
     public bool TakesOne => _soldier.TakesOne;
 
     public bool Fallen => _soldier.Dead;
@@ -280,7 +287,16 @@ public sealed class SoldierFigure : IFigure
     /// <summary>The pointer is still over somebody while the camera is away, and there it means nobody.</summary>
     private void Line() => _soldier.SetHover(_lit && !_filmed ? Colors.White : null);
 
+    /// <summary>For the checks: whether anything is drawn over him that may not be: a mark of any kind in a picture from near by, or the line round him while he fades.</summary>
+    public bool Daubed => _soldier.Over is var over && (_filmed && over.Any || over.Line && over.Fades);
+
     public void CarryCore(bool on) => _soldier.SetCarrying(on);
+
+    public bool BreaksPane(Vector3 pane, Vector3 into, Action breaks) { _ = _soldier.BreakPane(pane, into, breaks); return true; }
+
+    public bool LiftsCore(Vector3 core, Action off) { _ = _soldier.LiftCore(core, off); return true; }
+
+    public bool Handles => _soldier.Handles;
 
     public void Feel(Alertness alertness) => _soldier.SetMood(alertness switch
     {

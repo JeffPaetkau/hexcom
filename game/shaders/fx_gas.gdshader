@@ -18,7 +18,7 @@ uniform float going = 0.0;          // 0 whole, 1 all gone
 uniform float age = 0.0;
 uniform vec3 sun = vec3(-0.847, 0.375, 0.377);  // the way to it
 uniform vec2 floors = vec2(-1.5, 1.5);  // lowest and highest floor in it, over the base
-uniform vec3 tint : source_color = vec3(0.65, 0.68, 0.45);
+uniform vec3 tint : source_color = vec3(0.55, 0.565, 0.43);
 
 const float head = 1.7;             // over this there is nothing of it
 
@@ -35,7 +35,7 @@ float thickness(vec3 p) {
 	float n = a * 0.62 + textureLod(billows, q * 0.31 + a * 0.30 - vec3(out_.y, 0.0, -out_.x) * age * 0.010, 0.0).r * 0.38;
 	float wall = 1.0 - smoothstep(0.05, 0.85, at.r);
 	float lies = (0.13 + 0.17 * wall) * (0.55 + 0.9 * n);
-	float low = exp(-max(up, 0.0) / lies) * mix(0.15, 1.55, smoothstep(0.36, 0.66, n + 0.16 * wall));
+	float low = exp(-max(up, 0.0) / lies) * mix(0.03, 1.60, smoothstep(0.40, 0.68, n + 0.14 * wall));
 	float front = grown * (radius + 1.8) - length(off) - 0.9 * n;
 	return (low + 0.045 * (1.0 - smoothstep(0.9, head, up))) * smoothstep(0.0, 0.14, at.r) * smoothstep(0.0, 0.9, front);
 }
@@ -77,5 +77,5 @@ void fragment() {
 	ALBEDO = tint;
 	ROUGHNESS = 1.0;
 	// However much of it one looks through, a man in it is not lost.
-	ALPHA = body * 0.52;
+	ALPHA = body * 0.47;
 }

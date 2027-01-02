@@ -74,11 +74,11 @@ public sealed partial class HostileMind : IMind
         }
 
         var act = ++head.Orders > 12 ? new Act(new EndTurnOrder(), me.Activity, me.Reason) : Next(view, me, head);
-        if (head.Said != (act.Activity, act.Reason) && act.Reason.Length > 0)
+        if ((head.Said != (act.Activity, act.Reason) && act.Reason.Length > 0) || me.LooksNext != act.Looks)
         {
             head.Said = (act.Activity, act.Reason);
             head.Pending = (act.Order, act.Activity, act.Reason, act.Detail);
-            return new DeclareOrder(act.Activity, act.Reason);
+            return new DeclareOrder(act.Activity, act.Reason.Length > 0 ? act.Reason : me.Reason, act.Looks);
         }
 
         Trace.Think(view, me, head.Mood.ToString(), act.Order, act.Reason, act.Detail);
@@ -187,6 +187,10 @@ public sealed partial class HostileMind : IMind
                     var struck = new Point(g.End.X, g.End.Z).Hex();
                     _net.ShotOver(struck, view.Round, 12, Witnesses(view, struck));
                     break;
+                case RelaySilent silent:
+                    _net.CoreMissed(silent.Noticed, view.Round, onAir: false);
+                    Trace.Settle(view, $"the relay falls silent: {string.Join(", ", view.Own.Where(o => silent.Noticed.Contains(o.Id)).Select(o => o.Name))} notice that the core is out");
+                    break;
                 case SmokeGrew:
                     _net.Smoke();
                     break;
@@ -224,7 +228,7 @@ public sealed partial class HostileMind : IMind
         switch (word.Topic)
         {
             case Topic.CoreGone:
-                _net.CoreMissed(knowers, radio);
+                _net.CoreMissed(knowers, view.Round, radio);
                 break;
             case Topic.ManDown when view.Own.Where(s => s.Down).OrderBy(s => _lay.Metres(s.Hex, word.Place)).FirstOrDefault() is { } man:
                 _net.Fell(man.Id, word.Place, view.Round, knowers, radio);
@@ -278,7 +282,8 @@ public sealed partial class HostileMind : IMind
 
     // ---- the ladder of what comes first ----
 
-    private readonly record struct Act(Order Order, Activity Activity, string Reason, string Detail = "");
+    /// <param name="Looks">Which way he will look at the end of his next turn, if nothing disturbs him. Only his habits at a post settle that.</param>
+    private readonly record struct Act(Order Order, Activity Activity, string Reason, string Detail = "", double? Looks = null);
 
     private Act Next(SideView view, Soldier me, Head head)
     {
@@ -316,7 +321,7 @@ public sealed partial class HostileMind : IMind
     private Gait Paced(SideView view, Soldier me, Head head, List<Contact> contacts, Errand? errand)
     {
         if (errand is { Job: Job.Alarm } || errand is { Job: Job.GuardCore } && _net.Smoked(view, me) is not null) return Gait.Run;
-        var fight = head.Mood == Mood.Fighting || (errand is not null && (view.Mission.AlarmRaised || me.Alertness == Alertness.Combat)) || contacts.Any(c => c.InView && c.Rung >= Rung.Alerted);
+        var fight = head.Mood == Mood.Fighting || (errand is { Job: Job.CutOff } && _net.KnowsCoreGone(me.Id)) || (errand is not null && (view.Mission.AlarmRaised || me.Alertness == Alertness.Combat)) || contacts.Any(c => c.InView && c.Rung >= Rung.Alerted);
         if (!fight && errand is { Job: Job.Search or Job.Cover, Trouble: { } at } && _lay.Metres(me.Hex, at) > (me.Shaken ? Model.CreepsUpFrom : Model.RunsUpTo)) return Gait.Run;
         if (!fight) return Gait.Walk;
         if (errand is { } e && (_lay.Walk(me.Hex, e.Where) ?? 99) < Model.WalksUnder) return Gait.Walk;
@@ -402,7 +407,7 @@ public sealed partial class HostileMind : IMind
         if (_net.KnowsCoreGone(me.Id) || _net.Core is not { } core || view.Mission.Core == CoreState.InPlace) return;
         if (_lay.Metres(me.Hex, core) > 14 || _lay.Exposure(me.Hex, me.Stance, core, Stance.Standing) < 0.2) return;
         if (Bearing.Of(me.Hex, core) is { } b && Bearing.Apart(b, me.Facing) > 90) return;
-        _net.CoreMissed(new[] { me.Id }, onAir: false);
+        _net.CoreMissed(new[] { me.Id }, view.Round, onAir: false);
         Trace.Settle(view, $"{me.Name} sees that the core is gone");
     }
 
@@ -513,9 +518,9 @@ public sealed partial class HostileMind : IMind
             return null;
         }
 
-        if (_net.CoreUntold(me.Id) && _net.Core is { } core && Say(Topic.CoreGone, core, "calling it in: the core is gone") is { } gone) return gone;
+        if (_net.CoreUntold(me.Id) && _net.Core is { } core && Say(Topic.CoreGone, core, "calling it in: the relay is silent, the core is gone") is { } gone) return gone;
         if (_net.Untold(me.Id, round) is { } loss && Say(Topic.ManDown, loss.Hex, $"calling it in: {view.Own.First(s => s.Id == loss.Soldier).Name} is down {_marks.Of(loss.Hex)}") is { } down) return down;
-        if (_net.OrdersDue(me, round) is { } trouble && Say(Topic.Orders, trouble, $"giving orders: they are {_marks.Of(trouble)}") is { } orders) return orders;
+        if (_net.OrdersDue(me, round) is { } trouble && Say(Topic.Orders, trouble, _net.KnowsCoreGone(me.Id) ? $"giving orders: the core is gone, last heard of them {_marks.Of(trouble)}, to the ways out" : $"giving orders: they are {_marks.Of(trouble)}") is { } orders) return orders;
         if (head.Heard is { } h && head.HeardSince < round && round - h.Round <= 2 && head.KitLeft == 0 && _net.About(me.Id) is null)
             return Say(Topic.Shooting, h.Place, $"asking on the radio what the shooting is {_marks.Of(h.Place)}");
         return null;

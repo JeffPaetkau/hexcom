@@ -246,7 +246,8 @@ public sealed partial class TacticalCamera : Node3D
         Heed();
         _ground.Settle();
         _lift.Settle();
-        Place();
+        // Somebody else has the lens: for one frame it would be seen from here.
+        if (!Held) Place();
     }
 
     /// <summary>The height it goes at over the ground below it, and how much further up it must be for no hill to come between.</summary>

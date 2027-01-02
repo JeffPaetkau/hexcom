@@ -31,7 +31,7 @@ internal sealed class SoldierBody
         _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
         _hands = new Hands(weapon);
         Hands.Grow(_skeleton, _figure.Skin);
-        Knees(_skeleton, _figure.Skin);
+        Halves(_skeleton, _figure.Skin);
         _skeleton.AddChild(_figure);
         _figure.Skeleton = new NodePath("..");
         _gun = new MeshInstance3D { Name = "Weapon", Mesh = gun ?? Placeholder.Gun(weapon) };
@@ -55,21 +55,27 @@ internal sealed class SoldierBody
         _gun.SetInstanceShaderParameter("stout", 0.004f);
     }
 
-    /// <summary>A bone for each knee pad, halfway round the bend: on the shin the pad would be left under a knee that is on the ground, on the thigh above it.</summary>
-    private static void Knees(Skeleton3D skeleton, Skin skin)
+    /// <summary>The joints that have a bone half way round their bend (joints.py, in this order): without one, cloth and plates on a hip or a knee are drawn in towards the joint as it bends.</summary>
+    private static readonly (string Name, int Upper, int Lower)[] Joined =
     {
-        foreach ((string name, int thigh, int shin) in new[] { ("PadL", Rig.ThighL, Rig.ShinL), ("PadR", Rig.ThighR, Rig.ShinR) })
+        ("KneeL", Rig.ThighL, Rig.ShinL), ("KneeR", Rig.ThighR, Rig.ShinR), ("HipL", Rig.Pelvis, Rig.ThighL), ("HipR", Rig.Pelvis, Rig.ThighR),
+        ("ElbowL", Rig.UpperArmL, Rig.LowerArmL), ("ElbowR", Rig.UpperArmR, Rig.LowerArmR), ("ShoulderL", Rig.ClavicleL, Rig.UpperArmL), ("ShoulderR", Rig.ClavicleR, Rig.UpperArmR),
+    };
+
+    private static void Halves(Skeleton3D skeleton, Skin skin)
+    {
+        foreach ((string name, int upper, int lower) in Joined)
         {
             int bone = skeleton.AddBone(name);
-            skeleton.SetBoneParent(bone, thigh);
-            skeleton.SetBoneRest(bone, new Transform3D(Basis.Identity, Rig.Rest[shin] - Rig.Rest[thigh]));
-            skeleton.SetBonePosePosition(bone, Rig.Rest[shin] - Rig.Rest[thigh]);
-            skin.AddBind(bone, new Transform3D(Basis.Identity, -Rig.Rest[shin]));
+            skeleton.SetBoneParent(bone, upper);
+            skeleton.SetBoneRest(bone, new Transform3D(Basis.Identity, Rig.Rest[lower] - Rig.Rest[upper]));
+            skeleton.SetBonePosePosition(bone, Rig.Rest[lower] - Rig.Rest[upper]);
+            skin.AddBind(bone, new Transform3D(Basis.Identity, -Rig.Rest[lower]));
         }
     }
 
-    private const int Knee = Rig.Count + 2 * Hands.PerHand;
-    private readonly Quaternion[] _knees = { Quaternion.Identity, Quaternion.Identity };
+    private const int FirstHalf = Rig.Count + 2 * Hands.PerHand;
+    private readonly Quaternion[] _halves = System.Array.ConvertAll(Joined, _ => Quaternion.Identity);
 
     /// <summary>The colour of an army's straps, pouches and packs.</summary>
     internal static Color Webbing(Faction side) => side == Faction.Squad ? new Color(0.225f, 0.210f, 0.162f) : new Color(0.205f, 0.210f, 0.160f);
@@ -110,14 +116,10 @@ internal sealed class SoldierBody
         solver.Write(_skeleton);
         _hands.Write(_skeleton, solver.OpenL, solver.OpenR, solver.Press);
         _morgan?.Write(solver);
-        for (int side = 0; side < 2; side++)
+        for (int i = 0; i < Joined.Length; i++)
         {
-            (int thigh, int shin) = side == 0 ? (Rig.ThighL, Rig.ShinL) : (Rig.ThighR, Rig.ShinR);
-            Quaternion half = Quaternion.Identity.Slerp((solver.Turns[thigh].Transposed() * solver.Turns[shin]).Orthonormalized().GetRotationQuaternion(), 0.5f);
-            if (PoseSolver.Same(half, _knees[side])) continue;
-            _skeleton.SetBonePoseRotation(Knee + side, _knees[side] = half);
-            // Cloth flattens over a bent knee, and the pad lies on it: as much nearer to the joint as the bend is sharp.
-            _skeleton.SetBonePosePosition(Knee + side, Rig.Rest[shin] - Rig.Rest[thigh] + half * new Vector3(0, 0, 0.2f * (1 - Mathf.Abs(half.W))));
+            Quaternion half = Quaternion.Identity.Slerp((solver.Turns[Joined[i].Upper].Transposed() * solver.Turns[Joined[i].Lower]).Orthonormalized().GetRotationQuaternion(), 0.5f);
+            if (!PoseSolver.Same(half, _halves[i])) _skeleton.SetBonePoseRotation(FirstHalf + i, _halves[i] = half);
         }
 
         if (Lively && _figure.IsInsideTree()) { Live(solver); Near(); }
@@ -256,6 +258,18 @@ internal sealed class SoldierBody
         foreach (MeshInstance3D m in Parts) m.MaterialOverlay = over;
     }
 
+    /// <summary>For the checks: what is drawn over him, and whether he is half gone.</summary>
+    internal (bool Any, bool Line, bool Fades) Over
+    {
+        get
+        {
+            Material? over = Parts[0].MaterialOverlay;
+            bool line = false;
+            for (Material? m = over; m != null; m = m.NextPass) line |= m is ShaderMaterial { Shader: { } s } && s.ResourcePath.EndsWith("rim.gdshader");
+            return (over != null, line, Parts[0].Transparency > 0);
+        }
+    }
+
     /// <summary>The shapes of all before the line round any, and both before what is marked on the ground.</summary>
     private static ShaderMaterial Seen(bool hovered)
     {
@@ -270,6 +284,16 @@ internal sealed class SoldierBody
     }
 
     /// <summary>The data core: a drab metal case the size of a lunch box, strapped low on his back, with one small lamp.</summary>
+    /// <summary>Something he wears on his back: where, in the chest's frame (see <see cref="PoseSolver.ChestFrame"/>).</summary>
+    public Node3D OnBack(Node3D what, Transform3D at)
+    {
+        var hang = new BoneAttachment3D { BoneName = _skeleton.GetBoneName(Rig.Chest) };
+        _skeleton.AddChild(hang);
+        what.Transform = new Transform3D(at.Basis, Rig.Shoulders - Rig.Rest[Rig.Chest] + at.Origin);
+        hang.AddChild(what);
+        return hang;
+    }
+
     public void Carry(bool core)
     {
         if (!core) { _core?.QueueFree(); _core = null; return; }
@@ -331,7 +355,7 @@ internal sealed class SoldierBody
         if (!_dressed || _figure.GetViewport() is not { } view || view.GetCamera3D() is not { } eye) return;
         int high = view switch { Window w => w.Size.Y, SubViewport v => v.Size.Y, _ => 1080 };
         float pixel = Mathf.Max(0, eye.GlobalPosition.DistanceTo(_hung) - 0.9f) * 2 * Mathf.Tan(Mathf.DegToRad(eye.Fov) / 2) / Mathf.Max(1, high * view.Scaling3DScale);
-        bool near = pixel < (_near ? 0.0024f : 0.0022f);
+        bool near = pixel < (_near ? 0.0064f : 0.0060f);
         if (near == _near) return;
         _near = near;
         for (int i = 0; i < Sheets.Length; i++) _figure.SetSurfaceOverrideMaterial(i, Solid(Sheets[i], _side, near));

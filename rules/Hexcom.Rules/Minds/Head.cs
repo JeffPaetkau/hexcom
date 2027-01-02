@@ -101,6 +101,12 @@ internal sealed class Head
     public int LooksSince;
     public bool OtherSide;
 
+    /// <summary>Which way he means to look at his post in his next turn, and in which round that is.</summary>
+    public (double Way, int Round)? Looks;
+
+    /// <summary>The round in which he last shifted his feet.</summary>
+    public int Shifted = -1;
+
     /// <summary>What he has stood and looked at from where he could get no nearer.</summary>
     public (Hex At, int Round)? Stared;
 

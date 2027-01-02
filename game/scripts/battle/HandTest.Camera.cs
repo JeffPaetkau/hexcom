@@ -266,6 +266,26 @@ public sealed partial class HandTest
             Check($"and the {look} is whole again after it", !site.Through(prop.Id));
         }
 
+        // The windsock right before the lens, whoever is behind it or nobody.
+        if (site.Hiding.FirstOrDefault(t => t.Prop.Look == "windsock") is { Prop: { } sock })
+        {
+            var at = new Vector2((float)sock.Centre.X, (float)sock.Centre.Z);
+            // Low down, as a player has it who looks along the houses.
+            _camera.Set(at, null, 17f, 22f);
+            await Move(screen * new Vector2(0.05f, 0.93f));
+            await Fly(1.6f);
+            var eye = _camera.Lens.GlobalPosition;
+            // So that the lens comes to stand five metres before it.
+            _camera.GlideTo(at + (at - new Vector2(eye.X, eye.Z)) - (at - new Vector2(eye.X, eye.Z)).Normalized() * 6f, 22f);
+            await Fly(1.8f);
+            Check("the windsock before the lens is seen through", site.Through(sock.Id), $"lens {_camera.Lens.GlobalPosition:0.0}, sock {sock.Centre}");
+            await Snap("past-windsock");
+            _camera.GlideTo(at + new Vector2(0, 40f), 16f);
+            await Fly(2f);
+            Check("and is whole again further off", !site.Through(sock.Id));
+            _camera.LookDown();
+        }
+
         // The one who is chosen, looked at over whatever stands nearest to him.
         var chosen = _cast.Of(_referee.View.Active!.Id)!;
         var turned = _camera.Own.Yaw;

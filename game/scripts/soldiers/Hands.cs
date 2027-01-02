@@ -237,6 +237,6 @@ internal sealed class Hands
             float[] n = e.EnumerateArray().Select(x => x.GetSingle()).ToArray();
             return (new Vector3(n[0], n[1], n[2]), Enumerable.Range(0, (n.Length - 3) / 2).Select(i => ((int)n[3 + i * 2], n[4 + i * 2])).ToArray());
         }).ToArray();
-        return new Table(new[] { left, right }, Both("baked"), Both("loose"), new[] { "service_rifle", "squad_rifle", "guard_rifle" }.ToDictionary(n => n, On), glove);
+        return new Table(new[] { left, right }, Both("baked"), Both("loose"), r.EnumerateObject().Where(o => o.Value.ValueKind == JsonValueKind.Object && o.Value.TryGetProperty("press", out _)).ToDictionary(o => o.Name, o => On(o.Name)), glove);
     }
 }

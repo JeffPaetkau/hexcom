@@ -39,12 +39,22 @@ public sealed partial class HudFeed
     }
 
     /// <summary>Who of theirs still has his shot out of turn, as last asked. Of one who suspects nothing it is not said: he has nobody to fire at.</summary>
-    private readonly Dictionary<int, bool> _shotLeft = new();
+    private readonly Dictionary<int, ShotLeft> _shotLeft = new();
 
     private void LookWhoHasHisShot()
     {
-        foreach (var c in _stage.Contacts) _shotLeft[c.Subject] = How(c) != Known.Stranger && c.Mind.Awareness is not Rules.Battles.Awareness.Unaware && _survey.MayFireBack(c.Subject) == true;
+        foreach (var c in _stage.Contacts) _shotLeft[c.Subject] = How(c) != Known.Stranger && c.Mind.Awareness is not Rules.Battles.Awareness.Unaware && _survey.MayFireBack(c.Subject) is { } may
+            ? may switch { FiresBack.Yes => ShotLeft.Yes, FiresBack.Perhaps => ShotLeft.Perhaps, _ => ShotLeft.No } : ShotLeft.No;
+        _looksNext.Clear();
+        foreach (var c in _stage.Contacts.Where(c => c.InView && How(c) != Known.Stranger)) if (_survey.LooksNext(c.Subject) is { } way) _looksNext[c.Subject] = Godot.Mathf.Round((float)way);
+        _nearest = _stage.Mission is { Core: CoreState.Carried, Carrier: { } carrier } ? _survey.NearestExit(carrier) : null;
     }
+
+    /// <summary>Where those in view turn to next, as last asked.</summary>
+    private readonly Dictionary<int, float> _looksNext = new();
+
+    /// <summary>The way out for whoever has the core, as last asked: it is a way to be found, and not for every picture.</summary>
+    private (Rules.Sites.Place Exit, double Metres)? _nearest;
 
     private string? HalfSeen(OwnState o)
         => !_stage.Hidden ? null : _half.GetValueOrDefault(o.Id)
@@ -56,7 +66,8 @@ public sealed partial class HudFeed
             Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role, o.Title), Portrait = Portrait(o.Id, Side.Player, o.Role),
             Hp = o.Hp, HpMax = o.HpMax, Ap = _intent.Open && _survey.Active is { } me && me.Id == o.Id ? me.Ap : o.Ap, ApMax = Soldier.FullTurn,
             CanAct = CanAct(o), Seen = sights.TryGetValue(o.Id, out var s) && s.Notice == Notice.Noticed, HalfSeen = HalfSeen(o), HalfSeenBy = HalfSeen(o) is null ? Array.Empty<string>() : _halfBy.GetValueOrDefault(o.Id) ?? Array.Empty<string>(),
-            Holds = o.Held is not { } held ? Hold.None : held.Ambush ? Hold.Ambush : Hold.Overwatch, WithPistol = WithPistol(o),
+            Note = o.Held is null && o.GoesOn is { } again ? $"Goes on {(again.Arc.Ambush ? "in ambush" : "watching")} when the turn ends: {again.Cost} AP" : null,
+            Holds = (o.Held ?? o.GoesOn?.Arc) is not { } held ? Hold.None : held.Ambush ? Hold.Ambush : Hold.Overwatch, WithPistol = WithPistol(o),
             Core = o.CarriesCore, Down = o.Down, Away = o.Left, Crouching = o.Stance == Stance.Crouching,
             Weapon = WeaponOf(o), Pistol = PistolOf(o),
             Grenades = o.Grenades > 0 ? o.Grenades : null, Smokes = o.Smokes > 0 ? o.Smokes : null, Gases = o.Gases > 0 ? o.Gases : null,

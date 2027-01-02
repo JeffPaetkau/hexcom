@@ -137,7 +137,7 @@ public sealed partial class Battle
     }
 
     private bool LookedIn(string id, Hex room)
-        => (_lookedIn.TryGetValue((id, room), out var round) && round == Round) || Squad.Any(o => o.InPlay && SeesInto(o, room));
+        => (_lookedIn.TryGetValue((id, room), out var round) && StillHolds(round)) || Squad.Any(o => o.InPlay && (o.Hex == room || SeesInto(o, room)));
 
     private bool SeesInto(Soldier o, Where room)
         => Metres(o.Where, room) <= Rules.Noticing.OpeningMetres && Attention(o, room) > Rules.Noticing.RearShare
@@ -147,6 +147,7 @@ public sealed partial class Battle
     private void LookIntoRooms(Soldier observer)
     {
         if (observer.Side != Side.Player || !observer.InPlay) return;
+        _lookedFrom[(observer.Where, observer.Stance)] = Round;
         foreach (var door in Site.Doors)
             foreach (var room in RoomsBy(door))
                 if (!(_lookedIn.TryGetValue((door.Id, room), out var round) && round == Round) && SeesInto(observer, room)) _lookedIn[(door.Id, room)] = Round;

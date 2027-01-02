@@ -185,7 +185,7 @@ public static partial class HudStyle
     /// <summary>A filled shape with a smooth edge.</summary>
     public static void Fill(this CanvasItem on, Vector2[] shape, Color colour)
     {
-        if (colour.A <= 0.003f || shape.Length < 3) return;
+        if (colour.A <= 0.003f || shape.Length < 3 || Mathf.Max(Mathf.Abs(shape[0].X), Mathf.Abs(shape[0].Y)) > 20000) return;
         // Put very far outside the picture a small shape collapses by rounding, and the renderer complains of it.
         var twice = 0f;
         for (var i = 0; i < shape.Length; i++) twice += (shape[i] - shape[0]).Cross(shape[(i + 1) % shape.Length] - shape[0]);

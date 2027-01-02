@@ -333,6 +333,11 @@ public sealed record CoreUnlocking(int By) : BattleEvent;
 
 public sealed record CoreTaken(int By) : BattleEvent;
 
+/// <summary>The core is out of its stand, and with it the relay falls silent: its hum stops and the lamps on the sets go out.</summary>
+/// <param name="By">Who has lifted it. The garrison is not told that, nor where he is.</param>
+/// <param name="Noticed">Those of the garrison who notice at once. The squad is not told who they are, only that it will be noticed.</param>
+public sealed record RelaySilent(int? By, IReadOnlyList<int> Noticed) : BattleEvent;
+
 public sealed record CoreDropped(Hex Place) : BattleEvent;
 
 public sealed record SoldierLeft(int Soldier, string ExitId, bool WithCore) : BattleEvent;

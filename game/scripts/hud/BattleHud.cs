@@ -107,6 +107,21 @@ public partial class BattleHud : CanvasLayer
     /// <summary>A page is up and in.</summary>
     internal bool Covered => Page is { Reveal: > 0.6f };
 
+    /// <summary>Where the card on the right begins, or the screen ends.</summary>
+    internal float Cards
+    {
+        get
+        {
+            if (new HudPart[] { _target, _blast, _smoke, _knife, _gas }.FirstOrDefault(p => p.Wanted) is not { } card) return Screen.X;
+            // Asked before it has ever been up, it has no place yet.
+            if (!card.Home.HasArea()) card.Arrange(Screen);
+            return card.Home.Position.X;
+        }
+    }
+
+    /// <summary>Everything is drawn behind the page that covers it, too faintly to be seen, so that it has been once.</summary>
+    public bool Rehearsing { get; set; }
+
     /// <summary>Ctrl is held: everything known is put into words.</summary>
     public bool More { get; private set; }
 
@@ -129,7 +144,7 @@ public partial class BattleHud : CanvasLayer
         {
             var screen = Screen;
             var floor = Mathf.Min(screen.Y - Floor, _reaction.Wanted && _reaction.Home.Size.Y > 0 ? _reaction.Home.Position.Y : screen.Y);
-            var right = _target.Wanted ? _target.Home.Position.X : _blast.Wanted ? _blast.Home.Position.X : _smoke.Wanted ? _smoke.Home.Position.X : _knife.Wanted ? _knife.Home.Position.X : _gas.Wanted ? _gas.Home.Position.X : screen.X;
+            var right = Cards;
             return new Rect2(0, Ceiling, right, Mathf.Max(floor - Ceiling, 100));
         }
     }
@@ -701,7 +716,7 @@ public partial class BattleHud : CanvasLayer
             case Key.H: Pick(ActionKind.Pace); break;
             case Key.V: Pick(ActionKind.Overwatch); break;
             case Key.B: Pick(ActionKind.Ambush); break;
-            case Key.X: Pick(ActionKind.TakeCore, ActionKind.Use, ActionKind.Door, ActionKind.Leave); break;
+            case Key.X: Pick(ActionKind.TakeCore, ActionKind.Use, ActionKind.Door, ActionKind.Window, ActionKind.Leave); break;
             default:
                 if (Digit(key) is { } n)
                 {

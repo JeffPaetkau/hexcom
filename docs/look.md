@@ -32,13 +32,17 @@ the game away first is the next thing to mend. The same for sound with the eyes 
   most of the ground hardly shines.
 - **Edges and seams**: contact shadows, dirt where a wall meets the ground, broken outlines. Straight lines sag a little.
 - **Soldiers** are people in cloth, 1.8 m, in real camouflage or plain field colours, with fitted hard composite armour over it (chest, shoulders, thighs,
-  shins), a helmet that covers ears and jaw with a dark matt visor, some raised so that faces are seen, a slim pack along the spine with a short aerial, and
+  shins), a helmet with a dark visor one sees a little way into, some raised so that faces are seen, a slim pack along the spine with a short aerial, and
   a compact closed rifle. All of it scratched, dusty and held on by something. The two sides are two armies of the same age: told apart by helmet,
-  outline and shade at 30 m, and by the HUD, never by bright paint.
+  outline and shade at 30 m (the guards by a pale plate over the crown), and by the HUD, never by bright paint.
 - **Camera** behaves like one: a real lens, slight softness, exposure that holds still, no outlines or glow on things in the world. Depth of field only in action shots
   (`ShotFocus`, 0.5 ms), never from above.
 - **A shot** is one frame of light and a flat wisp, and nothing stays in the air: few rounds burn, and those are a short streak for one to three frames. What it
-  hits gives its own dust and chips that fall. Who shot at whom is for the HUD to say.
+  hits gives its own dust and chips that fall. Who shot at whom is for the HUD to say. Everything is to hold from two metres (`--film-shots`): a flash is torn threads of
+  burning gas ahead of the bore, never a star or cotton, and for that one frame lights his face, his hands and the nearest wall; a hole is as large as a hole.
+- **A hit man** bleeds a breath of dark mist at his back for a fifth of a second, if blood is on, and no more.
+- **A blast** is light for two frames, then dust: a body of its own (`DustCloud`) that goes by the way the air goes, so it runs along a corridor, out at an open door and never
+  through a wall. Half of it is gone after one to two seconds, for one has to see whom it was for. In the open the ground goes up in fingers; a floor gives chips only.
 - **Gas is not smoke** [Jeff]: shin-deep on the floor, creeping out from a small hissing can, faintly yellow-green, higher in corners and door frames. A man in it is seen.
 - **The air of a room** has a little dust in it: the sun falling in by a window or an open door is seen at first glance, the glow about a lamp
   hardly. A room without sun stays clear. None in the open: tried, it greys the yard and draws no shafts. It is the engine's volumetric fog, kept to the rooms (`RoomAir`): 0.3 ms at 4K, 0.6 to 1.0 with four views.
@@ -56,6 +60,7 @@ the game away first is the next thing to mend. The same for sound with the eyes 
 - Weapons of 2060 are still weapons: a tighter, drier report, no beams and no zaps.
 - Recordings, not synthesis, wherever we have one with a free licence. A shot is a crack, a body and a tail that belongs to the place: dry indoors, long
   and slapping between walls, dull and late from far away. Louder than anything else, and rare.
+- In an action shot the ear is at the lens (`Sound.ListenAt`): a rifle at two metres is 7 dB louder than at twenty, and brighter.
 - Steps have weight, cloth, webbing and grit, and never the same twice. Quiet is the normal state: wind, a generator, a loose sheet of metal.
 - No game noises for things in the world. The interface makes hardly any sound.
 

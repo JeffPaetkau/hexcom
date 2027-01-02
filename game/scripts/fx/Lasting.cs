@@ -7,14 +7,14 @@ namespace Hexcom.Game.Fx;
 /// <summary>Pocks, burns and scorches left where things landed. The oldest go first.</summary>
 internal sealed partial class Stains : Node3D
 {
-    public enum Kind { Pock, Burn, Crack, Scuff, Scorch, Blood }
+    public enum Kind { Pock, Burn, Crack, Scuff, Scorch, Blood, Dent }
 
     // A scorch is the size of a room and there are few: no hole drives one out.
     private const int Most = 144, Scorches = 16;
     private readonly List<Decal> _burnt = new();
     private int _burns;
     private readonly List<Decal> _all = new();
-    private static readonly Texture2D?[] _pictures = new Texture2D?[6];
+    private static readonly Texture2D?[] _pictures = new Texture2D?[7];
     private int _next;
 
     public void Add(Kind kind, Vector3 at, Vector3 normal, float size, RandomNumberGenerator dice)

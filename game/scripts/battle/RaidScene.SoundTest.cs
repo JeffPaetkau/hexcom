@@ -18,6 +18,37 @@ public partial class RaidScene
     /// <summary>For the test: the building listened to from within, though nobody is in it.</summary>
     private string? _listenIn;
 
+    /// <summary>With <c>--near</c>: the same few things from further and further off, through the lens of an action shot, and once from above.</summary>
+    private double NearBy(Action<double, string, Action> at, Action<Gun, Vector3, Vector3, Fx.Surface, int, Vector3> burst, Func<double, double, float, Vector3> on, Func<double, double, float, Vector3> main)
+    {
+        var lens = new Stood();
+        _camera.Holder = lens;
+        LensPose Look(Vector3 from, Vector3 to) => new(from, Mathf.Atan2(to.X - from.X, from.Z - to.Z), 0f, 40f, 0.08f);
+        var when = 1.0;
+        void Hear(string what, LensPose? from, Action act)
+        {
+            at(when - 0.6, "", () => lens.At = from);
+            at(when, what, act);
+            when += 3.0;
+        }
+        Vector3 gun = on(-4, 12, 1.4f), goal = on(-34, 12, 1.2f);
+        foreach (var metres in new[] { 2, 5, 10, 20, 40 })
+        {
+            var from = on(-4, 12 + metres, 1.6f);
+            Hear($"rifle {metres} m", Look(from, gun), () => burst(Gun.Rifle, gun, goal, Fx.Surface.Body, 1, Vector3.Right));
+            Hear($"grenade {metres} m", Look(from, gun), () => _ = _effects.Explode(gun with { Y = gun.Y - 1.4f }, 4f));
+        }
+        Hear("rifle above", null, () => { _camera.Set(new Vector2(gun.X, gun.Z)); burst(Gun.Rifle, gun, goal, Fx.Surface.Body, 1, Vector3.Right); });
+        Hear("grenade above", null, () => _ = _effects.Explode(gun with { Y = gun.Y - 1.4f }, 4f));
+        foreach (var metres in new[] { 2, 8 })
+        {
+            Hear($"rifle corridor {metres} m", Look(main(6 - metres, 0, 1.6f), main(6, 0, 1.6f)), () => burst(Gun.Rifle, main(6, 0.2, 1.4f), main(-9, 0, 1.3f), Fx.Surface.Concrete, 1, Vector3.Right));
+            Hear($"burst corridor {metres} m", Look(main(6 - metres, 0, 1.6f), main(6, 0, 1.6f)), () => burst(Gun.Rifle, main(6, 0.2, 1.4f), main(-9, 0, 1.3f), Fx.Surface.Concrete, 5, Vector3.Right));
+        }
+        Hear("hit 3 m, shot from 22", Look(on(-4, 15, 1.6f), on(-4, 12, 1.4f)), () => burst(Gun.GuardRifle, on(18, 12, 1.4f), on(-4, 12, 1.3f), Fx.Surface.Body, 1, Vector3.Right));
+        return when;
+    }
+
     private async void TestSound(string path)
     {
         var record = new AudioEffectRecord { Format = AudioStreamWav.FormatEnum.Format16Bits };
@@ -71,6 +102,13 @@ public partial class RaidScene
         if (_asked.WithHim)
         {
             length = WithHim(At, () => now, Burst, On, Main);
+            await Play();
+            return;
+        }
+
+        if (OS.GetCmdlineUserArgs().Contains("--near"))
+        {
+            length = NearBy(At, Burst, On, Main);
             await Play();
             return;
         }

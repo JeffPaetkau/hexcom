@@ -27,8 +27,11 @@ public sealed partial class HandTest
     private async Task Lead(string folder)
     {
         string ask = Path.Combine(folder, "ask"), told = Path.Combine(folder, "told");
-        await Frames(20);
+        // With --read 10 instead of --skip-briefing: as a player comes to it, with everything made ready meanwhile.
+        do await Frames(20); while (_hud.PageOpen || _intent is not { Open: true } && _intent?.Offer is null && _referee.Battle.Phase != Phase.Over);
         _toldUpTo = _referee.View.LogLength;
+        // Writing an order down costs 60 ms the first time, which the game itself never spends.
+        _ = System.Text.Json.JsonSerializer.Serialize(new MoveOrder(default, default), typeof(MoveOrder));
         File.WriteAllText(Path.Combine(folder, "up"), "");
         for (var idle = Time.GetTicksMsec(); Time.GetTicksMsec() - idle < (DisplayServer.GetName() == "headless" ? PatienceDark : PatienceDrawn);)
         {
@@ -111,8 +114,12 @@ public sealed partial class HandTest
                 break;
             }
             case "shot": await Frames(2); _pictures.Save(this, Path.Combine(folder, w[1] + ".png"), ""); break;
+            // film NAME 40 2: so many pictures, one every so many frames. With HEXCOM_FPS=30 it runs as it would without the saving.
+            case "film":
+                for (var i = 1; i <= int.Parse(w[2]); i++) { _pictures.Save(this, Path.Combine(folder, $"{w[1]}-{i:000}.png"), ""); await Frames(w.Length > 3 ? int.Parse(w[3]) : 2); }
+                break;
             case "say": Screen(say); break;
-            case "bar": say("bar: " + string.Join("; ", _hud.State.Actions.Select(a => $"{a.Id} {a.Name} {a.Cost}{(a.Refusal is null ? "" : " NO: " + a.Refusal)}"))); break;
+            case "bar": say("bar: " + string.Join("; ", _hud.State.Actions.Select(a => $"{a.Id} {a.Name}{(a.Pace is { } p ? $" ({p})" : "")} {a.Cost}{(a.Refusal is null ? "" : " NO: " + a.Refusal)}"))); break;
             case "map": Map(w[1].Split(',').Select(int.Parse).ToArray(), say); break;
             case "log":
                 foreach (var e in _referee.View.EventsFrom(_toldUpTo)) say($"  {e.GetType().Name} {e}");
@@ -132,6 +139,7 @@ public sealed partial class HandTest
         string At(string id) => _stage.Contacts.FirstOrDefault(c => $"{c.Subject}" == id) is { } c ? $"{c.Place}" : "?";
         say($"heads: {string.Join("; ", h.Heads.Select(x => $"{x.Name} {x.Chance:0%}{x.WhyNot} {x.Awareness}{(x.Flanked ? " flanked" : "")} at {At(x.Id)}"))}");
         say($"ours: {string.Join("; ", _stage.Own.Select(o => $"{o.Name} {o.Hex} hp {o.Hp} ap {o.Ap} bank {o.Bank} {o.Stance}{(o.Held is null ? "" : " held")}{(o.Down ? " DOWN" : o.Left ? " LEFT" : "")} rounds {o.Loaded}"))}");
+        say($"eye: {_camera.Lens.GlobalPosition:0.0}, looking at {_camera.Focus:0.0}");
         say($"marks: {string.Join("; ", h.Markers.Select(m => $"{m.Kind} {m.Label} {m.News} {m.Age} at {m.At.X:0},{m.At.Z:0}"))}");
         foreach (var (name, view) in new (string, object?)[] { ("hover", h.Hover), ("target", h.Target), ("question", h.Reaction), ("gas", h.Gas), ("blast", h.Blast), ("smoke", h.Smoke), ("knife", h.Knife), ("mission", h.Mission) })
             if (view is not null) say($"{name}: {InWords(view, 0)}");

@@ -75,6 +75,8 @@ public partial class Soldier
     /// <summary>Moves towards where he should stand off his place: with the ground covered when he walks, in a third of a second when he stands.</summary>
     private void StandOff(Vector3 ground, float covered, float dt)
     {
+        // Two who have hold of each other make no room for each other, and who works at something stays where he is to it.
+        if (_motion is Takedown { Begun: true } or Soldiers.Struggle { Begun: true } or Resisting or PaneBlow { Begun: true } or CoreLift { Begun: true } || _taken) { _drift = Vector3.Zero; return; }
         if (Away == null) { _asideWanted = Berth; }
         else if (_motion is VaultMotion over) { _aside += (over.Off(Away) - _aside).LimitLength(2.5f * dt); return; }
         else if (_motion is ClimbMotion) _asideWanted = Vector3.Zero;
@@ -416,6 +418,17 @@ public partial class Soldier
     private void PullIn(ref Pose p, float dt)
     {
         bool aims = Others != null && _target != null && p.Aiming > 0.05f && _fallen == null && !Seated && _motion?.Share == null;
+        // Not aiming, and his barrel would lie across somebody close to him: up with it before his chest until there is room again.
+        bool across = !aims && _fallen == null && (_motion is null or Resisting or Soldiers.Struggle) && !_gait.Active && p.RightOn > 0.5f && Others != null && Reaches(p);
+        _ports = Mathf.MoveToward(_ports, across ? 1 : 0, dt / (across ? 0.16f : 0.4f));
+        if (_ports > 0)
+        {
+            Pose up = p;
+            up.Aiming = 0;
+            up.Hold(new(0.13f, -0.30f, -0.24f), 38, 66, 0);
+            p = Pose.Lerp(p, up, Ease(_ports));
+        }
+
         if (!aims && _short <= 0) return;
         _short = Mathf.MoveToward(_short, aims && Reaches(p) ? 1 : 0, dt / (aims && _short < 1 && Reaches(p) ? 0.14f : 0.35f));
         if (_short <= 0) return;
@@ -448,7 +461,7 @@ public partial class Soldier
     }
 
     private Func<Vector3, float>? _stops;
-    private float _room = 1;
+    private float _room = 1, _ports;
 
     /// <summary>A man who is hit bends no further than what is in front of him lets his weapon go.</summary>
     private void Spare(in Pose calm, ref Pose p, float life)
@@ -553,7 +566,7 @@ public partial class Soldier
     private static void SwapLegs(ref Pose p)
     {
         (p.FootL, p.FootR) = (new(-p.FootR.X, -p.FootR.Y, p.FootR.Z), new(-p.FootL.X, -p.FootL.Y, p.FootL.Z));
-        (p.HeelL, p.HeelR) = (p.HeelR, p.HeelL);
+        (p.HeelL, p.HeelR) = (p.HeelR, p.HeelL); (p.DownL, p.DownR) = (p.DownR, p.DownL);
         (p.KneeL, p.KneeR) = (p.KneeR with { X = -p.KneeR.X }, p.KneeL with { X = -p.KneeL.X });
     }
 

@@ -40,6 +40,14 @@ public sealed partial class Battle
         }
     }
 
+    internal (Place Exit, double Metres)? NearestExit(Soldier s)
+    {
+        if (ExitAt(s.Hex) is { } here) return (here, 0);
+        var ways = WaysOf(s, Gait.Walk, WholeGround);
+        var best = ways.Hexes.Where(h => ExitAt(h) is not null).OrderBy(ways.PriceOf).Select(h => (Hex?)h).FirstOrDefault();
+        return best is { } at ? (ExitAt(at)!, Length(ways.PathTo(at, s.Facing))) : null;
+    }
+
     private static string Points(int points) => points == 1 ? "1 point" : $"{points} points";
 
     private static double Length(IReadOnlyList<PathStep> steps)

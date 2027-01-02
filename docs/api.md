@@ -15,7 +15,7 @@ Everything is in `Hexcom.Rules.Battles` (the battle), `Hexcom.Rules.Grounds` (he
 | `Contact`, `Rung`, `MindReading` | what is known of an opponent, and of his mind |
 | `Where` | where somebody stands: his `Hex`. A hex is one by itself |
 | `Awareness`, `NoticeLevel`, `Noticed` | what a guard knows, and what he would make of one of ours in a hex |
-| `Order` and its kinds | `MoveOrder TurnOrder LeanOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder ThrowInOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder PassOrder EndTurnOrder` |
+| `Order` and its kinds | `MoveOrder TurnOrder LeanOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder ThrowInOrder WindowOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder PassOrder EndTurnOrder` |
 | `OrderPlan` | cost, points and bank left, refusal in the player's words, witnesses, and the move, shot or blast in detail |
 | `ReactionWindow`, `ReactionOffer`, `ReactionOption` | a moment waiting for answers |
 | `BattleEvent` and its kinds | what happened (Events.cs) |
@@ -145,7 +145,7 @@ before. No dice and nothing that builds up:
 Half of it out of a lit room, one and a half times for a warier one (not the 3 m). He hears a walk at 6 m and a run at 12 m and is suspicious. It counts at every step, and where each
 of ours stands when our turn ends.
 
-- `view.EndsBlind(move)`: its way ends with a room before him that nobody of the squad has looked into this round, by an open door, an arch or a window (`Battle.Unlooked.cs`).
+- `view.EndsBlind(move)`: its way ends with a room before him that nobody of the squad has looked into in this round or the two before, and none is in, by an open door, an arch or a window (`Battle.Unlooked.cs`).
   A door the move itself opens is in `OrderPlan.Door`. `view.NoticesHim(soldier)` is what each known guard sees of one of ours where he stands.
 - `view.Notices(hex, gait)` says which known guards would make what of the chosen one there (`Guard`, `Notice`, `ByEar`, and `InView`: if false it holds if he is still there), and
   `view.NoticeMarks(hexes, gait)` the worst for each hex: the marks on the ground. The battle asks the same question, so **what is marked is what happens**. `Plan(...).Witnesses` is the same
@@ -177,7 +177,7 @@ those whom the order itself would alert: these have a snap shot at most, and sta
 since his last turn, and null for somebody nobody has a place for. It is not said who is waiting or has the points, for the squad cannot know. It says all that `CouldFire` does, and more.
 `Witnesses` of a shot and of the knife name those who have the shooter plainly before them, and those who would see or hear the man fall, if it may well put him down.
 `Door`, on an order that opens one and on a move through one (the first on the way), has in `Lines` the known opponents who get a line to him only through
-it, with their chance, and in `Unseen` whether it leads indoors where nobody of the squad has looked in this round (2 m behind the door, through a
+it, with their chance, and in `Unseen` whether it leads indoors where nobody of the squad has looked in this round or the two before (2 m behind the door, through a
 window or another door too). Neither says a word about anybody the squad does not know of.
 `Plan(a move).Move.Shots` has the best three shots he would have from its end, with the points left. `StoppedBy` on a shot, a threat and an exposure
 says why somebody can be seen and not hit: the energy fence stops everything, a pane only the first round. A shot is promised only when `Refusal` is
@@ -218,6 +218,9 @@ All on trial, each with a switch in `RuleBook.Quiet`: `Knife`, `Pistol`, `Gas`, 
   has looked in there), `Witnesses`, `Warning`, and `In`: `Opens`, `OpenAt`, `ThrownAt`, `ShutAt`, `StandsOpen` (points), `DoorHeard` and `Heard` (metres), `Thin`, `Inside`
   (`Soldier`, `InView`, `StillThere`, `RoundsOld`: who is known of in there; empty is not nobody). Refusals: "Locked", "Too far away", "That is not behind the door",
   "Dunne stands in the doorway: it cannot be shut", and those of a throw. The log has `DoorMoved`, `GrenadeThrown`, `DoorMoved` at their own ticks, then what goes off.
+- **Windows.** `WindowOrder(paneId, gait)` from right before an unbroken one: breaks it with the butt (12 points, heard 15 m) and climbs through, one order; `Move`, `Witnesses` and
+  `Warning` as for a move. Ways never lead through an unbroken pane by themselves.
+- **Who goes on watching.** `view.GoesOn(soldier)`: the arc he takes up again when the turn ends and its price, or null. `view.Behind(doorId, hex)`: pointing there means in at that door.
 - **Doors.** `Warning` of a `DoorOrder` that opens one, and of a move through one: "11 left: nothing to answer with", when what is left is less than his quickest shot.
 - A silenced shot does not end the secret: `FirstShotRound` is the first loud one. A guard who calls or stares is not told that he is watched.
 
@@ -381,7 +384,8 @@ side by side.
 - Reactions are not themselves reacted to. After a shot from the bank a watcher keeps his arc only if the rules allow him another and he can afford it.
 - Out of turn, calling it in is a choice made with the bank; on his own turn a guard reports by himself (8 AP) what he was alerted by. So one dealt with before his next turn never makes
   the call. Ours need no calls: what one sees all know.
-- The first round through glass only breaks it. A round through something light does half damage.
+- The first round through glass only breaks it. Somebody of whom anything shows is hit at full force: his cover has had its points. Wholly behind something light (a door, sheet iron, a
+  crate) he takes half, and `ShotPlan.Through` says so ("through the crate"). `Damage`, `Least` and `Most` are what a hit does; no hit does less or more. `ShotBack.Damage` goes by the same.
 - A near miss takes 5 points from the target's bank: that is what suppression is.
 - A way goes round a friend if that costs no more than `Moving.RoundFriend` (10) besides; otherwise he squeezes past for `Moving.PastFriend` (4), which the plan
   has in it. `PathStep.Squeezes` is then the friend's id and `Room` the side of him to go by, as the walker goes; `PathStep.Over` is somebody fallen whom he
@@ -401,3 +405,14 @@ side by side.
 - In a fight a guard runs when he is seen anyway, is under fire, or is still a good way off (`MindModel.CreepsUpFrom`); nearer than that he goes under cover at a walk. Open ground that is
   looked at is crossed at a run.
 - `Nobody_in_a_whole_match_knows…` plays 21 raids with the audit. `HEXCOM_NIGHTS=1-50` plays that range of seeds by all four ways instead.
+- **The relay falls silent.** When the core comes out of its stand with the power on, `RelaySilent` is noted: whoever is within 4 m of his post, of a place with a panel or of the switch, and everybody in
+  the building, knows that it is gone (`MissionRules.SilenceNoticed`), and nobody who has it or where. The rest are told by radio, which takes its time and can be stopped. With the power off the relay is
+  silent already, so nobody notices anything. The hum and the lamps on the sets stop; the lamps of the yard do not.
+- Whoever leads then sends his people to the ways out by what he heard last, one or two of them after the core by the likeliest way (`MindModel.OnTheTrail`). With nobody leading, whoever knows it goes by
+  himself. The relief still comes by its own road, as the briefing says, and goes from there to the nearest way out.
+- `MayFireBack` is No, Perhaps or Yes. What a guard has been seen to spend in his own turn counts against him; Yes needs somebody who had him in view all through it. Only what is seen counts, so he may have
+  less than it says and never more.
+- `ShotBack.Near`: somebody heard or seen in the last two rounds who has no line from there, when a third or more of the ground he may have got to has one. It has no chance. Nothing is said as long as nobody
+  is alerted.
+- `LooksNext`: a guard at his post settles a turn ahead where he will look, so what the squad is told of it is what he does, unless something disturbs him. It is told only of one in view who was watched all
+  through his last turn.

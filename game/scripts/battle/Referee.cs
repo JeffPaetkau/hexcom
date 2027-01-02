@@ -26,6 +26,9 @@ public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, He
     public int SidearmMagazines { get; init; }
     public int Gases { get; init; }
 
+    /// <summary>The arc he takes up again by himself when the turn ends, and what he pays for it then.</summary>
+    public (HeldArc Arc, int Cost)? GoesOn { get; init; }
+
     /// <summary>He has been told to keep what he has, or can do nothing more this turn.</summary>
     public bool Acted { get; init; }
 
@@ -304,7 +307,7 @@ public sealed partial class Referee
     public Snapshot Look()
     {
         var own = View.Own.ToList();
-        return new Snapshot(View.Round, View.Clock, Battle.Turn, View.Active?.Id, own.Select(OwnState.Of).ToList(), View.Contacts.ToList(),
+        return new Snapshot(View.Round, View.Clock, Battle.Turn, View.Active?.Id, own.Select(s => OwnState.Of(s) with { GoesOn = s.InPlay ? View.GoesOn(s) : null }).ToList(), View.Contacts.ToList(),
             own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), View.Mission,
             View.Contacts.Where(c => c.InView).Select(c => HealthAt(c.Subject, null)).ToList()) { LookedAt = LookedAt(), Hidden = View.Hidden };
     }
