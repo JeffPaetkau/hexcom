@@ -541,6 +541,7 @@ public partial class Soldier
         _ached += life;
         float much = _aches * Mathf.SmoothStep(0.02f, 0.13f, _ached) * (1 - Mathf.SmoothStep(0.30f, 1.25f, _ached));
         p.Hip += _acheHip * much; p.Chest += _acheChest * much; p.Pelvis += _achePelvis * much; p.Head += new Vector3(0.4f * _acheChest.X, 0, 0) * much;
+        if (Behind) { p.Pelvis += new Vector3(0, -0.055f, 0.05f) * much; p.Hip.X += 3 * much; p.Chest.X += 7 * much; p.Head.X += 7 * much; }
     }
 
     /// <summary>He has been hit, and goes on hurt: on foot he favours a leg.</summary>
