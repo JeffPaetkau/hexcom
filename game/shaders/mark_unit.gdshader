@@ -8,11 +8,19 @@ render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, shadows
 varying flat vec4 what;     // rgb: whose, a: how strongly, over 1 for the chosen one; less than 0: the same, with an arrowhead the way he looks
 varying flat vec3 foot;
 varying flat vec2 ahead;
+varying flat vec2 next;      // where he will look next, or nothing
 
 void vertex() {
 	what = INSTANCE_CUSTOM;
 	foot = MODEL_MATRIX[3].xyz;
 	ahead = -normalize(MODEL_MATRIX[2].xz);
+	next = COLOR.b > 0.5 ? COLOR.rg * 2.0 - 1.0 : vec2(0.0);
+}
+
+// Within an arrowhead on the ring, less than 0: its foot lies on the ring, its point before him.
+float arrow(vec2 by, vec2 way, float point, float broad) {
+	float on = dot(by, way), off = abs(dot(by, vec2(-way.y, way.x)));
+	return max((off - (point - on) * broad) * 0.85, 0.44 - on);
 }
 
 void fragment() {
@@ -25,11 +33,15 @@ void fragment() {
 	vec2 ring = seamed(away - 0.40, mix(0.016, 0.028, chosen), px);
 	float pool = (1.0 - smoothstep(0.37, 0.40, away)) * smoothstep(-0.1, 0.40, away);
 	if (what.a < 0.0) {
-		// Its foot lies on the ring, its point in front of him.
-		float on = dot(by, ahead), off = abs(dot(by, vec2(-ahead.y, ahead.x)));
-		float head = max((off - (0.70 - on) * 0.62) * 0.85, 0.44 - on);
+		float head = arrow(by, ahead, 0.70, 0.62);
 		ring.x = max(ring.x, 1.0 - smoothstep(-px * 0.6, px * 0.6, head));
 		ring.y = max(ring.y, 1.0 - smoothstep(px * 0.4, max(px * 2.2, 0.03), head));
+	}
+	if (dot(next, next) > 0.0) {
+		// Where he turns to next: smaller and paler, mostly its line.
+		float head = arrow(by, next, 0.68, 0.62), line = abs(head + 0.014) - 0.014;
+		ring.x = max(ring.x, max(0.30 * (1.0 - smoothstep(-px * 0.6, px * 0.6, head)), 0.70 * (1.0 - smoothstep(-px * 0.6, px * 0.6, line))));
+		ring.y = max(ring.y, 0.7 * (1.0 - smoothstep(px * 0.4, max(px * 2.2, 0.03), head)));
 	}
 	float k = on_ground * strength * min(abs(what.a), 1.0);
 	ALBEDO = what.rgb * (ring.x * 0.85 + pool * mix(0.10, 0.20, chosen)) * k * brightness * mix(0.38, 1.0, daylight(SCREEN_UV, 1.0 / VIEWPORT_SIZE));
