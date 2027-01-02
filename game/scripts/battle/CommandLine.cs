@@ -58,6 +58,7 @@ public sealed class CommandLine
         FilmDucks = Has("--film-ducks");
         FilmKills = Has("--film-kills");
         FilmPassing = Has("--film-passing");
+        FilmNear = Has("--film-near");
         FilmKnife = Has("--film-knife");
         KnifePlaces = Int("--knife-places") ?? 0;
         KnifeOnly = Text("--only-places")?.Split(',').Select(int.Parse).ToArray();
@@ -212,6 +213,9 @@ public sealed class CommandLine
 
     /// <summary>Films two men who pass close by each other, from near by; with <c>--wall-watch</c>.</summary>
     public bool FilmPassing { get; }
+
+    /// <summary>Films whoever goes past a rock, through an open door or over a slope, from near by, into <c>--shots</c>.</summary>
+    public bool FilmNear { get; }
 
     /// <summary>The four of the squad fall at once, in the picture only, and what that costs is told; then it ends.</summary>
     public bool FourFall { get; }
