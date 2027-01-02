@@ -13,7 +13,7 @@ like: `docs/look.md`.
 | heads | `heads.py`, `arms.py`, `prints.py`, `near.py` | eleven heads, bare arms and the tailor's dummy from MakeHuman (CC0); our camouflage and the guards' plain cloth; weave, creases and pores for close by |
 | cloth | `cut.py`, `tailor.py` (Blender), `hang.py`, `shell.py` | cuts jacket, combat shirt and T-shirt round the dummy, longer than he is; hangs them on him with his arms half way to the ready; carries the folds back to the rest pose, sews on hems and collar; measures the dressed man for the webbing |
 | gear | `mesh_gear.py` with `gear.py`, `weapons.py`, `sdf.py` | each helmet, plate, pack, coat and rifle meshed from its distance function; name `kit`, `weapons` or a piece to do only that |
-| low | `wrap.py`, `lowpoly.py` (Blender) | draws one closed skin over each of Morgan's own things (vest, belt, trousers, boots, knee pads, neckcloth), which are hundreds of loose pieces and opened holes when they were thinned; fewer triangles and an unfolding; stops if a piece loses its shape |
+| low | `wrap.py`, `lowpoly.py` (Blender) | draws one closed skin over each of Morgan's own things (vest, belt, trousers, boots, knee pads, neckcloth), which are hundreds of loose pieces and opened holes when they were thinned, and leaves out the lining of trousers and boots, which came through the cloth at every bend; fewer triangles and an unfolding; stops if a piece loses its shape |
 | bake | `wear.py sheet`, `bake.py` | `worn_*`: Morgan's own pictures, greyed, beside the baked garments, for both armies; `kit_*`: all heads and kit; `rifles_*`: the two rifles. What each piece of the kit came out as is kept: name a piece whose paint you changed in `SGT_AGAIN=hood,legs` |
 | men | `wear.py men` | every man of `gear.WEARS` put together: his build, how the print falls on him, how much of each part is kept |
 | game | `textures.py`, `make_soldiers.gd` | .webp and .res files with levels of detail |
@@ -35,7 +35,7 @@ like: `docs/look.md`.
 - **From behind the shoulder** (0.5 m, 2 700 pixels a metre at 1080p) no baked sheet is fine enough: the kit has some 850 texels a metre, the helmet cover 2 000. What is finer
   `soldier_near.gdshader` adds, which is `soldier.gdshader` with `CLOSE_UP`: weave and pores (`weave`, `grain`) fade out at 1.6 mm a pixel, small creases (`crumple`) at 2.2; from there on
   `SoldierBody.Near` gives him the plain one, for the layer costs by being in the shader, seen or not. It is laid by `CUSTOM0`: `wear.pattern()`, metres on the cloth, not stretched. A mesh made anew
-  in the game must name that list again (`Hands.Threads`). `NEAR` in `lowpoly.py` says which pieces get more of the sheet than their size: helmet cover, collar, straps, heads. Pieces nobody
+  in the game must name that list again (`Hands.Threads`). `NEAR` in `lowpoly.py` says which pieces get more of the sheet than their size: helmet covers, collar, straps, heads. Pieces nobody
   wears are left off the sheet. Cloth is dull all over (roughness .96) and lit by plain Lambert: light wrapped round the folds made it wax, and Burley costs 0.5 ms among many lamps.
 - **Nothing glows**, and no colour says whose side a man is on: the HUD does. He is told from the ground by light and dark: vest, helmet (`tone`) and boots
   are darker than his cloth.
@@ -49,7 +49,7 @@ like: `docs/look.md`.
 - **Webbing**: `gear.webbing()`, and `wear.laid()` for belts: every length of tape faded in its own way, pale where it is rubbed, stitched, dark in the gaps and not in the grooves.
 - **Armour** (`docs/pictures/future_a.webp` is the aim): `gear.composite()` paints it: edges scratched to the bare stuff, dust in the joints, bolts only where something is held. Plates
   hang on one bone each (`RIGID`) and do not sway. Told apart by outline at 30 m: **ours** round, close helmet with ear cups, visor up or down, pack along the spine with an aerial,
-  short closed rifle; **theirs** one moulded shell with a flat crown and a dark sensor slit, jaw open or a half mask, short straight coat closed at the side with the
+  short closed rifle; **theirs** a deep helmet flared over ears and nape under a cover of their cloth with a band round it, a set at the nape, for every other one a dark glass before the eyes and a half mask, a ribbed set on the back, short straight coat closed at the side with the
   collar up, thin angular plates, dark grey-green, long angular rifle. Ours are told apart from behind by the number on tape (`tag`), scarf, rolled poncho, bottle; `p2` and
   `p3` are a2 and a3 with the visor up, for their portraits only.
 - **Two walls closer together than a piece's `step` grow together in hundreds of small tunnels**: near by nothing shows, but the farther levels collapse. Let them overlap or

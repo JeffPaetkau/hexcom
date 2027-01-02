@@ -360,25 +360,27 @@ public partial class Soldier
         }
 
         p = Postures.Crouched(SoldierMood.Wary, _weapon);
-        p.Pelvis = new(0.01f, 0.495f, 0.03f);
-        p.FootL = new(-0.150f, 6, -0.38f); p.FootR = new(0.155f, -14, 0.27f); p.HeelL = 0; p.HeelR = 60;
+        p.Pelvis = new(0.01f, 0.465f, 0.03f);
+        p.FootL = new(-0.150f, 6, -0.38f); p.FootR = new(0.155f, -14, 0.29f); p.HeelL = 0; p.HeelR = 62; p.Tense = 1;
         p.KneeL = new(-0.14f, 0.45f, -1); p.KneeR = new(0.28f, -0.75f, -0.9f);
         if (hold.Faces)
         {
             // Close up to it: the front boot nearly at its foot, and his weight over that.
-            p.FootL.Z = -0.30f; p.FootR.Z = 0.35f; p.Pelvis.Z = -0.045f;
-            p.Hip = new(11, -6, 0); p.Chest = new(21 + 3 * other, -9, 0); p.Head = new(3, 0, 0);
+            p.FootL.Z = -0.30f; p.FootR.Z = 0.35f;
+            p.Hip = new(14, -6, 3 * own); p.Chest = new(25 + 3 * other, -9, 4 * own); p.Head = new(3, 0, 0);
             if (hold.Way == 1) { SwapLegs(ref p); p.Hip.Y = 10; }
         }
         else
         {
             // The knee on the wall's side is down.
             if (m > 0) SwapLegs(ref p);
-            p.Hip = new(3, 0, -m * 3); p.Chest = new(8 + 3 * other, 0, -m * 5); p.Head = new(4, hold.Looks, 0);
+            p.Hip = new(6, 0, -m * 3); p.Chest = new(13 + 3 * other, 0, -m * 5); p.Head = new(4, hold.Looks, 0);
             if (hold.Of.Kind == CoverKind.Half) { p.Hip.Y = m * 6; p.Chest.Y = m * 14; }
         }
 
-        p.Pelvis.Y += hold.Drop;
+        // Higher than a thigh is long he is off that knee.
+        p.Kneel(p.Pelvis.Y); p.Pelvis.Y += hold.Drop;
+        if (hold.Drop < 0.03f) p.Kneel(p.Pelvis.Y); else { float off = 1 - Mathf.Clamp((hold.Drop - 0.03f) / 0.05f, 0, 1); p.DownL *= off; p.DownR *= off; }
         p.Pelvis.Z -= 0.03f * Mathf.Clamp(hold.Drop / 0.2f, 0, 1);
         p.Hip.X += hold.Bend * 0.5f; p.Chest.X += hold.Bend;
         // Too high to kneel: both knees bent, the hind one off the ground.

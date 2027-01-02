@@ -19,23 +19,24 @@ internal static class Ways
 
     private static readonly Vector3 UpL = new(-0.10f, 0.45f, -1), UpR = new(0.10f, 0.45f, -1), DownL = new(-0.30f, -0.75f, -0.9f), DownR = new(0.30f, -0.75f, -0.9f), OnL = new(-0.14f, 0, -1), OnR = new(0.16f, 0, -1);
 
-    // One boot flat ahead and the other on its ball behind, a knee on the ground or a hand's breadth above it, and his weight forward over the front one.
+    // One boot flat ahead, a knee on the ground and the other boot on its ball behind it. His hips are down and back, between knee and heel, and he bends over from
+    // them with one shoulder lower. Pelvis: aside, and how much higher than to shoot.
     private static readonly Way[] Low =
     {
-        // On his right knee, the thigh upright over it.
-        new(new(0, 0.030f, -0.085f), new(9, 0, 0), new(12, 0, 0), new(-0.150f, 6, -0.44f), new(0.150f, -12, 0.31f), 0, 60, UpL, DownR, Vector3.Zero),
+        // On his right knee.
+        new(new(0, -0.030f, 0), new(11, 0, 3), new(15, 0, 5), new(-0.150f, 6, -0.43f), new(0.150f, -12, 0.31f), 0, 62, UpL, DownR, Vector3.Zero),
         // On his left, and squarer to it.
-        new(new(-0.02f, 0.030f, -0.085f), new(8, 22, 0), new(10, 10, 0), new(-0.150f, 14, 0.31f), new(0.165f, -10, -0.43f), 60, 0, DownL, UpR, new(4, 3, 0.01f)),
-        // Hardly down: the right knee is just off the ground, and he can be up and away at once.
-        new(new(0.01f, 0.085f, -0.065f), new(13, -3, 0), new(17, -2, 0), new(-0.165f, 8, -0.37f), new(0.165f, -18, 0.35f), 0, 50, UpL, new(0.22f, -0.55f, -1), new(-2, 0, 0)),
+        new(new(-0.02f, -0.045f, 0), new(10, 22, -2), new(13, 10, -4), new(-0.150f, 14, 0.31f), new(0.165f, -10, -0.42f), 62, 0, DownL, UpR, new(4, 3, 0.01f)),
+        // Up on his right knee and well forward over the other boot: he can be up and away at once.
+        new(new(0.01f, 0.020f, 0), new(17, -3, 1), new(22, -2, 3), new(-0.165f, 8, -0.38f), new(0.165f, -10, 0.33f), 0, 52, UpL, DownR, new(-2, 0, 0)),
         // Sat back on his heel, the front knee high and his elbow near it.
-        new(new(0.03f, -0.050f, 0.050f), new(5, -8, 2), new(7, -5, 0), new(-0.165f, 10, -0.40f), new(0.140f, -20, 0.40f), 0, 64, new(-0.12f, 0.8f, -1), new(0.30f, -1.05f, -0.85f), new(5, -4, -0.01f)),
+        new(new(0.03f, -0.105f, 0), new(3, -14, 4), new(15, -9, 6), new(-0.165f, 10, -0.38f), new(0.130f, -24, 0.32f), 0, 66, new(-0.12f, 0.8f, -1), DownR, new(5, -4, -0.01f)),
         // On his right knee, low, with his arm on the other.
-        new(new(-0.03f, 0.015f, -0.10f), new(12, -9, -2), new(20, -7, 3), new(-0.130f, 0, -0.47f), new(0.180f, -24, 0.29f), 0, 60, UpL, DownR, new(-5, 5, -0.01f)),
-        // Up on his left knee, tall, his weapon across him: somebody who has others to look after.
-        new(new(-0.01f, 0.035f, -0.075f), new(3, 12, 0), new(2, 12, 1), new(-0.160f, 12, 0.32f), new(0.170f, -16, -0.41f), 58, 0, DownL, UpR, new(26, -8, 0), true),
-        // The left knee just off the ground.
-        new(new(-0.01f, 0.085f, -0.065f), new(12, 18, 0), new(15, 9, 0), new(-0.165f, 18, 0.35f), new(0.165f, -10, -0.37f), 50, 0, new(-0.22f, -0.55f, -1), UpR, new(3, 2, 0)),
+        new(new(-0.03f, -0.070f, 0), new(14, -9, -3), new(25, -7, -3), new(-0.130f, 0, -0.45f), new(0.170f, -20, 0.30f), 0, 62, UpL, DownR, new(-5, 5, -0.01f)),
+        // On his left knee, tall, his weapon across him: somebody who has others to look after.
+        new(new(-0.01f, 0.010f, 0), new(4, 12, -1), new(5, 12, -2), new(-0.160f, 12, 0.32f), new(0.170f, -16, -0.41f), 58, 0, DownL, UpR, new(26, -8, 0), true),
+        // Sat back on his left heel.
+        new(new(-0.02f, -0.095f, 0), new(8, 20, -3), new(18, 10, -5), new(-0.150f, 20, 0.32f), new(0.175f, -12, -0.37f), 64, 0, DownL, new(0.12f, 0.8f, -1), new(3, 2, 0)),
     };
 
     internal static int HowMany(bool down) => (down ? Low : Up).Length;
@@ -65,7 +66,15 @@ internal static class Ways
         Way w = (down ? Low : Up)[way];
         if (aims && !down) return;
         (p.FootL, p.FootR, p.HeelL, p.HeelR, p.KneeL, p.KneeR) = (w.FootL, w.FootR, w.HeelL, w.HeelR, w.KneeL, w.KneeR);
-        p.Pelvis += aims ? w.Pelvis with { Y = 0, Z = 0.4f * w.Pelvis.Z } : w.Pelvis;
+        if (down)
+        {
+            (p.DownL, p.DownR) = (w.HeelL > 0 ? 1 : 0, w.HeelR > 0 ? 1 : 0);
+            p.Pelvis.X += w.Pelvis.X;
+            if (!aims) p.Hip += w.Hip * (ready ? 0.4f : 1);
+            // To shoot he comes up and forward over that knee, and nothing else of his legs stirs.
+            p.Kneel(Postures.Kneeling + (aims ? 0 : ready ? 0.5f : 1) * w.Pelvis.Y);
+        }
+        else p.Pelvis += w.Pelvis;
         if (aims) return;
 
         Basis was = Rig.Turn(p.Chest);
@@ -73,12 +82,13 @@ internal static class Ways
         Basis barrel = was * new Basis(p.GunTurn);
         // Shouldered and ready to shoot he does not let it sink so far, and never has it across him.
         float much = ready ? 0.4f : 1;
-        p.Hip += w.Hip * much; p.Chest += w.Chest * much;
+        if (!down) p.Hip += w.Hip * much;
+        p.Chest += w.Chest * much;
         if (relaxed) return;
         Basis chest = Rig.Turn(p.Chest);
         if (w.Across && !ready)
         {
-            p.Hold(new(0.145f, down ? -0.285f : -0.31f, -0.215f), 36, -14, 5); p.LeftSlide.Z += 0.05f;
+            p.Hold(new(0.145f, down ? -0.285f : -0.31f, -0.215f), 36, -14, 5);
             p.RightElbow = new(0.45f, -1, 0.20f); p.LeftElbow = new(-0.30f, -1, 0.05f);
             return;
         }
