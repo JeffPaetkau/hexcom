@@ -144,7 +144,7 @@ public class MissionTests
         Assert.Equal((CoreState.InPlace, 0), (battle.Mission.Core, battle.Mission.Unlocking));
         while (battle.Active!.Id != 1 && !battle.Choose(1)) Next(battle);
         Assert.Equal("Ours is at it", battle.Plan(new UseOrder("core")).Refusal);
-        while (battle.Active!.Id != 0 && !battle.Choose(0)) Next(battle);
+        Until(battle, 0);
         Assert.Equal((CoreState.Carried, 0, 100), (battle.Mission.Core, battle.Mission.Carrier, battle.Active!.Ap));
         Assert.False(battle.Mission.StandLocked);
     }

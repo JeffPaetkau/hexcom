@@ -358,12 +358,7 @@ public class QuietTests
         var who = new List<RosterEntry> { Ours(3, 0, 90) with { Stance = Stance.Standing }, Guard(6, 0, 270) };
         if (mate) who.Add(Ours(1.6, 0.3, 90, "Mate") with { Stance = Stance.Standing });
         var battle = On(Hut(open: false), rules, who.ToArray());
-        for (var i = 0; i < who.Count; i++)
-        {
-            battle.Commit(new EndTurnOrder());
-            Settle(battle);
-        }
-
+        CombatTests.Until(battle, 0);
         Assert.Equal(0, battle.Active!.Id);
         return battle;
     }
@@ -400,13 +395,13 @@ public class QuietTests
     {
         var battle = On(Hut(open: false), null, Ours(3, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
         Assert.Null(battle.Plan(new DoorOrder("d")).Warning);
-        while (battle.Active!.Ap > 24) battle.Commit(new TurnOrder(battle.Active.Facing + 120));
+        battle.Active!.Ap = 24;
         var plan = battle.Plan(new DoorOrder("d"));
         Assert.True(plan.Allowed, plan.Refusal);
         Assert.Equal($"{plan.ApAfter} left: nothing to answer with", plan.Warning);
 
         var off = On(Hut(open: false), RuleBook.Default with { Quiet = new QuietRules { WarnsAtDoors = false } }, Ours(3, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
-        while (off.Active!.Ap > 24) off.Commit(new TurnOrder(off.Active.Facing + 120));
+        off.Active!.Ap = 24;
         Assert.Null(off.Plan(new DoorOrder("d")).Warning);
     }
 
@@ -459,10 +454,7 @@ public class QuietTests
         battle.Commit(new DoorOrder("d"));
         Settle(battle, guards: ReactionAction.Fire);
         Assert.Contains(battle.Log, e => e is Stared { Soldier: 1 });
-        Assert.DoesNotContain(battle.Log, e => e is WordPassed { Caller: 1 });
-        battle.Commit(new EndTurnOrder());
-        Settle(battle);
-        Assert.Contains(battle.Log, e => e is WordPassed { Caller: 1 } || e is ContactChanged { Observer: 2, Contact.Rung: >= Rung.Alerted });
+        Assert.DoesNotContain(battle.Log, e => e is WordPassed { Caller: 1 } || e is ContactChanged { Observer: 2, Contact.Rung: >= Rung.Alerted });
     }
 
     [Fact]
@@ -530,7 +522,7 @@ public class QuietTests
     /// What the owner met in a raid of their own on Easy, with the garrison's real mind: "Alarm went when I opened a door in the core room and enemy saw me."
     /// The officer stands three metres behind the door and looks at it.
     /// </summary>
-    private static (Battle Battle, HostileMind Mind, Action Answers, int Officer, int Sentry) CoreRoom(int seed, bool sentry)
+    internal static (Battle Battle, HostileMind Mind, Action Answers, int Officer, int Sentry) CoreRoom(int seed, bool sentry)
     {
         var site = Rosters.Station;
         var field = new Field(site, MovePrices.Default);
@@ -578,25 +570,20 @@ public class QuietTests
     }
 
     [Fact]
-    public void One_of_ours_with_points_saved_is_asked_and_a_hit_stops_the_call()
+    public void Any_other_of_ours_with_points_left_can_be_told_to_stop_him_in_time()
     {
-        for (var tries = 0; tries < 2; tries++)
-        {
-            var battle = Behind(mate: true);
-            battle.Commit(new DoorOrder("d"));
-            while (battle.Window is { Asked: Side.Hostile } theirs) battle.Answer(1, theirs.Open.First().Options.FirstOrDefault(o => o.Action == ReactionAction.Fire) ?? theirs.Open.First().Options[0]);
-            var window = battle.Window;
-            Assert.NotNull(window);
-            Assert.Equal((Side.Player, 1), (window!.Asked, window.Subject));
-            var offer = Assert.Single(window.Open);
-            Assert.Equal((2, ReactionKind.Interrupt), (offer.Reactor, offer.Kind));
-            var shot = offer.Options.First(o => o.Shot?.Weapon == Armoury.QuietPistol);
-            Assert.True(shot.Lands <= window.Ends);
-            battle.Answer(2, shot);
-            Settle(battle);
-            Assert.Contains(battle.Log, e => e is ShotFired { Shooter: 2 });
-            return;
-        }
+        var battle = Behind(mate: true);
+        battle.Commit(new DoorOrder("d"));
+        Settle(battle, guards: ReactionAction.Fire);
+        Assert.Single(battle.View(Side.Player).Pressing);
+        Assert.True(battle.Choose(2));
+        var stop = battle.Plan(new FireOrder(1, "Standard", true));
+        Assert.True(stop is { Allowed: true, InTime: true }, stop.Refusal);
+        battle.Commit(stop.Order);
+        Settle(battle);
+        Assert.Contains(battle.Log, e => e is ShotFired { Shooter: 2, StruckSoldier: 1 });
+        Assert.Empty(battle.View(Side.Player).Pressing);
+        Assert.DoesNotContain(battle.Log, e => e is WordPassed { Caller: 1 } or ShotFired { Shooter: 1 });
     }
 
     [Fact]

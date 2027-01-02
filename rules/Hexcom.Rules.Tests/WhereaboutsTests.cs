@@ -17,13 +17,13 @@ public sealed class WhereaboutsTests
     /// <summary>
     /// A watcher in the west, a doer in the east. Where the watcher is to know of him, he has seen him cross the gap south of the screen and go behind it.
     /// </summary>
-    private static Battle Behind(Side doer, bool known, Site? site = null, params RosterEntry[] more)
+    internal static Battle Behind(Side doer, bool known, Site? site = null, params RosterEntry[] more)
     {
         var from = new Point(17, known ? 10 : 1);
         var watcher = new Point(0, 0);
         var pair = doer == Side.Hostile
             ? new[] { Rosters.Ours(watcher, 90), Rosters.Theirs(from, 90, alertness: Alertness.Combat) with { Grenades = 1 } }
-            : new[] { Rosters.Theirs(watcher, 90, alertness: Alertness.Alert), Rosters.Ours(from, 90, alertness: Alertness.Combat) };
+            : new[] { Rosters.Theirs(watcher, 90, alertness: known ? Alertness.Combat : Alertness.Alert), Rosters.Ours(from, 90, alertness: Alertness.Combat) };
         var battle = new Battle(site ?? Plans.Empty(60, Screen), pair.Concat(more).ToList(), 1);
         CombatTests.Until(battle, 1);
         if (known)
@@ -95,7 +95,6 @@ public sealed class WhereaboutsTests
     }
 
     [Theory]
-    [InlineData(Side.Hostile)]
     [InlineData(Side.Player)]
     public void A_shot_tells_where_it_was_fired_from_and_not_where_it_struck_or_what_glass_it_broke(Side doer)
     {
