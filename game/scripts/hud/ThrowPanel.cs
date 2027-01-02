@@ -26,7 +26,7 @@ public sealed record DoorThrow
 /// <summary>What the two panels for a thing in the hand have in common: their place, the warning, the lines at the end and the button.</summary>
 public abstract partial class ThrowPanel : HudPart
 {
-    protected const float W = 280f, Pad = 14f, Foot = 62f;
+    protected const float W = 300f, Pad = 16f, Foot = 82f;
 
     /// <summary>The grenade panels say how surely one falls short from this chance up; less than that is noise.</summary>
     protected const float WorthSaying = 0.1f;
@@ -41,18 +41,19 @@ public abstract partial class ThrowPanel : HudPart
     public override void Arrange(Vector2 screen)
     {
         var height = HeightOf();
-        Home = new Rect2(screen.X - 20 - W, screen.Y - 20 - EndTurnButton.TallOf(State) - 14 - height, W, height);
+        Home = new Rect2(screen.X - BattleHud.Edge - W, screen.Y - BattleHud.Edge - EndTurnButton.H - 12 - height, W, height);
         Glass.Place(new Rect2(0, 0, W, height));
     }
 
-    protected const float RefusedTall = 98f;
+    protected const float RefusedTall = 148f;
 
     protected static string Titled(string name, bool elsewhere, DoorThrow? door = null) => door is not null ? $"{name}, in at the door" : elsewhere ? $"{name}, from there" : name;
 
     protected void PaintRefusal(string no, bool elsewhere, DoorThrow? door = null)
     {
         this.Words(new Vector2(Pad, 42), Fit(no, Strong, 16, W - 2 * Pad), Strong, 16, Amber);
-        PaintKeys(71, elsewhere, door);
+        PaintKeys(RefusedTall - 78, elsewhere, door);
+        Feet("throw", null, "", Ink, null);
     }
 
     private static List<(string Words, Color Colour, string? Icon)> Lines(DoorThrow? d)
@@ -70,7 +71,7 @@ public abstract partial class ThrowPanel : HudPart
 
     private void PaintDoor(DoorThrow? d)
     {
-        var y = Home.Size.Y - 60 - TallOf(d);
+        var y = Home.Size.Y - 80 - TallOf(d);
         if (TallOf(d) > 0) PaintRule(ref y);
         foreach (var (words, colour, icon) in Lines(d))
         {
@@ -100,17 +101,16 @@ public abstract partial class ThrowPanel : HudPart
     protected void PaintThrow(int cost, Color edge, bool elsewhere, int? walk, DoorThrow? door = null)
     {
         PaintDoor(door);
-        var y = Home.Size.Y - 56;
-        Order(new Rect2(8, y, W - 16, 27), "throw", elsewhere ? "Go there first" : door is not null ? "Throw in and shut" : "Throw", $"{(elsewhere ? walk ?? 0 : cost)} AP", edge, () => Hud.RaiseConfirm());
-        if (elsewhere) this.Words(new Vector2(Pad, y + 33), $"then {cost} AP to throw it", Body, 14, Soft);
-        else PaintKeys(y + 32, false, door);
+        Feet("throw", elsewhere ? "Go there first" : door is not null ? "Throw, shut" : "Throw", $"{(elsewhere ? walk ?? 0 : cost)} AP", edge, () => Hud.RaiseConfirm());
+        var y = Home.Size.Y - 76;
+        if (elsewhere) this.Words(new Vector2(Pad, y), $"then {cost} AP to throw it", Body, 14, Soft);
+        else PaintKeys(y, false, door);
     }
 
     private void PaintKeys(float y, bool elsewhere, DoorThrow? door)
     {
         if (elsewhere) return;
-        var x = Pad + this.Key(new Vector2(Pad, y), "Esc", Faint, 17) + 6;
-        x += this.Words(new Vector2(x, y + 1), "back", Body, 14, Soft) + 16;
+        var x = Pad;
         if (door is not null)
         {
             x += this.Key(new Vector2(x, y), door.Key, Faint, 17) + 6;

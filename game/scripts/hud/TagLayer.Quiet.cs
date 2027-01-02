@@ -6,7 +6,7 @@ using static Hexcom.Game.Interface.HudStyle;
 
 namespace Hexcom.Game.Interface;
 
-/// <summary>What the three quiet things look like on the ground before they are done, and the time there is to stop somebody.</summary>
+/// <summary>What the three quiet things look like on the ground before they are done.</summary>
 public partial class TagLayer
 {
     /// <summary>Gas: sallow, so that it is neither smoke, which is pale, nor what wounds, which is red.</summary>
@@ -97,51 +97,4 @@ public partial class TagLayer
         }
     }
 
-    /// <summary>
-    /// Somebody who can still be stopped has a ring round his feet that runs out, and under it what he is about and how long there is. It is the one thing on
-    /// the screen that must be seen at once, so it is large; and at the edge of the picture if he is outside of it.
-    /// </summary>
-    private void PaintMoments()
-    {
-        foreach (var m in State.Moments)
-        {
-            if (State.Enemies.FirstOrDefault(e => e.Id == m.Id) is not { } him) continue;
-            var colour = m.Grave ? Red : Amber;
-            var feet = him.Feet ?? Head(him.Id, him.At) + Vector3.Down * 1.8f;
-            var seen = See(feet, out var on) && OnScreen(on) && !Hud.Covers(on);
-            // Out of the picture nothing else says whose it is.
-            var words = $"{(seen ? m.Words : $"{him.Name}: {char.ToLowerInvariant(m.Words[0])}{m.Words[1..]}")}, {m.Seconds:0.0} s";
-            var wide = HudStyle.Width(words, Strong, 17) + 22;
-            Vector2 at;
-            if (seen)
-            {
-                const int parts = 40;
-                Vector2? before = null;
-                for (var i = 0; i <= parts; i++)
-                {
-                    var angle = i * Mathf.Tau / parts - Mathf.Pi / 2;
-                    Vector2? now = See(feet + new Vector3(Mathf.Cos(angle), 0.03f, Mathf.Sin(angle)) * new Vector3(0.95f, 1, 0.95f), out var p) ? p : null;
-                    if (before is { } a && now is { } b)
-                    {
-                        DrawLine(a, b, new Color(Dark, 0.6f), 6, true);
-                        DrawLine(a, b, i <= parts * m.Share ? colour : colour.Fade(0.22f), 3.4f, true);
-                    }
-                    before = now;
-                }
-                at = on + new Vector2(-wide / 2, 20);
-            }
-            else
-            {
-                var (spot, way) = Edge(feet);
-                Tick(spot - way * 18, way, colour, false);
-                at = (spot - way * 40 - new Vector2(wide / 2, 12)).Clamp(new Vector2(20, 110), Home.Size - new Vector2(wide + 20, 150));
-            }
-            var plate = new Rect2(at, new Vector2(wide, 27));
-            DrawRect(plate, new Color(Dark, 0.8f));
-            DrawRect(new Rect2(at, new Vector2(3, 27)), colour);
-            this.Words(at + new Vector2(12, 3), words, Strong, 17, colour.Lerp(Ink, 0.25f));
-            DrawRect(new Rect2(at.X + 3, at.Y + 25, (wide - 3) * Mathf.Clamp(m.Share, 0, 1), 2), colour);
-            _taken.Add(plate);
-        }
-    }
 }

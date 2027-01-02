@@ -67,18 +67,21 @@ public sealed record HudState
     // ---- The order under the pointer, and the rest.
 
     /// <summary>The soldier in the bottom left panel: ours who is up, or the last of ours to act while others do. Null hides the panel.</summary>
+    /// <remarks>Of the game before 1 January 2027 and not drawn: goes with Going.cs.</remarks>
     public SoldierView? Soldier { get; init; }
 
     /// <summary>What the order under the cursor would cost him. Null when nothing is pointed at.</summary>
     public ApPreview? Preview { get; init; }
 
     /// <summary>The order of play from the one now acting onward, only units the squad knows of.</summary>
+    /// <remarks>Of the game before 1 January 2027 and not drawn: goes with Going.cs.</remarks>
     public IReadOnlyList<TurnSlot> Order { get; init; } = Array.Empty<TurnSlot>();
 
     /// <summary>
     /// Whether to say others may act in between. Keep it on for as long as the squad cannot be sure it has found
     /// everyone; turning it off is itself information. The strip marks every gap alike, so it can give away no number and no place.
     /// </summary>
+    /// <remarks>Of the game before 1 January 2027 and not drawn: goes with Going.cs.</remarks>
     public bool UnknownsMayAct { get; init; } = true;
 
     /// <summary>The action bar from left to right, at most nine; the first gets key 1. Leave refused ones in, with the reason.</summary>
@@ -88,15 +91,19 @@ public sealed record HudState
     public string? Selected { get; init; }
 
     /// <summary>What ending the turn now would bank for reactions, under the End turn button. Null hides the figure.</summary>
+    /// <remarks>Of the game before 1 January 2027 and not drawn: goes with Going.cs.</remarks>
     public int? EndTurnBanks { get; init; }
 
     /// <summary>Ending the turn now goes on with the overwatch he was on.</summary>
+    /// <remarks>Of the game before 1 January 2027 and not drawn: goes with Going.cs.</remarks>
     public bool EndTurnKeeps { get; init; }
 
     /// <summary>What ending the turn as he stands would leave him to: "Sentry 1 has you in his sights". Null draws nothing.</summary>
+    /// <remarks>Of the game before 1 January 2027 and not drawn: goes with Going.cs.</remarks>
     public string? EndTurnDanger { get; init; }
 
     /// <summary>What goes on: "overwatch", "ambush". Given, it says so whether or not <see cref="EndTurnKeeps"/> is set.</summary>
+    /// <remarks>Of the game before 1 January 2027 and not drawn: goes with Going.cs.</remarks>
     public string? EndTurnKeepsWhat { get; init; }
 
     /// <summary>The shot being lined up. Not null means "aiming": the target panel is open and the target's tag shows the chance.</summary>
@@ -128,12 +135,14 @@ public sealed record HudState
 
     public IReadOnlyList<EnemyTag> Enemies { get; init; } = Array.Empty<EnemyTag>();
 
-    /// <summary>While he is moved by keys: the step the next press takes. It stands in the place of <see cref="Hover"/>'s card.</summary>
+    /// <summary>While he is moved by keys: the step the next press takes. </summary>
+    /// <remarks>Of the game before 1 January 2027 and not drawn: goes with Going.cs.</remarks>
     public StepView? Step { get; init; }
 
     public IReadOnlyList<SquadTag> Squad { get; init; } = Array.Empty<SquadTag>();
 
     /// <summary>All of ours in the order of the squad, whatever has become of them, for the frames round their pictures.</summary>
+    /// <remarks>Of the game before 1 January 2027 and not drawn: goes with Going.cs.</remarks>
     public IReadOnlyList<QuarterView> Quarters { get; init; } = Array.Empty<QuarterView>();
 
     public IReadOnlyList<MarkerView> Markers { get; init; } = Array.Empty<MarkerView>();
@@ -403,7 +412,7 @@ public sealed record TargetView
     /// <summary>For a burst, the chance of each round in turn, the first the same as <see cref="Chance"/>; they climb and go wider. Empty for a single shot.</summary>
     public IReadOnlyList<float> Rounds { get; init; } = Array.Empty<float>();
 
-    /// <summary>Why the chance is what it is, most telling first. At most six.</summary>
+    /// <summary>The sum the chance comes from, the weapon first, as the rules give it: "Standard 77, Half cover -20, Height +10". At most six.</summary>
     public IReadOnlyList<ChanceReason> Reasons { get; init; } = Array.Empty<ChanceReason>();
     public int DamageMin { get; init; }
     public int DamageMax { get; init; }

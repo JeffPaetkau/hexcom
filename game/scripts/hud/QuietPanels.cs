@@ -156,8 +156,8 @@ public partial class KnifePanel : ThrowPanel
     protected override float HeightOf()
     {
         if (_shown is not { } v) return 100;
-        if (v.Refusal is not null) return RefusedTall + 18;
-        return 56 + 50 + Lines(v).Count * 19 + (v.Stir is null ? 4 : 14) + QuietPaint.Lines(v.Stir) * 19 + Foot;
+        if (v.Refusal is not null) return 148;
+        return 56 + 50 + Lines(v).Count * 19 + (v.Stir is null ? 4 : 14) + QuietPaint.Lines(v.Stir) * 19 + (v.Walk is null ? Foot - 20 : Foot);
     }
 
     protected override void Paint()
@@ -169,7 +169,7 @@ public partial class KnifePanel : ThrowPanel
         if (v.Refusal is { } no)
         {
             this.Words(new Vector2(Pad, 58), Fit(no, Strong, 16, W - 2 * Pad), Strong, 16, Amber);
-            PaintBack(88);
+            Feet("throw", null, "", Ink, null);
             return;
         }
 
@@ -195,13 +195,9 @@ public partial class KnifePanel : ThrowPanel
             this.Stirs(stir, ref y, Pad, W);
         }
 
-        var at = Home.Size.Y - 56;
-        Order(new Rect2(8, at, W - 16, 27), "throw", v.Walk is null ? "Knife him" : "Go there first", $"{v.Walk ?? v.Cost} AP", v.InTime == false ? Amber : Ink, () => Hud.RaiseConfirm());
-        if (v.Walk is not null) this.Words(new Vector2(Pad, at + 33), v.ThisTurn ? $"then {v.Cost} AP for the knife" : $"the knife, {v.Cost} AP, only next turn", Body, 14, v.ThisTurn ? Soft : Amber);
-        else PaintBack(at + 32);
+        Feet("throw", v.Walk is null ? "Knife him" : "Go there first", $"{v.Walk ?? v.Cost} AP", v.InTime == false ? Amber : Ink, () => Hud.RaiseConfirm());
+        if (v.Walk is not null) this.Words(new Vector2(Pad, Home.Size.Y - 76), v.ThisTurn ? $"then {v.Cost} AP for the knife" : $"the knife, {v.Cost} AP, only next turn", Body, 14, v.ThisTurn ? Soft : Amber);
     }
-
-    private void PaintBack(float y) => this.Words(new Vector2(Pad + this.Key(new Vector2(Pad, y), "Esc", Faint, 17) + 6, y + 1), "back", Body, 14, Soft);
 }
 
 /// <summary>Right, with gas in hand: who breathes it, for how long it hangs, and what it stirs.</summary>
