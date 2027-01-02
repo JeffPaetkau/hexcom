@@ -11,7 +11,8 @@ import numpy as np
 SOLE = 0.0362
 HERE = os.path.dirname(os.path.abspath(__file__))
 HI = r"E:/hexcom/art/characters/sgt_morgan/cache/tactical"                  # export_hi.py's parts
-CACHE = os.environ.get("SGT_TACTICAL", HI + "/field"); os.makedirs(CACHE, exist_ok=True)
+CACHE = os.environ.get("SGT_TACTICAL", r"E:/hexcom-wt/looks/tmp/field3")         # what the game's files were last made from; HI/field is of 27 December, and a bake from there would bring the old clothes back
+if not os.path.isdir(CACHE): raise SystemExit(f"[rig] {CACHE} is not there: point SGT_TACTICAL at a copy, or start with an empty folder and build.sh heads")
 MORGAN = r"E:/hexcom/game/characters/morgan"
 GAME = os.path.normpath(os.path.join(HERE, "..", "..", "..", "game", "assets", "soldiers"))
 

@@ -47,9 +47,6 @@ public sealed partial class Playback
         bool Starts(object item) => !_ofBurst && item is (GrenadeBurst or GasGrew or SmokeGrew) || item is ShotFired { Round: <= 1 } or ShotGlimpsed or GrenadeThrown or Knifed or TurnBegan or Stepped or Reacted;
     }
 
-    /// <summary>Whether the knife is shown from near by. Off until how they move with it bears being looked at from there; <c>--knife-places</c> is for working on that.</summary>
-    internal static bool KnifeFromNear { get; set; }
-
     /// <summary>A cut for what is about to be shown. True when it was made: the event begins a moment later, so that one sees first who it is.</summary>
     private bool CutTo(BattleEvent e)
     {
@@ -82,17 +79,18 @@ public sealed partial class Playback
                 // Long enough to read who fires at whom.
                 Hold(0.35);
                 return true;
-            case Knifed { Down: true } k when KnifeFromNear && Drawn(k.By) is { } hand && Drawn(k.Soldier) is { Down: false } other:
-                if (!action.Beside(hand, other)) { Note($"no cut: {action.Told}; knife"); return false; }
-                Note($"{action.Told}; knife");
+            case Knifed k when Drawn(k.By) is { } hand && Drawn(k.Soldier) is { Down: false } other:
+                if (!action.Beside(hand, other)) { Note($"no cut: {action.Told}; {(k.Down ? "knife" : "knife that fails")}"); return false; }
+                Note($"{action.Told}; {(k.Down ? "knife" : "knife that fails")}");
                 // A breath before it, and nothing written over it.
                 Hold(0.4);
                 return true;
             case CoreTaken c when _stage.IsOurs(c.By) && Drawn(c.By) is { } taker && _site.CoreAt is { } core && core.DistanceTo(taker.Chest) < 3f:
                 if (!action.At(taker, core)) { Note($"no cut: {action.Told}; core"); return false; }
                 Note($"{action.Told}; core");
-                WorksAtCore(taker);
-                Hold(1.1);
+                // He turns to it while one sees what it is; what he does with it comes with the event.
+                taker.Wanted = Bearings.From(taker.Feet, core, taker.Bearing);
+                Hold(0.35);
                 return true;
             default:
                 return false;
@@ -123,9 +121,9 @@ public sealed partial class Playback
     /// The core is out of its stand: the lamps feel it, and go out if what comes of it says so. Then back, with the camera turned the way he has to go now, which is to
     /// the nearest way out; and only there is it said.
     /// </summary>
-    private void Lifted(CoreTaken c, Action say)
+    private void Lifted(CoreTaken c, Action say, bool felt = false)
     {
-        _site.Falter();
+        if (!felt) _site.Falter();
         var cut = Action is { Holding: true };
         if (_cast.Of(c.By) is { } taker && _stage.Mission is { Exits: { Count: > 0 } exits } && !Instant)
         {

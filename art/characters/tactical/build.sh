@@ -1,7 +1,7 @@
 #!/bin/bash
 # Everything from Morgan's export to the game's files, or the later steps only.   build.sh [from]
 #   from: hi (2 min) | heads (2) | cloth (15) | gear (2) | low (3) | bake (12, the default) | men (2) | game
-set -e -o pipefail; cd "$(dirname "$0")"; source /e/hexcom/art/characters/sgt_morgan/cache/env.sh; CACHE=E:/hexcom/art/characters/sgt_morgan/cache/tactical/field; GAME="$(cygpath -m "$PWD/../../../game")"
+set -e -o pipefail; cd "$(dirname "$0")"; source /e/hexcom/art/characters/sgt_morgan/cache/env.sh; CACHE="${SGT_TACTICAL:-E:/hexcom-wt/looks/tmp/field3}"; GAME="$(cygpath -m "$PWD/../../../game")"
 from=${1:-bake}; steps="hi heads cloth gear low bake men"; on=
 GODOT="${GODOT:-$LOCALAPPDATA/Microsoft/WinGet/Packages/GodotEngine.GodotEngine.Mono_Microsoft.Winget.Source_8wekyb3d8bbwe/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe}"
 for s in $steps; do

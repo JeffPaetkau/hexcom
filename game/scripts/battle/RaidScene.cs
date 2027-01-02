@@ -64,6 +64,7 @@ public partial class RaidScene : Node3D
         _settings = _asked.Unattended ? new Settings { Kept = false } : Settings.Load();
         _pictures = new Pictures(_asked);
         if (_asked.Stalls) Stalls.Begin(this);
+        if (_asked.Compiled is { } list) Stalls.TellCompiled(list);
         Stalls.Note("the scene begins");
         Soldiers.Fitting.Keeps = !_asked.Unattended || _asked.Stalls;
         if (_asked.Speed is { } speed) _settings.Speed = speed;
@@ -369,6 +370,7 @@ public partial class RaidScene : Node3D
         _sound.Room = solids;
         _sound.Place = Around();
         var barriers = new Solids(_site, fences: true);
+        Soldiers.Soldier.CoreLooks = _site.CoreThing;
         _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch && !_asked.CutWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers) { Treads = (at, way) => { if (_playback.Under(at) == Fx.Surface.Dirt) _effects.Tread(at, way); } }, barriers);
         AddChild(_cast);
 
@@ -1144,6 +1146,7 @@ public partial class RaidScene : Node3D
         if (_asked.FilmNear) FilmNear(delta);
         if (_asked.FilmKnife) FilmKnife(delta);
         if (_asked.KnifePlaces > 0) KnifePlaces();
+        if (_asked.Acts is { } acts) FilmActs(acts);
         if (_asked.FourFall) FourFall(delta);
         if (_asked.Stage) StageFalls();
         if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());

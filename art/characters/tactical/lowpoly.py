@@ -16,7 +16,7 @@ import rig as R  # noqa: E402
 BODY = {"jacket": 5000, "shirt": 4200, "tee": 5500}   # the weapons have none
 SIZE = {"kit": 1.0, "weapons": 1.0, "rifles": 1.0}     # the gear's share of the sheet's resolution against the body's
 SHARE = {1: .38, 2: .10}                                # "carrier:1": what is left of low_carrier for eight metres and beyond, and for play height
-NEAR = dict(head_=1.35, hood=2.4, drum=2.2, slit=1.4, breast=1.25, spine=1.5, visor_=1.4, tag=2., straps=1.6, collar=1.3, shells=1.2, arms_=1.4)   # more of the sheet for faces, and for what the camera behind his head has before it all the time
+NEAR = dict(head_=1.35, hood=2.4, drum=2.2, lowvisor=2.0, ridge=1.4, comms=1.5, breast=1.25, spine=1.5, visor_=1.4, tag=2., straps=1.6, collar=1.3, shells=1.2, arms_=1.4)   # more of the sheet for faces, and for what the camera behind his head has before it all the time
 
 
 def mesh(name, v, t):
