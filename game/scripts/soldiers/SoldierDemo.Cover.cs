@@ -197,7 +197,8 @@ public partial class SoldierDemo
                 }
                 else s.Move(parts[i].At, parts[i].Cover.Bearing, 0, parts[i].Low);
 
-                if (only == "shots")
+                // The one in the middle of the tall wall has no end of it to shoot past.
+                if (only == "shots" && i != 2)
                 {
                     float own = t - 2 - 0.5f * i;
                     Vector3 target = new(parts[i].At.X * 0.4f + (i == 0 ? 1.5f : 0), 1.2f, -14);
@@ -220,14 +221,14 @@ public partial class SoldierDemo
                 if (only == "under") { s.Suppressed = t is > 2 and < 6; if (f is 130 or 190 or 260) s.Shy(s.GlobalPosition + new Vector3(0, 1, -10), 0.8f); }
                 s.Advance(1 / 60f);
                 watched[i].Look(t);
-                if (i == (int)Number("trace", -1) && t >= Number("since", 0) && t < Number("since", 0) + 0.4f) GD.Print($"LEAP {t:0.00} {s.Pitches} muzzle {s.MuzzlePosition} {yard.Depth(s.MuzzlePosition) * 100:0} way {s.MuzzleDirection} at {s.GlobalPosition} {s.Held()}");
+                if (i == (int)Number("trace", -1) && t >= Number("since", 0) && t < Number("since", 0) + 0.4f) GD.Print($"LEAP {t:0.00} {s.Pitches} palm {s.PalmState} elbow {s.At(Rig.LowerArmL, Vector3.Zero)} {yard.Depth(s.At(Rig.LowerArmL, Vector3.Zero)) * 100:0} hand {s.At(Rig.HandL, Vector3.Zero)} shoulder {s.At(Rig.UpperArmL, Vector3.Zero)}");
             }
 
             if (f == (int)(till * 60) - 1 || only == "still" && f == 120) for (int i = 0; i < men.Count; i++) GD.Print($"COVER {i}: {men[i].HowHeHolds}; {watched[i]}");
             if (!drawn || t < from || f % every != 0) continue;
             var cameras = new List<(string, Vector3, Vector3, float)>();
             Vector3 down = new(0, 20 * Mathf.Sin(Mathf.DegToRad(50)), 20 * Mathf.Cos(Mathf.DegToRad(50)));
-            if (whom.Length == 0) cameras.Add(("top", new Vector3(0.3f, 0, 0) + down, new Vector3(0.3f, 0.6f, 0), Number("fov", 31)));
+            if (whom.Length == 0) cameras.Add(("top", new Vector3(0.3f, 0, Number("south", 0)) + down, new Vector3(0.3f, 0.6f, Number("south", 0)), Number("fov", 31)));
             foreach (int who in whom)
             {
                 Vector3 at = lines[who] != null || only == "over" ? men[who].GlobalPosition : parts[who].At;

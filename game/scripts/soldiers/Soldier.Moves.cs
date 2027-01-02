@@ -159,7 +159,7 @@ public partial class Soldier
             // Round a bend he leans into it, as far as he goes fast and it is sharp.
             float round = _leansFrom.LengthSquared() > 0.5f && life > 1e-5f ? _leansFrom.SignedAngleTo(_drivenDir, Vector3.Up) / life * _going : 0;
             _leansFrom = _drivenDir;
-            _bankWants = Led ? 0 : Mathf.Lerp(_bankWants, Mathf.Clamp(Mathf.RadToDeg(Mathf.Atan(round / 9.81f)), -15, 15), 1 - Mathf.Exp(-life / 0.09f));
+            _bankWants = Led ? 0 : Mathf.Lerp(_bankWants, Mathf.Clamp(Mathf.RadToDeg(Mathf.Atan(round / 9.81f)), -12, 12), 1 - Mathf.Exp(-life / 0.09f));
             WantsYaw = Arrives ? _hold!.Yaw : _drivenYaw;
             float slope = Mathf.Clamp((OnTrail(0.2f).Y - OnTrail(-0.2f).Y) / 0.4f, -1, 1);
             Vector3 dir = _drivenDir, aside = _aside, end = _trail[^1];
