@@ -82,7 +82,8 @@ void fragment() {
 	vec3 faces = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float open = textureLod(bounce_map, stands.xz / 192.0 + 0.5, 0.0).a, edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_narrow) * (0.35 + 0.65 * o.r);
 	vec3 along_him = sky_light * (0.55 + 0.45 * faces.y) * clamp(1.15 + open, 0.15, 1.0) + sun_light * smoothstep(-0.35, 0.6, dot(faces, sun_way)) * max(open, 0.0) * 0.45;
-	EMISSION = along_him * rim * edge * (0.12 + 0.6 * ALBEDO) + ALBEDO * bounced(stands, faces, 0.6) * o.r;
+	// More of it from far off, where he is a few dozen pixels and has to be found; near by it would look painted on.
+	EMISSION = along_him * rim * edge * mix(0.7, 2.0, smoothstep(10.0, 36.0, -VERTEX.z)) * (0.12 + 0.6 * ALBEDO) + ALBEDO * bounced(stands, faces, 0.6) * o.r;
 	AO_LIGHT_AFFECT = 0.2;
 	// Plastic is rubbed smooth here and scoured there; skin is dull but for the sweat on it; cloth does not shine at all.
 	float own = mix(o.g + folds * 0.30 * (k.a - 0.5) - 0.06 * folds, max(o.g, 0.76) + 0.16 * folds * (k.a - 0.5), flesh);

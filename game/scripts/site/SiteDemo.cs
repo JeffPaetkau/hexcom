@@ -158,68 +158,8 @@ public partial class SiteDemo : Node3D
         if (Value("--leaf") is { } leaf) _view.CutLeaf = Numbers(leaf)[0];
         _view.SetPower(!Has("--dark"));
         _view.Settle();
-        foreach (var one in (Value("--set") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)) Try(one);
+        foreach (var one in (Value("--set") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)) Tries.Set(_view, one, _free);
     }
-
-    /// <summary>Anything of the sun or the air, tried by its name in the engine: <c>--set "sun.shadow_blur=1;air.ssao_enabled=true;quality.sun=3;sun.at=246,30"</c>. It stays for the pictures after it.</summary>
-    private void Try(string one)
-    {
-        var (name, text) = (one[..one.IndexOf('=')], one[(one.IndexOf('=') + 1)..]);
-        if (name == "quality.sun") { RenderingServer.DirectionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)int.Parse(text)); return; }
-        if (name == "quality.atlas") { RenderingServer.DirectionalShadowAtlasSetSize(int.Parse(text), true); return; }
-        if (name == "quality.ssao") { RenderingServer.EnvironmentSetSsaoQuality((RenderingServer.EnvironmentSsaoQuality)int.Parse(text), true, 0.5f, 2, 50, 300); return; }
-        if (name == "quality.ssil") { RenderingServer.EnvironmentSetSsilQuality((RenderingServer.EnvironmentSsilQuality)int.Parse(text), true, 0.5f, 4, 50, 300); return; }
-        if (name == "focus")
-        {
-            if (_free is null) return;
-            var at = Numbers(text);
-            if (at[0] > 0) new Play.ShotFocus(at[0], at[1], at[2]).Set(_free); else Play.ShotFocus.Clear(_free);
-            return;
-        }
-        if (name == "masts")
-        {
-            foreach (var old in _view.GetChildren().OfType<SpotLight3D>().Where(s => s.Name.ToString().StartsWith("flood")).ToList()) old.QueueFree();
-            foreach (var lamp in _view.Site.Lamps.Where(l => l.Id.StartsWith("mast")))
-            {
-                var flood = new SpotLight3D { Name = "flood", LightColor = new Color(1f, 0.86f, 0.66f), LightEnergy = Numbers(text)[0], SpotRange = 24, SpotAngle = 62, SpotAttenuation = 0.9f, SpotAngleAttenuation = 0.6f, ShadowEnabled = true, ShadowBlur = 1.5f };
-                _view.AddChild(flood);
-                var at = new Vector3((float)lamp.At.X, _view.HeightAt((float)lamp.At.X, (float)lamp.At.Z) + (float)lamp.Height, (float)lamp.At.Z);
-                // Beside the mast, over the yard: from its middle the mast itself would shade a strip of it.
-                var side = new Vector3(-at.X, 0, -at.Z).Normalized();
-                flood.LookAtFromPosition(at + side * 1.0f - Vector3.Up * 0.5f, at + side * 1.5f - Vector3.Up * 2.5f, Vector3.Forward);
-            }
-            return;
-        }
-        if (name.StartsWith("node.")) { foreach (var node in _view.GetChildren().OfType<Node3D>().Where(n => n.Name.ToString().StartsWith(name[5..]))) node.Visible = text == "true"; return; }
-        if (name == "quality.gihalf") { RenderingServer.GISetUseHalfResolution(text == "true"); return; }
-        if (name == "voxel")
-        {
-            if (_voxel is null)
-            {
-                var clock = System.Diagnostics.Stopwatch.StartNew();
-                _voxel = new VoxelGI { Size = new Vector3(64, 12, 56), Position = new Vector3(4, 4, 0), Subdiv = (VoxelGI.SubdivEnum)int.Parse(text) };
-                _host.AddChild(_voxel);
-                _voxel.Bake(_view);
-                GD.Print($"voxels baked in {clock.ElapsedMilliseconds} ms, {_voxel.Data is not null}");
-            }
-            _voxel.Visible = text != "-1";
-            return;
-        }
-        if (name == "sun.at")
-        {
-            var (b, h) = (Mathf.DegToRad(Numbers(text)[0]), Mathf.DegToRad(Numbers(text)[1]));
-            _view.Sun.LookAtFromPosition(new Vector3(Mathf.Sin(b) * Mathf.Cos(h), Mathf.Sin(h), -Mathf.Cos(b) * Mathf.Cos(h)) * 50, Vector3.Zero, Vector3.Up);
-            _view.Air.SkyRotation = new Vector3(0, -(b - Mathf.DegToRad(216.2f)), 0);
-            var way = _view.Sun.GlobalPosition.Normalized();
-            Bounce.Tell(Bounce.Work(_view.Site, way, GD.Load<Texture2D>("res://assets/site/ground_tone.png").GetImage()), way, _view.Sun.LightColor, _view.Sun.LightEnergy, _view.Air.AmbientLightEnergy);
-            return;
-        }
-        GodotObject on = name.StartsWith("sun.") ? _view.Sun : _view.Air;
-        name = name[4..];
-        on.Set(name, text switch { "true" => true, "false" => false, _ when text.Contains(',') => new Color(Numbers(text)[0], Numbers(text)[1], Numbers(text)[2]), _ when on.Get(name).VariantType == Variant.Type.Int => int.Parse(text), _ => Numbers(text)[0] });
-    }
-
-    private VoxelGI? _voxel;
 
     private static string? Value2(string name) { var all = OS.GetCmdlineUserArgs(); var i = Array.IndexOf(all, name); return i >= 0 && i + 1 < all.Length ? all[i + 1] : null; }
 

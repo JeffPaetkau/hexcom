@@ -141,6 +141,7 @@ public partial class SiteView : Node3D
         {
             var mast = new Relay(_paints, (float)stand.Height);
             AddChild(mast);
+            mast.AddChild(new Windsock(_paints) { Position = new Vector3(0, 5.2f, 0) });
             mast.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
         }
 
@@ -155,6 +156,7 @@ public partial class SiteView : Node3D
         AddChild(_ring);
         BuildSky();
         Bounce.Tell(bounce.Result, ToSun, Sun.LightColor, SunEnergy, SkyEnergy);
+        Tries.Asked(this);
         Stalls.Note("sky");
         SiteGround.Build(this, site, _paints, strewn.Result);
         Stalls.Note("ground");
@@ -879,6 +881,8 @@ public partial class SiteView : Node3D
             // No ambient occlusion pass: what stands on the ground is seated by a baked map (SiteGround.Contact), and the pass cost 1.5 ms to add nothing seen.
             SsaoEnabled = false,
             FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.0012f, FogLightColor = new Color(0.70f, 0.715f, 0.73f), FogAerialPerspective = 0.5f, FogSkyAffect = 0f, FogSunScatter = 0.12f,
+            // A little more of it low down, for the far side of the yard in a shot from a man's height; from above it is not seen. Dust in the open as volumetric fog greyed the whole yard and drew no shafts.
+            FogHeight = 5f, FogHeightDensity = 0.006f,
             // For the air of the rooms (RoomAir), and nowhere else: none of it in the open. It costs the same whatever it is asked to show, 0.3 ms at 4K and 0.9 in four views.
             VolumetricFogDensity = 0, VolumetricFogAnisotropy = 0.4f, VolumetricFogLength = 32f, VolumetricFogAmbientInject = 0, VolumetricFogGIInject = 0, VolumetricFogSkyAffect = 0,
             AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.0f,

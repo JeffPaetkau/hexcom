@@ -170,7 +170,7 @@ void fragment() {
 		colour = mix(colour, mix(colour * 0.9, vec3(0.056, 0.047, 0.036), deep), water);
 		rough = mix(rough, 0.42, rim);
 		rough = mix(rough, 0.05, water);
-		specular = mix(mix(specular, 0.36, rim), 0.62, water);
+		specular = mix(mix(specular, 0.36, rim), 0.50, water);
 		bump *= 1.0 - water;
 		water_open = water * 0.62;
 		if (water > 0.01) {      // the wind on it: small, and never still
