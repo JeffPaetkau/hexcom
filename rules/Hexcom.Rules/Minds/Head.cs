@@ -61,6 +61,7 @@ internal sealed class Head
     public int Moves;
     public int StartAp;
     public bool Called;
+    public int ShoutedAt = -1;
     public bool Pottered;
     public bool Closed;
     public int Frozen;
