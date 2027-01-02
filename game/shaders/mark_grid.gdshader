@@ -11,6 +11,7 @@ uniform sampler2D inside : filter_linear, repeat_disable;   // metres inside: fi
 uniform sampler2D open : filter_linear, repeat_disable;
 uniform vec4 area;
 uniform float reveal = 1.0;
+uniform float lines = 0.5;            // how much of the thin lines the player wants: 0 none, 1 as strong as they ever are
 uniform vec3 fires : source_color = vec3(0.56, 0.80, 0.90);
 uniform vec3 arrives : source_color = vec3(0.95, 0.80, 0.52);
 uniform vec3 suspicious : source_color = vec3(0.96, 0.75, 0.20);
@@ -66,7 +67,7 @@ void fragment() {
 
 	float px = g.pixel;
 	vec4 o = texture(open, uv);
-	float thin = state > 0.0 ? line(to_side, 0.011, px) * clamp(0.022 / px, 0.35, 1.0) : 0.0;
+	float thin = state > 0.0 ? line(to_side, 0.011, px) * clamp(0.022 / px, 0.35, 1.0) * lines : 0.0;
 
 	float day = daylight(SCREEN_UV, 1.0 / VIEWPORT_SIZE);
 	float lamp = mix(0.30, 1.0, day);
@@ -94,8 +95,8 @@ void fragment() {
 
 	float seam = max(max(far.y, fire.y) * 0.45, max(edge_a.y, edge_b.y) * 0.25);
 	glow += (fires * (fire.x * 0.80 + inner * 0.035) + arrives * (far.x * 0.72 + outer * 0.03) + suspicious * edge_b.x * 0.34 + alerted * edge_a.x * 0.60) * lamp;
-	float lines = max(max(far.x, fire.x) * 0.85, max(edge_a.x, edge_b.x * 0.7) * 0.7);
-	cover = max(max(cover, lines), seam);
+	float borders = max(max(far.x, fire.x) * 0.85, max(edge_a.x, edge_b.x * 0.7) * 0.7);
+	cover = max(max(cover, borders), seam);
 
 	float k = on_ground * strength;
 	ALBEDO = glow * k * brightness;

@@ -30,7 +30,8 @@ It is not a stealth game [Jeff], but you begin unseen and choose the first blow.
 ## The grid [Jeff: "Make the grid more apparent"]
 
 Hexes of 1 m, one soldier each, and nobody stands anywhere else: no walking by hand. The screen shows them [trial]:
-- thin hex lines over all the ground the chosen soldier can reach, fading out beyond it, and the hex under the pointer plainly;
+- thin hex lines over all the ground the chosen soldier can reach, fading out beyond it, and the hex under the pointer plainly. They are quiet [Jeff, 2 January 2027:
+  "too in your face ... half"]; an option has them off, faint, normal or strong, and touches nothing else;
 - two borders: as far as he can go and still fire a standard shot, and as far as he can go at all;
 - the path, its price and what is left;
 - on the hex pointed at and those round it, a shield for each side that has cover: half or full.
@@ -186,8 +187,9 @@ alarm makes it harder and does not end it.
   later, 11 on Easy, and 4 more when the squad came by the gate [ours].
 - Whoever guards the core can be read [ours]: two rounds he watches the one door of the room, one round the other, and every fourth (on Hard every sixth) he walks across the
   room and back with no door held, and his steps are heard. With somebody near him or in his sight he fights as anybody does.
-- **Paces**, points a metre: run 4.3, walk 6.5, crouched 9 [trial, 2 January 2027; at 6 nobody ran]. What a run costs besides: heard at 12 m instead of 6, no aimed shot that turn,
-  and he notices less to his sides; with the core in his arms he is no faster than at a walk. On the way he is 20 points harder to hit, walking 10. Nothing is left over for the next turn.
+- **Paces**, points a metre: run 4.3, walk 6.5, sneak 9 [trial, 2 January 2027; at 6 nobody ran]. The player settles the stance first, and the pace follows [Jeff, 2 January 2027]: standing he walks or runs,
+  crouching he sneaks, and no order of the player's changes the stance by itself. In the rules, and for the minds, one move may still do both. What a run costs besides: heard at 12 m instead of 6, no aimed shot that turn,
+  and he notices less to his sides; with the core in his arms he cannot run [Jeff, 2 January 2027]. On the way he is 20 points harder to hit, walking 10. Nothing is left over for the next turn.
 - The **specialists** are the same raid with everybody's own strengths and weapons: leader (energy carbine), scout (quick, quiet, SMG), gunner
   (automatic rifle), marksman (long rifle), and guards of several sorts. They wait until there is a way up to them, and a loadout screen [Jeff: "Or
   maybe a loadout screen"]. The rules keep both (`Force`).

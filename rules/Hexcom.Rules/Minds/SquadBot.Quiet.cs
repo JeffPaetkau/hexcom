@@ -92,7 +92,8 @@ public sealed partial class SquadBot
     internal static Order? OutOfGas(SideView view, Soldier me)
     {
         if (!view.Gas.Any(g => g.Cloud.Covers.Contains(me.Hex))) return null;
-        var clear = view.Reach(me, Gait.Run).All.Where(r => r.Hex != me.Hex && !view.Gas.Any(g => g.Cloud.Covers.Contains(r.Hex))).OrderBy(r => r.Cost).Take(1).ToList();
-        return clear.Count > 0 && view.Plan(new MoveOrder(clear[0].Hex, Gait.Run)).Allowed ? new MoveOrder(clear[0].Hex, Gait.Run) : null;
+        var gait = view.Quickest(me);
+        var clear = view.Reach(me, gait).All.Where(r => r.Hex != me.Hex && !view.Gas.Any(g => g.Cloud.Covers.Contains(r.Hex))).OrderBy(r => r.Cost).Take(1).ToList();
+        return clear.Count > 0 && view.Plan(new MoveOrder(clear[0].Hex, gait)).Allowed ? new MoveOrder(clear[0].Hex, gait) : null;
     }
 }

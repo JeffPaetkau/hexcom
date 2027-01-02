@@ -106,7 +106,7 @@ public sealed partial class SquadBot : IMind
     {
         var squad = view.Own.Where(s => s.InPlay).ToList();
         var mates = squad.Where(s => s.Id != me.Id).ToList();
-        _mover.Pace = _fighter!.Pace = _rash || (_loud && (view.Mission.Core != CoreState.InPlace || Hurry(view))) ? Gait.Run : Gait.Walk;
+        _mover.Pace = _fighter!.Pace = _rash || (_loud && (view.Mission.Core != CoreState.InPlace || Hurry(view))) ? view.Quickest(me) : Gait.Walk;
         var threats = view.Contacts.Select(c =>
         {
             // The bot may use what any of its people see, but he fires only at what he sees himself.
@@ -187,13 +187,13 @@ public sealed partial class SquadBot : IMind
             // In dead ground, with nobody near enough to hear him, he walks. Creeping everywhere takes all night.
             var low = !_rash && !me.CarriesCore && InSightOfThem(view, me.Hex.Point()) && Exposed(view, me, threats);
             low |= !_loud && !_rash && _approach?.Low == true && _leg < _way.Count && InSightOfThem(view, me.Hex.Point());
-            var gait = low ? Gait.Crouched : !InSightOfThem(view, me.Hex.Point()) && threats.All(t => _lay.Metres(t.At, me.Hex) > 35) ? Gait.Run : _mover.Pace;
+            var gait = low ? Gait.Crouched : !InSightOfThem(view, me.Hex.Point()) && threats.All(t => _lay.Metres(t.At, me.Hex) > 35) ? view.Quickest(me) : _mover.Pace;
             if (!_loud && !_rash && !me.CarriesCore && gait != Gait.Run)
                 return Unnoticed(view, me, goal, me.Ap - 30, threats, mates, "goes on") ?? Finish(view, me, threats, goal);
 
             var spend = _rash ? me.Ap : me.CarriesCore ? me.Ap - 10 : me.Ap - 30;
             var leg = _mover.Covered(view, me, goal, spend, threats, mates, 1.5, gait);
-            if (gait == Gait.Walk && _loud && leg is { } far && _mover.Open(Mover.Way(view, far, gait), threats) > 3) gait = Gait.Run;
+            if (gait == Gait.Walk && _loud && leg is { } far && _mover.Open(Mover.Way(view, far, gait), threats) > 3) gait = view.Quickest(me);
             if (leg is { } l && l != me.Hex && Can(view, new MoveOrder(l, gait))) return (new MoveOrder(l, gait), "goes on");
         }
 

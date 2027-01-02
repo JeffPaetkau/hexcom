@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Godot;
+using Hexcom.Rules;
 
 namespace Hexcom.Game.Fx;
 
@@ -219,19 +220,30 @@ public partial class Marks : Node3D
     }
 
     /// <summary>
-    /// A way out, as the ground one can leave from: a wash with a firm edge wherever <paramref name="over"/> says so, on whatever slope it lies. The same
-    /// for as long as the raid lasts, so it is made once.
+    /// A way out, as the ground one can leave from: a wash with a firm edge round exactly these hexes, for who stands one step outside it cannot leave. The same for as long as
+    /// the raid lasts, so it is made once.
     /// </summary>
-    public void ShowWayOut(string id, Vector3 centre, float radius, Func<float, float, bool> over)
+    public void ShowWayOut(string id, Vector3 centre, HashSet<Hex> hexes, HashSet<Hex> free, float lowest, float highest)
     {
         if (_patches.TryGetValue(id, out var patch)) { patch.Show(); return; }
-        var shape = SmokeShape.Of(centre, radius, over, 0.35f);
+        if (hexes.Count == 0) return;
+        var shape = _waysOut[id] = GridField.Ground(hexes, free);
         ShowPatch(id, centre, shape, 1f);
         patch = _patches[id];
         patch.Set("hatched", 0f);
         patch.Set(Param.Tint, Way);
-        patch.Set("heights", new Vector2(centre.Y - 5f, centre.Y + 5f));
-        Cover(patch, shape.Area, centre.Y - 5f, centre.Y + 5f);
+        patch.Set("heights", new Vector2(lowest - 1f, highest + 1f));
+        Cover(patch, shape.Area, lowest - 1f, highest + 1f);
+    }
+
+    private readonly Dictionary<string, SmokeShape> _waysOut = new();
+
+    /// <summary>For the tests: whether a place lies within the ground drawn for a way out.</summary>
+    internal bool InWayOut(string id, float x, float z)
+    {
+        if (!_waysOut.TryGetValue(id, out var shape)) return false;
+        var at = ((new Vector2(x, z) - shape.Area.Position) / shape.Area.Size.X * shape.Side).Floor();
+        return at.X >= 0 && at.Y >= 0 && at.X < shape.Side && at.Y < shape.Side && shape.Inside[(int)at.Y * shape.Side + (int)at.X] > 0;
     }
 
     /// <summary>The floor gas would fill: a wash with one firm edge, as a way out has, in the colour of the gas. In the open it is thin and so is the wash.</summary>

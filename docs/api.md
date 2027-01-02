@@ -254,7 +254,7 @@ side by side.
 - An ambush is sprung in our own turn with the points each has left, in theirs with what he kept.
 - `LeanOrder` and the crack of a door stay, with their prices; to see past a corner nobody needs the order any more, but from a crack the eye goes where it is put.
 
-- Three paces, `Gait`: `Walk` 6.5 points a metre, heard to 6 m; `Run` 4.3, heard to 12 m; `Crouched` 9, not heard (`MovePrices.At`, `NoiseRules.Of`). Whoever has run has no aimed
+- Three paces, `Gait`: `Walk` 6.5 points a metre, heard to 6 m; `Run` 4.3, heard to 12 m; `Crouched` 9, not heard; the player reads "sneak" (`MovePrices.At`, `NoiseRules.Of`). Whoever has run has no aimed
   shot (`FireMode.Careful`) for the rest of that turn, `Soldier.Ran`; on his way he is `ShootingRules.Running` 20 points harder to hit, a walker 10. Nothing of it reaches the next turn
   or the bank. `OrderPlan.Running` says it in words for a run.
 - **Shots out of turn hold what they promise.** `ReactionOption.Shot` is the chance at the worst place a guard may stop at before the shot lands (`IfHeStops`); if at one of them there is no

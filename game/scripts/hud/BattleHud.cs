@@ -279,6 +279,16 @@ public partial class BattleHud : CanvasLayer
     public void CutHurt(HudHurt hurt) => _cut.Hurt(hurt);
 
     /// <summary>For tests and pictures.</summary>
+    /// <summary>
+    /// While the camera flies to somebody who has just been seen for the first time: who sees whom, how far off and where, in words ("north-east", "at the barracks"). It takes the
+    /// place of the line under a shot, between the same bars. Null takes it away, and the bars with it.
+    /// </summary>
+    public void Sights(string? who, string whom = "", int metres = 0, string where = "")
+    {
+        _cut.On(who is not null);
+        if (who is not null) _cut.Sights(who, whom, metres, where);
+    }
+
     internal CutLayer Cut => _cut;
 
     /// <summary>For tests: the shot that is marked on the picture now.</summary>
@@ -406,7 +416,12 @@ public partial class BattleHud : CanvasLayer
         if (_log.Wanted && _log.Voice.HasArea()) yield return _log.Voice.Grow(4);
     }
 
-    internal void RaiseAction(string id) { if (State.Phase == HudPhase.Orders) ActionChosen?.Invoke(id); }
+    internal void RaiseAction(string id)
+    {
+        if (State.Phase != HudPhase.Orders) return;
+        _stanceTold |= State.Actions.Any(a => a.Id == id && a.Kind is ActionKind.Crouch or ActionKind.Stand);
+        ActionChosen?.Invoke(id);
+    }
 
     internal void Refuse(string id)
     {
@@ -481,7 +496,7 @@ public partial class BattleHud : CanvasLayer
     public override void _Notification(int what)
     {
         // Let go of in another window, a key is never told to have come up.
-        if (what == NotificationApplicationFocusOut) More = Elsewhere = false;
+        if (what == NotificationApplicationFocusOut) { More = Elsewhere = false; _stanceKey = 0; }
     }
 
     public override void _Process(double delta)
@@ -489,10 +504,14 @@ public partial class BattleHud : CanvasLayer
         using var part = Stalls.Of("hud");
         _sinceTurn += delta;
         if (_sure > 0 && (_sure -= delta) <= 0) _end.Dirty();
+        if (_barHeld != StanceHeld) { _barHeld = !_barHeld; _bar.Dirty(); }
         if (State.Phase != HudPhase.Reaction) _weighed = null;
         if (!_pinned) Cursor = GetViewport().GetMousePosition();
         Hover();
     }
+
+    /// <summary>The mouse is turning the camera, and points at nothing meanwhile. Set it every frame.</summary>
+    public bool Turning { get; set; }
 
     private (HudPart Part, HudZone? Zone)? Under(Vector2 at)
     {
@@ -552,7 +571,7 @@ public partial class BattleHud : CanvasLayer
 
     private void Hover()
     {
-        var (under, tagged) = (Under(Cursor), _tags.Hot);
+        var (under, tagged) = (Turning && !PageOpen ? null : Under(Cursor), _tags.Hot);
         foreach (var part in _parts) part.SetHot(under is { } u && u.Part == part ? u.Zone?.Id : null);
         if (tagged != _tags.Hot) { _heads.Dirty(); _team.Dirty(); }
         UnderCursor = under is { } what ? $"{what.Part.GetType().Name} {what.Zone?.Id}" : "nothing";
@@ -572,6 +591,11 @@ public partial class BattleHud : CanvasLayer
         {
             case InputEventMouseMotion motion:
                 if (!_pinned) Cursor = motion.Position;
+                break;
+            // The mouse has the camera in hand: a click now was not meant for anything under it.
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Right } button when Turning && !PageOpen:
+                _rightAt = null;
+                if (button.Pressed) Used();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
                 OnLeft(button);
@@ -645,6 +669,7 @@ public partial class BattleHud : CanvasLayer
         if (key == Key.Ctrl) { More = e.Pressed; return; }
         if (key == Key.Shift) { Elsewhere = e.Pressed; return; }
         if (key == Key.Z && !e.Pressed) { RangeKey(false); return; }
+        if (key is Key.Key9 or Key.Kp9 && !e.Pressed) { StanceKeyUp(); return; }
         if (key == Key.O && !e.Pressed) { if (_sought is not null) { _sought = null; Glance(null); } return; }
         if (!e.Pressed || e.CtrlPressed || e.AltPressed || e.MetaPressed) return;
 
@@ -720,6 +745,7 @@ public partial class BattleHud : CanvasLayer
             case Key.B: Pick(ActionKind.Ambush); break;
             case Key.X: Pick(ActionKind.TakeCore, ActionKind.Use, ActionKind.Door, ActionKind.Window, ActionKind.Leave); break;
             default:
+                if (Digit(key) == 9 && State.Actions.Any(a => a.Kind is ActionKind.Crouch or ActionKind.Stand)) { _stanceKey = Time.GetTicksMsec(); Used(); break; }
                 if (Digit(key) is { } n)
                 {
                     // By what the action is and not by where it stands; a key whose action he does not have does nothing.
@@ -729,6 +755,37 @@ public partial class BattleHud : CanvasLayer
                 }
                 break;
         }
+    }
+
+    /// <summary>When the key for getting down or up went down, 0 if it is not.</summary>
+    private ulong _stanceKey;
+
+    private const ulong Held = 250;
+    private bool _barHeld;
+
+    /// <summary>He has just been told to by a click, and the pointer still lies there: what he would reach if he got up again is not what one looks for then.</summary>
+    private bool _stanceTold;
+
+    /// <summary>The button for getting down or up is pointed at, or its key held: the ground is to show what he could reach then.</summary>
+    public bool WeighsStance
+    {
+        get
+        {
+            if (State.Phase != HudPhase.Orders || Page is not null) return false;
+            var over = _bar.Hot is { } id && State.Actions.Any(a => a.Id == id && a.Kind is ActionKind.Crouch or ActionKind.Stand);
+            if (!over) _stanceTold = false;
+            return over && !_stanceTold || StanceHeld;
+        }
+    }
+
+    internal bool StanceHeld => _stanceKey > 0 && Time.GetTicksMsec() - _stanceKey >= Held;
+
+    /// <summary>A tap gives the order as it is let go; held, it only showed the ground.</summary>
+    private void StanceKeyUp()
+    {
+        var (tapped, held) = (_stanceKey > 0, StanceHeld);
+        _stanceKey = 0;
+        if (tapped && !held && State.Phase == HudPhase.Orders && Page is null) Pick(ActionKind.Crouch, ActionKind.Stand);
     }
 
     private string? _weighed;

@@ -172,6 +172,9 @@ public sealed partial class SideView
     public Place? ExitAt(Hex hex) => _battle.ExitAt(hex);
 
     /// <summary>The way out that is nearest for one of ours as he would walk, and how far it is to where he could leave by it. Null if there is no way to any.</summary>
+    /// <summary>The fastest he can go: whoever has the core walks.</summary>
+    public Gait Quickest(Soldier soldier) => _battle.Quickest(soldier);
+
     /// <summary>All the ways out for one of ours by how far he would have to walk, the nearest first.</summary>
     public IReadOnlyList<WayOut> WaysOut(int soldier) => _battle.Everyone[soldier] is { InPlay: true } s && s.Side == Side ? _battle.WaysOut(s) : Array.Empty<WayOut>();
 
