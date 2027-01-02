@@ -53,11 +53,9 @@ public sealed partial class Battle
         var clear = before is not null ? 0 : Math.Max(0, 1 - covering.Values.Sum());
         var left = HealthSeen(target);
         var hits = AsItHits(weapon, mode, metres, off);
-        if (weapon.Family == WeaponFamily.Kinetic && look.Rounds > look.Eyes + 0.01f)
-        {
-            double plain = look.Eyes, behind = 2 * (look.Rounds - look.Eyes), force = (plain + behind * Rules.Shooting.ThroughLight) / (plain + behind);
-            hits = hits with { Damage = Math.Max(1, (int)Math.Round(hits.Damage * force)) };
-        }
+        var aim0 = head ?? Body.Chest(field.Stand(at), targetStance);
+        var through = WhollyBehind(weapon, look) ? Landmarks.Behind(field, new Impact(Struck.Wall, aim0, field.Fly(eye, aim0, weapon.Family, stopsOnGlass: false).Through, false))[7..] : null;
+        if (through is not null) hits = hits with { Damage = Math.Max(1, (int)Math.Round(hits.Damage * Rules.Shooting.ThroughLight)) };
 
         var glass = look.Glass ? 1 : 0;
         double Of(int round) => line ? Chance(aiming, round) : 0;
@@ -74,10 +72,16 @@ public sealed partial class Battle
             How = line ? aiming : null, Terms = line ? Terms(aiming, first, most?.Name, 1 - clear) : Array.Empty<ChanceTerm>(), Behind = cover, BehindSide = side, Flanked = cover == Cover.None && off != OffGuard.Unsuspecting,
             Covered = 1 - clear, Risks = Risks(field, shooter, eye, head ?? Body.Chest(field.Stand(at), targetStance), metres, weapon.Family, bare, covering, bodies, before),
             LeansTo = look.Leaning ? eye : null, AtLeaning = look.AtLeaning,
-            Weapon = weapon, Unsuspecting = Deadly(weapon, mode, metres, off),
+            Weapon = weapon, Damage = hits.Damage, Through = through is null ? null : "through " + through, Unsuspecting = Deadly(weapon, mode, metres, off),
             Earlier = FiredBy(shooter), WorseBy = worse, Worse = WorseFor(FiredBy(shooter), worse),
         };
     }
+
+    /// <summary>
+    /// Nothing of him shows, and a round gets at him only through what hides him. That takes half its force. Of somebody who shows at all the round strikes what shows, and his
+    /// cover has had its points already: to halve it as well was a second price for the same crate, and one nobody was told of.
+    /// </summary>
+    private static bool WhollyBehind(Firearm weapon, Look look) => weapon.Family == WeaponFamily.Kinetic && look.Rounds > 0 && look.Eyes <= 0.02 * look.Rounds;
 
     /// <summary>How many times each has fired, or thrown something that hurts, since the turn began, his own or anybody's.</summary>
     private readonly Dictionary<int, int> _fired = new();
@@ -174,6 +178,7 @@ public sealed partial class Battle
 
             var stands = Field.Stand(target.Where);
             var parts = Field.OpenParts(eye, stands, target.Stance, weapon.Family, head);
+            if (parts.Any(p => p.Force >= 1)) parts.RemoveAll(p => p.Force < 1);
             var plan = Shot(Field, shooter, shooter.Where, shooter.Stance, target, target.Where, target.Stance, mode, aim, goes, targetLeans, off: off);
             var chest = head ?? Body.Chest(stands, target.Stance);
 
@@ -202,8 +207,7 @@ public sealed partial class Battle
                     continue;
                 }
 
-                var damage = AsItHits(weapon, mode, plan.Range, off).Damage * luck * (part.Force < 1 ? Rules.Shooting.ThroughLight : 1);
-                Land(part.At, Struck.Soldier, target, null, Math.Max(1, (int)Math.Round(damage)));
+                Land(part.At, Struck.Soldier, target, null, plan.Of(luck));
                 continue;
             }
 

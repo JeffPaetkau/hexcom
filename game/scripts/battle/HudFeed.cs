@@ -264,6 +264,9 @@ public sealed partial class HudFeed
         // Whom of ours it may hit has a line of its own, and so has the glass.
         if (plan.Warning is { } warning && !OnlyGlass(shot) && !(MatesOf(shot) is not null && warning.StartsWith("May hit "))) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
 
+        if (shot?.Through is { } through) reasons.Add(new ChanceReason($"{char.ToUpperInvariant(through[0])}{through[1..]}: half the damage"));
+        var (least, most) = shot is null ? ((int)Math.Round(w.Damage * (1 - w.Spread)), (int)Math.Round(w.Damage * (1 + w.Spread))) : (shot.Least, shot.Most);
+
         var gives = new List<GivesAway>();
         if (w.Family == Rules.Battles.WeaponFamily.Kinetic) gives.Add(new GivesAway(GiveawayKind.Noise, w.Loudness >= 200 ? "Heard by everyone" : $"Heard out to {w.Loudness:0} m", true));
         else
@@ -278,9 +281,9 @@ public sealed partial class HudFeed
             Id = Id(id), Name = _stage.NameOf(id), Flanked = shot is { Flanked: true }, Mode = _intent.Pistol ? $"{w.Name}, {mode.Name.ToLowerInvariant()}" : mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
             Back = Back(plan), Mates = MatesOf(shot), MatesGrave = shot?.Risk > 0.1, InTime = plan.InTime, Drops = shot is { Unsuspecting: true } ? "One hit is enough: he is off his guard" : null,
             Heard = w.Silenced ? (float)w.Loudness : null, Stir = w.Silenced ? StirOf(plan, id, $"heard {w.Loudness:0} m, no flash") : null,
-            Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Rounds = mode.Rounds > 1 && shot is not null ? shot.Rounds.Select(r => (float)r).ToList() : Array.Empty<float>(), Reasons = reasons.Take(6).ToList(),
-            DamageMin = (int)Math.Round(w.Damage * (1 - w.Spread)), DamageMax = (int)Math.Round(w.Damage * (1 + w.Spread)),
-            HitsToDrop = Hits(w.Damage * (1 + w.Spread), id), HitsToDropAtWorst = Hits(w.Damage * (1 - w.Spread), id),
+            Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Rounds = mode.Rounds > 1 && shot is not null ? shot.Rounds.Select(r => (float)r).ToList() : Array.Empty<float>(), Reasons = reasons.Take(7).ToList(),
+            DamageMin = least, DamageMax = most,
+            HitsToDrop = Hits(most, id), HitsToDropAtWorst = Hits(least, id),
             Hp = _stage.HealthOf(id)?.Left, HpMax = _stage.HealthOf(id)?.Most,
             WhyNot = shot is { StoppedBy: Stopper.EnergyFence } ? "The energy fence stops it" : OnlyGlass(shot) ? "Only breaks the glass" : null,
             GivesAway = gives, Refusal = plan.Refusal, Index = targets.ToList().IndexOf(id) + 1, Count = targets.Count,
@@ -714,6 +717,7 @@ public sealed partial class HudFeed
     private static string OutcomeOf(Rules.Battles.ReactionOption o, ShotPlan s)
     {
         if (s.Unsuspecting && s.DownChance > 0.95 * s.Chance) return "Off his guard: a hit puts him down";
+        if (s.Through is { } through) return $"{char.ToUpperInvariant(through[0])}{through[1..]}: half the damage";
         if (o.MayHold) return "Held if he stops out of sight";
         if (s.Exposure <= 0.02) return "He is out of sight by then";
         var (full, half) = (s.Behind == Rules.Grounds.Cover.Full, s.Behind == Rules.Grounds.Cover.Half);
