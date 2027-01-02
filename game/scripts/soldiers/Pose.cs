@@ -192,7 +192,7 @@ public sealed class WholeBody
     {
         if (Mathf.Abs(radians) < 1e-4f) return;
         var by = new Quaternion(Vector3.Up, radians);
-        Pelvis = by * Pelvis; Hip = by * Hip; Chest = by * Chest; Head = by * Head;
+        Pelvis = by * Pelvis; Hip = (by * Hip).Normalized(); Chest = (by * Chest).Normalized(); Head = (by * Head).Normalized();
         foreach (Vector3[] joints in new[] { Ankle, Toe, Knee, Hand, Elbow }) for (int i = 0; i < 2; i++) joints[i] = by * joints[i];
     }
 
