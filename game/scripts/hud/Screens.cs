@@ -152,9 +152,88 @@ public partial class BriefingScreen : HudScreen
     protected override bool Animate(float delta)
     {
         _clock += delta;
-        var shown = _above.Step(View?.Plan?.Photo?.File, delta) | _behind.Step(View?.Behind, delta);
-        if (SceneUp && _scene < 1) { _scene = Mathf.Min(1, _scene + delta / 1.5f); shown = true; }
-        return shown || View?.WaysIn.Any(w => w.Id == Way && w.Route is not null) == true;
+        var had = _above.Picture;
+        // What only comes up or goes lies on sheets under the page, and the page is not drawn again for it.
+        if (_above.Step(View?.Plan?.Photo?.File, delta)) _photo.QueueRedraw();
+        if (_behind.Step(View?.Behind, delta)) _still.QueueRedraw();
+        if (SceneUp && _scene < 1) _scene = Mathf.Min(1, _scene + delta / 1.5f);
+        _still.SelfModulate = new Color(1, 1, 1, 1 - _scene);
+        _still.Visible = _scene < 1;
+        // They alone move while the page is read, and the page is the dearest thing there is to draw: so they are on a sheet of their own.
+        _walk.Clock = _clock;
+        if (_walk.Pieces.Count > 0) _walk.QueueRedraw();
+        return _above.Picture != had;
+    }
+
+    private readonly Walk _walk = new();
+    private readonly Sheet _still = new(), _photo = new();
+
+    public BriefingScreen()
+    {
+        AddChild(_still);
+        AddChild(_photo);
+        AddChild(_walk);
+    }
+
+    /// <summary>Something large and plain under the page, which the page says how to draw.</summary>
+    private sealed partial class Sheet : Control
+    {
+        public Action<Sheet>? Draws;
+
+        public Sheet() => (MouseFilter, ShowBehindParent) = (MouseFilterEnum.Ignore, true);
+
+        public override void _Draw() => Draws?.Invoke(this);
+    }
+
+    /// <summary>The chosen way on the plan. It lies above the page, and so it leaves out what stands on it there: letters, marks and names.</summary>
+    private sealed partial class Walk : Control
+    {
+        private const float Dash = 9f, Gap = 7f;
+
+        public readonly List<(Vector2 A, Vector2 B, float From)> Pieces = new();
+        public float Clock;
+
+        public Walk() => MouseFilter = MouseFilterEnum.Ignore;
+
+        public void Set(IReadOnlyList<Vector2> line, float shortBy, IReadOnlyList<Rect2> under)
+        {
+            const float step = 1.5f;
+            Pieces.Clear();
+            var total = -shortBy;
+            for (var i = 1; i < line.Count; i++) total += line[i].DistanceTo(line[i - 1]);
+            var from = 0f;
+            for (var i = 1; i < line.Count; i++)
+            {
+                var (a, b) = (line[i - 1], line[i]);
+                var length = a.DistanceTo(b);
+                var end = Mathf.Min(length, total - from);
+                float? open = null;
+                for (var d = 0f; ; d = Mathf.Min(d + step, end))
+                {
+                    if (end <= 0) break;
+                    var at = a.MoveToward(b, d);
+                    var free = !under.Any(r => r.HasPoint(at));
+                    if (free) open ??= d;
+                    if (open is { } began && (!free || d >= end))
+                    {
+                        if (d > began) Pieces.Add((a.MoveToward(b, began), at, from + began));
+                        open = null;
+                    }
+                    if (d >= end) break;
+                }
+                from += length;
+            }
+            QueueRedraw();
+        }
+
+        public override void _Draw()
+        {
+            using var part = Stalls.Of("hud.Walk");
+            var began = Time.GetTicksUsec();
+            foreach (var (colour, width) in new[] { (new Color(Dark, 0.75f), 4.5f), (Amber, 2.2f) })
+                foreach (var (a, b, from) in Pieces) this.Dashes(a, b, colour, width, Dash, Gap, Mathf.PosMod(from - Clock * 14f, Dash + Gap));
+            Spent += (Time.GetTicksUsec() - began) / 1000.0;
+        }
     }
 
     public override void Settle() { _above.Step(View?.Plan?.Photo?.File, 9); _behind.Step(View?.Behind, 9); base.Settle(); }
@@ -270,14 +349,16 @@ public partial class BriefingScreen : HudScreen
         var o = Origin;
         const float leftW = 480f;
 
-        if (_behind.Picture is { } still && _scene < 1)
+        _still.Draws = on =>
         {
+            if (_behind.Picture is not { } still) return;
             var size = still.GetSize();
             var shown = Home.Size / Mathf.Max(Home.Size.X / size.X, Home.Size.Y / size.Y);
-            DrawRect(new Rect2(Vector2.Zero, Home.Size), new Color(0.02f, 0.02f, 0.02f, 1 - _scene));
-            DrawTextureRectRegion(still, new Rect2(Vector2.Zero, Home.Size), new Rect2((size - shown) / 2, shown), new Color(0.4f, 0.4f, 0.4f, _behind.Up * (1 - _scene)));
-        }
-        else this.Fill(new Rect2(o + new Vector2(-26, 34), new Vector2(leftW + 52, 832)), new Color(Dark, 0.55f));
+            on.DrawRect(new Rect2(Vector2.Zero, Home.Size), new Color(0.02f, 0.02f, 0.02f));
+            on.DrawTextureRectRegion(still, new Rect2(Vector2.Zero, Home.Size), new Rect2((size - shown) / 2, shown), new Color(0.4f, 0.4f, 0.4f, _behind.Up));
+        };
+        _still.QueueRedraw();
+        this.Fill(new Rect2(o + new Vector2(-26, 34), new Vector2(leftW + 52, 832)), new Color(Dark, 0.55f));
 
         this.Words(o + new Vector2(0, 52), $"{(v.Kind == "" ? "Mission" : v.Kind)} {v.Title}", Strong, 34, Ink);
         this.Paragraph(o + new Vector2(0, 94), v.Place, Body, 17, leftW, Soft);
@@ -327,9 +408,12 @@ public partial class BriefingScreen : HudScreen
 
         const float mapX = 540f, mapY = 56f, mapW = MapW, mapH = MapH;
         var frame = new Rect2(o + new Vector2(mapX, mapY), new Vector2(mapW, mapH));
-        this.Fill(frame, new Color(0.02f, 0.022f, 0.023f, 0.6f));
+        _photo.Draws = on => on.Fill(frame, new Color(0.02f, 0.022f, 0.023f, 0.6f));
+        _photo.QueueRedraw();
         var going = v.WaysIn.FirstOrDefault(w => w.Id is not null && w.Id == Way);
         var foot = going is { Bargain: not "" } ? MapFoot : 0;
+        _walk.Pieces.Clear();
+        _walk.QueueRedraw();
         if (v.Plan is { } plan) PaintPlan(plan, frame.GrowIndividual(0, 0, 0, -foot), frame.Grow(-MapEdge).GrowIndividual(0, 0, 0, -foot), v.WaysIn, going);
         if (foot > 0)
         {
@@ -452,7 +536,12 @@ public partial class BriefingScreen : HudScreen
             var all = new Rect2(On(from_.Of.Position), from_.Of.Size * scale);
             var part = all.Intersection(frame);
             var dots = _above.Picture!.GetSize() / all.Size;
-            DrawTextureRectRegion(_above.Picture, part, new Rect2((part.Position - all.Position) * dots, part.Size * dots), new Color(0.74f, 0.74f, 0.74f, _above.Up));
+            var ground = _photo.Draws;
+            _photo.Draws = on =>
+            {
+                ground?.Invoke(on);
+                if (_above.Picture is { } picture) on.DrawTextureRectRegion(picture, part, new Rect2((part.Position - all.Position) * dots, part.Size * dots), new Color(0.74f, 0.74f, 0.74f, _above.Up));
+            };
         }
 
         // A ten metre grid, so distances can be judged.
@@ -501,6 +590,8 @@ public partial class BriefingScreen : HudScreen
 
         // The way that is pointed at comes up faintly beside the chosen one, so that two can be held against each other.
         var taken = new List<Rect2>();
+        var standing = new List<Rect2>();
+        IReadOnlyList<Vector2>? chosenLine = null;
         Vector2? start = null;
         foreach (var way in ways)
         {
@@ -511,13 +602,14 @@ public partial class BriefingScreen : HudScreen
             if (goal is not null && On(goal.At).DistanceTo(line[^1]) > 4) line.Add(On(goal.At));
             if (on)
             {
-                Trail(line, 20, new Color(Dark, 0.75f), 4.5f, _clock * 14f);
+                chosenLine = line;
                 start = line[0];
                 for (var i = 1; i < line.Count; i++)
                     for (var d = 0f; d < line[i].DistanceTo(line[i - 1]); d += 10) taken.Add(new Rect2(line[i - 1].MoveToward(line[i], d) - new Vector2(5, 5), new Vector2(10, 10)));
             }
-            Trail(line, 20, on ? Amber : Ink.Fade(0.5f), on ? 2.2f : 1.2f, on ? _clock * 14f : 0);
-            if (!on) DrawCircle(line[0], 3, Ink.Fade(0.5f));
+            if (on) continue;
+            Trail(line, 20, Ink.Fade(0.5f), 1.2f, 0);
+            DrawCircle(line[0], 3, Ink.Fade(0.5f));
         }
 
         // Names after everything else, each at the first side of its thing where it lies on nothing.
@@ -546,6 +638,7 @@ public partial class BriefingScreen : HudScreen
                 if (cost <= 0) break;
             }
             taken.Add(best);
+            standing.Add(best.Grow(2));
             this.WordsOver(best.Position, words, font, size, colour);
         }
 
@@ -560,6 +653,7 @@ public partial class BriefingScreen : HudScreen
             switch (mark.Kind)
             {
                 case PlanMarkKind.WayIn:
+                    standing.Add(new Rect2(at - new Vector2(12, 12), new Vector2(24, 24)));
                     var way = ways.FirstOrDefault(w => w.Mark == mark.Label);
                     var id = "way:" + way?.Id;
                     var chosen = way is not null && way == going;
@@ -589,7 +683,9 @@ public partial class BriefingScreen : HudScreen
             DrawCircle(flag, 6, new Color(Dark, 0.9f));
             DrawCircle(flag, 4, Amber, true, -1, true);
             Name(new Rect2(flag - new Vector2(11, 11), new Vector2(22, 22)), plan.Marks.FirstOrDefault(m => m.Kind == PlanMarkKind.Start)?.Label ?? "Start", Strong, 15, Ink, true);
+            standing.Add(new Rect2(flag - new Vector2(7, 7), new Vector2(14, 14)));
         }
+        if (chosenLine is not null) _walk.Set(chosenLine, 20, standing);
 
         static Rect2 Around(IEnumerable<Vector2> points)
         {
