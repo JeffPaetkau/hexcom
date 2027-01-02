@@ -215,7 +215,7 @@ alarm makes it harder and does not end it.
   | the same, shared, strides 15 % dearer | | 59 |
   | once the alarm is up the core comes free only at his next turn | 29 of 80 | |
 
-  With the cheap run of 2 January 2027 the runner won 47 of 80 (8 of 80 before it); with no gain from running while he has the core RUNRES. The careful bot: 49 of 80 (42 before).
+  With the cheap run of 2 January 2027 the runner won 35 of 60 (6 of 60 before it); since whoever has the core gains nothing by running, 8 of 60. The careful bot: 44 of 80 (42 before).
 
   Only what takes a whole turn from them at the core, or makes them go home slowly, stops the runner: the rest of the turn he arrives in is worth little to him.
   Next to try: after the alarm it takes a whole turn of his. He starts, stands there through his next turn and has the core as the one after begins; whoever comes

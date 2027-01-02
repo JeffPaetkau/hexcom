@@ -176,7 +176,7 @@ public sealed partial class Battle
         return plan.ApAfter < quickest ? $"{plan.ApAfter} left: nothing to answer with" : null;
     }
 
-    /// <remarks>With the core in his arms nobody runs faster than he walks. At the price of a run a squad that only ran in and out won 47 raids of 80, and so 2 of the first 15.</remarks>
+    /// <remarks>With the core in his arms nobody runs faster than he walks. At the price of a run a squad that only ran in and out won 35 raids of 60, and so 8.</remarks>
     private double RateOf(Soldier s, Gait gait) => s.Stats.Costs.Movement * Rules.Moving.At(s.CarriesCore && gait == Gait.Run ? Gait.Walk : gait) * (s.CarriesCore ? Rules.Moving.Carrying : 1);
 
     private int StanceCost(Soldier s, Gait gait) => StanceOf(gait) == s.Stance ? 0 : s.Stats.Costs.Turn(Rules.Prices.Stance);
