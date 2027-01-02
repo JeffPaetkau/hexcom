@@ -33,6 +33,9 @@ public sealed class ActionCamera : ILensHolder
     /// <summary>It was cut to another place in this frame: what fades elsewhere is to be there at once.</summary>
     public ulong CutOn { get; private set; }
 
+    /// <summary>What is sharp in this picture, and how deep; null for all of it.</summary>
+    public ShotFocus? Focus { get; private set; }
+
     /// <summary>For tests: how many cuts there were, and how many found no place.</summary>
     public int Cuts { get; private set; }
     public float Since => _since;
@@ -48,7 +51,7 @@ public sealed class ActionCamera : ILensHolder
     public void CutBack()
     {
         if (Holding) CutOn = Engine.GetProcessFrames();
-        _shot = null;
+        (_shot, Focus) = (null, null);
     }
 
     public LensPose? Carry(float delta, LensPose free)
@@ -79,7 +82,7 @@ public sealed class ActionCamera : ILensHolder
                     let stand = head - ahead * back + right * side * aside + Vector3.Up * 0.16f
                     // What he shoots at a little beside the middle, and he himself on the other side of it.
                     let look = target + right * side * Mathf.Min(0.10f * far, 0.9f * longer) / longer + Vector3.Up * 0.1f
-                    select (stand, look, wide, stand + ahead * 0.35f + right * side * 0.06f), new[] { (seen, 1.1f) }, shooter, far > 3f);
+                    select (stand, look, wide, stand + ahead * 0.35f + right * side * 0.06f), new[] { (seen, 1.1f) }, shooter, far > 3f, seen);
     }
 
     /// <summary>Close to somebody, from the side things come from, so that who did it may be seen behind him or what hit him before him.</summary>
@@ -91,7 +94,7 @@ public sealed class ActionCamera : ILensHolder
         return Best(from turn in new[] { 38f, -38f, 62f, -62f, 95f, -95f, 140f, -140f } from away in falls ? new[] { 4.6f, 3.8f, 5.6f, 3f } : new[] { 3.7f, 2.8f, 4.6f }
                     let way = toward.Rotated(Vector3.Up, Mathf.DegToRad(turn))
                     let at = chest + way * away + Vector3.Up * 0.35f
-                    select (at, chest.Lerp(who.Feet, falls ? 0.4f : 0.25f), 38f, at - way * 0.5f), new[] { (chest, 0.4f), (who.Feet + Vector3.Up * 0.5f, 0.4f) }, null, true);
+                    select (at, chest.Lerp(who.Feet, falls ? 0.4f : 0.25f), 38f, at - way * 0.5f), new[] { (chest, 0.4f), (who.Feet + Vector3.Up * 0.5f, 0.4f) }, null, true, chest);
     }
 
     /// <summary>A place where something comes down, from some way off and above.</summary>
@@ -106,7 +109,7 @@ public sealed class ActionCamera : ILensHolder
 
     /// <param name="ways">Where the lens could stand, at what it looks, how wide, and where it drifts to; the best first.</param>
     /// <param name="sees">What has to be in clear view, and how far before it something may stand.</param>
-    private bool Best(IEnumerable<(Vector3 At, Vector3 Look, float Wide, Vector3 To)> ways, (Vector3 At, float Slack)[] sees, Actor? his, bool wanted)
+    private bool Best(IEnumerable<(Vector3 At, Vector3 Look, float Wide, Vector3 To)> ways, (Vector3 At, float Slack)[] sees, Actor? his, bool wanted, Vector3? sharp = null)
     {
         // First with nothing near at the edges of the picture either; a wall at one side is better than no picture, but only just.
         if (wanted)
@@ -115,6 +118,7 @@ public sealed class ActionCamera : ILensHolder
             {
                 if (open && !Open(at, look, wide) || !Stands(at, his) || !Stands(to, his) || sees.Any(s => !Clear(at, s.At, s.Slack, his) || !Clear(to, s.At, s.Slack, his))) continue;
                 _shot = (Pose(at, look, wide), Pose(to, look, wide));
+                Focus = sharp is { } man ? ShotFocus.On(at, man, Mathf.Max(1.6f, at.DistanceTo(man) * 0.2f)) : null;
                 (_since, _left, _waits, CutOn) = (0, 0, true, Engine.GetProcessFrames());
                 Cuts++;
                 return true;

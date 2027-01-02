@@ -324,9 +324,23 @@ public sealed partial class TacticalCamera : Node3D
         }
 
         if (Above(0f) <= 0f) return null;
-        float previous = 0f, step = 0.5f;
+        float previous = 0f, step = 0.5f, before = 0f, falling = float.MaxValue;
         for (var t = step; t < limit; t += step)
         {
+            // Along the edge of a bank it only grazes the ground, between two steps or a hair over it, and that edge is what is meant and not what lies behind.
+            var over = Above(t);
+            if (over > falling && falling < 0.6f)
+            {
+                float low = before, high = t;
+                for (var i = 0; i < 16; i++)
+                {
+                    float a = low + (high - low) / 3f, b = high - (high - low) / 3f;
+                    if (Above(a) < Above(b)) high = b;
+                    else low = a;
+                }
+                if (Above(low) < 0.05f) return origin + direction * low;
+            }
+            (before, falling) = (previous, over);
             if (Above(t) <= 0f)
             {
                 float low = previous, high = t;

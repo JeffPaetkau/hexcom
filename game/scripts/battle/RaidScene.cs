@@ -927,6 +927,8 @@ public partial class RaidScene : Node3D
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
     }
 
+    private ShotFocus? _focus;
+
     private const float Coarsest = 0.5f;
     private float _finest = 1f, _sharpness = 1f;
     private double _slow, _quick, _smoothed, _paced;
@@ -1039,6 +1041,11 @@ public partial class RaidScene : Node3D
         if (elsewhere && _hud.PageOpen) { _action!.CutBack(); elsewhere = false; }
         _camera.Listening = !_hud.PageOpen && !elsewhere;
         foreach (var one in _cast.All) if (one.Figure is SoldierFigure man) man.Filmed = elsewhere;
+        if (_focus != _action?.Focus)
+        {
+            _focus = _action?.Focus;
+            if (_focus is { } sharp) sharp.Set(_camera.Lens); else ShotFocus.Clear(_camera.Lens);
+        }
         if (!_asked.NoHud && _hud.Visible == elsewhere) (_hud.Visible, _marks.Visible) = (!elsewhere, !elsewhere);
         if (elsewhere && _asked.Action && !_asked.Measure && _action!.Since >= 0.25f + 0.55f * _actionShown && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
         else if (!elsewhere) _actionShown = 0;

@@ -335,6 +335,9 @@ internal sealed class SoldierBody
         for (int i = 0; i < Sheets.Length; i++) _figure.SetSurfaceOverrideMaterial(i, Solid(Sheets[i], _side, near));
     }
 
+    /// <summary><c>--rim 0</c> turns the light along his outline off, to see what it does.</summary>
+    private static readonly float Rim = OS.GetCmdlineUserArgs() is var a && System.Array.IndexOf(a, "--rim") is >= 0 and var i && i + 1 < a.Length ? a[i + 1].ToFloat() : 1f;
+
     private static Material Solid(string sheet, Faction side, bool near = false)
     {
         string key = $"{sheet} {side} {near}";
@@ -348,6 +351,9 @@ internal sealed class SoldierBody
         if (near) foreach (string fine in new[] { "weave", "crumple", "grain" }) m.SetShaderParameter(fine + "_", GD.Load<Texture2D>(Folder + fine + ".webp"));
         m.SetShaderParameter("slept_in", sheet == "kit" ? 0.45f : 1f);
         m.SetShaderParameter("tone", sheet == "kit" ? 0.72f : 1f);
+        // Ours are cloth and dust, with a broad warm edge; theirs hard shells, whose edge is thin and has the colour of the sky.
+        m.SetShaderParameter("rim", (side == Faction.Squad ? new Vector3(2.6f, 2.35f, 2.0f) : new Vector3(1.9f, 2.25f, 2.55f)) * Rim);
+        m.SetShaderParameter("rim_narrow", side == Faction.Squad ? 2.2f : 3.0f);
         return Materials[key] = m;
     }
 

@@ -51,7 +51,7 @@ public sealed class CommandLine
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
         Trials = Has("--trials");
-        HandTest = Has("--hand-test") || Has("--camera-test") || Has("--cut-test");
+        HandTest = Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--cut-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
