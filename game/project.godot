@@ -39,7 +39,7 @@ sun_way={
 }
 sky_light={
 "type": "vec3",
-"value": Vector3(0.62, 0.70, 0.80)
+"value": Vector3(0.10, 0.11, 0.13)
 }
 roof_off={
 "type": "float",
@@ -47,7 +47,7 @@ roof_off={
 }
 sun_light={
 "type": "vec3",
-"value": Vector3(3.7, 3.03, 2.24)
+"value": Vector3(0, 0, 0)
 }
 
 [rendering]

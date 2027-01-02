@@ -7,7 +7,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
 uniform vec3 dust : source_color = vec3(0.60, 0.52, 0.42);
-uniform float most = 0.42;
+uniform float most = 0.36;
 
 varying flat vec4 own;
 varying flat vec3 light;
@@ -33,5 +33,7 @@ void fragment() {
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_map, SCREEN_UV).r, 1.0);
 	float soft = smoothstep(0.0, 0.9, VERTEX.z - behind.z / behind.w);
 	ALBEDO = light;
-	ALPHA = most * own.z * round_it * torn * soft;
+	// From above one looks through all of it at once, and there it would be a cloud over somebody: hardly a breath is left.
+	float down = smoothstep(0.30, 0.75, (INV_VIEW_MATRIX * vec4(normalize(-VERTEX), 0.0)).y * -1.0);
+	ALPHA = most * mix(1.0, 0.22, down) * own.z * round_it * torn * soft;
 }

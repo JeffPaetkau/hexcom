@@ -157,11 +157,22 @@ public partial class SiteView : Node3D
         BuildSky();
         Bounce.Tell(bounce.Result, ToSun, Sun.LightColor, SunEnergy, SkyEnergy);
         Tries.Asked(this);
+        _shownLast = this;
         Stalls.Note("sky");
         SiteGround.Build(this, site, _paints, strewn.Result);
         Stalls.Note("ground");
         NoteOutdoors();
         Stalls.Note("what is out of doors");
+    }
+
+    /// <summary>Whose light the shaders have: with "try again" the next site is there before this one has gone.</summary>
+    private static SiteView? _shownLast;
+
+    public override void _Notification(int what)
+    {
+        if (what != NotificationPredelete || _shownLast != this) return;
+        _shownLast = null;
+        Bounce.Forget();
     }
 
     private void Add(Node? node)

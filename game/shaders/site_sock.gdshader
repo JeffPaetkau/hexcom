@@ -2,8 +2,8 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 
-uniform vec3 worn : source_color = vec3(0.56, 0.33, 0.22);
-uniform vec3 pale : source_color = vec3(0.66, 0.63, 0.57);
+uniform vec3 worn : source_color = vec3(0.44, 0.24, 0.15);
+uniform vec3 pale : source_color = vec3(0.56, 0.54, 0.49);
 
 void vertex() {
 	// The mesh is a cylinder on end, its mouth at y = 0.5: along is how far down the sleeve a point is.
@@ -26,6 +26,6 @@ void fragment() {
 	ALBEDO = mix(worn, pale, step(0.5, fract(UV2.x * 2.5))) * (0.88 + 0.12 * sin(UV.x * 31.0 + UV2.x * 5.0));
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.15;
-	BACKLIGHT = ALBEDO * 0.45;
+	BACKLIGHT = ALBEDO * 0.15;
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 }
