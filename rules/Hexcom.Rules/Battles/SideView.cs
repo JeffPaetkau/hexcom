@@ -141,12 +141,6 @@ public sealed partial class SideView
     /// <summary>Whether one of ours may still fire out of turn before his own turn comes, if he has the points: see <see cref="ReactionRules.ShotsBetweenTurns"/>.</summary>
     public bool MayFireOutOfTurn(Soldier soldier) => !_battle.ShotOut(Ours(soldier.Id));
 
-    /// <summary>
-    /// Whether a guard still has his one shot out of turn, as far as the squad can know: false once it has been seen to be fired since his last turn, null where nobody knows where he
-    /// is. Whether he is waiting to, or has the points, is not known and not said.
-    /// </summary>
-    public bool? MayFireBack(int enemy) => Side == Side.Player ? _battle.MayFireBack(enemy) : null;
-
     /// <summary>What one of ours holds himself. A mind decides for a soldier from these, not from the side's.</summary>
     public IReadOnlyList<Contact> ContactsOf(int observer) => _battle.ContactsOf(Ours(observer));
 
@@ -176,6 +170,9 @@ public sealed partial class SideView
 
     /// <summary>The way out one of ours could leave by from a hex, if there is one. What an order to leave asks.</summary>
     public Place? ExitAt(Hex hex) => _battle.ExitAt(hex);
+
+    /// <summary>The way out that is nearest for one of ours as he would walk, and how far it is to where he could leave by it. Null if there is no way to any.</summary>
+    public (Place Exit, double Metres)? NearestExit(int soldier) => _battle.Everyone[soldier] is { InPlay: true } s && s.Side == Side ? _battle.NearestExit(s) : null;
 
     /// <summary>What a hex offers against the known opponents and those remembered, or only against those one of ours knows of himself.</summary>
     public HexReport Report(Where hex, Stance stance, int? asKnownTo = null)

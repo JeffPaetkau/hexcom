@@ -405,3 +405,14 @@ side by side.
 - In a fight a guard runs when he is seen anyway, is under fire, or is still a good way off (`MindModel.CreepsUpFrom`); nearer than that he goes under cover at a walk. Open ground that is
   looked at is crossed at a run.
 - `Nobody_in_a_whole_match_knows…` plays 21 raids with the audit. `HEXCOM_NIGHTS=1-50` plays that range of seeds by all four ways instead.
+- **The relay falls silent.** When the core comes out of its stand with the power on, `RelaySilent` is noted: whoever is within 4 m of his post, of a place with a panel or of the switch, and everybody in
+  the building, knows that it is gone (`MissionRules.SilenceNoticed`), and nobody who has it or where. The rest are told by radio, which takes its time and can be stopped. With the power off the relay is
+  silent already, so nobody notices anything. The hum and the lamps on the sets stop; the lamps of the yard do not.
+- Whoever leads then sends his people to the ways out by what he heard last, one or two of them after the core by the likeliest way (`MindModel.OnTheTrail`). With nobody leading, whoever knows it goes by
+  himself. The relief still comes by its own road, as the briefing says, and goes from there to the nearest way out.
+- `MayFireBack` is No, Perhaps or Yes. What a guard has been seen to spend in his own turn counts against him; Yes needs somebody who had him in view all through it. Only what is seen counts, so he may have
+  less than it says and never more.
+- `ShotBack.Near`: somebody heard or seen in the last two rounds who has no line from there, when a third or more of the ground he may have got to has one. It has no chance. Nothing is said as long as nobody
+  is alerted.
+- `LooksNext`: a guard at his post settles a turn ahead where he will look, so what the squad is told of it is what he does, unless something disturbs him. It is told only of one in view who was watched all
+  through his last turn.
