@@ -57,6 +57,8 @@ public static class Scenarios
         "vault" or "barrier" or "window" => b => Ours(b) && Over(b, name) is not null,
         "gap" => BeforeShots(),
         "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
+        // One of ours behind a wall or a corner from somebody in sight.
+        "pressed" => b => Ours(b) && Sees(b) && b.View(Side.Player).Contacts.Any(c => c.InView && c.Mind.Awareness == Awareness.Alerted && b.Field.CoverAgainst(b.Active!.Hex, c.Place.Point(), out _) == Rules.Grounds.Cover.Full),
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
             && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && b.Field.BuildingAt(c.Place)?.Id == "main"),
