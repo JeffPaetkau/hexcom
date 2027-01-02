@@ -174,7 +174,7 @@ public sealed class Survey
     private static readonly Dictionary<Hex, NoticeLevel> NoHexes = new();
 
     /// <summary>Who colours that hex, and whether by ear: nothing where the ground says nothing.</summary>
-    public IReadOnlyList<Noticed> NoticedBy(Hex hex) => _view.Hidden ? _view.NoticesAhead(hex, Gait) : Noticed.ContainsKey(hex) ? _view.Notices(hex, Gait) : Array.Empty<Noticed>();
+    public IReadOnlyList<Noticed> NoticedBy(Hex hex, Gait? gait = null) => _view.Hidden ? _view.NoticesAhead(hex, gait ?? Gait) : Noticed.ContainsKey(hex) ? _view.Notices(hex, gait ?? Gait) : Array.Empty<Noticed>();
 
     /// <summary>Who of theirs has half an eye on one of ours where he stands. Nobody once somebody is alerted.</summary>
     public IReadOnlyList<Noticed> HalfSeen(int soldier) => _view.Hidden ? _view.NoticesHim(soldier).Where(n => n.Notice == NoticeLevel.Suspicious).ToList() : Array.Empty<Noticed>();

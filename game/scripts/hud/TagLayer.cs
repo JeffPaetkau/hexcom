@@ -457,7 +457,7 @@ public partial class TagLayer : HudPart
             var up = m.OnGround ? 0.1f : place ? 2.4f : 0.9f;
             if (!See(m.At + Vector3.Up * up, out var on) || !OnScreen(on))
             {
-                if (place) Pointer(m.At, m.Label, colour, m.Id);
+                if (place) Pointer(m.At, m.Label, colour, m.Id, m.Note);
                 continue;
             }
             var hot = Hot == m.Id || Hud.More;
@@ -487,7 +487,7 @@ public partial class TagLayer : HudPart
                 var x = mirrored ? at.X - 14 - words : at.X + 14;
                 Under(new Rect2(x, at.Y - (second == "" ? 7 : 12), words, second == "" ? 15 : 29), alpha);
                 this.Words(new Vector2(x, at.Y - (second == "" ? 7 : 12)), first, Strong, 14, colour.Lerp(Ink, 0.25f).Fade(alpha));
-                if (second != "") this.Words(new Vector2(x, at.Y + 3), second, Body, 13, Soft.Fade(alpha));
+                if (second != "") this.Words(new Vector2(x, at.Y + 3), second, Body, 13, (m.Note is null ? Soft : Amber).Fade(alpha));
             }
             Zone(new Rect2(at - new Vector2(10, 10), new Vector2(20, 20)), m.Id, null);
         }
@@ -521,7 +521,7 @@ public partial class TagLayer : HudPart
             MarkerKind.ThinksHere => ($"{(m.Label == "" ? "He" : m.Label)} thinks", m.Right ? "you’re here, and is right" : "you’re here"),
             MarkerKind.Sound => (m.Label == "" ? "Heard" : m.Label, age),
             MarkerKind.Movement => (m.Label == "" ? "Movement" : m.Label, age),
-            _ => (m.Label, ""),
+            _ => (m.Label, m.Note ?? ""),
         };
     }
 
@@ -619,22 +619,24 @@ public partial class TagLayer : HudPart
         return middle + way * reach;
     }
 
-    private void Pointer(Vector3 at, string words, Color colour, string id)
+    private void Pointer(Vector3 at, string words, Color colour, string id, string? note = null)
     {
         var middle = Home.Size / 2f;
         var (spot, way) = Edge(at);
 
         // An arrow at the edge and the name inside of it. They step out of the way of tags together: a name by itself says nothing of where.
-        var wide = HudStyle.Width(words, Strong, 13);
-        Vector2 Name() => new(Mathf.Clamp(spot.X - wide / 2f - way.X * (wide / 2f + 10), 12, Home.Size.X - 12 - wide), spot.Y - 7 - way.Y * 14);
+        var wide = Mathf.Max(HudStyle.Width(words, Strong, 13), note is null ? 0 : HudStyle.Width(note, Body, 13));
+        var tall = note is null ? 15 : 30;
+        Vector2 Name() => new(Mathf.Clamp(spot.X - wide / 2f - way.X * (wide / 2f + 10), 12, Home.Size.X - 12 - wide), Mathf.Min(spot.Y - 7 - way.Y * 14, spot.Y - tall + 8 - Mathf.Min(way.Y, 0) * 40));
         var down = spot.Y > middle.Y ? -16 : 16;
-        for (var step = 0; step < 14 && _taken.Any(t => t.Grow(10).HasPoint(spot) || t.Intersects(new Rect2(Name(), wide, 15))); step++) spot.Y += down;
+        for (var step = 0; step < 14 && _taken.Any(t => t.Grow(10).HasPoint(spot) || t.Intersects(new Rect2(Name(), wide, tall))); step++) spot.Y += down;
         var name = Name();
         var side = way.Orthogonal() * 4.5f;
         this.Fill(new[] { spot + way * 8, spot - way * 3 + side, spot - way * 3 - side }, colour);
-        Under(new Rect2(name, wide, 15), 1);
+        Under(new Rect2(name, wide, tall), 1);
         this.Words(name, words, Strong, 13, colour);
-        _taken.Add(new Rect2(name, wide, 15).Grow(2));
+        if (note is not null) this.Words(name + new Vector2(0, 15), note, Body, 13, Amber);
+        _taken.Add(new Rect2(name, wide, tall).Grow(2));
         _taken.Add(new Rect2(spot - new Vector2(9, 9), new Vector2(18, 18)));
         Zone(new Rect2(spot - new Vector2(15, 15), new Vector2(30, 30)), id, () => Hud.RaiseClick(id));
     }

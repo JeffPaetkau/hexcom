@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Hexcom.Game.Interface.HudStyle;
 
@@ -94,6 +95,7 @@ public partial class LogPanel : HudPart
         var y = Home.Size.Y - (Open ? 14 : 2);
         var floor = Open ? 40f : 0f;
         Reach = default;
+        if (!Open && State.Overheard is { } heard) Overhear(heard, ref y);
         for (var i = _lines.Count - 1; i >= 0; i--)
         {
             var (line, at, clock) = _lines[i];
@@ -126,6 +128,26 @@ public partial class LogPanel : HudPart
             this.Words(new Vector2(16, 12), "What happened", Strong, 16, Ink);
             this.Key(new Vector2(Home.Size.X - 34, 10), "L", Soft);
         }
+    }
+
+    /// <summary>
+    /// Below the rest and not going faint: theirs, and said in their turn, when nobody looks down here; but it is in ours that one goes by it. A voice, in quotation marks, so that
+    /// nobody takes it for something the squad has seen.
+    /// </summary>
+    private void Overhear(OverheardView heard, ref float y)
+    {
+        var lines = Break($"“{heard.Words}”", Strong, 16, 290);
+        var head = $"Overheard, round {heard.Round}";
+        y -= lines.Count * 20 + 20;
+        var wide = Mathf.Max(lines.Max(l => HudStyle.Width(l, Strong, 16)), HudStyle.Width(head, Body, 13) + 22);
+        var all = new Rect2(Home.Size.X - wide, y, wide, lines.Count * 20 + 18);
+        DrawRect(all.GrowIndividual(7, 2, 5, 2), new Color(Dark, 0.5f));
+        Reach = new Rect2(Home.Position + all.Position, all.Size);
+        var left = Home.Size.X - HudStyle.Width(head, Body, 13);
+        this.Icon(heard.Radio ? "radio" : "ear", new Vector2(left - 12, y + 8), 14, Amber);
+        this.WordsOver(new Vector2(left, y), head, Body, 13, Amber);
+        for (var i = 0; i < lines.Count; i++) this.WordsOver(new Vector2(Home.Size.X - HudStyle.Width(lines[i], Strong, 16), y + 17 + i * 20), lines[i], Strong, 16, Ink);
+        y -= 6;
     }
 }
 

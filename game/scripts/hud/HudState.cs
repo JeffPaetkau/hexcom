@@ -105,6 +105,9 @@ public sealed record HudState
 
     public IReadOnlyList<MarkerView> Markers { get; init; } = Array.Empty<MarkerView>();
 
+    /// <summary>What one of ours has overheard them order. It stays, where the news are, until the next time they have had their turn.</summary>
+    public OverheardView? Overheard { get; init; }
+
     public ReactionView? Reaction { get; init; }
 
     public MissionView? Mission { get; init; }
@@ -285,6 +288,9 @@ public sealed record TargetView
 
     /// <summary>A hit puts him down, and why, in place of how many it takes: "One hit is enough: he suspects nothing".</summary>
     public string? Drops { get; init; }
+
+    /// <summary>Why it will not, where one counts on it: "He is on his guard: one hit will not do". In amber, in the same place.</summary>
+    public string? NotAtOnce { get; init; }
 
     /// <summary>Whom of ours it may hit, by name and how likely: "May hit Reyes 35%". Null hides the line. And whether it is likely enough for red.</summary>
     public string? Mates { get; init; }
@@ -564,6 +570,10 @@ public enum MarkerKind
     Relief,
 }
 
+/// <param name="Words">What was said, without quotation marks: "Two to the landing pad". One line.</param>
+/// <param name="Radio">On their radio. Otherwise somebody called it out.</param>
+public sealed record OverheardView(string Words, bool Radio, int Round);
+
 public sealed record MarkerView
 {
     /// <summary>What it marks lies there to be seen, and the sign belongs on it; not in the air above, from where nobody can tell where it is.</summary>
@@ -583,6 +593,9 @@ public sealed record MarkerView
 
     /// <summary>"Footsteps", "Shot", "Sentry". For <see cref="MarkerKind.ThinksHere"/>, whose belief it is.</summary>
     public string Label { get; init; } = "";
+
+    /// <summary>For a way out: what is known of it, under its name: "they were sent here, R9". In amber.</summary>
+    public string? Note { get; init; }
 
     /// <summary>Rounds old. 0 is this round.</summary>
     public int Age { get; init; }

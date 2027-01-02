@@ -224,6 +224,18 @@ public sealed partial class Battle
         bool Opened(Side side) => !_mistaken[(int)side].Contains(opening);
     }
 
+    /// <summary>What he would let out by opening a door, as far as his side knows of any.</summary>
+    private GasBehind? GasBehindDoor(Soldier s, string id, Where from)
+    {
+        if (_gas.Count == 0) return null;
+        var field = FieldOf(s.Side);
+        if (field.IsOpen(id)) return null;
+        var known = _gas.Where(g => !g.Value.Thin && _knowsGas.Contains((s.Side, g.Key)) && Touches(field, g.Value.Cloud, id)).Select(g => g.Value.At).ToList();
+        if (known.Count == 0) return null;
+        var then = field.Suppose(id, true, () => known.SelectMany(at => GasFrom(field, at).Covers).ToHashSet());
+        return new GasBehind(then.Contains(from.Hex), Friends(s).Where(f => !f.Coughs && then.Contains(f.Hex)).Select(f => f.Id).ToList());
+    }
+
     /// <summary>He looks about him and may see it hanging there.</summary>
     private void SeeGas(Soldier observer)
     {
