@@ -20,8 +20,8 @@ public sealed record MovePrices
     /// <summary>The steepest rise over run that can be walked.</summary>
     public double MaxGrade { get; init; } = 0.7;
 
-    /// <summary>Times the price of the ground at a run: 6 points a metre.</summary>
-    public double Run { get; init; } = 1.2;
+    /// <summary>Times the price of the ground at a run: 4.3 points a metre, two thirds of a walk. At 6 nobody ever ran.</summary>
+    public double Run { get; init; } = 0.867;
 
     /// <summary>At a walk: 6.5 points a metre.</summary>
     public double Walk { get; init; } = 1.3;

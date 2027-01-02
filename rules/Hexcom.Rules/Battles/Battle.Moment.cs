@@ -76,8 +76,12 @@ public sealed partial class Battle
     /// </summary>
     private bool TakesTime(Soldier s) => Rules.Quiet.Moment && s.Side == Side.Hostile && InViewOf(Side.Player, s);
 
-    /// <summary>He had no idea of anybody when this turn began, and stands face to face with one of them.</summary>
-    private bool Dumbstruck(Soldier s, Soldier by) => Rules.Quiet.Moment && s.Side == Side.Hostile && s.Unready && Of(s, by).New;
+    /// <summary>
+    /// He had no idea of anybody when this turn began, and stands face to face with one of them. Or he was not alerted yet, and the first he knows of them for certain is a round
+    /// that was meant for him.
+    /// </summary>
+    private bool Dumbstruck(Soldier s, Soldier by)
+        => Rules.Quiet.Moment && s.Side == Side.Hostile && (s.Unready && Of(s, by).New || _shotAtNow.Contains(s.Id) && !_alertedBefore.Contains(s.Id));
 
     /// <summary>He begins to say it. It is heard when he is through, unless somebody stops him.</summary>
     private void BeginCall(Soldier s, Channel channel, int began, IReadOnlyList<Track> news, Action say)

@@ -129,10 +129,10 @@ public class CombatTests
     {
         var pane = new Wall("pane", new Point(10, -5), new Point(10, 5), 3, Matter.Glass, 0.08);
         var battle = Seen(20, Armoury.AutoRifle, walls: pane);
-        var plan = battle.Plan(new FireOrder(1));
+        var plan = battle.Plan(new FireOrder(1, "Burst"));
         Assert.True(plan.Shot!.BreaksGlass);
         Assert.Equal("The first round only breaks the glass", plan.Warning);
-        battle.Commit(plan.Order);
+        battle.Commit(new FireOrder(1));
         battle.AnswerSuggested();
         Assert.Contains(battle.Log, e => e is GlassBroken { WallId: "pane" });
         Assert.Equal(30, battle.Everyone[1].HitPoints);
@@ -238,7 +238,7 @@ public class CombatTests
     }
 
     [Fact]
-    public void An_ambush_fires_together_before_the_prey_can_answer()
+    public void An_ambush_fires_one_after_another_before_the_prey_can_answer()
     {
         var battle = new Battle(Plans.Empty(40), new[]
         {
@@ -253,9 +253,13 @@ public class CombatTests
         Turn(battle, 0);
         var spring = battle.Commit(new SpringAmbushOrder(3));
         Assert.True(spring.Allowed, spring.Refusal);
-        Assert.Equal(2, battle.Window!.Offers.Count);
-        Assert.All(battle.Window.Offers, o => Assert.Equal(ReactionKind.Ambush, o.Kind));
-        battle.AnswerSuggested();
+        for (var asked = 0; asked < 2; asked++)
+        {
+            Assert.Equal(ReactionKind.Ambush, Assert.Single(battle.Window!.Offers).Kind);
+            Assert.Equal(asked, battle.Log.OfType<ShotFired>().Select(s => s.Shooter).Distinct().Count());
+            battle.AnswerSuggested();
+        }
+
         Assert.Equal(2, battle.Log.OfType<ShotFired>().Select(s => s.Shooter).Distinct().Count());
         Assert.DoesNotContain(battle.Log.OfType<Reacted>(), r => r.Soldier == 3);
 

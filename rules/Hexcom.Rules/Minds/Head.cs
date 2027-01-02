@@ -96,6 +96,14 @@ internal sealed class Head
     /// <summary>What he looked into and thought nothing of: only something more will make him look again.</summary>
     public readonly Dictionary<int, (double Certainty, Hex Place, int Round)> Dismissed = new();
 
+    /// <summary>Which way he has been looking on his post, since when, and to which side he looked away last.</summary>
+    public double LooksTo;
+    public int LooksSince;
+    public bool OtherSide;
+
+    /// <summary>What he has stood and looked at from where he could get no nearer.</summary>
+    public (Hex At, int Round)? Stared;
+
     /// <summary>A fight he heard with nobody telling him anything: where from, and when.</summary>
     public (Hex Place, double Blur, int Round)? Heard;
 

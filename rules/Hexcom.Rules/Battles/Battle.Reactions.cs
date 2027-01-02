@@ -43,6 +43,15 @@ public sealed partial class Battle
         /// <summary>For an ambush: who gave the signal. The answers are then his own side's.</summary>
         public Soldier? Springer;
 
+        /// <summary>An ambush has closed on him. Those in it are asked one after another, each when the shot before his has landed.</summary>
+        public bool Sprung;
+
+        /// <summary>The one asked last has answered, and the next may be asked.</summary>
+        public bool NextInTrap;
+
+        /// <summary>What each of them held, for whoever does not come to fire.</summary>
+        public readonly Dictionary<int, (HeldArc? Held, HeldArc? Watches)> Laid = new();
+
         public HashSet<int> Asked { get; init; } = new();
 
         /// <summary>The guards who let a shot go, and at what chance. Infinite for whoever has been asked again: a third time there is not.</summary>
@@ -54,7 +63,7 @@ public sealed partial class Battle
         /// <summary>Where he will be at a tick, if nothing else stops him.</summary>
         public Where WhereAt(int tick)
         {
-            if (Steps.Count == 0) return Subject.Where;
+            if (Steps.Count == 0 || Stopped) return Subject.Where;
             var at = At;
             while (at + 1 < Steps.Count && Steps[at + 1].Tick <= tick) at++;
             return Steps[at].Where;
@@ -64,7 +73,7 @@ public sealed partial class Battle
         public double FacingAt(int tick)
         {
             var at = At;
-            while (at + 1 < Steps.Count && Steps[at + 1].Tick <= tick) at++;
+            while (!Stopped && at + 1 < Steps.Count && Steps[at + 1].Tick <= tick) at++;
             return Steps.Count == 0 || at == At ? Subject.Facing : Steps[at].Facing;
         }
     }
@@ -93,6 +102,12 @@ public sealed partial class Battle
 
         while (true)
         {
+            if (run.NextInTrap && run.Subject.InPlay && run.Pending.All(p => p.Offer.Kind != ReactionKind.Ambush))
+            {
+                run.NextInTrap = false;
+                if (Offer(run)) return;
+            }
+
             if (run.Subject.InPlay && run.Walking)
             {
                 var next = run.Steps[run.At + 1];
@@ -207,7 +222,6 @@ public sealed partial class Battle
         if (_gas.Values.FirstOrDefault(g => g.Covers.Contains(s.Hex)) is { } gas) Breathe(s, gas, began);
         var metres = from.Where.Plan.DistanceTo(to.Where.Plan);
         s.Record.MetresMoved += metres;
-        if (run.Gait == Gait.Run) s.MetresRun += metres;
         run.At++;
 
         var awake = s.Alertness;
@@ -274,9 +288,9 @@ public sealed partial class Battle
     {
         var offers = new List<ReactionOffer>();
         var subject = run.Subject;
-        var sprung = run.Springer is not null;
+        run.Sprung |= run.Springer is not null;
 
-        if (!sprung)
+        if (run.Springer is null)
         {
             foreach (var reactor in Opponents(subject))
             {
@@ -289,18 +303,20 @@ public sealed partial class Battle
                 var watching = reactor.Held is { } arc && Of(reactor, subject).InView && arc.Covers(Bearing.Of(reactor.Where, subject.Where) ?? arc.Bearing);
 
                 // A trap closes when there is something in it, not at the first glimpse across the yard.
-                if (watching && reactor.Held!.Ambush && AmbushOffer(run, reactor) is { } ready && BestChance(ready) >= Rules.Reactions.AskChance) sprung = true;
+                if (watching && reactor.Held!.Ambush && (run.Sprung || AmbushOffer(run, reactor) is { } ready && BestChance(ready) >= Rules.Reactions.AskChance)) run.Sprung = true;
                 else if (watching && !reactor.Held!.Ambush && HeldOffer(run, reactor) is { } held) offers.Add(held);
                 else if (_startled.Contains((reactor.Id, subject.Id)) && SurpriseOffer(run, reactor) is { } surprise) offers.Add(surprise);
             }
         }
 
-        if (sprung)
-            foreach (var member in Armed(run.Springer ?? Opponents(subject).First(), subject))
-            {
-                offers.RemoveAll(o => o.Reactor == member.Id);
-                if (AmbushOffer(run, member) is { } trap) offers.Add(trap);
-            }
+        // The best of them first. What is left of it for the next, and whether there is anything left to shoot at, nobody knows before that has landed.
+        if (run.Sprung)
+        {
+            var trap = Armed(run.Springer ?? Opponents(subject).First(), subject).ToList();
+            offers.RemoveAll(o => trap.Any(m => m.Id == o.Reactor));
+            if (run.Pending.All(p => p.Offer.Kind != ReactionKind.Ambush)
+                && trap.Where(m => !run.Asked.Contains(m.Id)).Select(m => AmbushOffer(run, m)).OfType<ReactionOffer>().OrderByDescending(BestChance).FirstOrDefault() is { } next) offers.Add(next);
+        }
 
         _startled.Clear();
         foreach (var quiet in offers.Where(o => !WorthAsking(run, o)).ToList())
@@ -313,7 +329,7 @@ public sealed partial class Battle
 
         foreach (var offer in offers) run.Asked.Add(offer.Reactor);
         var asked = _everyone[offers[0].Reactor].Side;
-        Window = new ReactionWindow(asked, subject.Id, run.Tick, run.Steps.Count > 0 ? run.Steps[^1].Tick : run.Tick, offers.OrderBy(o => o.Reactor).ToList());
+        Window = new ReactionWindow(asked, subject.Id, run.Tick, run.Steps.Count > 0 && !run.Stopped ? run.Steps[^1].Tick : run.Tick, offers.OrderBy(o => o.Reactor).ToList());
         Note(new WindowOpened(asked, subject.Id), asked.Flag());
         Flush();
         return true;
@@ -351,7 +367,7 @@ public sealed partial class Battle
                 if (Aimed(run, reactor, mode, start, cost, Rules.Reactions.Aim(reactor.Held)) is { } o && (best is null || o.Worth > best.Worth + 0.2)) best = o;
             }
 
-            if (best is not null && best.Shot!.Chance >= Rules.Reactions.LeastChance) options.Add(best);
+            if (best is not null && Sure(run, reactor, best, Rules.Reactions.Aim(reactor.Held!)) is var sure && sure.Shot!.Chance >= Rules.Reactions.LeastChance) options.Add(sure);
         }
 
         // He is set to shoot, but a man who walks by none the wiser is not worth the whole raid.
@@ -362,7 +378,7 @@ public sealed partial class Battle
     private static IEnumerable<int> Starts(Running run, int cost)
     {
         yield return run.Tick;
-        for (var i = run.At + 1; i < run.Steps.Count; i++)
+        for (var i = run.At + 1; i < run.Steps.Count && !run.Stopped; i++)
             if (run.Steps[i].Tick - cost > run.Tick) yield return run.Steps[i].Tick - cost;
     }
 
@@ -376,7 +392,7 @@ public sealed partial class Battle
         {
             var cost = member.Stats.Costs.Shot(mode.Ap);
             if (cost > Saved(member) || WeaponRefusal(member, mode) is not null) continue;
-            if (Aimed(run, member, mode, run.Tick, cost, Rules.Reactions.Ambush) is { } shot) options.Add(shot);
+            if (Aimed(run, member, mode, run.Tick, cost, Rules.Reactions.Ambush) is { } shot) options.Add(Sure(run, member, shot, Rules.Reactions.Ambush));
         }
 
         return Made(run, member, ReactionKind.Ambush, Saved(member), options, holding: 0);
@@ -398,11 +414,11 @@ public sealed partial class Battle
         var start = run.Tick + (atHand ? 0 : dumbstruck ? Rules.Quiet.Stares : Rules.Reactions.SurpriseDelay);
 
         if (Of(reactor, subject).InView)
-            foreach (var mode in reactor.Weapon.Modes)
+            foreach (var mode in AtOnce(reactor))
             {
                 var cost = costs.Shot(mode.Ap);
                 if (cost > purse || WeaponRefusal(reactor, mode) is not null) continue;
-                if (Aimed(run, reactor, mode, start, cost, 1) is { } shot) options.Add(shot);
+                if (Aimed(run, reactor, mode, start, cost, 1) is { } shot) options.Add(Sure(run, reactor, shot, 1));
             }
 
         // Somebody of the squad who has not been noticed has more to lose by a shot than a shot is likely to win: he keeps still and watches,
@@ -439,14 +455,37 @@ public sealed partial class Battle
         var lands = start + cost;
         if (run.Shuts is { } shuts && lands >= shuts.Tick && shuts.From.Contains(reactor.Id)) return null;
         var hex = run.WhereAt(lands);
-        var moving = run.Steps.Count > 0 && lands <= run.Steps[^1].Tick;
-        var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Where, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving,
+        var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Where, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, Going(run, lands),
             Leans(run.Subject), off: OffHisGuard(run, reactor, lands));
         if (shot.Chance < 0.03) return null;
 
         var worth = shot.ExpectedDamage + 12 * shot.DownChance - 0.05 * cost;
-        var words = $"{mode.Name}, {shot.Chance:P0}{(mode.Rounds > 1 ? $" a round, {mode.Rounds} rounds" : "")}" + (shot.Risk >= 0.01 ? $", may hit {shot.Risks[0].Name} {100 * shot.Risk:0}%" : "");
-        return new ReactionOption(ReactionAction.Fire, cost, start, lands, hex.Hex, worth, words, shot);
+        return new ReactionOption(ReactionAction.Fire, cost, start, lands, hex.Hex, worth, InWords(shot), shot);
+    }
+
+    private static string InWords(ShotPlan shot)
+        => $"{shot.Mode.Name}, {shot.Chance:P0}{(shot.Mode.Rounds > 1 ? $" a round, {shot.Mode.Rounds} rounds" : "")}" + (shot.Risk >= 0.01 ? $", may hit {shot.Risks[0].Name} {100 * shot.Risk:0}%" : "");
+
+    /// <summary>How he is going at a tick, or null if he stands by then.</summary>
+    private static Gait? Going(Running run, int tick) => run.Steps.Count > 0 && !run.Stopped && tick <= run.Steps[^1].Tick ? run.Gait : null;
+
+    /// <summary>
+    /// A guard who makes something out on his way stops where he is (<see cref="TakeStep"/>), and with one of ours about to fire at him that is likely. So what is promised
+    /// is the chance at the worst of the places he may have got to, and not at the one he was making for. Where there is no line at all the shot is not fired (<see cref="Land"/>).
+    /// </summary>
+    private ReactionOption Sure(Running run, Soldier reactor, ReactionOption option, double aim)
+    {
+        if (run.Subject.Side != Side.Hostile || !run.Walking || Contact(Of(reactor, run.Subject)).Mind.Alertness >= Alertness.Alert) return option;
+        var (least, gone) = (option.Shot!, false);
+        for (var i = run.At + 1; i < run.Steps.Count && run.Steps[i].Tick <= option.Lands; i++)
+        {
+            var there = Shot(FieldOf(reactor.Side), reactor, reactor.Where, reactor.Stance, run.Subject, run.Steps[i].Where, run.Subject.Stance, option.Shot!.Mode, aim, targetLeans: Leans(run.Subject));
+            if (there.Chance < 0.03) gone = true;
+            else if (there.Chance < least.Chance - 0.005) least = there;
+        }
+
+        if (least == option.Shot && !gone) return option;
+        return option with { Shot = least, IfHeStops = least != option.Shot, MayHold = gone, Words = InWords(least) + (least != option.Shot ? " if he stops short" : "") + (gone ? ", held if he stops out of sight" : "") };
     }
 
     private ReactionOffer? Made(Running run, Soldier reactor, ReactionKind kind, int purse, List<ReactionOption> options, double holding, bool quietly = false)
@@ -463,7 +502,7 @@ public sealed partial class Battle
     private IReadOnlyList<Stretch> Stretches(Running run, Soldier reactor)
     {
         var stretches = new List<Stretch>();
-        for (var i = run.At; i < run.Steps.Count; i++)
+        for (var i = run.At; i < run.Steps.Count && !run.Stopped; i++)
         {
             var until = i + 1 < run.Steps.Count ? run.Steps[i + 1].Tick : run.Steps[i].Tick;
             var shows = FieldOf(reactor.Side).Exposure(reactor.Where, reactor.Stance, run.Steps[i].Where, run.Subject.Stance, true,
@@ -511,7 +550,13 @@ public sealed partial class Battle
         var who = _everyone[offer.Reactor];
 
         // The trap is sprung for everybody who lay in it, whether or not he fired.
-        if (offer.Kind == ReactionKind.Ambush) who.Held = who.Watches = null;
+        if (offer.Kind == ReactionKind.Ambush)
+        {
+            run.NextInTrap = true;
+            run.Laid[who.Id] = (who.Held, who.Watches);
+            who.Held = who.Watches = null;
+        }
+
         if (chosen.Action == ReactionAction.Hold)
         {
             if (offer.Dumbstruck) PutOff(run, offer, chosen);
@@ -560,19 +605,34 @@ public sealed partial class Battle
         }
     }
 
+    /// <summary>There is nobody there any more to shoot at, or no line to him. He keeps the round, the points and his one shot out of turn.</summary>
+    private void HoldFire(Running run, Soldier who, Pending reaction)
+    {
+        var ambush = reaction.Offer.Kind == ReactionKind.Ambush;
+        if (ambush && who.Side == Turn) who.Ap += reaction.Option.Cost;
+        else who.Bank += reaction.Option.Cost;
+        if (ambush && run.Laid.TryGetValue(who.Id, out var laid)) (who.Held, who.Watches) = laid;
+        _shotsOut[who.Id]--;
+        who.Record.Reactions--;
+        Note(new HeldFire(who.Id, run.Subject.Id), Audience(who));
+    }
+
     private void Land(Running run, Soldier who, Pending reaction)
     {
         var option = reaction.Option;
         switch (option.Action)
         {
-            case ReactionAction.Fire when run.Subject.InPlay:
+            case ReactionAction.Fire:
                 var aim = reaction.Offer.Kind switch
                 {
                     ReactionKind.Overwatch when who.Held is { } arc => Rules.Reactions.Aim(arc),
                     ReactionKind.Ambush => Rules.Reactions.Ambush,
                     _ => 1,
                 };
-                Shoot(who, run.Subject, option.Shot!.Mode, Clock, aim, moving: run.Steps.Count > 0 && reaction.At <= run.Steps[^1].Tick);
+                var (mode, goes) = (option.Shot!.Mode, Going(run, reaction.At));
+                if (run.Subject.InPlay && Shot(Field, who, who.Where, who.Stance, run.Subject, run.Subject.Where, run.Subject.Stance, mode, aim, goes, Leans(run.Subject)).Chance >= 0.03)
+                    Shoot(who, run.Subject, mode, Clock, aim, goes);
+                else HoldFire(run, who, reaction);
                 break;
 
             case ReactionAction.Crouch:

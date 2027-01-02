@@ -276,6 +276,9 @@ public sealed class Stage
             case Reacted { Action: ReactionAction.Fire } r2 when _own.ContainsKey(r2.Soldier):
                 _shotsOut[r2.Soldier] = ShotsOut(r2.Soldier) + 1;
                 break;
+            case HeldFire held when _own.ContainsKey(held.Soldier):
+                _shotsOut[held.Soldier] = Math.Max(0, ShotsOut(held.Soldier) - 1);
+                break;
             case WentDown d:
                 if (_own.TryGetValue(d.Soldier, out var lost)) Out(d.Soldier, lost with { Hp = 0, Down = true });
                 else _fallen.Add(d.Soldier);

@@ -69,6 +69,20 @@ public partial class TeamPart : HudPart
             Zone(cell, id, m.Down || m.Away ? null : () => Hud.RaiseOwn(id));
             x += cell.Size.X;
         }
+
+        // Over the strip: of the one pointed at, else of the chosen one. First who has half an eye on him.
+        var told = State.Team.FirstOrDefault(m => Hot == m.Id || Hud.OwnHot == m.Id) ?? State.Team.FirstOrDefault(m => m.Id == State.Chosen);
+        if (told is null || told.Down || told.Away) return;
+        var up = -26f;
+        if (told.Note is { } note && told.Id == State.Chosen) Over(note, Amber);
+        if (!told.Seen && told.HalfSeen is { } half) Over(half, Yellow);
+
+        void Over(string words, Color colour)
+        {
+            this.Shade(new Rect2(-30, up - 6, HudStyle.Width(words, Strong, 15) + 90, 28), 0.7f);
+            this.WordsOver(new Vector2(2, up), words, Strong, 15, colour);
+            up -= 21;
+        }
     }
 
     private bool Tired(MemberView m) => !m.CanAct && State.Turn == HudSide.Ours;
@@ -94,7 +108,7 @@ public partial class TeamPart : HudPart
 
     private static IEnumerable<(string Icon, Color Colour)> Signs(MemberView m)
     {
-        yield return m.Seen ? ("eye", Red) : ("eye-closed", Ours);
+        yield return m.Seen ? ("eye", Red) : m.HalfSeen is not null ? ("eye", Yellow) : ("eye-closed", Ours);
         if (m.Holds != Hold.None) yield return (m.Holds == Hold.Ambush ? "ambush" : "overwatch", Ink);
         if (m.Holds != Hold.None && m.WithPistol) yield return ("pistol", Ink);
         if (m.Core) yield return ("core", Gold);
@@ -155,9 +169,6 @@ public partial class TeamPart : HudPart
             this.Icon(icon, new Vector2(at + 7, 93), 14, ink);
             at += 18 + this.Words(new Vector2(at + 17, 85), $"{n}", Strong, 15, ink) + 14;
         }
-        if (m.Note is not { } note) return;
-        this.Shade(new Rect2(-30, -32, HudStyle.Width(note, Strong, 15) + 90, 28), 0.7f);
-        this.WordsOver(new Vector2(2, -26), note, Strong, 15, Amber);
     }
 
     /// <summary>Rounds in it over what it holds, and the magazines besides. Returns how wide it was.</summary>

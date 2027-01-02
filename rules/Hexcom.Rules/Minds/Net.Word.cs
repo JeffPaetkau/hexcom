@@ -186,6 +186,21 @@ internal sealed partial class Net
         if (round - loss.Round <= 2) HeardFight(round, hex, 12, blank, onAir);
     }
 
+    /// <summary>He knows that one of theirs is down, or has been shot at. Nobody calms down after that.</summary>
+    public bool Grave(int soldier) => _grave.ContainsKey(soldier);
+
+    /// <summary>Since when each has known it.</summary>
+    private readonly Dictionary<int, int> _grave = new();
+
+    public void Shaken(int soldier, int round) => _dirty |= _grave.TryAdd(soldier, round);
+
+    /// <summary>Since when he has known that one of them is down. Null if he knows of none.</summary>
+    private int? LossKnown(int soldier) => _losses.Any(l => l.KnownBy.Contains(soldier)) ? _losses.Where(l => l.KnownBy.Contains(soldier)).Min(l => l.Round) : null;
+
+    private Hex? LastTrouble(int soldier)
+        => _reports.Values.Where(r => r.KnownBy.Contains(soldier)).OrderByDescending(r => r.Round).ThenByDescending(r => r.Seen).Select(r => (Hex?)r.Place).FirstOrDefault()
+           ?? _losses.Where(l => l.KnownBy.Contains(soldier)).OrderByDescending(l => l.Round).Select(l => (Hex?)l.Hex).FirstOrDefault();
+
     public bool KnowsDown(int soldier, int fallen) => _losses.Any(l => l.Soldier == fallen && l.KnownBy.Contains(soldier));
 
     /// <summary>Somebody he knows is down and nobody has said so on the radio.</summary>
@@ -260,6 +275,9 @@ internal sealed partial class Net
 
         _wordsAnswered = _words;
         _toSend = (round, caller, reached.ToList(), false);
+
+        // By then what they know of the place may be old. It is where they are sent now.
+        if (Grave(caller)) HeardFight(round - 1, place, 10, reached.Append(caller).Where(id => !_reports.Values.Any(r => r.KnownBy.Contains(id) && round - r.Round <= 1)).ToList());
         _dirty = true;
     }
 
@@ -270,7 +288,12 @@ internal sealed partial class Net
     /// <summary>Where he would send them, if he is the one to say so and it is time he did.</summary>
     public Hex? OrdersDue(Soldier me, int round)
     {
-        if (InCharge != me.Id || !_known.TryGetValue(me.Id, out var fronts) || Nearest(fronts, me.Hex) is not { } place) return null;
+        if (InCharge != me.Id) return null;
+        var near = _known.TryGetValue(me.Id, out var fronts) ? Nearest(fronts, me.Hex) : null;
+
+        // One of theirs is down, or was shot at, and those he sent say nothing: he does not wait to be called again.
+        if (Grave(me.Id) && !_alarmUp && _lastCall is { } sent && round - sent.Round >= _model.SendsMoreAfter) return near ?? LastTrouble(me.Id) ?? sent.Place;
+        if (near is not { } place) return null;
         // Until the siren goes he answers every further call with another order, and no more than one a round.
         if (!_alarmUp && (_lastCall is not { } first || first.Round < round && _words > _wordsAnswered)) return place;
         if (!IsHot(me.Id)) return null;

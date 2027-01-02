@@ -33,7 +33,7 @@ public sealed partial class HudFeed
             var heard = knife.From == KnifeFrom.Unawares ? $"his fall is heard {_survey.Quiet.Fall:0} m" : $"the struggle is heard {_survey.Quiet.Struggle:0.#} m, his fall {_survey.Quiet.Fall:0} m";
             return view with
             {
-                Chance = (float)knife.Chance, StepsIn = knife.StepsTo is not null, InTime = stab.InTime, Stir = StirOf(stab, id, heard),
+                Back = Back(stab), Chance = (float)knife.Chance, StepsIn = knife.StepsTo is not null, InTime = stab.InTime, Stir = StirOf(stab, id, heard),
                 Why = knife.From switch
                 {
                     KnifeFrom.Unawares => "He has no idea of you", KnifeFrom.Behind => "From behind, but he is awake", KnifeFrom.TheSide => "From the side, and he is awake",
@@ -63,7 +63,7 @@ public sealed partial class HudFeed
         var first = all[0];
         var who = How(first.Enemy) == Known.Stranger ? "Somebody" : _stage.NameOf(first.Enemy);
         if (all.Count > 1) who += $" and {all.Count - 1} more";
-        return new StirView(first.Sees ? Stir.Known : Stir.Look, $"{Capital(who)} {(Certain(first) ? "would" : "might")} {(first.Sees ? "see" : "hear")} it", rest);
+        return new StirView(first.Sees ? Stir.Known : Stir.Look, $"{Capital(who)} {(Certain(first) ? "would" : "might")} {(first.Sees ? "see" : "hear")} it", rest) { Who = Ids(all.Select(w => w.Enemy)) };
     }
 
     private static string Capital(string words) => words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];

@@ -145,6 +145,8 @@ before. No dice and nothing that builds up:
 Half of it out of a lit room, one and a half times for a warier one (not the 3 m). He hears a walk at 6 m and a run at 12 m and is suspicious. It counts at every step, and where each
 of ours stands when our turn ends.
 
+- `view.EndsBlind(move)`: its way ends with a room before him that nobody of the squad has looked into this round, by an open door, an arch or a window (`Battle.Unlooked.cs`).
+  A door the move itself opens is in `OrderPlan.Door`. `view.NoticesHim(soldier)` is what each known guard sees of one of ours where he stands.
 - `view.Notices(hex, gait)` says which known guards would make what of the chosen one there (`Guard`, `Notice`, `ByEar`, and `InView`: if false it holds if he is still there), and
   `view.NoticeMarks(hexes, gait)` the worst for each hex: the marks on the ground. The battle asks the same question, so **what is marked is what happens**. `Plan(...).Witnesses` is the same
   for a whole order. Nothing is said of guards nobody has found.
@@ -237,12 +239,14 @@ side by side.
 - An ambush is sprung in our own turn with the points each has left, in theirs with what he kept.
 - `LeanOrder` and the crack of a door stay, with their prices; to see past a corner nobody needs the order any more, but from a crack the eye goes where it is put.
 
-- Three paces, `Gait`: `Walk` 6.5 points a metre, heard to 6 m; `Run` 6, heard to 12 m; `Crouched` 9, not heard (`MovePrices.At`, `NoiseRules.Of`). Whoever has run
-  shoots his next shot that turn 20 points worse (`ShotPlan.Winded`, `Worse`; already in the forecast of the move's shots) and keeps half of what he would keep for acting out of
-  turn (in every `BankAfter`): `RuleBook.Paces`. One shot clears his breath, the bank stays halved for that turn.
-- **The long run.** After more than `PaceRules.LongRun` 12 m run in a turn he has `LongRunCosts` 20 points fewer in the next. `OrderPlan.TiresBy` says so before the step that
-  takes him over it (0 if it does not, or if he is over it already), `view.TiresBy(soldier)` what he will lack in his next turn, and `Soldier.TiredBy` what he lacks in this
-  one. `Soldier.Winded` is the other thing: out of breath now, his next shot 20 points worse. `Soldier.MetresRun` counts the metres of this turn.
+- Three paces, `Gait`: `Walk` 6.5 points a metre, heard to 6 m; `Run` 4.3, heard to 12 m; `Crouched` 9, not heard (`MovePrices.At`, `NoiseRules.Of`). Whoever has run has no aimed
+  shot (`FireMode.Careful`) for the rest of that turn, `Soldier.Ran`; on his way he is `ShootingRules.Running` 20 points harder to hit, a walker 10. Nothing of it reaches the next turn
+  or the bank. `OrderPlan.Running` says it in words for a run.
+- **Shots out of turn hold what they promise.** `ReactionOption.Shot` is the chance at the worst place a guard may stop at before the shot lands (`IfHeStops`); if at one of them there is no
+  line, `MayHold`. Whoever finds no line, or nobody, when his moment comes keeps the round, the points and his one shot (`HeldFire`, and an ambusher his arc). An ambush asks one man at a
+  time, the best shot first, the next when that one has landed: one window after another, each with one offer.
+- **Glass.** The chance of a single round through a pane is 0 (`ShotPlan.BreaksGlass`, `Rounds` empty), of a burst what is left after the first round; the same in forecasts, range and for guards.
+- `view.Surest(soldier, weapon, target)`: the slowest way of firing he can still pay for, drawing it included. The pistol comes up with that.
   Letting nobody run with the core in his arms was tried and dropped: a bot that only runs won 28 % so and 26 % without, of 320 raids each.
 - The guard of the core goes to where he sees it when smoke comes up within 14 m of it, and holds the door on that side (`MindModel.KeepsCoreInSmoke`). Who is sent to cut
   off somebody who has the core walks the last 20 m and keeps 45 points, of which the bank makes a shot (`ShotKept`); no guard runs a way under 15 m in a fight
