@@ -1193,9 +1193,10 @@ public partial class RaidScene : Node3D
         if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
             && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)
             _intent.CursorAt = _footing.At(there.Hex);
-        if (_asked is { When: "fire on the way" or "Nobody has looked" or "An open door", Scenario: not null } && _survey.Reach is { } about
+        if (_asked is { When: "fire on the way" or "Nobody has looked" or "An open door" or "Heard by" or "grow suspicious" or "would see him", Scenario: not null } && _survey.Reach is { } about
             && about.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p
-                && (_asked.When[0] == 'f' ? p.CouldFire.Any(t => t.OnTheWay > 0.05) : _asked.When[0] == 'N' ? p.Door is { Unseen: true } : p.Door?.Lines.Any(t => t.Chance > 0.05) == true)) is { Cost: > 0 } risky)
+                && (_asked.When[0] == 'f' ? p.Back.Any(t => t.Chance > 0.05) : _asked.When[0] == 'N' ? p.Door is null && _survey.EndsBlind(p)
+                    : _asked.When[0] == 'H' ? _survey.NoticedBy(r.Hex) is { Count: > 0 } ears && ears.All(n => n.ByEar) : _asked.When[0] is 'g' or 'w' ? _survey.NoticedBy(r.Hex).Any(n => !n.ByEar && n.InView && n.Notice == (_asked.When[0] == 'g' ? Rules.Battles.NoticeLevel.Suspicious : Rules.Battles.NoticeLevel.Alerted)) : p.Door?.Lines.Any(t => t.Chance > 0.05) == true)) is { Cost: > 0 } risky)
             _intent.CursorAt = _footing.At(risky.Hex);
         if (_asked is { When: "picked", Scenario: not null } && _survey.Reach is { } near
             && near.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true, Move.Shots: { Count: > 0 } shots } && shots[0].Refusal?.Contains("picked") == true) is { Cost: > 0 } blind)

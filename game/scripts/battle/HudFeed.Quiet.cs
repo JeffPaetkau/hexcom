@@ -33,7 +33,7 @@ public sealed partial class HudFeed
             var heard = knife.From == KnifeFrom.Unawares ? $"his fall is heard {_survey.Quiet.Fall:0} m" : $"the struggle is heard {_survey.Quiet.Struggle:0.#} m, his fall {_survey.Quiet.Fall:0} m";
             return view with
             {
-                Chance = (float)knife.Chance, StepsIn = knife.StepsTo is not null, InTime = stab.InTime, Stir = StirOf(stab, id, heard),
+                Back = Back(stab), Chance = (float)knife.Chance, StepsIn = knife.StepsTo is not null, InTime = stab.InTime, Stir = StirOf(stab, id, heard),
                 Why = knife.From switch
                 {
                     KnifeFrom.Unawares => "He has no idea of you", KnifeFrom.Behind => "From behind, but he is awake", KnifeFrom.TheSide => "From the side, and he is awake",

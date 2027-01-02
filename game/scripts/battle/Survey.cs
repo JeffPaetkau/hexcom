@@ -172,6 +172,9 @@ public sealed class Survey
     /// <summary>Who of theirs has half an eye on one of ours where he stands. Nobody once somebody is alerted.</summary>
     public IReadOnlyList<Noticed> HalfSeen(int soldier) => _view.Hidden ? _view.NoticesHim(soldier).Where(n => n.Notice == NoticeLevel.Suspicious).ToList() : Array.Empty<Noticed>();
 
+    /// <summary>Whether one of theirs still has his shot out of turn, as far as the squad can know.</summary>
+    public bool? MayFireBack(int enemy) => _view.MayFireBack(enemy);
+
     /// <summary>Its way ends before a room nobody of ours has looked into.</summary>
     public bool EndsBlind(OrderPlan move)
     {
