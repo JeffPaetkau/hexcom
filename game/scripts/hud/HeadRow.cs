@@ -16,8 +16,8 @@ public partial class HeadRow : HudPart
 
     protected override bool Wants(HudState s) => s.Heads.Count > 0 && s.Phase is HudPhase.Orders or HudPhase.Busy && s.Turn == HudSide.Ours;
 
-    /// <summary>Tab goes through them, and that is said at the left end where there is more than one to go to.</summary>
-    private float Lead => State.Heads.Count(h => h.Chance is not null) > 0 ? HudStyle.KeyWidth("Tab") + 8 : 0;
+    /// <summary>Tab goes through them while he aims, and that is said at the left end; before that it is the key of the next soldier.</summary>
+    private float Lead => (State.Target is not null || State.Knife is not null) && State.Heads.Count(h => h.Chance is not null) > 1 ? HudStyle.KeyWidth("Tab") + 8 : 0;
 
     public override void Arrange(Vector2 screen)
     {

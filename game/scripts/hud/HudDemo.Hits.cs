@@ -153,6 +153,12 @@ public partial class HudDemo
         await Said("Esc holds fire", "answer hold", () => Press(Key.Escape));
         await At("reaction");
         await Said("a click answers", "answer standard", () => Click(_hud.PlaceOf("standard")));
+        await At("ten");
+        _cost.Clear();
+        HudPart.Spent = 0;
+        for (var i = 0; i < 120; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); _cost.Add(HudPart.Spent); HudPart.Spent = 0; }
+        _cost.Sort();
+        GD.Print($"hits: {_cost[60]:0.00} ms of our own drawing code a frame with ten enemies, the median; the worst {_cost[^1]:0.00}");
         GD.Print($"hits: keys: {_good + _bad} checks, {_bad} failed");
         GetTree().Quit(_bad == 0 ? 0 : 1);
     }

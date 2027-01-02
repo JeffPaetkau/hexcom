@@ -52,7 +52,7 @@ public sealed record HudState
     /// <summary>The <see cref="MemberView.Id"/> of the one who is given orders. Null while nobody is.</summary>
     public string? Chosen { get; init; }
 
-    /// <summary>Every enemy one of ours sees now, for the row of heads. Keep the order while they stay in sight; Tab goes through those with a chance.</summary>
+    /// <summary>Every enemy one of ours sees now, for the row of heads. Keep the order while they stay in sight; Tab goes through those with a chance while he aims.</summary>
     public IReadOnlyList<HeadView> Heads { get; init; } = Array.Empty<HeadView>();
 
     /// <summary>How many of ours can still do something worth doing. Not zero, and End turn asks once more before <see cref="BattleHud.EndTurnPressed"/> comes.</summary>
