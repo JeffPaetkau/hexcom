@@ -49,11 +49,13 @@ public partial class RaidScene
             var (opens, sinks) = (was.Goes(open || low, pointed, delta), lower.Goes(low, false, delta));
             _reasons[building.Id] = (was, lower);
             // Through somebody's own eyes, or close past his shoulder, roofs and walls are whole.
-            if (_camera.Holder is { Holding: true })
+            if (_camera.Holder is { Holding: true } && _action is not { Flies: true })
             {
                 if (_action?.Opens == building.Id) _openBuildings.Add(building.Id);
                 continue;
             }
+            // Flying below its roof, the same: it is over the lens, and nobody has to be seen from above.
+            if (_action is { Flies: true } && eye.Y < _site.GroundAt((float)building.Outline[0].X, (float)building.Outline[0].Z) + (float)building.RoofHeight) continue;
             if (opens) _openBuildings.Add(building.Id);
             if (sinks) _lowBuildings.Add(building.Id);
         }

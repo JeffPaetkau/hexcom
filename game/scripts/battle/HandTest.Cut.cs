@@ -7,9 +7,55 @@ namespace Hexcom.Game.Play;
 // --cut-test --scenario shot, drawn: what hands can do while the picture is cut to a shot, which is nothing but to end it.
 public sealed partial class HandTest
 {
+    /// <summary>To somebody seen for the first time and back: where the player looked, as they had it turned and tilted, and any key ends it.</summary>
+    private async System.Threading.Tasks.Task Flights()
+    {
+        var action = _playback.Action!;
+        var me = _cast.Of(_intent.Chosen!.Value)!;
+        if (_cast.All.FirstOrDefault(a => a.Showing != Showing.Hidden && !a.Down && !_stage.IsOurs(a.Id)) is not { } met) { GD.Print("hand: nobody to fly to"); return; }
+        _camera.Set(yawDegrees: 37, pitchDegrees: 62);
+        await Fly(1.5f);
+        foreach (var ended in new[] { false, true })
+        {
+            var own = _camera.Lens.GlobalTransform;
+            action.CloseOn(met, me.Chest);
+            action.FlyTo(met, me, System.Array.Empty<Vector3>());
+            _hud.Sights("Reyes", "a sentry", 34, "north-east");
+            await Frames(3);
+            Check("to somebody just seen it sets off from where the player looks, and nobody is asked for an order meanwhile", action.Flies && !_hud.Visible && _camera.Lens.GlobalPosition.DistanceTo(own.Origin) is > 0 and < 2.5f, $"{_camera.Lens.GlobalPosition.DistanceTo(own.Origin):0.0} m in three frames");
+            var (jump, last, joined, near) = (0f, _camera.Lens.GlobalTransform, 0f, 99f);
+            var said = _hud.Cut.Line;
+            for (var i = 0; i < 900 && action.Holding; i++)
+            {
+                if (ended && action.Flown > 0.5f)
+                {
+                    await Press(Key.W);
+                    await Frames(1);
+                    Check("any key ends it at once", !action.Holding, $"after {action.Flown:0.00} s");
+                    break;
+                }
+                await Frames(1);
+                var now = _camera.Lens.GlobalTransform;
+                jump = Mathf.Max(jump, Mathf.RadToDeg(last.Basis.GetRotationQuaternion().AngleTo(now.Basis.GetRotationQuaternion())));
+                (last, joined, near) = (now, Mathf.Max(joined, action.Joined), Mathf.Min(near, now.Origin.DistanceTo(met.Chest)));
+            }
+            if (!ended)
+            {
+                Check("it goes right up to him, joins the two as it draws back, and takes three and a half seconds", near < 6f && joined > 0.99f && action.Flown < 3.6f, $"{near:0.0} m, {action.Flown:0.00} s, turned at most {jump:0.0} degrees in a frame");
+                Check("and says who sees whom, how far and where", said == "Reyes sees a sentry, 34 m, north-east", $"\"{said}\"");
+            }
+            await Frames(2);
+            Check("and the view is the player's again, same place, turn and tilt", _camera.Lens.GlobalPosition.DistanceTo(own.Origin) < 0.05f && _camera.Lens.GlobalBasis.GetRotationQuaternion().AngleTo(own.Basis.GetRotationQuaternion()) < 0.01f && _hud.Visible && _hud.Cut.Line == "");
+        }
+        _camera.LookDown();
+        await Fly(1f);
+    }
+
     private async System.Threading.Tasks.Task Cuts()
     {
         await Ours();
+        await Flights();
+        if (_playback.Instant) { GD.Print("hand: nothing is shown here, so no shot is cut to"); return; }
         var action = _playback.Action!;
         for (var round = 0; round < 2; round++)
         {

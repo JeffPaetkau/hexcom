@@ -10,7 +10,7 @@ namespace Hexcom.Game.Play;
 /// time. It stands still but for a slow drift, and cuts back. Where no place is found from which it can be seen without a wall, a hill or a back before the
 /// lens, there is no cut.
 /// </summary>
-public sealed class ActionCamera : ILensHolder
+public sealed partial class ActionCamera : ILensHolder
 {
     /// <summary>So near to anything solid the lens never comes, and so near to anybody, metres.</summary>
     private const float OffWalls = 0.22f, OffPeople = 0.55f;
@@ -49,13 +49,14 @@ public sealed class ActionCamera : ILensHolder
     public ActionCamera(Solids solids, Func<float, float, float> ground, Func<IEnumerable<Actor>> people, Func<Vector3, Vector3, float> haze, Func<Vector3, Vector3, string?, string?> drawn)
         => (_solids, _ground, _people, _haze, _drawn) = (solids, ground, people, haze, drawn);
 
-    public bool Holding => _shot is not null;
+    public bool Holding => _shot is not null || _flight is not null;
 
     /// <summary>It was cut to another place in this frame: what fades elsewhere is to be there at once.</summary>
     public ulong CutOn { get; private set; }
 
     /// <summary>What is sharp in this picture, and how deep; null for all of it.</summary>
-    public ShotFocus? Focus { get; private set; }
+    public ShotFocus? Focus => Softly(_focus);
+    private ShotFocus? _focus;
 
     /// <summary>The house whose roof is off in this picture; every other is shut.</summary>
     public string? Opens { get; private set; }
@@ -65,7 +66,7 @@ public sealed class ActionCamera : ILensHolder
 
     /// <summary>For tests: how many cuts there were, and how many found no place.</summary>
     public int Cuts { get; private set; }
-    public float Since => _since;
+    public float Since => _flight is null ? _since : _flown;
     public int Blocked { get; private set; }
 
     /// <summary>What was in the way where no place was found last, and how often.</summary>
@@ -86,11 +87,12 @@ public sealed class ActionCamera : ILensHolder
     public void CutBack()
     {
         if (Holding) (CutOn, After) = (Engine.GetProcessFrames(), _over is { } at ? _since - at : null);
-        (_shot, Focus, Opens, Of) = (null, null, null, null);
+        Ends();
     }
 
     public LensPose? Carry(float delta, LensPose free)
     {
+        if (_flight is not null) return Fly(delta, free);
         if (_shot is not { } shot) return null;
         _since += delta;
         if (_until is { } over && ((_patience -= delta) <= 0 || over())) (_until, _waits, _over) = (null, false, _since);
@@ -100,6 +102,11 @@ public sealed class ActionCamera : ILensHolder
         if (_bursts && Of is { Showing: Showing.Hidden }) { CutBack(); return null; }
         if (InDust(shot.To.At, delta, ends)) ends = false;
         if (_since > AtMost || ends) { CutBack(); return null; }
+        return Drift(shot, delta);
+    }
+
+    private LensPose Drift((LensPose From, LensPose To) shot, float delta)
+    {
         // Two seconds take it half the way, and it never stops: a picture that stands quite still looks as if the game did.
         var t = 1f - Mathf.Exp(-_since * 0.35f);
         var at = shot.From.At.Lerp(shot.To.At, t);
@@ -306,7 +313,7 @@ public sealed class ActionCamera : ILensHolder
         if (found is { } best)
         {
             _shot = (Pose(best.At, best.Look, best.Wide), Pose(best.To, best.Look, best.Wide));
-            Focus = sharp is { } man ? ShotFocus.On(best.At, man, Mathf.Max(1.6f, best.At.DistanceTo(man) * 0.2f)) : null;
+            _focus = sharp is { } man ? ShotFocus.On(best.At, man, Mathf.Max(1.6f, best.At.DistanceTo(man) * 0.2f)) : null;
             (_until, _over, Opens, Of) = (null, null, opens, of);
             (_since, _left, _waits, CutOn) = (0, 0, true, Engine.GetProcessFrames());
             (_by, _gone, _fresh, _bursts, _stays, _clear) = (null, Vector3.Zero, true, false, 0, 0);
