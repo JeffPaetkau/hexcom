@@ -22,7 +22,7 @@ public sealed partial class Battle
 
         var steps = ways.PathTo(move.To, s.Facing, StanceCost(s, move.Gait));
         var (cost, turn) = (steps[^1].Tick, Turning(steps));
-        var by = turn is { } at ? Round(at) : null;
+        var by = turn is { } at ? ByTheDoor(steps) ?? Round(at) : null;
         return No(move, $"Too far by {Points(cost - s.Ap)}{(by is null ? "" : $": the way goes {by}")}") with
         {
             Cost = cost, ApAfter = s.Ap - cost, BankAfter = 0,
@@ -44,6 +44,16 @@ public sealed partial class Battle
 
     private static double Length(IReadOnlyList<PathStep> steps)
         => steps.Zip(steps.Skip(1), (a, b) => a.Spot.DistanceTo(b.Spot)).Sum();
+
+    /// <summary>To a place close by on the other side of a building's wall he goes round by its door, and that is what there is to say, whatever stands by the way.</summary>
+    private string? ByTheDoor(IReadOnlyList<PathStep> steps)
+    {
+        const double closeBy = 5;
+        if (steps[0].Spot.DistanceTo(steps[^1].Spot) > closeBy) return null;
+        var houses = steps.Select(p => Field.BuildingAt(p.Hex)).ToList();
+        return houses[0] is { } left && houses.Any(h => h != left) ? $"out by the door of the {left.Name.ToLowerInvariant()}"
+            : houses[^1] is { } into && houses[0] != into ? $"in by the door of the {into.Name.ToLowerInvariant()}" : null;
+    }
 
     /// <summary>Where a way that is not about straight is furthest off the straight line; null for one that goes there directly.</summary>
     private static Hex? Turning(IReadOnlyList<PathStep> steps)
