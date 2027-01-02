@@ -271,6 +271,9 @@ public sealed record NoiseRules
     /// <summary>What a small sound makes of whoever hears it, be it a step, a door, a voice or a magazine: somebody is about over there.</summary>
     public double Heard { get; init; } = 45;
 
+    /// <summary>A blast this near alerts whoever it does not hurt as well. Everything else anybody hears only makes him suspicious.</summary>
+    public double BlastAlerts { get; init; } = 10;
+
     /// <summary>A shot or a blast this near is somebody over there. From further off it is only shooting, that way, far.</summary>
     public double ShotNear { get; init; } = 35;
 
@@ -291,7 +294,7 @@ public sealed record NoiseRules
 
     /// <summary>What a shot or a blast at a distance tells whoever hears it.</summary>
     public (double Certainty, double Blur, Alertness Rouses) OfShot(double metres)
-        => metres <= ShotNear ? (ShotCertainty, BlurPerMetre * metres, Alertness.Combat) : (FarShotCertainty, FarBlurPerMetre * metres, Alertness.Alert);
+        => metres <= ShotNear ? (ShotCertainty, BlurPerMetre * metres, Alertness.Alert) : (FarShotCertainty, FarBlurPerMetre * metres, Alertness.Alert);
 
     public double RelaxedEars { get; init; } = 0.8;
     public double WaryEars { get; init; } = 1.1;

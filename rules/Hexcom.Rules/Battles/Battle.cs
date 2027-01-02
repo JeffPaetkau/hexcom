@@ -165,6 +165,9 @@ public sealed partial class Battle
 
     private void CoolDown(Soldier soldier)
     {
+        // As long as somebody is on his way to see what it was he has not found nothing yet.
+        if (soldier is { Side: Side.Hostile, Alertness: Alertness.Alert, BeganAt: { } from } && SurestOf(soldier) is { } at && Metres(from, at) - Metres(soldier.Where, at) > 2) soldier.LastTrouble = Round;
+        soldier.BeganAt = soldier.Where;
         var quiet = Round - soldier.LastTrouble;
         var before = soldier.Alertness;
         if (soldier.Side == Side.Player)
@@ -180,6 +183,10 @@ public sealed partial class Battle
         foreach (var o in Opponents(soldier).ToList()) Forget(Of(soldier, o));
         Become(soldier, Alertness.Wary);
     }
+
+    /// <summary>Where somebody thinks the one is whom he is surest of.</summary>
+    private Where? SurestOf(Soldier soldier)
+        => Opponents(soldier).Select(o => Of(soldier, o)).Where(t => t.Certainty >= Rules.Noticing.Suspicious).OrderByDescending(t => t.Certainty).Select(t => (Where?)t.Place).FirstOrDefault();
 
     private void Become(Soldier soldier, Alertness alertness)
     {

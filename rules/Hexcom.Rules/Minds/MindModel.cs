@@ -83,6 +83,27 @@ public sealed record MindModel
     /// <summary>How many of them go to watch the way the others came in, once the siren has gone and it is known.</summary>
     public int BackDoor { get; init; } = 1;
 
+    /// <summary>How near to it somebody runs who has been sent to see. The rest of the way he walks, and looks.</summary>
+    public double RunsUpTo { get; init; } = 28;
+
+    /// <summary>What a place is worth from which he can shoot only next time, as a share of what those shots would be.</summary>
+    public double Eager { get; init; } = 0.6;
+
+    /// <summary>How far he counts on somebody still being where he was a moment ago, when he thinks of going where he can shoot at him: one keeps out of sight for ever, the other comes on.</summary>
+    public double Closes { get; init; } = 0.8;
+
+    /// <summary>Knowing of one of them this near, and with no line to him, somebody whom no post holds goes at once to where he has one.</summary>
+    public double ComesOnWithin { get; init; } = 30;
+
+    /// <summary>With nobody to tell him anything he digs in where he is only if it is this near. From further off he comes, orders or none.</summary>
+    public double DigsInWithin { get; init; } = 20;
+
+    /// <summary>How many of those who are free are sent to see with one order.</summary>
+    public int SentAtOnce { get; init; } = 2;
+
+    /// <summary>With which order whoever is in charge has the alarm raised as well.</summary>
+    public int AlarmOnOrder { get; init; } = 3;
+
     /// <summary>Shooting nearer than this, wall or no wall, is happening to him.</summary>
     public double NextDoor { get; init; } = 11;
 
@@ -129,7 +150,7 @@ public sealed record MindModel
     // ---- fighting ----
 
     /// <summary>Weight on the damage he expects to take. Higher hides more.</summary>
-    public double Caution { get; init; } = 0.7;
+    public double Caution { get; init; } = 0.55;
 
     /// <summary>What putting somebody down is worth on top of the damage, as a share of his hit points.</summary>
     public double DownBonus { get; init; } = 0.6;
@@ -150,7 +171,7 @@ public sealed record MindModel
     public double Elbow { get; init; } = 2.6;
 
     /// <summary>Below this share of his hit points he looks to get out of it.</summary>
-    public double FallBackAt { get; init; } = 0.4;
+    public double FallBackAt { get; init; } = 0.35;
 
     /// <summary>The distance a flanking team forms up at.</summary>
     public double FlankDistance { get; init; } = 17;

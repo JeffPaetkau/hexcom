@@ -229,7 +229,9 @@ internal sealed class Fighter
                     if (shoot == Stance.Crouching && end == Stance.Standing) continue;
                     var forShots = shoot == end ? left : left - 8;
                     var gain = Best(me, hex, shoot, shootable, forShots, want.Suppress);
-                    var kept = gain.Worth > 0 ? 0 : Holding(me, hex, end, threats, left);
+                    // Out of sight and with nobody in his own is safe, and no use to anybody: a place to shoot from next time is worth something.
+                    var kept = gain.Worth > 0 ? 0 : Holding(me, hex, end, threats, left)
+                        + (_model.Eager > 0 ? _model.Eager * Best(me, hex, shoot, shootable, Soldier.FullTurn, want.Suppress).Worth : 0);
                     var score = gain.Worth - (gain.Worth > 0 ? want.Quiet : 0) + kept - risk - task - crowd - haste + blur;
                     if (best is null || score > best.Score)
                         best = new Intent(hex, end, shoot, gain.Target, gain.Mode, false, score, gain.Worth + kept, risk, task);
@@ -309,7 +311,7 @@ internal sealed class Fighter
         {
             var (worth, mode, _) = Shooting(me, from, stance, t, ap, suppress);
             // Somebody who is not in view now may have gone by the time he gets there.
-            if (!t.Shootable) worth *= from == me.Hex ? 0 : 0.4;
+            if (!t.Shootable) worth *= from == me.Hex && stance == me.Stance ? 0 : t is { Fresh: true, Blur: < 4 } ? _model.Closes : 0.4;
             if (worth > best.Worth) best = (worth, t.Id, mode, me.Stats.Costs.Shot(me.Weapon.Mode(mode)!.Ap));
         }
 

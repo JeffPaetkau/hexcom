@@ -277,6 +277,9 @@ public sealed class Soldier
     /// <summary>The round something last kept him on his toes.</summary>
     internal int LastTrouble { get; set; } = 1;
 
+    /// <summary>Where his last turn began.</summary>
+    internal Where? BeganAt { get; set; }
+
     /// <summary>A guard who has been suspicious once and found nothing: he notices from further off from then on.</summary>
     public bool Warier { get; internal set; }
 
