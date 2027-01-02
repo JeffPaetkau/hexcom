@@ -932,6 +932,7 @@ public partial class RaidScene : Node3D
         _playback.Action = _asked.Action || _settings.ActionShots && !_asked.Unattended ? _action : null;
         _playback.Speed = _settings.Speed;
         Soldiers.Soldier.Blood = _effects.Blood = _settings.Blood;
+        _marks.GridLines = Settings.GridLines[_settings.Grid];
         _eye.Follow = _settings.Follow && _asked.Focus is null;
         // Without a screen the mouse is always in the corner, and would pan the camera away.
         _camera.EdgePanning = _settings.EdgePan && !_asked.Headless;
