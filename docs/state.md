@@ -1,7 +1,19 @@
-# Where it stands (2 January 2027, 11:45 AM)
+# Where it stands (2 January 2027, 1:05 PM)
 
 **The game close to classic XCOM 2 is playable from briefing to debrief**: `play.cmd`. What it is: [design.md](design.md). Jeff played 15f on 2 January 2027: "Overall much closer to the game I want to build." On Easy, "about right in that context" (a first mission with recruits). Next, by their choice: make this one raid really good.
 The game before it (his own eyes, initiative, walking by hand) and this file as it was then are on tag `tonight-joined-14h`.
+
+**New in fifteen-h (2 January 2027, 1:05 PM, tag `tonight-joined-15h`)**: the larger wishes from Jeff's first raid.
+- **Guards use the points they have**: the three in ten who froze at the first sight of ours are gone. Who sees one of ours in his own turn stops and plans again: shoots, gets behind cover or out of the line, or calls. One who
+  expected nobody stares for 20 points first, so at a door from 1 to 3 m ours still fires first. In 200 raids nobody ended a turn in plain sight with points for anything better (before: 227 times).
+- **Cover by quarters**, by the share of the side that is hidden: 10, 20, 30, 40 points. Shields fill by quarters. A door, shut or open, is no cover; the card says when a hex is in front of one.
+- **Doors at arm's length**; going there and opening, taking, switching is one order with one price. So is "Go and leave", once the core is ours. Hexes one can still leave from this turn are light green, the top line gives the turns,
+  ending the turn asks once if somebody could leave.
+- **Throws from recordings** of people (15 CMU clips, SOURCES.md): far, half far, underhand, from the knee. Hands keep off furniture, boots stand on indoor floors.
+- **First sight is a flight** there and back along his line of sight, with a line between the two and words; where no way is clear, a cut. No grenade cut for somebody behind a wall.
+- **Each raid played is logged** in `user://raids`, the newest ten.
+- Won by the careful bot: Easy 69 of 100 (15f: 68; theirs shoot seven points worse there, nothing else), Normal 72 of 200, 36 % (15f: 51 %; by the gap 40, rear wall 38, pad 56, gate 10), Hard 5 of 37.
+- Checked on master: `tools/check.sh` 27 of 27, no second tries; a whole raid drawn, seed 21, won in round 22, two out and two down, no fault, its 24 action shots looked at. At 4K mostly 55 to 60 frames a second with other runs going on, two dips to 50.
 
 **New in fifteen-g (2 January 2027, 11:45 AM, tag `tonight-joined-15g`)**: mends from Jeff's first raid.
 - Tilt without the middle button: Page Up and Page Down, or Alt and the mouse; Home sets it back; Q and E leave it. A middle button that drops out for a moment goes on.
@@ -50,10 +62,12 @@ a whole raid drawn, seed 21, won in round 22, two out and two down, no fault, it
 - **`tonight-joined-15c2`, 5 AM**: whoever came into or went out of sight under the pointer stood there as a white shell for a third of a second, most of all in an action shot; mended, drawing only. Checked on master: all 17
   hand, cut and bot jobs; the two long jobs of the rules tests ran out of time twice on the overloaded computer, but no rules file differs from 15c, where they passed.
 
-**Known, for 15g** (mended for 15h, not in it yet, unless said otherwise)
-- A guard who first sees one of ours in his own turn freezes three times in ten and keeps his points for ours. Cover is half or full by the thing and not by how much of the side it hides, and a shut door counts.
-- Doors open from 1.7 m. Hands and weapons go through furniture, boots stand up to 7 cm in indoor floors. A guard held as in view one hex from where he stands, after squeezing by a friend.
-- Still open: throws are made by hand and look it; action shots come as often as they should but have to be much better (Jeff).
+**Known, for 15h**
+- Rarely (5 times in 183 raids) a guard still runs up to one of ours and has no points left for a shot. The gate is the weak way in.
+- Three doors cannot be opened from beside the frame on one side: front and west door of the command block from inside, north door of the barracks from outside.
+- Going to a window, or throwing in at a door, from further off is not one order yet. A throw beside a wall looks tight.
+- Ready and not in it: the hand on the door before it moves (`xcom-soldiers` 4dcf11e0). Still made by hand: reloading, being hit; recordings for both are on this computer (material/mocap, those from Mixamo never on GitHub).
+- Action shots come as often as they should but have to be much better (Jeff).
 
 **Known since 15f**
 - In some action shots of a miss the man shot at is hidden or tiny; the rule covers only hits. 4K not measured again for 15f.
