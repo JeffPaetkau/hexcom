@@ -178,11 +178,10 @@ public sealed partial class Battle
     /// </summary>
     private void StaresFirst()
     {
-        if (!Rules.Quiet.Moment || Turn != Side.Hostile || _verdict != Verdict.Undecided || Active is not { Side: Side.Hostile, InPlay: true, Unready: true, Alertness: Alertness.Combat } s) return;
-        if (Opponents(s).Where(o => Of(s, o) is { InView: true, New: true }).OrderBy(o => Metres(s.Where, o.Where)).FirstOrDefault() is not { } whom) return;
-        s.Unready = false;
+        if (!Rules.Quiet.Moment || Turn != Side.Hostile || _verdict != Verdict.Undecided || Active is not { Side: Side.Hostile, InPlay: true, Startled: { } whom } s) return;
+        (s.Unready, s.Startled) = (false, null);
         var takes = Math.Min(s.Ap, Rules.Quiet.Stares);
-        Note(new Stared(s.Id, whom.Id, Rules.Quiet.Stares), Audience(s));
+        Note(new Stared(s.Id, whom, Rules.Quiet.Stares), Audience(s));
         s.Ap -= takes;
         Overtake(Clock + takes);
         Clock += takes;
@@ -312,6 +311,8 @@ public sealed partial class Battle
         s.Hex = free;
         Note(step, s.Side.Flag());
         if (step.ToView) Note(step with { Squeezes = null, Room = default }, s.Side.Other().Flag());
+        // Where he stands now is what they see, and from there he sees.
+        SettleAll(s);
     }
 
     // ---- the window ----

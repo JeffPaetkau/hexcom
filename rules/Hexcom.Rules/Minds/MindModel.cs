@@ -42,9 +42,12 @@ public sealed record MindModel
     /// <summary>Rounds more than that for a squad which comes by the gate. The relief comes up the same road, and would be at its back.</summary>
     public int GateGrace { get; init; } = 4;
 
+    /// <summary>How long somebody who had no idea of anybody stares before he does anything, ticks: the player's chance at a door. In his own turn he pays it out of his points.</summary>
+    public int Stares { get; init; } = 20;
+
     /// <summary>The rules for a raid against these people by one of the ways in. Whoever sets up a battle passes his own through here.</summary>
     public RuleBook Rules(RuleBook rules, string? way)
-        => rules with { Mission = rules.Mission with { ReliefAfter = (ReliefAfter ?? rules.Mission.ReliefAfter) + (way == "gate" ? GateGrace : 0) } };
+        => rules with { Mission = rules.Mission with { ReliefAfter = (ReliefAfter ?? rules.Mission.ReliefAfter) + (way == "gate" ? GateGrace : 0) }, Quiet = rules.Quiet with { Stares = Stares } };
 
     /// <summary>Rounds of a fight in which none of a team has seen anybody before they send one of them to look.</summary>
     public int StareRounds { get; init; } = 2;
