@@ -28,6 +28,9 @@ public sealed partial class ActionCamera
         public LensPose From, To;
         public Vector3[]? Way;
         public float[] Lengths = Array.Empty<float>();
+
+        /// <summary>Where he was when the picture of him was looked for; on the way back, when it was left.</summary>
+        public Vector3 Stood;
     }
 
     private Flight? _flight;
@@ -63,7 +66,7 @@ public sealed partial class ActionCamera
     /// <param name="others">Who was seen with him, to be marked as well.</param>
     public void FlyTo(Actor met, Actor? finder, IReadOnlyList<Vector3> others)
     {
-        _flight = new Flight { Met = met, Finder = finder, Others = others, Leg = _shot is null ? Leg.Back : Leg.There };
+        _flight = new Flight { Met = met, Finder = finder, Others = others, Stood = Heart(met), Leg = _shot is null ? Leg.Back : Leg.There };
         (_flown, _last, Ways) = (0, default, "");
         // It is no cut: nothing changes at once.
         CutOn = 0;
@@ -88,12 +91,13 @@ public sealed partial class ActionCamera
             (f.Gone, f.Leg) = (f.Gone - Lasts[(int)f.Leg], f.Leg + 1);
             if (f.Leg == Leg.With) _since = 0;
             if (f.Leg == Leg.Both) f.Way = new[] { f.To.At };
+            if (f.Leg == Leg.Back) f.Stood = Heart(f.Met);
             if (f.Leg is Leg.Back or Leg.Home) { f.Way = null; return Fly(0, free); }
         }
         if (f.Leg == Leg.With)
         {
             _since += delta;
-            return _last = Drift(_shot!.Value, delta);
+            return _last = Follows(Drift(_shot!.Value, delta), f);
         }
         if (f.Leg == Leg.Both) return _last = f.To;
         var t = f.Gone / Lasts[(int)f.Leg];
@@ -103,12 +107,30 @@ public sealed partial class ActionCamera
         var (yaw, pitch) = (Mathf.LerpAngle(f.From.Yaw, f.To.Yaw, s), Mathf.Lerp(f.From.Pitch, f.To.Pitch, s));
         if (f.Leg != Leg.Home)
         {
-            // In between it looks at him, whichever way it goes.
-            var him = Pose(at, f.Met.Chest, f.To.Lens);
-            var on = f.Leg == Leg.There ? Mathf.SmoothStep(0f, 0.55f, s) * (1f - Mathf.SmoothStep(0.75f, 1f, s)) : Mathf.SmoothStep(0f, 0.3f, s) * (1f - Mathf.SmoothStep(0.4f, 1f, s));
-            (yaw, pitch) = (Mathf.LerpAngle(yaw, him.Yaw, on), Mathf.Lerp(pitch, him.Pitch, on));
+            // It keeps its eye on him wherever it is: what changes is only how far beside the middle he stands, from what that was to what it will be.
+            var (was, comes) = (Off(f.From, f.Leg == Leg.There ? Heart(f.Met) : f.Stood), Off(f.To, f.Leg == Leg.There ? f.Stood : Heart(f.Met)));
+            var on = f.Leg == Leg.There ? Mathf.SmoothStep(0f, 0.6f, s) : s;
+            var him = Pose(at, Heart(f.Met), f.To.Lens);
+            (yaw, pitch) = (him.Yaw + Mathf.LerpAngle(was.X, comes.X, on), him.Pitch + Mathf.Lerp(was.Y, comes.Y, on));
         }
         return _last = new LensPose(at, yaw, pitch, Mathf.Lerp(f.From.Lens, f.To.Lens, s), Mathf.Min(f.From.Near, f.To.Near));
+    }
+
+    /// <summary>As high as his chest, without what it does at every step.</summary>
+    private static Vector3 Heart(Actor who) => who.Feet + Vector3.Up * 1.1f;
+
+    /// <summary>How far beside a place a lens looks.</summary>
+    private static Vector2 Off(LensPose lens, Vector3 at)
+    {
+        var straight = Pose(lens.At, at, lens.Lens);
+        return new Vector2(Mathf.AngleDifference(straight.Yaw, lens.Yaw), lens.Pitch - straight.Pitch);
+    }
+
+    /// <summary>He may be walking: the lens turns after him, so that he stays where he was to stand in the picture.</summary>
+    private static LensPose Follows(LensPose lens, Flight f)
+    {
+        var (off, him) = (Off(lens, f.Stood), Pose(lens.At, Heart(f.Met), lens.Lens));
+        return lens with { Yaw = him.Yaw + off.X, Pitch = him.Pitch + off.Y };
     }
 
     /// <summary>It is home, and nothing was cut: what fades goes on fading.</summary>
