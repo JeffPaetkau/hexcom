@@ -402,6 +402,7 @@ public partial class BattleHud : CanvasLayer
         foreach (var part in _parts)
             if (part is TeamPart or HeadRow or ActionBar or EndTurnButton or TargetPanel or ThrowPanel or ReactionPanel or ClockPart or MissionLine or TipPart or RangeLegend or ExchangePart && part.Wanted && part.Home.Size.X > 0)
                 yield return part.Home.Grow(4);
+        if (_banner.Said.HasArea()) yield return _banner.Said.Grow(2);
         if (_log.Wanted && _log.Voice.HasArea()) yield return _log.Voice.Grow(4);
     }
 

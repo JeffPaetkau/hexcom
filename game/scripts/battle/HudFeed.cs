@@ -514,8 +514,9 @@ public sealed partial class HudFeed
     {
         if (plan.Door?.Gas is not { } gas || plan.Order is ThrowInOrder) return null;
         var others = gas.Others.Select(id => _stage.NameOf(id)).ToList();
-        return gas.ReachesHim ? new Danger($"Gas behind it: half his points gone{(others.Count > 0 ? $", and {string.Join(", ", others)} breathes it" : "")}", DangerLevel.Deadly)
-            : others.Count > 0 ? new Danger($"Gas behind it: {string.Join(", ", others)} would breathe it", DangerLevel.Deadly) : new Danger("Gas behind it: it comes out");
+        var mates = others.Count < 2 ? string.Concat(others) : $"{string.Join(", ", others.SkipLast(1))} and {others[^1]}";
+        return gas.ReachesHim ? new Danger($"Gas behind it: half his points gone{(others.Count > 0 ? $", and {mates} {(others.Count > 1 ? "breathe" : "breathes")} it" : "")}", DangerLevel.Deadly)
+            : others.Count > 0 ? new Danger($"Gas behind it: {mates} would breathe it", DangerLevel.Deadly) : new Danger("Gas behind it: it comes out");
     }
 
     /// <summary>What opening a door lets in: a line for somebody known, or a room nobody has looked into.</summary>
