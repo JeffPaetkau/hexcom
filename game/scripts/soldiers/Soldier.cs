@@ -34,6 +34,7 @@ public partial class Soldier : Node3D
     private SoldierLook _look = SoldierLook.Squad(SoldierRole.Leader);
     private WeaponSpec _weapon = WeaponSpec.Of(WeaponKind.EnergyCarbine);
     private SoldierBody? _body;
+    internal SoldierBody? Body => _body;
     private Motion? _motion;
     private FallMotion? _fallen;
 

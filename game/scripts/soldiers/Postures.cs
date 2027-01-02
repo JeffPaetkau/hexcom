@@ -23,6 +23,7 @@ public static class Postures
                 p.Shoulder(weapon, 14, -40);
                 Tucked(ref p);
                 p.FootL = new(-0.165f, 6, -0.27f); p.FootR = new(0.185f, -26, 0.02f);
+                p.Tense = 0.5f;
                 break;
             default:
                 p.Pelvis = new(0, mood == SoldierMood.Combat ? 0.925f : 0.955f, 0.0f);
@@ -30,6 +31,7 @@ public static class Postures
                 p.Shoulder(weapon, mood == SoldierMood.Combat ? 2 : 6, mood == SoldierMood.Combat ? -14 : -27);
                 Tucked(ref p);
                 p.FootL = new(-0.165f, 3, -0.33f); p.FootR = new(0.195f, -32, 0.09f);
+                p.Tense = mood == SoldierMood.Combat ? 1 : 0.65f;
                 break;
         }
 
@@ -39,10 +41,10 @@ public static class Postures
     public static Pose Crouched(SoldierMood mood, WeaponSpec weapon)
     {
         Pose p = Common();
-        // Down on one knee: the left boot flat ahead, the right on its ball behind.
-        p.Pelvis = new(0.01f, 0.475f, 0.10f);
-        p.FootL = new(-0.150f, 6, -0.42f); p.FootR = new(0.150f, -16, 0.20f);
-        p.HeelR = 58;
+        // Down on one knee: the left boot flat ahead, the right on its ball behind, and his weight on that knee.
+        p.Pelvis = new(0.01f, Kneeling, 0.06f);
+        p.FootL = new(-0.150f, 6, -0.43f); p.FootR = new(0.150f, -14, 0.31f);
+        p.HeelR = 62; p.DownR = 1; p.Tense = mood switch { SoldierMood.Relaxed => 0, SoldierMood.Wary => 0.5f, SoldierMood.Combat => 1, _ => 0.65f };
         p.KneeL = new(-0.10f, 0.45f, -1); p.KneeR = new(0.30f, -0.75f, -0.9f);
         switch (mood)
         {
@@ -61,8 +63,12 @@ public static class Postures
                 break;
         }
 
+        p.Kneel(Kneeling);
         return p;
     }
+
+    /// <summary>How high his hips are when he kneels to shoot: eyes and muzzle go by it.</summary>
+    internal const float Kneeling = 0.475f;
 
     public static Pose Aiming(bool crouched, float up, WeaponSpec weapon)
     {
@@ -74,8 +80,8 @@ public static class Postures
         p.Head = new(10 - up, 0, 13);
         p.RightElbow = new(0.42f, -1, 0.10f); p.LeftElbow = new(-0.10f, -1, 0.02f);
         p.Shoulder(weapon, 0, up);
-        p.Aiming = 1;
-        if (crouched) return p;
+        p.Aiming = 1; p.Tense = 1;
+        if (crouched) { p.Kneel(Kneeling); return p; }
         // Feet apart, one ahead, knees soft, and his weight on the front one: he leans into it.
         p.Pelvis = new(-0.01f, 0.945f, -0.075f);
         p.FootL = new(-0.170f, 4, -0.37f); p.FootR = new(0.180f, -30, 0.10f);
@@ -87,7 +93,7 @@ public static class Postures
     {
         Pose p = crouched ? Crouched(mood, weapon) : Standing(mood, weapon);
         p.KneeL = new(-0.10f, 0, -1); p.KneeR = new(0.10f, 0, -1);
-        p.HeelR = 0;
+        p.HeelR = 0; p.DownL = p.DownR = 0;
         bool ready = mood >= SoldierMood.Alert;
         if (crouched)
         {

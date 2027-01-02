@@ -22,7 +22,7 @@ public partial class SoldierDemo
             return s;
         }).ToArray();
         for (int f = 0; f < 60; f++) foreach (Soldier s in men) s.Advance(1 / 60f);
-        float till = Number("till", 15); var slid = new float[men.Length]; var hands = new float[men.Length]; var stood = new Vector3?[men.Length, 2]; var popped = new float[men.Length]; var was = new Vector3[men.Length]; var went = new Vector3[men.Length];
+        float till = Number("till", 15); var slid = new float[men.Length]; var hands = new float[men.Length]; var stood = new Vector3?[men.Length, 2]; var popped = new float[men.Length]; var when = new int[men.Length]; var was = new Vector3[men.Length]; var went = new Vector3[men.Length];
         for (int f = 0; f < till * 60; f++)
         {
             for (int i = 0; i < men.Length; i++)
@@ -45,7 +45,7 @@ public partial class SoldierDemo
                 }
 
                 Vector3 hips = s.At(Rig.Pelvis, Vector3.Zero), goes = hips - was[i];
-                if (f > 2) popped[i] = Mathf.Max(popped[i], (goes - went[i]).Length());
+                if (f > 2 && (goes - went[i]).Length() is var pops && pops > popped[i]) (popped[i], when[i]) = (pops, f);
                 (was[i], went[i]) = (hips, goes);
                 if (f is 345 or 700)
                     GD.Print($"DOWN way {ways[i]} {(f == 345 ? "waits" : "aims ")}: knees L {s.At(Rig.ShinL, Vector3.Zero).Y:0.00} R {s.At(Rig.ShinR, Vector3.Zero).Y:0.00}, seat {hips.Y:0.00}, eyes {s.EyePosition.Y:0.00}, muzzle {s.MuzzlePosition.Y:0.00}, trunk {Mathf.RadToDeg((s.At(Rig.Neck, Vector3.Zero) - hips).AngleTo(Vector3.Up)):0} degrees forward, its middle {(hips.Lerp(s.At(Rig.Neck, Vector3.Zero), 0.55f) - (s.At(Rig.FootL, Vector3.Zero) + s.At(Rig.FootR, Vector3.Zero)) / 2).Z * -100:0} cm before the middle of his feet");
@@ -62,6 +62,6 @@ public partial class SoldierDemo
             }
         }
 
-        for (int i = 0; i < men.Length; i++) { GD.Print($"DOWN way {ways[i]}: slides {slid[i] * 1000:0.0} mm, hands {hands[i] * 100:0.0} cm off, hips jerk {popped[i] * 100:0.0} cm"); men[i].Free(); }
+        for (int i = 0; i < men.Length; i++) { GD.Print($"DOWN way {ways[i]}: slides {slid[i] * 1000:0.0} mm, hands {hands[i] * 100:0.0} cm off, hips jerk {popped[i] * 100:0.0} cm at {when[i] / 60f:0.00} s"); men[i].Free(); }
     }
 }
