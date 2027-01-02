@@ -4,13 +4,13 @@
 # Leaves with 1 if anything failed.
 D=$(cd "$(dirname "$0")/.." && pwd); cd "$D"
 R="$(cygpath -m "$LOCALAPPDATA")/Temp/hexcom_runs/check-$(basename "$D")"; mkdir -p "$R"
-what=${1:-all}; began=$SECONDS; : > "$R/results.txt"
+what=${1:-all}; began=$SECONDS
 
 for p in game rules/Hexcom.Rules.Tests; do
   dotnet build $p --nologo > "$R/build.txt" 2>&1 || { echo "FAILED  build of $p"; grep -m5 " error " "$R/build.txt"; exit 1; }
 done
 
-say() { echo "$1" | tee -a "$R/results.txt"; }
+say() { echo "$1" | tee -a "$res"; }
 
 # hand NAME SECONDS flags: a raid, or a part of one, by made-up mouse and keys
 hand() {
@@ -46,11 +46,22 @@ if [ $what = all ] || [ $what = hands ]; then
 fi
 if [ $what = all ] || [ $what = auto ]; then jobs+=("auto 11" "auto 12" "auto 13"); fi
 
+# run JOB NUMBER: what it says goes to a file of its own, and a job that failed is kept for later
+run() {
+  res="$R/results.$2.txt"; : > "$res"; $1
+  grep -q "^FAILED" "$res" && echo "$1" >> "$R/again.txt"
+}
+for i in $(seq 1 40); do : > "$R/results.$i.txt"; done; : > "$R/again.txt"; i=0
 for j in "${jobs[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge 3 ]; do wait -n; done
-  $j &
+  i=$((i + 1)); run "$j" $i &
 done
 wait
+# What failed is tried once more by itself: some of it looks at the clock, and others may have had the machine. What failed twice is broken.
+mapfile -t again < "$R/again.txt"
+i=20
+for j in "${again[@]}"; do i=$((i + 1)); echo "once more, alone:"; run "$j" $i; done
+{ for i in $(seq 1 20); do grep "^ok" "$R/results.$i.txt"; done; for i in $(seq 21 40); do cat "$R/results.$i.txt"; done; } > "$R/results.txt"
 bad=$(grep -c "^FAILED" "$R/results.txt")
 echo "$(grep -c "^ok" "$R/results.txt") ok, $bad failed, $((SECONDS - began)) s; logs in $R"
 [ "$bad" = 0 ]

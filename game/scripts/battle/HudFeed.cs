@@ -925,28 +925,36 @@ public sealed partial class HudFeed
         foreach (var exit in m.Exits.Where(e => Shown(e, m)))
         {
             wanted.Add(exit.Id);
-            var ground = _survey.GroundOf(exit);
-            // Asked for every spot of a picture of forty metres, and for all the ways out in the one frame in which the core is taken: so by squares and not all through.
-            var near = new Lazy<Func<double, double, bool>>(() =>
-            {
-                var squares = ground.ToLookup(o => ((int)Math.Floor(o.X), (int)Math.Floor(o.Z)));
-                return (x, z) =>
-                {
-                    int across = (int)Math.Floor(x), along = (int)Math.Floor(z);
-                    var at = new Rules.Sites.Point(x, z);
-                    for (var i = -1; i <= 1; i++)
-                        for (var j = -1; j <= 1; j++)
-                            foreach (var o in squares[(across + i, along + j)])
-                                if (o.DistanceTo(at) < 0.95) return true;
-                    return false;
-                };
-            });
-            // As far as anybody has to see it: beyond that there is nothing but the edge of the map. Rounded, since the hexes are nobody's business.
-            var reach = Math.Min(ground.Select(o => o.DistanceTo(exit.At)).DefaultIfEmpty(0).Max() + 1, 20);
-            _marks.ShowWayOut(exit.Id, At(exit.At.Hex()), (float)reach, (x, z) => near.Value(x, z));
+            WayOut(exit);
         }
         foreach (var gone in _beacons.Except(wanted).ToList()) { _marks.HideBeacon(gone); _marks.HideSmoke(gone); }
         _beacons.Clear();
         _beacons.UnionWith(wanted);
+    }
+
+    /// <summary>Each way out painted once beforehand, one at a time: some thirty milliseconds each, and all of them are wanted in the frame in which the core is taken.</summary>
+    public IEnumerable<Action> WaysOut() => _stage.Mission is not { } m ? [] : m.Exits.Where(e => !_beacons.Contains(e.Id)).Select(e => (Action)(() => { WayOut(e); _marks.HideSmoke(e.Id); })).ToList();
+
+    private void WayOut(Rules.Sites.Place exit)
+    {
+        var ground = _survey.GroundOf(exit);
+        // Asked for every spot of a picture of forty metres, and for all the ways out in the one frame in which the core is taken: so by squares and not all through.
+        var near = new Lazy<Func<double, double, bool>>(() =>
+        {
+            var squares = ground.ToLookup(o => ((int)Math.Floor(o.X), (int)Math.Floor(o.Z)));
+            return (x, z) =>
+            {
+                int across = (int)Math.Floor(x), along = (int)Math.Floor(z);
+                var at = new Rules.Sites.Point(x, z);
+                for (var i = -1; i <= 1; i++)
+                    for (var j = -1; j <= 1; j++)
+                        foreach (var o in squares[(across + i, along + j)])
+                            if (o.DistanceTo(at) < 0.95) return true;
+                return false;
+            };
+        });
+        // As far as anybody has to see it: beyond that there is nothing but the edge of the map. Rounded, since the hexes are nobody's business.
+        var reach = Math.Min(ground.Select(o => o.DistanceTo(exit.At)).DefaultIfEmpty(0).Max() + 1, 20);
+        _marks.ShowWayOut(exit.Id, At(exit.At.Hex()), (float)reach, (x, z) => near.Value(x, z));
     }
 }
