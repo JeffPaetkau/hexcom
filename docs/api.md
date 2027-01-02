@@ -397,3 +397,7 @@ side by side.
 - Gas that comes out at a door is breathed by whoever stands there. It was shown there before 28 December and did nothing.
 - Whoever keeps the core has a habit, as long as nobody is near him or in his sight: two rounds he watches the first door of the room, one round the other, and every fourth round
   (every sixth on Hard) he walks across it and back with no door held. `MindModel.WalkByTheCoreEvery`.
+- A body tells of its killer only to whoever has known nothing of him since the fall: somebody seen going away is not put back beside the man he shot.
+- In a fight a guard runs when he is seen anyway, is under fire, or is still a good way off (`MindModel.CreepsUpFrom`); nearer than that he goes under cover at a walk. Open ground that is
+  looked at is crossed at a run.
+- `Nobody_in_a_whole_match_knows…` plays 21 raids with the audit. `HEXCOM_NIGHTS=1-50` plays that range of seeds by all four ways instead.
