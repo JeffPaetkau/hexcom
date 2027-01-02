@@ -29,9 +29,6 @@ public sealed partial class Battle
     private readonly Random _dice;
     private readonly SideView[] _views;
 
-    /// <summary>This round's order, those who have acted included.</summary>
-    private List<Soldier> _order = new();
-
     /// <param name="start">
     /// The way in: the group of some of the site's start places, "gate", "gap", "rear" or "pad". Each of the squad takes one of them, in the
     /// roster's order; if there are too few, all move together to the first and keep their places round it. Left out, everybody starts where
@@ -64,12 +61,9 @@ public sealed partial class Battle
         for (var j = 0; j < _everyone.Count; j++)
             if (_everyone[i].Side != _everyone[j].Side) _tracks[i, j] = new Track(i, j);
         _damageSeen = new int[_everyone.Count];
-        var lot = new Random(seed ^ 0x2f93);
-        _keys = Enumerable.Range(1, _everyone.Count).OrderBy(_ => lot.Next()).Select(k => -k).ToArray();
 
         SetUpMission();
         BeginRound();
-        NextTurn();
         Flush();
     }
 
@@ -89,9 +83,6 @@ public sealed partial class Battle
     /// <summary>Ticks since the battle began. Every action moves it on by what it cost.</summary>
     public int Clock { get; private set; }
 
-    /// <summary>Whose turn it is. Null only when it is over.</summary>
-    public Soldier? Active { get; private set; }
-
     public ReactionWindow? Window { get; private set; }
 
     /// <summary>Everybody, both sides: the truth. For the referee, the runner and tests; a screen or a mind reads a <see cref="SideView"/>.</summary>
@@ -101,20 +92,6 @@ public sealed partial class Battle
     public IReadOnlyList<BattleEvent> Log => _log;
 
     public SideView View(Side side) => _views[(int)side];
-
-    internal IReadOnlyList<Soldier> TurnOrder => _order;
-
-    /// <summary>Whom a side has at some time found, or known somebody to be there: he is no stranger in its turn order after that.</summary>
-    private readonly HashSet<(Side, int)> _met = new();
-
-    /// <summary>Numbers for the turn order, below nought and drawn by lot, since a man's own number goes by his post.</summary>
-    private readonly int[] _keys;
-
-    internal int OrderKey(Soldier soldier) => soldier.Side == Side.Player ? soldier.Id : _keys[soldier.Id];
-
-    internal bool Met(Side side, Soldier soldier) => _met.Contains((side, soldier.Id));
-
-    internal bool Knew(Side side, Soldier soldier) => _everyone.Any(o => o.Side == side && _tracks[o.Id, soldier.Id].Identified);
 
     private IEnumerable<Soldier> InPlay => _everyone.Where(s => s.InPlay);
 
@@ -186,125 +163,7 @@ public sealed partial class Battle
     private Sides Audience(Soldier soldier)
         => soldier.Side.Flag() | (InViewOf(soldier.Side.Other(), soldier) ? soldier.Side.Other().Flag() : Sides.None);
 
-    // ---- rounds and turns ----
-
-    private void BeginRound()
-    {
-        Round++;
-        Note(new RoundBegan(Round), Sides.Both);
-        ThinTheSmoke();
-        AirTheGas();
-        BringRelief();
-
-        foreach (var s in _everyone) s.Acted = false;
-
-        // Somebody who fell unseen keeps his place in the order, or the others would read there that he is dead. His dice are not the battle's.
-        _order = InPlay.Select(s => (Soldier: s, Roll: s.Stats.Initiative + _dice.NextDouble() * Rules.Turns.Luck))
-            .Concat(FallenUnseen.Select(s => (Soldier: s, Roll: s.Stats.Initiative + _echoes.NextDouble() * Rules.Turns.Luck)))
-            .OrderByDescending(x => x.Roll).ThenBy(x => x.Soldier.Id).Select(x => x.Soldier).ToList();
-    }
-
-    private void NextTurn()
-    {
-        while (true)
-        {
-            CheckVerdict();
-            if (_verdict != Verdict.Undecided)
-            {
-                Active = null;
-                return;
-            }
-
-            if (_order.FirstOrDefault(s => !s.Acted) is not { } next)
-            {
-                BeginRound();
-                continue;
-            }
-
-            if (!next.InPlay)
-            {
-                next.Acted = true;
-                continue;
-            }
-
-            Active = next;
-            BeginTurn(next);
-            if (_running is not null || next.InPlay || Active != next) return;
-            next.Acted = true;
-        }
-    }
-
-    /// <summary>Points fewer he will have in his next turn, for what he has run by now.</summary>
-    internal int TiresBy(Soldier soldier) => TiresAfter(soldier.MetresRun);
-
-    /// <summary>For so many metres on the plan, whatever they rise. Twelve steps of a metre are twelve metres, however they add up.</summary>
-    private int TiresAfter(double metres) => metres > Rules.Paces.LongRun + 0.05 ? Rules.Paces.LongRunCosts : 0;
-
-    private void BeginTurn(Soldier soldier)
-    {
-        _passedUp.Clear();
-        _ranInto.Clear();
-        _fired.Clear();
-        MarkTheUnaware();
-        soldier.TiredBy = TiresBy(soldier);
-        soldier.Ap = Soldier.FullTurn - soldier.TiredBy;
-        soldier.MetresRun = 0;
-        soldier.Walked = 0;
-        _walk = null;
-        soldier.Swivel = Rules.Moving.TurnsPerMetre;
-        soldier.Bank = 0;
-        soldier.Ran = soldier.Winded = false;
-        _shotsOut.Remove(soldier.Id);
-        soldier.Heat = Math.Max(0, soldier.Heat - soldier.Weapon.CoolsPerTurn);
-        if (soldier.Held is not null)
-        {
-            soldier.Held = null;
-            Note(new ArcDropped(soldier.Id), soldier.Side.Flag());
-        }
-
-        Note(new TurnBegan(soldier.Id), Audience(soldier));
-        if (Overcome(soldier)) return;
-        LetGo(soldier);
-        CoolDown(soldier);
-        FinishWhatHeWasAt(soldier);
-        if (!soldier.InPlay) return;
-        Report(soldier);
-        PickOut(soldier);
-
-        // Somebody has begun to call, he or the man before him: the others may stop him before this one does anything.
-        if (_due.All(d => d.Asked)) return;
-        var begins = new Running(soldier, Clock, Array.Empty<PathStep>());
-        begins.Asked.UnionWith(_everyone.Select(s => s.Id));
-        Run(begins);
-    }
-
-    /// <summary>His last look round, the bank, and on to the next man.</summary>
-    private void EndTurn()
-    {
-        var soldier = Active!;
-        LeanBack(soldier);
-
-        // The points he has not used are time as well: whatever would be done by then is done.
-        if (soldier.InPlay) Overtake(Clock + soldier.Ap);
-        if (soldier.InPlay)
-        {
-            LookRound(soldier);
-            Report(soldier);
-            soldier.Bank = soldier.Coughs ? 0 : Kept(soldier, soldier.Ap);
-            soldier.Winded = false;
-            CatchHisBreath(soldier);
-            soldier.Ap = 0;
-            Note(new TurnEnded(soldier.Id, soldier.Bank), soldier.Side.Flag());
-        }
-
-        soldier.Acted = true;
-        NextTurn();
-    }
-
-    /// <summary>What he keeps for acting out of turn of so many points.</summary>
-    /// <param name="runs">He is about to run, if he has not yet.</param>
-    internal int Kept(Soldier soldier, int left, bool runs = false)
-        => Rules.Turns.Banked(soldier.Ran || runs ? (int)(left * Rules.Paces.BankAfterRun) : left);
+    // ---- how awake they are ----
 
     private void CoolDown(Soldier soldier)
     {

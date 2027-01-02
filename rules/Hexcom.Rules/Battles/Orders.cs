@@ -169,7 +169,14 @@ public sealed record LeaveOrder : Order;
 /// <summary>Free: say what he is up to and why, for the opponents who can read him and for the summary.</summary>
 public sealed record DeclareOrder(Activity Activity, string Reason = "") : Order;
 
+/// <summary>
+/// The squad's turn is over, for all of them at once, whoever is chosen: each keeps a share of what he has left for acting out of turn. For a guard it ends his own
+/// turn, and the next one acts.
+/// </summary>
 public sealed record EndTurnOrder : Order;
+
+/// <summary>Free: this one of the squad has done for now and the others go on. He keeps his points and may be given another order as long as the turn lasts.</summary>
+public sealed record PassOrder : Order;
 
 /// <summary>Call the mission off: whoever is standing in an exit is out, and whoever is not is left behind. The squad's only.</summary>
 public sealed record WithdrawOrder : Order;

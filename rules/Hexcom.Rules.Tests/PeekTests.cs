@@ -12,7 +12,7 @@ public class PeekTests
     /// <summary>He stands close behind a wall that ends a little to his right, looking along it to the north; the other is beyond, where only a look past the corner finds him.</summary>
     private static Battle Corner(double facing = 0, Alertness theirs = Alertness.Relaxed, double theyFace = 0)
         => new(Plans.Empty(30, new Wall("w", new(-12, -0.6), new(0.45, -0.6), 3)),
-            new[] { Rosters.Ours(new(0, 0), facing, initiative: 40), Rosters.Theirs(new(-2, -12), theyFace, alertness: theirs) }, 1);
+            new[] { Rosters.Ours(new(0, 0), facing), Rosters.Theirs(new(-2, -12), theyFace, alertness: theirs) }, 1);
 
     private static double Seen(Battle battle, int by, int whom)
         => battle.Field.Exposure(battle.Everyone[by].Where, battle.Everyone[by].Stance, battle.Everyone[whom].Where, battle.Everyone[whom].Stance);
@@ -102,13 +102,13 @@ public class PeekTests
     [Fact]
     public void Without_a_corner_he_leans_a_little_aside_as_far_as_there_is_room()
     {
-        var open = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(15, 15), 90) }, 1);
+        var open = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0), Rosters.Theirs(new(15, 15), 90) }, 1);
         open.Commit(new LeanOrder(Hand.Left));
         Assert.Equal(-0.3, open.Everyone[0].Lean!.Value.X, 3);
         Assert.Equal(0, open.Everyone[0].Lean!.Value.Z, 3);
 
         // A long wall close by his left shoulder.
-        var close = new Battle(Plans.Empty(20, new Wall("w", new(-0.36, -9), new(-0.36, 9), 3, Thickness: 0.1)), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(15, 15), 90) }, 1);
+        var close = new Battle(Plans.Empty(20, new Wall("w", new(-0.36, -9), new(-0.36, 9), 3, Thickness: 0.1)), new[] { Rosters.Ours(new(0, 0), 0), Rosters.Theirs(new(15, 15), 90) }, 1);
         close.Commit(new LeanOrder(Hand.Left));
         Assert.InRange(close.Everyone[0].Lean!.Value.X, -0.25, -0.05);
     }
@@ -152,7 +152,7 @@ public class PeekTests
             Doors = new[] { door ?? new Door("d", new(-0.7, -0.7), new(0.7, -0.7), Building: "b") },
             Buildings = new[] { new Building("b", "Hut", new Point[] { new(-10, -14), new(10, -14), new(10, -0.7), new(-10, -0.7) }, 3) },
         };
-        return new(site, new[] { Rosters.Ours(new(0, 0), 0, initiative: 40) }.Concat(others.Length > 0 ? others : new[] { Rosters.Theirs(new(0, -7), 0) }).ToArray(), 1);
+        return new(site, new[] { Rosters.Ours(new(0, 0), 0) }.Concat(others.Length > 0 ? others : new[] { Rosters.Theirs(new(0, -7), 0) }).ToArray(), 1);
     }
 
     private static readonly DoorOrder Crack = new("d", DoorState.Crack);
@@ -287,7 +287,7 @@ public class PeekTests
         Do(beside, round.Order);
 
         // In the open he leans a little, and is told that there is nothing to look round.
-        var open = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(15, 15), 90) }, 1);
+        var open = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0), Rosters.Theirs(new(15, 15), 90) }, 1);
         Assert.True(Peek(open) is { Allowed: true, Peek.Round: false });
         Do(shut, new MoveOrder(new Point(0, 1).Hex()));
         Do(shut, new TurnOrder(0));

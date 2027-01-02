@@ -72,11 +72,11 @@ public sealed class AutoPlayer
             var turn = _referee.Battle.Round * 100 + me.Id;
             _orders = turn == _turnClock ? _orders + 1 : 0;
             _turnClock = turn;
-            try { using (Stalls.Of("bot")) _order = _orders > 30 ? new EndTurnOrder() : _mind.Decide(_referee.View, me); }
+            try { using (Stalls.Of("bot")) _order = _orders > 30 ? MatchRunner.Through(_referee.Battle) : MatchRunner.Next(_referee.Battle, _mind); }
             catch (Exception e)
             {
                 GD.Print($"FAULT the bot's mind: {e}");
-                _order = new EndTurnOrder();
+                _order = MatchRunner.Through(_referee.Battle);
             }
             _wait = Show(_order) ? Patience : 0;
         }
@@ -89,7 +89,7 @@ public sealed class AutoPlayer
         Orders++;
         if (_intent.Give(order)) return;
         GD.Print($"bot refused: {order}: {_referee.View.Plan(order).Refusal}");
-        _intent.Give(new EndTurnOrder());
+        _intent.Give(MatchRunner.Through(_referee.Battle));
     }
 
     private bool Show(Order order)

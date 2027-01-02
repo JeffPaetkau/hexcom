@@ -18,7 +18,7 @@ public class GetByTests
     /// <summary>A passage of a width from west to east. The walker is at its west end and his friends in the middle of it.</summary>
     private static Battle Passage(double width, params Point[] friends) => new(
         Plans.Empty(30, new Wall("n", new(-12, -width / 2), new(12, -width / 2), 3, Thickness: 0.02), new Wall("s", new(-12, width / 2), new(12, width / 2), 3, Thickness: 0.02)),
-        friends.Select((f, i) => Rosters.Ours(f, 180, initiative: 20 - i, name: $"Friend {i}")).Prepend(Rosters.Ours(new(-3, 0), 90, initiative: 60)).Append(Rosters.Theirs(new(28, 28), 90)).ToList(), 1);
+        friends.Select((f, i) => Rosters.Ours(f, 180, name: $"Friend {i}")).Prepend(Rosters.Ours(new(-3, 0), 90)).Append(Rosters.Theirs(new(28, 28), 90)).ToList(), 1);
 
     private static Spot Feet(Battle battle, int who) => battle.Field.Stand(battle.Everyone[who].Where);
 
@@ -115,7 +115,7 @@ public class GetByTests
             var walls = new[] { new Wall("a", new(0, -12), new(0, -wide / 2), 3, Thickness: 0.2), new Wall("b", new(0, wide / 2), new(0, 12), 3, Thickness: 0.2) };
             var site = Plans.Empty(30, walls) with { Doors = new[] { new Door("d", new(0, -wide / 2), new(0, wide / 2), Open: true) } };
             var west = bearing == 90 ? -1 : 1;
-            var battle = new Battle(site, new[] { Rosters.Ours(new(3 * west, 0), bearing, initiative: 40), Rosters.Ours(new(-1 * west, 0), 90, initiative: 60), Rosters.Theirs(new(28, 28), 90) }, 1);
+            var battle = new Battle(site, new[] { Rosters.Ours(new(3 * west, 0), bearing), Rosters.Ours(new(-1 * west, 0), 90), Rosters.Theirs(new(28, 28), 90) }, 1);
             Assert.Equal(1, battle.Active!.Id);
             var way = Feet(battle, 1).Plan;
             battle.Commit(new StrideOrder(Bearing.Of(way, new Point(0, 0))!.Value, way.DistanceTo(new Point(0, 0))));
@@ -148,7 +148,7 @@ public class GetByTests
         Assert.Equal(1, battle.Active!.Id);
         for (var i = 0; i < 6; i++) battle.Commit(new StrideOrder(180, 0.125));
         battle.Commit(new EndTurnOrder());
-        while (battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Id != 0 && !battle.Choose(0)) battle.Commit(new EndTurnOrder());
         Assert.Null(Walk(battle, 90, 5));
         Assert.Empty(battle.Log.OfType<MadeRoom>());
     }
@@ -157,11 +157,11 @@ public class GetByTests
     public void One_who_aims_goes_on_aiming_and_is_seen_where_he_stands()
     {
         var battle = new Battle(Plans.Empty(30, new Wall("n", new(-12, -0.6), new(12, -0.6), 3, Thickness: 0.02), new Wall("s", new(-12, 0.6), new(12, 0.6), 3, Thickness: 0.02)),
-            new[] { Rosters.Ours(new(-3, 0), 90, initiative: 40), Rosters.Ours(new(0, 0), 90, initiative: 60), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Alert) }, 1);
+            new[] { Rosters.Ours(new(-3, 0), 90), Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Alert) }, 1);
         Assert.True(battle.Commit(new OverwatchOrder(90, 60)).Allowed);
         var (held, bank, where) = (battle.Everyone[1].Held, battle.Everyone[1].Bank, battle.Everyone[1].Where);
         Assert.NotNull(held);
-        while (battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Id != 0 && !battle.Choose(0)) battle.Commit(new EndTurnOrder());
         Walk(battle, 90, 4);
         Assert.Single(battle.Log.OfType<MadeRoom>());
         Assert.Equal((held, bank, where), (battle.Everyone[1].Held, battle.Everyone[1].Bank, battle.Everyone[1].Where));
@@ -210,7 +210,7 @@ public class GetByTests
         };
         var field = new Field(site);
         var head = field.Nearest(new Point(1.6, 0))!.Value;
-        var battle = new Battle(site, new[] { Rosters.Ours(new(-2, 0), 90, initiative: 40), Rosters.Ours(head.Point(), 90, initiative: 20), Rosters.Theirs(new(18, 18), 90) }, 1);
+        var battle = new Battle(site, new[] { Rosters.Ours(new(-2, 0), 90), Rosters.Ours(head.Point(), 90), Rosters.Theirs(new(18, 18), 90) }, 1);
         Assert.Equal(head, battle.Everyone[1].Hex);
         var beyond = battle.Field.Nearest(new Point(4, 0))!.Value;
         var plan = battle.Commit(new MoveOrder(beyond, ByHand: true));
@@ -235,7 +235,7 @@ public class GetByTests
                 && field.Open(field.Stand(friend.Neighbour(d)), field.Stand(friend), 0.25) && field.Open(field.Stand(friend), field.Stand(friend.Neighbour((d + 3) % 6)), 0.25)).ToList();
             if (ways.Count == 0) continue;
             var way = ways[dice.Next(ways.Count)];
-            var battle = new Battle(site, new[] { Rosters.Ours(friend.Neighbour(way).Point(), initiative: 40), Rosters.Ours(friend.Point(), initiative: 20), Rosters.Theirs(site.Places.First(x => x.Kind == PlaceKind.Relief).At) }, 1);
+            var battle = new Battle(site, new[] { Rosters.Ours(friend.Neighbour(way).Point()), Rosters.Ours(friend.Point()), Rosters.Theirs(site.Places.First(x => x.Kind == PlaceKind.Relief).At) }, 1);
             foreach (var door in site.Doors) if (!battle.Field.IsOpen(door.Id)) { battle.Field.SetOpening(door.Id, true); battle.FieldOf(Side.Player).SetOpening(door.Id, true); }
             if (battle.Everyone[0].Hex != friend.Neighbour(way) || battle.Everyone[1].Hex != friend || battle.Active!.Id != 0) continue;
             tried++;

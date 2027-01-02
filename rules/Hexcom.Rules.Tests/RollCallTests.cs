@@ -27,7 +27,7 @@ public class RollCallTests
             if (e.Name == Officer) return e with { Alertness = officer };
             if (e.Side == Side.Hostile) return e;
             if (e.Name == "Reyes" && scout is { } at) return e with { At = at.Point() };
-            return e with { At = new Point(-51 + (e.Name[0] % 4), 42 - (e.Name[0] % 3)), Stats = e.Stats with { Initiative = 5 }, Listens = false };
+            return e with { At = new Point(-51 + (e.Name[0] % 4), 42 - (e.Name[0] % 3)), Listens = false };
         }).ToList();
         var puppet = new Puppet();
         if (victim is not null)
@@ -36,7 +36,7 @@ public class RollCallTests
             var (x, z) = Bearing.Vector(Bearing.Wrap(him.Facing + 180));
             var behind = new Point(him.At.X + 1.1 * x, him.At.Z + 1.1 * z);
             var mine = roster.FindIndex(e => e.Name == "Morgan");
-            roster[mine] = roster[mine] with { At = behind, Facing = him.Facing, Stats = roster[mine].Stats with { Initiative = 40 } };
+            roster[mine] = roster[mine] with { At = behind, Facing = him.Facing };
             puppet.Do("Morgan", 1, new TurnOrder(him.Facing + 50), new TurnOrder(him.Facing), new KnifeOrder(roster.FindIndex(e => e.Name == victim)));
         }
 
@@ -147,7 +147,7 @@ public class RollCallTests
     [Fact]
     public void To_call_round_is_the_officers_business_and_he_can_send_only_somebody_who_answers()
     {
-        RosterEntry Man(string name, Role role, double x) => Rosters.Theirs(new Point(x, 0), 0, Armoury.ServiceRifle, name: name) with { Role = role, Stats = new SoldierStats { Initiative = role == Role.Officer ? 30 : 20 } };
+        RosterEntry Man(string name, Role role, double x) => Rosters.Theirs(new Point(x, 0), 0, Armoury.ServiceRifle, name: name) with { Role = role };
         var battle = new Battle(Plans.Empty(), new[] { Man("Chief", Role.Officer, 0), Man("Sentry", Role.Sentry, 5), Rosters.Ours(new Point(-20, 20), 0, Armoury.ServiceRifle) }, 1);
         Assert.True(battle.Plan(new CallOrder(Topic: Topic.RollCall)).Allowed);
         Assert.Equal("He does not answer", battle.Plan(new CallOrder(Topic: Topic.GoAndSee) { Sent = 7 }).Refusal);

@@ -16,18 +16,18 @@ public static class Rosters
     /// <summary>Everybody sees only the way his feet point: for tests of what becomes of a man nobody watches, where to turn one's back is enough.</summary>
     public static readonly RuleBook FeetOnly = RuleBook.Default with { Noticing = new NoticeRules { TurnsHead = false } };
 
-    public static RosterEntry Ours(Point at, double facing = 90, Firearm? weapon = null, Alertness alertness = Alertness.Alert, int initiative = 20, string name = "Ours")
+    public static RosterEntry Ours(Point at, double facing = 90, Firearm? weapon = null, Alertness alertness = Alertness.Alert, string name = "Ours")
         => new()
         {
             Name = name, Side = Side.Player, Role = Role.Leader, Weapon = weapon ?? Armoury.Carbine, At = at, Facing = facing, Alertness = alertness,
-            Stats = new SoldierStats { Initiative = initiative }, Grenades = 1, Smokes = 1,
+            Grenades = 1, Smokes = 1,
         };
 
-    public static RosterEntry Theirs(Point at, double facing = 270, Firearm? weapon = null, Alertness alertness = Alertness.Relaxed, int initiative = 1, string name = "Theirs")
+    public static RosterEntry Theirs(Point at, double facing = 270, Firearm? weapon = null, Alertness alertness = Alertness.Relaxed, string name = "Theirs")
         => new()
         {
             Name = name, Side = Side.Hostile, Role = Role.Sentry, Weapon = weapon ?? Armoury.GuardRifle, At = at, Facing = facing, Alertness = alertness,
-            Stats = new SoldierStats { Initiative = initiative }, Smokes = 1,
+            Smokes = 1,
         };
 
     public static List<RosterEntry> Outpost(Site site)
@@ -35,13 +35,13 @@ public static class Rosters
         var start = site.Places.First(p => p.Kind == PlaceKind.Start).At;
         var list = new List<RosterEntry>
         {
-            Ours(start, 60, Armoury.Carbine, name: "Leader", initiative: 11),
-            Ours(new Point(start.X + 2, start.Z), 60, Armoury.Smg, name: "Scout", initiative: 14),
-            Ours(new Point(start.X, start.Z + 2), 60, Armoury.AutoRifle, name: "Gunner", initiative: 8),
-            Ours(new Point(start.X - 2, start.Z), 60, Armoury.LongRifle, name: "Marksman", initiative: 10),
+            Ours(start, 60, Armoury.Carbine, name: "Leader"),
+            Ours(new Point(start.X + 2, start.Z), 60, Armoury.Smg, name: "Scout"),
+            Ours(new Point(start.X, start.Z + 2), 60, Armoury.AutoRifle, name: "Gunner"),
+            Ours(new Point(start.X - 2, start.Z), 60, Armoury.LongRifle, name: "Marksman"),
         };
         foreach (var p in site.Places.Where(p => p.Kind is PlaceKind.Post or PlaceKind.Rest))
-            list.Add(Theirs(p.At, p.FacingDegrees, p.Id.Contains("tower") ? Armoury.GuardBeam : null, initiative: 9, name: p.Id));
+            list.Add(Theirs(p.At, p.FacingDegrees, p.Id.Contains("tower") ? Armoury.GuardBeam : null, name: p.Id));
         foreach (var k in new[] { 0.0, 1.5 })
             list.Add(Theirs(new Point(site.Places.First(p => p.Kind == PlaceKind.Relief).At.X + k, site.Places.First(p => p.Kind == PlaceKind.Relief).At.Z), 285, name: "Relief") with { Relief = true });
         return list;

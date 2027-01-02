@@ -21,7 +21,7 @@ public sealed class ThrowTests
     {
         var battle = new Battle(site, new[]
         {
-            Rosters.Ours(new(x, z), face, alertness: awake, initiative: 40) with { Grenades = 2, Smokes = 2, Stance = stance }, Rosters.Theirs(new(-35, 35), 270, alertness: Alertness.Relaxed),
+            Rosters.Ours(new(x, z), face, alertness: awake) with { Grenades = 2, Smokes = 2, Stance = stance }, Rosters.Theirs(new(-35, 35), 270, alertness: Alertness.Relaxed),
         }, seed);
         CombatTests.Until(battle, 0);
         return battle;

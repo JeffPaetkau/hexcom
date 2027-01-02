@@ -22,8 +22,8 @@ public sealed class WhereaboutsTests
         var from = new Point(17, known ? 10 : 1);
         var watcher = new Point(0, 0);
         var pair = doer == Side.Hostile
-            ? new[] { Rosters.Ours(watcher, 90, initiative: 20), Rosters.Theirs(from, 90, alertness: Alertness.Combat, initiative: 10) with { Grenades = 1 } }
-            : new[] { Rosters.Theirs(watcher, 90, alertness: Alertness.Alert, initiative: 20), Rosters.Ours(from, 90, alertness: Alertness.Combat, initiative: 10) };
+            ? new[] { Rosters.Ours(watcher, 90), Rosters.Theirs(from, 90, alertness: Alertness.Combat) with { Grenades = 1 } }
+            : new[] { Rosters.Theirs(watcher, 90, alertness: Alertness.Alert), Rosters.Ours(from, 90, alertness: Alertness.Combat) };
         var battle = new Battle(site ?? Plans.Empty(60, Screen), pair.Concat(more).ToList(), 1);
         CombatTests.Until(battle, 1);
         if (known)
@@ -100,7 +100,7 @@ public sealed class WhereaboutsTests
     public void A_shot_tells_where_it_was_fired_from_and_not_where_it_struck_or_what_glass_it_broke(Side doer)
     {
         // He fires away from the watcher, through the pane, at somebody far beyond it.
-        var mate = doer == Side.Hostile ? Rosters.Ours(new(45, 1), 90, initiative: 1, name: "Mate") : Rosters.Theirs(new(45, 1), 90, initiative: 1, name: "Mate");
+        var mate = doer == Side.Hostile ? Rosters.Ours(new(45, 1), 90, name: "Mate") : Rosters.Theirs(new(45, 1), 90, name: "Mate");
         var battle = Behind(doer, known: false, more: mate);
         for (var i = 0; i < 12 && !battle.Plan(new FireOrder(2, "Snap")).Allowed; i++) Do(battle, new TurnOrder(i % 2 == 0 ? 70 : 90));
         Do(battle, new FireOrder(2, "Snap"));
@@ -118,7 +118,7 @@ public sealed class WhereaboutsTests
         {
             Doors = new[] { new Door("d", new(12, -0.7), new(12, 0.7)) },
         };
-        var battle = Behind(Side.Player, known: true, site, Rosters.Theirs(new(-20, 0), 270, alertness: Alertness.Alert, initiative: 1, name: "Second"));
+        var battle = Behind(Side.Player, known: true, site, Rosters.Theirs(new(-20, 0), 270, alertness: Alertness.Alert, name: "Second"));
         Do(battle, new MoveOrder(battle.Field.Nearest(new(13, 0))!.Value));
         Do(battle, new DoorOrder("d"));
         var seen = battle.View(Side.Hostile).ContactOn(1)!;
