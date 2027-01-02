@@ -122,6 +122,7 @@ public sealed partial class Playback
                 break;
 
             case SideTurnBegan t:
+                if (t.Side == Side.Hostile) _theirs = Time.GetTicksMsec(); else if (_theirs > 0) TheirsTook = (Time.GetTicksMsec() - _theirs) / 1000.0;
                 _spare = Longest;
                 // Who was kept down is so until his own turn.
                 foreach (var up in _pinned.Where(a => a.Side == t.Side).ToList()) { up.Figure.Suppressed = false; _pinned.Remove(up); }
@@ -405,6 +406,11 @@ public sealed partial class Playback
         else if (_cast.Of(Ear?.With ?? t.Listener) is { } set) Ear?.PlayAt(cue, set.Chest, -6f);
         Hold(0.5);
     }
+
+    private ulong _theirs;
+
+    /// <summary>How long their last turn took on the screen, in seconds by the wall: for the tests.</summary>
+    public double TheirsTook { get; private set; }
 
     private readonly HashSet<Actor> _pinned = new();
 

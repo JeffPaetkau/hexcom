@@ -82,7 +82,7 @@ public sealed partial class HandTest
     {
         if (_intent.Mode != Mode.Move) await Press(Key.Escape);
         await Really(Drawn ? 350ul : 320);
-        var (round, log, began) = (_referee.Battle.Round, _referee.Battle.Log.Count, Time.GetTicksMsec());
+        var (round, log) = (_referee.Battle.Round, _referee.Battle.Log.Count);
         bool Ended() => _referee.Battle.Log.Skip(log).OfType<SideTurnEnded>().Any(t => t.Side == Side.Player) || _referee.Busy || !_intent.Open;
         await Press(Key.Backspace);
         await Frames(4);
@@ -96,8 +96,8 @@ public sealed partial class HandTest
         Check("then it is the next round and all of ours have their points", _referee.Battle.Round == round + 1 && _referee.View.Own.Where(o => o.InPlay).All(o => o.Ap >= 70) && _hud.State.Turn == HudSide.Ours, $"round {_referee.Battle.Round} after {round}");
         // What the squad was told of their turn: if that is nothing at all, it has to be over at once.
         var told = _referee.View.EventsFrom(log).Count(e => e is not (SideTurnBegan or SideTurnEnded or RoundBegan or TurnEnded or ArcDropped or ArcHeld) && !(e is ContactChanged));
-        var took = (Time.GetTicksMsec() - began) / 1000.0;
-        if (told == 0) { _idle.Add(took); if (Drawn && took > 4) Check("a turn of theirs in which nobody sees or hears anything is soon over", false, $"{took:0.0} s"); }
+        var took = _playback.TheirsTook;
+        if (told == 0) { _idle.Add(took); if (Drawn && took > 2) Check("a turn of theirs in which nobody sees or hears anything is soon over", false, $"{took:0.0} s"); }
         else _busy.Add(took);
     }
 
