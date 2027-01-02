@@ -84,9 +84,9 @@ public sealed record Contact(
     /// Nobody can say which way he is looking: he was never made out, or has been out of sight for a round and may have turned since. Then he may be
     /// watching any place he has a line to.
     /// </summary>
-    public bool MayHaveTurned => Heading is null || (!InView && RoundsOld >= 1);
+    public bool MayHaveTurned => Heading is null || RoundsOld >= 1;
 
-    /// <summary>He looked awake when last seen, so he may put his head out past a corner he is right beside, the way he faces.</summary>
+    /// <summary>He was alerted when last seen, so he puts his head out past a corner he is right beside.</summary>
     internal bool Leans { get; init; }
 }
 
@@ -106,5 +106,16 @@ public sealed record MindReading(
     int? ThinksOf = null,
     Hex? ThinksAt = null)
 {
+    /// <summary>Unaware, suspicious or alerted. Null: cannot tell.</summary>
+    public Awareness? Awareness => Alertness is { } awake ? Of(awake) : null;
+
+    /// <summary>He has been suspicious once and found nothing, and notices from further off than the others.</summary>
+    public bool? Warier { get; init; }
+
+    internal static Awareness Of(Alertness awake) => awake switch
+    {
+        Battles.Alertness.Combat => Battles.Awareness.Alerted, Battles.Alertness.Alert => Battles.Awareness.Suspicious, _ => Battles.Awareness.Unaware,
+    };
+
     public static readonly MindReading Nothing = new();
 }

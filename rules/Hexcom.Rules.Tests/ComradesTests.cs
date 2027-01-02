@@ -167,8 +167,8 @@ public class ComradesTests
     {
         var battle = new Battle(Plans.Empty(40), new[]
         {
-            Rosters.Ours(new(9, 0), 270, initiative: 1), Rosters.Ours(new(0, 14), 0, initiative: 1, name: "Other"),
-            Rosters.Theirs(new(0, 0), 135, alertness: Alertness.Combat, initiative: 90, name: "Shooter"), Rosters.Theirs(new(4.5, 0), 90, alertness: Alertness.Combat, initiative: 2, name: "Mate"),
+            Rosters.Ours(new(9, 0), 270), Rosters.Ours(new(0, 14), 0, name: "Other"),
+            Rosters.Theirs(new(0, 0), 135, alertness: Alertness.Combat, name: "Shooter"), Rosters.Theirs(new(4.5, 0), 90, alertness: Alertness.Combat, name: "Mate"),
         }, 1);
         var view = battle.View(Side.Hostile);
         var mind = new HostileMind(1);

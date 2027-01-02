@@ -26,15 +26,15 @@ public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, He
     public int SidearmMagazines { get; init; }
     public int Gases { get; init; }
 
-    /// <summary>The spot he stands on when he was walked there by hand, and null on his hex's own place.</summary>
-    public Rules.Grounds.Spot? Free { get; init; }
+    /// <summary>He has been told to keep what he has, or can do nothing more this turn.</summary>
+    public bool Acted { get; init; }
 
     public bool InPlay => !Down && !Left;
 
     public static OwnState Of(Soldier s) => new(s.Id, s.Name, s.Role, s.Weapon, s.Hex, (float)s.Facing, s.Stance, s.HitPoints, s.Stats.HitPoints, s.Ap, s.Bank,
         s.Loaded, s.Heat, s.Grenades, s.Smokes, s.Held, s.CarriesCore, s.Down, s.Left, s.Record, s.Title)
     {
-        Main = s.Main, MainLoaded = s.LoadedIn(s.Main), Sidearm = s.Sidearm, SidearmLoaded = s.Sidearm is { } second ? s.LoadedIn(second) : 0, SidearmMagazines = s.SidearmMagazines, Gases = s.Gases, Free = s.Free,
+        Main = s.Main, MainLoaded = s.LoadedIn(s.Main), Sidearm = s.Sidearm, SidearmLoaded = s.Sidearm is { } second ? s.LoadedIn(second) : 0, SidearmMagazines = s.SidearmMagazines, Gases = s.Gases, Acted = s.Acted,
     };
 }
 
@@ -42,18 +42,18 @@ public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, He
 public sealed record HealthSeen(int Soldier, int Left, int Most) : BattleEvent;
 
 /// <summary>Everything the squad knew when an order had been worked out. It follows that order's events in the queue.</summary>
-/// <param name="Active">Ours whose turn it is, or null on anybody else's.</param>
+/// <param name="Active">The one of ours orders go to, or null in the guards' turn.</param>
 /// <param name="Health">Of those of theirs in view now, and of nobody else.</param>
-public sealed record Snapshot(int Round, int Clock, int? Active, IReadOnlyList<OwnState> Own, IReadOnlyList<Contact> Contacts,
-    IReadOnlyDictionary<int, IReadOnlyList<Contact>> ByObserver, IReadOnlyList<StripEntry> Strip, MissionState Mission,
-    IReadOnlyList<Contact> Remembered, IReadOnlyList<HealthSeen> Health)
+public sealed record Snapshot(int Round, int Clock, Side Turn, int? Active, IReadOnlyList<OwnState> Own, IReadOnlyList<Contact> Contacts,
+    IReadOnlyDictionary<int, IReadOnlyList<Contact>> ByObserver, MissionState Mission,
+    IReadOnlyList<HealthSeen> Health)
 {
+    /// <summary>Nobody of theirs is alerted, as far as the squad can know.</summary>
+    public bool Hidden { get; init; }
+
     /// <summary>Where something was heard of late and one of ours is looking now.</summary>
     public IReadOnlyCollection<Hex> LookedAt { get; init; } = System.Array.Empty<Hex>();
 }
-
-/// <summary>One of theirs begins his turn, or is through with it. It says no more than the turn order does: not who, and not what he did.</summary>
-public sealed record TurnOfTheirs(bool Over);
 
 /// <summary>
 /// Runs the battle on a thread of its own, so an enemy can think while the last one is still being watched. Everything it lets out is
@@ -67,7 +67,8 @@ public sealed class Referee
     private HostileMind _hostile;
     private readonly ConcurrentQueue<object> _out = new();
     private Task? _work, _ready;
-    private int _seen, _orders, _turnOf = -1;
+    private int _seen, _orders;
+    private (int, int) _turnOf;
 
     public Referee(Battle battle, HostileMind hostile)
     {
@@ -127,18 +128,8 @@ public sealed class Referee
     /// <summary>No order, and no time goes by: only all that can be asked about now is worked out.</summary>
     public void Rest() => Run(() => { });
 
-    /// <summary>One more piece of a walk by hand. What comes of it stands in <see cref="Strode"/>; refused, nothing has happened.</summary>
-    /// <param name="far">He may run so far that he has less in his next turn.</param>
-    public void Stride(StrideOrder order, bool far) => Run(() =>
-    {
-        if (order.Gait == Gait.Run && !far && View.Plan(order) is { Allowed: true, TiresBy: > 0 } dear) Strode = dear with { Refusal = LongRun };
-        else Strode = Battle.Commit(order);
-    });
-
-    public OrderPlan? Strode { get; private set; }
-
-    /// <summary>Why a piece was not walked that could have been: he has to be asked first.</summary>
-    public const string LongRun = "long run";
+    /// <summary>Orders go to this one from now on. No time goes by either, and what can be asked about him is worked out with it.</summary>
+    public void Choose(int soldier) => Run(() => Battle.Choose(soldier));
 
     public void Answer(int reactor, ReactionOption option) => Run(() => Battle.Answer(reactor, option));
 
@@ -169,7 +160,6 @@ public sealed class Referee
                 Hand();
                 while (Battle.Phase != Phase.Over)
                 {
-                    Turns();
                     if (Battle.Phase == Phase.Reaction)
                     {
                         if (Battle.Window!.Asked == Side.Player) return;
@@ -186,8 +176,6 @@ public sealed class Referee
                     }
                     Hand();
                 }
-                if (_theirs is not null) _out.Enqueue(new TurnOfTheirs(true));
-                _theirs = null;
             }
             catch (Exception e)
             {
@@ -209,42 +197,30 @@ public sealed class Referee
     /// <summary>How many pieces of work are done.</summary>
     public int Works { get; private set; }
 
-    private (int Who, int Round)? _theirs;
-
-    private void Turns()
-    {
-        if (Battle.Phase == Phase.Reaction) return;
-        (int, int)? now = Battle.Active is { } a && a.Side == Side.Hostile ? (a.Id, Battle.Round) : null;
-        if (now == _theirs) return;
-        if (_theirs is not null) _out.Enqueue(new TurnOfTheirs(true));
-        if (now is not null) _out.Enqueue(new TurnOfTheirs(false));
-        _theirs = now;
-    }
-
     /// <summary>One order from a mind. A mind that fails, is refused or dithers loses the rest of its turn rather than stopping the game.</summary>
     private void OrderFor(IMind mind)
     {
         var active = Battle.Active!;
-        if (_turnOf != active.Id || active.Ap == Soldier.FullTurn) _orders = 0;
-        _turnOf = active.Id;
+        if (_turnOf != (active.Id, Battle.Round)) _orders = 0;
+        _turnOf = (active.Id, Battle.Round);
 
         Order order;
         try
         {
-            order = ++_orders > MostOrdersInATurn ? new EndTurnOrder() : mind.Decide(Battle.View(active.Side), active);
+            order = ++_orders > MostOrdersInATurn ? MatchRunner.Through(Battle) : MatchRunner.Next(Battle, mind);
         }
         catch (Exception e)
         {
             Faults++;
             Note($"{active.Name}'s mind: {e}");
-            order = new EndTurnOrder();
+            order = MatchRunner.Through(Battle);
         }
 
         var plan = Battle.Commit(order);
         if (plan.Allowed) return;
 
         GD.Print($"{active.Name} refused {order}: {plan.Refusal}");
-        Battle.Commit(new EndTurnOrder());
+        Battle.Commit(MatchRunner.Through(Battle));
     }
 
     private void AnswerFor(IMind mind)
@@ -297,14 +273,14 @@ public sealed class Referee
 
     /// <summary>For a battle taken up in the middle: what the picture would remember of it that no snapshot says.</summary>
     public IEnumerable<BattleEvent> SoFar()
-        => View.EventsFrom(0).Select(e => e is ContactChanged c && (c.Contact.InView || c.WasInView) ? HealthAt(c.Subject, c) : e).Where(e => e is HealthSeen or TurnBegan or Reacted).ToList();
+        => View.EventsFrom(0).Select(e => e is ContactChanged c && (c.Contact.InView || c.WasInView) ? HealthAt(c.Subject, c) : e).Where(e => e is HealthSeen or SideTurnBegan or Reacted).ToList();
 
     public Snapshot Look()
     {
         var own = View.Own.ToList();
-        return new Snapshot(View.Round, View.Clock, View.Active?.Id, own.Select(OwnState.Of).ToList(), View.Contacts.ToList(),
-            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), View.Strip.ToList(), View.Mission, View.Remembered.ToList(),
-            View.Contacts.Where(c => c.InView).Select(c => HealthAt(c.Subject, null)).ToList()) { LookedAt = LookedAt() };
+        return new Snapshot(View.Round, View.Clock, Battle.Turn, View.Active?.Id, own.Select(OwnState.Of).ToList(), View.Contacts.ToList(),
+            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), View.Mission,
+            View.Contacts.Where(c => c.InView).Select(c => HealthAt(c.Subject, null)).ToList()) { LookedAt = LookedAt(), Hidden = View.Hidden };
     }
 
     private readonly List<(NoiseHeard Heard, int Round)> _heard = new();

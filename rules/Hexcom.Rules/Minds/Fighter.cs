@@ -52,14 +52,14 @@ internal sealed class Fighter
 
     // ---- the two basic questions ----
 
-    /// <summary>The share of a weapon's accuracy left at a distance: the same shape the rules use, near enough to compare places by.</summary>
-    public static double Falloff(Firearm w, double metres)
+    /// <summary>The chance of a shot at somebody who is in the line, by the sum the rules use, near enough to compare places by: nobody thinks of who is on the move or above whom.</summary>
+    private double Odds(Firearm w, FireMode mode, int skill, double metres, Hex from, Hex at, Stance stance, bool aware = true)
     {
-        if (metres > w.Range) return 0;
-        var far = metres <= w.Optimal ? 1 : 1 - (1 - w.FarShare) * (metres - w.Optimal) / (w.Range - w.Optimal);
-        var close = metres < w.Optimal ? 1 + 0.2 * (1 - metres / w.Optimal) : 1;
-        var near = metres < w.Clumsy ? 0.5 + 0.5 * metres / w.Clumsy : 1;
-        return far * close * near;
+        var points = Prices.WeaponPoints(w, mode, metres, skill);
+        if (points <= 0) return 0;
+        var cover = aware ? _lay.Field.CoverAgainst(at, _lay.Field.Stand(from).Plan, out _) : Cover.None;
+        if (metres < Prices.Adjacent && cover == Cover.None) return 0.97;
+        return Math.Clamp((points - Prices.CoverPoints(cover) - (cover != Cover.None && stance == Stance.Crouching ? Prices.CrouchedInCover : 0)) / 100.0, Prices.Least, Prices.Most);
     }
 
     /// <summary>The damage somebody he believes in might do him in a round, standing or crouching there. </summary>
@@ -70,7 +70,9 @@ internal sealed class Fighter
         // At a corner he would be leaning out at the man, and so might the man be at him.
         var seen = Math.Max(_lay.Field.Exposure(t.At, Stance.Standing, hex, stance, eyeLeans: t.Awake, bodyLeans: true), t.Fresh ? 0 : 0.05);
         if (metres < 2) seen = Math.Max(seen, 0.6);
-        return t.Credence * Math.Pow(seen, 0.85) * 0.74 * (Theirs.Accuracy / Armoury.GuardRifle.Accuracy) * Falloff(Theirs, metres) * Theirs.Damage * 1.9;
+
+        // Where he is thought to be may be a metre out, so that a sliver is a line and it may be none: full weight only from a fifth of the man on.
+        return t.Credence * Math.Min(1, seen * 5) * Odds(Theirs, Theirs.Mode("Standard") ?? Theirs.Modes[0], 10, metres, t.At, hex, stance) * Theirs.Damage * 1.9;
     }
 
     public double Danger(Hex hex, Stance stance, IReadOnlyList<Threat> threats)
@@ -84,12 +86,11 @@ internal sealed class Fighter
     public double Chance(Soldier me, Hex from, Stance stance, Threat t, FireMode mode)
     {
         var metres = _lay.Metres(from, t.At);
-        var reach = Falloff(me.Weapon, metres);
-        if (reach <= 0) return 0;
+        if (metres > me.Weapon.Range) return 0;
         if (metres < 1.8) return 0.97;
         var look = _lay.Field.LookAt(from, stance, t.At, t.Stance, eyeLeans: true, bodyLeans: t.LooksAt(from));
         if (look.Eyes < 0.02) return 0;
-        return Math.Min(0.95, me.Weapon.Accuracy * mode.Aim * reach * Math.Pow(look.For(me.Weapon.Family), 0.85) * (1 + (me.Stats.Aim - 10) * 0.03));
+        return look.For(me.Weapon.Family) <= 0 ? 0 : Odds(me.Weapon, mode, me.Stats.Aim, metres, from, t.At, t.Stance);
     }
 
     /// <summary>Rounds he can fire before he has to stop and see to his weapon.</summary>
@@ -103,17 +104,13 @@ internal sealed class Fighter
         var best = (Worth: 0.0, Mode: "", Chance: 0.0);
         var ready = RoundsReady(me);
 
-        // Somebody behind him he has to turn to first; from another hex he would be facing the way he went there.
-        var way = from == me.Hex ? me.Facing : Bearing.Of(me.Hex, from) ?? me.Facing;
-        var apart = Bearing.Of(from, t.At) is { } toward ? Bearing.Apart(way, toward) : 0;
-        var about = RuleBook.Default.Noticing.Beyond(apart, me.Alertness) ? me.Stats.Costs.Turn(RuleBook.Default.Prices.TurnPerSixth * apart / 60) : 0;
         foreach (var mode in me.Weapon.Modes)
         {
             var cost = me.Stats.Costs.Shot(mode.Ap);
-            if (cost + about > ap || ready < mode.Rounds) continue;
+            if (cost > ap || ready < mode.Rounds) continue;
             var chance = Chance(me, from, stance, t, mode);
             if (chance <= 0) continue;
-            var shots = Math.Min((ap - about) / cost, ready / mode.Rounds);
+            var shots = Math.Min(ap / cost, ready / mode.Rounds);
             // Out of breath from the run: the first of them is worse.
             if (from == me.Hex ? me.Winded : Pace == Gait.Run) chance = Math.Max(0.02, chance - RuleBook.Default.Paces.OutOfBreath / shots);
             var damage = Hits(chance, shots, mode.Rounds) * me.Weapon.Damage;
@@ -272,9 +269,9 @@ internal sealed class Fighter
             double worst = 0, open = 0;
             for (var i = 1; i < way.Count - 1; i++)
             {
-                if (_lay.Exposure(t.At, Stance.Standing, way[i], Stance.Standing) is not (> 0.3 and var seen)) continue;
+                if (_lay.Exposure(t.At, Stance.Standing, way[i], Stance.Standing) is not > 0.3) continue;
                 open += _lay.Metres(way[i - 1], way[i]);
-                worst = Math.Max(worst, seen * Falloff(Theirs, _lay.Metres(t.At, way[i])));
+                worst = Math.Max(worst, Odds(Theirs, Theirs.Mode("Standard") ?? Theirs.Modes[0], 10, _lay.Metres(t.At, way[i]), t.At, way[i], Stance.Standing));
             }
 
             sum += t.Credence * worst * 8 * Math.Min(1, open / 6);

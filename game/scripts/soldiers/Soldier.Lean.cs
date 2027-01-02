@@ -56,6 +56,8 @@ public partial class Soldier
         _queue.Clear();
         if (_motion is FaceMotion or WaitMotion) Cancel();
         _target = target;
+        // The shot is at a time of its own: he is out a moment before it.
+        _leanTakes = ShootsIn is { } soon ? Mathf.Clamp(soon - 0.12f, 0.38f, 1.2f) : LeanSeconds;
         _next = null;
         if (_lean is { } was && _out > 0)
         {
@@ -179,7 +181,7 @@ public partial class Soldier
         if (_lean is not { } lean) return;
         if (_target == null) _next = null;
         bool out_ = _leaning && _target != null;
-        _out = Mathf.MoveToward(_out, out_ ? 1 : 0, dt / (Dead ? 0.25f : LeanSeconds));
+        _out = Mathf.MoveToward(_out, out_ ? 1 : 0, dt / (Dead ? 0.25f : out_ ? _leanTakes : LeanSeconds));
         if (_out <= 0 && !out_)
         {
             (_lean, _next) = (_next, null);
@@ -208,7 +210,8 @@ public partial class Soldier
             float k = Ease(_out);
             Tilted(ref p, lean, k);
             LeanLegs(ref p, lean, k);
-            raised = Mathf.SmoothStep(0, 0.38f, _out) * (lean.Upright ? 1 : 1 - Mathf.SmoothStep(0.55f, 0.95f, _out));
+            // Back in, and out of cover, it is up before he goes: what he is behind is in front of the barrel.
+            raised = Mathf.SmoothStep(0, _cover is { Kind: CoverKind.Half } ? 0.16f : 0.38f, _out) * (lean.Upright ? 1 : 1 - (_cover != null && _target == null ? Mathf.SmoothStep(0.86f, 1, _out) : Mathf.SmoothStep(0.55f, 0.95f, _out)));
         }
 
         // The weapon stays upright against him until he is past the edge, and comes down on the target then.
@@ -245,7 +248,7 @@ public partial class Soldier
         p = Pose.Lerp(p, q, k);
     }
 
-    private float LeanHurry => _lean == null ? 1 : 1.9f;
+    private float LeanHurry => _lean == null ? 1 : _cover == null ? 1.9f : _target == null ? 1.15f : 1.6f;
 
     /// <summary>How far a boot stays behind the rest of him: the inner one as long as his legs allow it, both when he only rises.</summary>
     private Vector3 LeanLag(int side)

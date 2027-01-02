@@ -87,6 +87,8 @@ public sealed partial class HudFeed
     }
 
     /// <summary>What there is to say of the door, when it goes in at one. Whom he does not know of he cannot be warned of, so it is said that nobody has looked.</summary>
+    private static string More(int all) => all > 1 ? $" and {all - 1} more" : "";
+
     private DoorThrow? AtDoor(OrderPlan plan)
     {
         if (plan.Order is not ThrowInOrder toss) return null;
@@ -114,23 +116,6 @@ public sealed partial class HudFeed
         return doors;
     }
 
-    /// <summary>
-    /// What is lost by ending the turn now: a man in plain view is calling or has his hand on the alarm, and his own turn, in which he gets through with it
-    /// for certain, comes before the next of ours. Of anybody else at it nothing is said, for the squad does not know.
-    /// </summary>
-    private string? TooLate()
-    {
-        if (_stage.Mission is { AlarmRaised: true }) return null;
-        var at = _survey.Pressing.Where(p => !_stage.IsOurs(p.Soldier) && p.Kind is PressingKind.Calling or PressingKind.AtTheAlarm).ToDictionary(p => p.Soldier, p => p.Kind);
-        if (at.Count == 0) return null;
-        var strip = _stage.Strip;
-        foreach (var next in strip.Where(s => !s.Active && !s.Acted).Concat(strip.Where(s => s.Acted && !s.Active)))
-        {
-            if (_stage.IsOurs(next.Soldier)) return null;
-            if (at.TryGetValue(next.Soldier, out var kind)) return kind == PressingKind.AtTheAlarm ? "By then the alarm goes" : "By then he has called it in";
-        }
-        return null;
-    }
 
     /// <summary>Whoever in view is in the middle of something that can be stopped. The clock stands while the player thinks, so the figure does too.</summary>
     private IReadOnlyList<MomentView> Moments()

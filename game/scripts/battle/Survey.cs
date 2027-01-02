@@ -7,6 +7,7 @@ using Hexcom.Rules;
 using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
 using Hexcom.Rules.Sites;
+using NoticeLevel = Hexcom.Rules.Battles.NoticeLevel;
 using Soldier = Hexcom.Rules.Battles.Soldier;
 
 namespace Hexcom.Game.Play;
@@ -69,6 +70,7 @@ public sealed class Survey
         // Of a walk by hand the next piece is waited for, and nobody asks how far he could go meanwhile.
         if (_underway) return;
         _ = Reach;
+        _ = Noticed;
         Report(me.Hex, me.Stance);
         Plan(new EndTurnOrder());
         foreach (var order in OnTheBar(me)) Plan(order);
@@ -120,6 +122,7 @@ public sealed class Survey
         _throwsIn.Clear();
         _peaks.Clear();
         _reports.Clear();
+        _noticed.Clear();
         _reach = null;
     }
 
@@ -156,6 +159,15 @@ public sealed class Survey
     /// <summary>What he will lack in his next turn for having run far in this one.</summary>
     public int TiresBy(Soldier soldier) => _view.TiresBy(soldier);
 
+    private readonly Dictionary<Gait, IReadOnlyDictionary<Hex, NoticeLevel>> _noticed = new();
+
+    /// <summary>Where a guard the squad has found would notice him, of the places he can reach at the pace he goes. Nothing once somebody is alerted: then it is cover that matters.</summary>
+    public IReadOnlyDictionary<Hex, NoticeLevel> Noticed
+        => Reach is not { } reach ? NoHexes : _noticed.TryGetValue(Gait, out var marks) ? marks
+            : _noticed[Gait] = _view.Hidden && _view.Contacts.Count > 0 ? Timed("noticed", () => _view.NoticeMarks(reach.All.Select(r => r.Hex), Gait)) : NoHexes;
+
+    private static readonly Dictionary<Hex, NoticeLevel> NoHexes = new();
+
     public Reach? Reach => Active is { } a ? _reach ??= Timed("reach", () => _view.Reach(a, Gait)) : null;
 
     /// <summary>Out to that side to look: past a corner, or to the gap of the door before him.</summary>
@@ -187,9 +199,6 @@ public sealed class Survey
     // ---- the quiet ways
 
     public QuietRules Quiet => _view.Rules.Quiet;
-
-    /// <summary>Everybody of theirs stands in the order of play, found or not.</summary>
-    public bool StripComplete => _view.StripComplete;
 
     /// <summary>How far off somebody going at that pace is heard, metres.</summary>
     public double HeardAt(Gait pace) => _view.Rules.Noise.Of(pace);

@@ -19,10 +19,8 @@ public sealed class CameraWork
     /// <summary>The player's preference; a capture or a bot run keeps it on.</summary>
     public bool Follow { get; set; } = true;
 
-    /// <summary>The camera behind one of ours. While it holds the lens nothing here moves it.</summary>
-    public HeadCamera? Behind { get; set; }
-
-    private bool Free => Behind is not { Holding: true };
+    /// <summary>Something else has the lens, as in a shot seen from close by: nothing here moves it then.</summary>
+    private bool Free => _camera.Holder is not { Holding: true };
 
     /// <summary>Whether the battle should wait for the camera to arrive.</summary>
     public bool OnItsWay => Free && _camera.Gliding;
@@ -33,7 +31,7 @@ public sealed class CameraWork
     /// </summary>
     private static readonly Rect2 Clear = new(0.12f, 0.31f, 0.76f, 0.45f), Roomy = new(0.06f, 0.26f, 0.88f, 0.55f);
 
-    private const float Furthest = 62f;
+    private const float Furthest = TacticalCamera.Furthest;
 
     public float Away => Free ? _camera.Distance : 4f;
 

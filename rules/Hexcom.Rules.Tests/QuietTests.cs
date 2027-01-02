@@ -24,11 +24,11 @@ public class QuietTests
         }
     }
 
-    internal static RosterEntry Ours(double x, double z, double facing, string name = "Ours", int initiative = 20)
-        => Rosters.Ours(new Point(x, z), facing, Armoury.ServiceRifle, name: name, initiative: initiative) with { Sidearm = Armoury.QuietPistol, SidearmMagazines = 1, Gases = 1, Stance = Stance.Crouching };
+    internal static RosterEntry Ours(double x, double z, double facing, string name = "Ours")
+        => Rosters.Ours(new Point(x, z), facing, Armoury.ServiceRifle, name: name) with { Sidearm = Armoury.QuietPistol, SidearmMagazines = 1, Gases = 1, Stance = Stance.Crouching };
 
-    internal static RosterEntry Guard(double x, double z, double facing, Alertness alertness = Alertness.Relaxed, string name = "Theirs", int initiative = 1)
-        => Rosters.Theirs(new Point(x, z), facing, Armoury.ServiceRifle, alertness, initiative, name) with { Stats = new SoldierStats { Initiative = initiative, HitPoints = 26 } };
+    internal static RosterEntry Guard(double x, double z, double facing, Alertness alertness = Alertness.Relaxed, string name = "Theirs")
+        => Rosters.Theirs(new Point(x, z), facing, Armoury.ServiceRifle, alertness, name) with { Stats = new SoldierStats { HitPoints = 26 } };
 
     internal static Battle On(Site site, RuleBook? rules, params RosterEntry[] who) => new(site, who, 1, rules);
 
@@ -121,7 +121,7 @@ public class QuietTests
     [Fact]
     public void A_guard_may_do_it_to_one_of_ours_who_has_not_noticed_him()
     {
-        var battle = On(Plans.Empty(), null, Ours(0, 0, 90, initiative: 1), Guard(-1, 0, 90, Alertness.Alert, initiative: 30));
+        var battle = On(Plans.Empty(), null, Ours(0, 0, 90), Guard(-1, 0, 90, Alertness.Alert));
         Assert.Equal(1, battle.Active!.Id);
         for (var i = 0; i < 3 && battle.View(Side.Hostile).ContactOn(0) is not { InView: true }; i++)
         {
@@ -244,7 +244,7 @@ public class QuietTests
     [Fact]
     public void A_canister_through_the_door_fills_the_room_and_whoever_is_in_it_is_out_cold_at_his_next_turn()
     {
-        var battle = On(Hut(open: true), null, Ours(-3, 0, 90), Guard(6, 0, 90), Guard(6, 1.5, 90, name: "Mate"), Guard(-3, 20, 180, name: "Outside", initiative: 0));
+        var battle = On(Hut(open: true), null, Ours(-3, 0, 90), Guard(6, 0, 90), Guard(6, 1.5, 90, name: "Mate"), Guard(-3, 20, 180, name: "Outside"));
         Study(battle);
         var plan = battle.Plan(new ThrowOrder(At(battle, 6, 0), GrenadeKind.Gas));
         Assert.True(plan.Allowed, plan.Refusal);
@@ -338,7 +338,7 @@ public class QuietTests
     [Fact]
     public void Gas_that_comes_out_at_a_door_is_breathed_by_whoever_stands_outside_it()
     {
-        var battle = On(Hut(open: false), null, Ours(6.5, 0, 90, initiative: 30), Guard(-20, 20, 180), Ours(2.6, 0, 90, "Mate"));
+        var battle = On(Hut(open: false), null, Ours(6.5, 0, 90), Guard(-20, 20, 180), Ours(2.6, 0, 90, "Mate"));
         battle.Commit(new ThrowOrder(At(battle, 7.5, 0), GrenadeKind.Gas));
         battle.Commit(new EndTurnOrder());
         Settle(battle);
@@ -375,7 +375,7 @@ public class QuietTests
     private static Battle Behind(RuleBook? rules = null, bool mate = false)
     {
         var who = new List<RosterEntry> { Ours(3, 0, 90) with { Stance = Stance.Standing }, Guard(6, 0, 270) };
-        if (mate) who.Add(Ours(1.6, 0.3, 90, "Mate", 15) with { Stance = Stance.Standing });
+        if (mate) who.Add(Ours(1.6, 0.3, 90, "Mate") with { Stance = Stance.Standing });
         var battle = On(Hut(open: false), rules, who.ToArray());
         for (var i = 0; i < who.Count; i++)
         {
@@ -404,7 +404,7 @@ public class QuietTests
         Assert.True(battle.Plan(new FireOrder(1, "Standard", true)).InTime);
         Assert.False(battle.Plan(new FireOrder(1, "Aimed", false)).InTime);
         // Three metres from him and still at a loss, he goes down if he is hit at all; the rifle is no better than ever.
-        Assert.True(battle.Plan(new FireOrder(1, "Snap", true)).Shot is { Unsuspecting: true } quick && quick.DownChance == quick.Chance);
+        Assert.True(battle.Plan(new FireOrder(1, "Snap", true)).Shot is { Unsuspecting: true } quick && Math.Abs(quick.DownChance - quick.Chance) < 1e-9);
         Assert.True(battle.Plan(new FireOrder(1, "Snap", false)).Shot is { Unsuspecting: false, DownChance: 0 });
         battle.Commit(new FireOrder(1, "Standard", true));
         Settle(battle);
@@ -558,7 +558,7 @@ public class QuietTests
         var door = field.MiddleOf("main-core");
         var outside = field.Nearest(new Point(door.X, door.Z + 1))!.Value.Point();
         var inside = field.Nearest(new Point(door.X, door.Z - 3.5))!.Value.Point();
-        roster[0] = roster[0] with { At = outside, Facing = Bearing.Of(outside, inside)!.Value, Stance = Stance.Standing, Stats = roster[0].Stats with { Initiative = 40 } };
+        roster[0] = roster[0] with { At = outside, Facing = Bearing.Of(outside, inside)!.Value, Stance = Stance.Standing };
         var officer = roster.FindIndex(r => r.Name == "Lt. Brandt");
         roster[officer] = roster[officer] with { At = inside, Facing = Bearing.Of(inside, outside)!.Value };
         var battle = new Battle(site, roster, seed, MindModel.Easy.Rules(RuleBook.Default, "rear"));

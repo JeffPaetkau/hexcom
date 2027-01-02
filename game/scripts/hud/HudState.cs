@@ -21,7 +21,7 @@ public enum HudPhase
     /// <summary>One of ours is up but an order is being carried out: everything stays, dimmed, and refuses input.</summary>
     Busy,
 
-    /// <summary>Somebody else is acting. Never says who unless <see cref="HudState.Order"/> does.</summary>
+    /// <summary>Their turn, or the picture of it. The interface shows that it goes on and nothing of who or what.</summary>
     Others,
 
     /// <summary>An enemy's move is held while the player answers <see cref="HudState.Reaction"/>.</summary>
@@ -38,20 +38,36 @@ public sealed record HudState
 
     public int Round { get; init; } = 1;
 
-    /// <summary>The soldier in the bottom left panel: ours who is up, or the last of ours to act while others do. Null hides the panel.</summary>
-    public SoldierView? Soldier { get; init; }
+    // ---- Our turn and theirs, and the squad: what the screen is built on since 1 January 2027.
+
+    /// <summary>
+    /// Whose turn it is, also while <see cref="Phase"/> is Busy or Reaction. When it changes the interface itself lets "Your turn" or "Enemy turn" go over the
+    /// screen: change it as the picture gets there and not as the rules do.
+    /// </summary>
+    public HudSide Turn { get; init; }
+
+    /// <summary>All of ours, always the same and in the same order, whatever has become of them: a hand learns a place. F1 to F4 go by it.</summary>
+    public IReadOnlyList<MemberView> Team { get; init; } = Array.Empty<MemberView>();
+
+    /// <summary>The <see cref="MemberView.Id"/> of the one who is given orders. Null while nobody is.</summary>
+    public string? Chosen { get; init; }
+
+    /// <summary>Every enemy one of ours sees now, for the row of heads. Keep the order while they stay in sight; Tab goes through those with a chance.</summary>
+    public IReadOnlyList<HeadView> Heads { get; init; } = Array.Empty<HeadView>();
+
+    /// <summary>How many of ours can still do something worth doing. Not zero, and End turn asks once more before <see cref="BattleHud.EndTurnPressed"/> comes.</summary>
+    public int CanAct { get; init; }
+
+    /// <summary>Nobody of theirs is alerted as far as the squad knows. Going from true to false is the moment it ends, and is shown as one. Null shows nothing.</summary>
+    public bool? Hidden { get; init; }
+
+    /// <summary>What ended it, said with that moment: "Sentry 1 saw Reyes". Null when the squad cannot tell.</summary>
+    public string? HiddenEndedBy { get; init; }
+
+    // ---- The order under the pointer, and the rest.
 
     /// <summary>What the order under the cursor would cost him. Null when nothing is pointed at.</summary>
     public ApPreview? Preview { get; init; }
-
-    /// <summary>The order of play from the one now acting onward, only units the squad knows of.</summary>
-    public IReadOnlyList<TurnSlot> Order { get; init; } = Array.Empty<TurnSlot>();
-
-    /// <summary>
-    /// Whether to say others may act in between. Keep it on for as long as the squad cannot be sure it has found
-    /// everyone; turning it off is itself information. The strip marks every gap alike, so it can give away no number and no place.
-    /// </summary>
-    public bool UnknownsMayAct { get; init; } = true;
 
     /// <summary>The action bar from left to right, at most nine; the first gets key 1. Leave refused ones in, with the reason.</summary>
     public IReadOnlyList<ActionView> Actions { get; init; } = Array.Empty<ActionView>();
@@ -59,26 +75,11 @@ public sealed record HudState
     /// <summary>The <see cref="ActionView.Id"/> now selected. Null means the default, moving.</summary>
     public string? Selected { get; init; }
 
-    /// <summary>What ending the turn now would bank for reactions, under the End turn button. Null hides the figure.</summary>
-    public int? EndTurnBanks { get; init; }
-
-    /// <summary>Ending the turn now goes on with the overwatch he was on.</summary>
-    public bool EndTurnKeeps { get; init; }
-
-    /// <summary>What ending the turn as he stands would leave him to: "Sentry 1 has you in his sights". Null draws nothing.</summary>
-    public string? EndTurnDanger { get; init; }
-
-    /// <summary>What goes on: "overwatch", "ambush". Given, it says so whether or not <see cref="EndTurnKeeps"/> is set.</summary>
-    public string? EndTurnKeepsWhat { get; init; }
-
     /// <summary>The shot being lined up. Not null means "aiming": the target panel is open and the target's tag shows the chance.</summary>
     public TargetView? Target { get; init; }
 
     /// <summary>While a grenade is in hand and the cursor is on a place: what it would do there.</summary>
     public BlastView? Blast { get; init; }
-
-    /// <summary>Where what he throws comes down, when it is seen with him. The card says then what the panel would, and the panel comes with Ctrl.</summary>
-    public LandView? Lands { get; init; }
 
     /// <summary>The same for smoke.</summary>
     public SmokeView? Smoke { get; init; }
@@ -100,13 +101,7 @@ public sealed record HudState
 
     public IReadOnlyList<EnemyTag> Enemies { get; init; } = Array.Empty<EnemyTag>();
 
-    /// <summary>While he is moved by keys: the step the next press takes. It stands in the place of <see cref="Hover"/>'s card.</summary>
-    public StepView? Step { get; init; }
-
     public IReadOnlyList<SquadTag> Squad { get; init; } = Array.Empty<SquadTag>();
-
-    /// <summary>All of ours in the order of the squad, whatever has become of them, for the frames round their pictures.</summary>
-    public IReadOnlyList<QuarterView> Quarters { get; init; } = Array.Empty<QuarterView>();
 
     public IReadOnlyList<MarkerView> Markers { get; init; } = Array.Empty<MarkerView>();
 
@@ -115,64 +110,70 @@ public sealed record HudState
     public MissionView? Mission { get; init; }
 }
 
-/// <summary>Everything about the soldier in the corner panel.</summary>
-public sealed record SoldierView
+/// <summary>What one of ours has declared for their turn.</summary>
+public enum Hold { None, Overwatch, Ambush }
+
+/// <summary>One of ours at the lower left. What he carries is shown for the chosen one alone, so give it for all.</summary>
+public sealed record MemberView
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
-
-    /// <summary>Leader, Scout, Gunner, Marksman; also picks the drawn stand-in when there is no <see cref="Portrait"/>.</summary>
-    public required string Role { get; init; }
-
-    /// <summary>About 256 px square, head and shoulders. Null draws a stand-in bust.</summary>
+    public string Role { get; init; } = "";
     public Texture2D? Portrait { get; init; }
-
-    public int Ap { get; init; }
-    public int ApMax { get; init; } = 100;
-
-    /// <summary>AP in one stride, which is what one division of the bar stands for.</summary>
-    public int ApPerStride { get; init; } = 5;
-
-    /// <summary>What a stride costs him as he stands now, for the words: creeping costs more than walking.</summary>
-    public double StrideCost { get; init; } = 5;
-
-    /// <summary>What he lacks in this turn for having run far in his last, and what he will lack in his next for having run far in this.</summary>
-    public int TiredBy { get; init; }
-    public int TiresBy { get; init; }
 
     public int Hp { get; init; }
     public int HpMax { get; init; }
-    public HudStance Stance { get; init; }
+    public int Ap { get; init; }
+    public int ApMax { get; init; } = 100;
+
+    /// <summary>He has points for something. Without it his picture is dimmed.</summary>
+    public bool CanAct { get; init; } = true;
+
+    /// <summary>Somebody of theirs knows of him, as far as the squad can tell.</summary>
+    public bool Seen { get; init; }
+    public Hold Holds { get; init; }
+
+    /// <summary>He holds it with the pistol.</summary>
+    public bool WithPistol { get; init; }
+    public bool Core { get; init; }
+    public bool Down { get; init; }
+
+    /// <summary>He is out of the place and safe.</summary>
+    public bool Away { get; init; }
+    public bool Crouching { get; init; }
+
     public WeaponView? Weapon { get; init; }
-
-    /// <summary>Grenades left. Null when he carries none at all.</summary>
-    public int? Grenades { get; init; }
-
-    /// <summary>Smoke grenades left. Null when he carries none at all.</summary>
-    public int? Smokes { get; init; }
-
-    /// <summary>Canisters of gas left. Null when he carries none at all.</summary>
-    public int? Gases { get; init; }
-
-    /// <summary>The silenced pistol. Null when he has none.</summary>
     public WeaponView? Pistol { get; init; }
 
-    public bool Overwatch { get; init; }
+    /// <summary>What is left of each. Null when he was given none at all.</summary>
+    public int? Grenades { get; init; }
+    public int? Smokes { get; init; }
+    public int? Gases { get; init; }
 
-    /// <summary>The arc held in degrees while on overwatch, or null.</summary>
-    public int? OverwatchArc { get; init; }
+    /// <summary>One short line more about the chosen one: "Long run: 20 AP fewer next turn".</summary>
+    public string? Note { get; init; }
+}
 
-    public bool AmbushSet { get; init; }
+/// <summary>The three states of the design. In this order, for the colours: grey, yellow, red.</summary>
+public enum Awareness { Unaware, Suspicious, Alerted }
 
-    /// <summary>He holds the arc or lies in wait with the pistol, and not with the rifle.</summary>
-    public bool WithPistol { get; init; }
-    public bool CarryingCore { get; init; }
+/// <summary>One head in the row of targets: somebody of theirs in the squad's sight, and what the chosen one could do about him.</summary>
+public sealed record HeadView
+{
+    /// <summary>The same as his <see cref="EnemyTag.Id"/>.</summary>
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public Texture2D? Portrait { get; init; }
 
-    /// <summary>Whether they know about him, the same as on his <see cref="SquadTag"/>.</summary>
-    public Notice Notice { get; init; }
+    /// <summary>Of the shot that is chosen, or of the usual one. Null when the chosen man has none: then say why.</summary>
+    public float? Chance { get; init; }
 
-    /// <summary>What to say of it, where the usual words would claim more than the squad knows.</summary>
-    public string? NoticeWords { get; init; }
+    /// <summary>"No line to him", "Out of range", "Not enough points". Shown on hovering.</summary>
+    public string? WhyNot { get; init; }
+
+    /// <summary>He has no cover from the chosen one.</summary>
+    public bool Flanked { get; init; }
+    public Awareness? Awareness { get; init; }
 }
 
 public enum WeaponFamily { Kinetic, Energy }
@@ -201,62 +202,14 @@ public sealed record WeaponView
 /// <param name="Banked">AP that would go into the bank if the turn ended after it.</param>
 public sealed record ApPreview(int Spend, int Banked);
 
-/// <summary>One place in the turn order.</summary>
-public sealed record TurnSlot
-{
-    public required string Id { get; init; }
-
-    private readonly string? _key;
-
-    /// <summary>What he goes by in the row from first to last, where <see cref="Id"/> changes once he is found. The same as that if not set.</summary>
-    public string Key { get => _key ?? Id; init => _key = value; }
-    public required string Name { get; init; }
-    public string Role { get; init; } = "";
-    public HudSide Side { get; init; }
-    public Texture2D? Portrait { get; init; }
-
-    /// <summary>Somebody known to be there but not made out: drawn as a question mark. Do not use it for those the squad has never noticed.</summary>
-    public bool ShapeOnly { get; init; }
-
-    /// <summary>One nobody of ours has found yet. He has his place in the order and that is all: no name, no post, no hint of where. A dim plain mark.</summary>
-    public bool Unfound { get; init; }
-
-    /// <summary>
-    /// He is out of it. Set it when the picture has shown it, which for one the squad sees is when the body lies on the ground, and leave the slot out or in
-    /// afterwards as is easier: the strip strikes him out, folds him away and never brings him back.
-    /// </summary>
-    public bool Down { get; init; }
-
-    /// <summary>
-    /// Two or three characters small on the picture, "S3" for Sentry 3: several kinds share a picture, so a number alone would not tell
-    /// them apart. Null draws nothing.
-    /// </summary>
-    public string? Mark { get; init; }
-
-    /// <summary>The number alone, used where there is no <see cref="Mark"/>.</summary>
-    public int? Number { get; init; }
-
-    /// <summary>His state of mind when we know it, for a dot under the portrait. Null otherwise.</summary>
-    public Mind? Mind { get; init; }
-
-    /// <summary>
-    /// The one acting now: drawn large. Set it on the first slot, or on none when whoever is acting is not known to the squad;
-    /// the strip then starts with the next one it does know. While one of ours is up the first slot is taken as acting anyway.
-    /// </summary>
-    public bool Acting { get; init; }
-
-    /// <summary>True for the first slot of the next round: a round mark is drawn before it.</summary>
-    public bool StartsRound { get; init; }
-
-    /// <summary>Ours only: holding overwatch or an ambush.</summary>
-    public bool Holding { get; init; }
-}
-
 /// <summary>What an action is, which gives it its icon and its letter key.</summary>
 public enum ActionKind
 {
     Move, SnapShot, StandardShot, AimedShot, Burst, Overwatch, Ambush, Crouch, Stand, Reload, Cool, Grenade,
     Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke, Knife, Pistol, Gas,
+
+    /// <summary>How he goes: <see cref="ActionView.Paces"/> from the slowest to the fastest and <see cref="ActionView.Pace"/>, the one he has. Each click is the next.</summary>
+    Pace,
 }
 
 public sealed record ActionView
@@ -295,6 +248,9 @@ public sealed record TargetView
     public required string Id { get; init; }
     public required string Name { get; init; }
 
+    /// <summary>He has no cover from the shooter: said in yellow under his name.</summary>
+    public bool Flanked { get; init; }
+
     /// <summary>How the shot is taken: "Aimed shot".</summary>
     public required string Mode { get; init; }
     public int Cost { get; init; }
@@ -306,7 +262,7 @@ public sealed record TargetView
     /// <summary>For a burst, the chance of each round in turn, the first the same as <see cref="Chance"/>; they climb and go wider. Empty for a single shot.</summary>
     public IReadOnlyList<float> Rounds { get; init; } = Array.Empty<float>();
 
-    /// <summary>Why the chance is what it is, most telling first. At most six.</summary>
+    /// <summary>The sum the chance comes from, the weapon first, as the rules give it: "Standard 77, Half cover -20, Height +10". At most six.</summary>
     public IReadOnlyList<ChanceReason> Reasons { get; init; } = Array.Empty<ChanceReason>();
     public int DamageMin { get; init; }
     public int DamageMax { get; init; }
@@ -365,6 +321,10 @@ public sealed record HexView
 
     /// <summary>AP to walk there, or null when he cannot.</summary>
     public int? Cost { get; init; }
+
+    /// <summary>What he would have left there, and whether that is enough for a standard shot.</summary>
+    public int? Left { get; init; }
+    public bool StillFires { get; init; }
     public int Strides { get; init; }
 
     /// <summary>What a click does here if it is not to walk: "Open door". It stands where the strides do.</summary>
@@ -484,6 +444,13 @@ public sealed record EnemyTag
 
     /// <summary>His health as a share when it can be told; null draws none.</summary>
     public float? Health { get; init; }
+
+    /// <summary>The true figures, for one of theirs in sight. Drawn as pips.</summary>
+    public int? Hp { get; init; }
+    public int? HpMax { get; init; }
+
+    /// <summary>Which of the three states he is in, when the squad can see it: what he knows is shown over his head.</summary>
+    public Awareness? Awareness { get; init; }
 }
 
 /// <summary>Whether a soldier of ours has been noticed, as far as the squad knows.</summary>
