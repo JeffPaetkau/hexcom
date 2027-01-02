@@ -269,6 +269,9 @@ internal sealed class Throwing : Motion
         if (far) left = left.Turned(new Quaternion(Vector3.Back, Mathf.DegToRad(12)));
         left = left.Turned(new Quaternion(Vector3.Up, Mathf.DegToRad(body.Chest.Y - turned.Y) * 0.7f));
         right = right.Turned(new Quaternion(Vector3.Right, Mathf.DegToRad(18 * up)));
+        // A glove for catching hangs from the recorded man's left hand, and his right has nothing heavy to let go of: it goes on after the grenade with the fingers first.
+        left = left with { Fingers = left.Fingers.Lerp(left.Fore, 0.7f) };
+        if (!under) right = right with { Fingers = right.Fingers.Lerp(right.Fore + right.Palm * 0.35f, 0.9f * Mathf.SmoothStep(Leaves - 0.03f, Leaves + 0.08f, t)) };
         if (_room != Vector3.One)
         {
             Basis faces = Rig.Turn(0, turned.Y, 0);
