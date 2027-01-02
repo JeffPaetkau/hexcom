@@ -130,22 +130,28 @@ public partial class HexTip : HudPart
         public float Width => 12 + HudStyle.Width(Words, Body, 15) + (Tail is null ? 0 : 8 + HudStyle.Width(Tail, Body, 13)) + 12;
     }
 
-    /// <summary>More than this is not read before the click. Dangers are never dropped for it.</summary>
+    /// <summary>More than this is not read before the click.</summary>
     private const int Most = 4;
 
-    /// <summary>What he runs into first, then what the place is worth. His cover is said by the shields on the ground, and who would notice him by the hexes.</summary>
+    /// <summary>The worst first, then what the place is worth. His cover is said by the shields on the ground.</summary>
     private List<Line> Lines()
     {
         var lines = new List<Line>();
         if (_shown is not { } h) return lines;
+        var risks = h.Risks.Concat(h.Tires is { } tires ? new[] { new Danger(tires, DangerLevel.Minor) } : Array.Empty<Danger>()).OrderBy(r => r.Level).ToList();
+        void Say(Func<DangerLevel, bool> which)
+        {
+            foreach (var risk in risks.Where(r => which(r.Level))) lines.Add(new(risk.Words, risk.Level switch { DangerLevel.Deadly or DangerLevel.Found => Red, DangerLevel.Noticed => Yellow, _ => Amber }));
+        }
         if (h.Way is { } way) lines.Add(new(way, Soft));
+        Say(l => l <= DangerLevel.Found);
         if (h.Throw is { } thrown) lines.Add(new(thrown.Words, thrown.Clears ? Good : Amber));
-        if (h.Gain is { } gain) lines.Add(new(gain, Good));
         if (h.Note is { } note) lines.Add(new(note, Amber));
-        if (h.Tires is { } tires) lines.Add(new(tires, Amber));
-        foreach (var risk in h.Risks) lines.Add(new(risk, Amber));
+        Say(l => l is DangerLevel.Grave or DangerLevel.Noticed);
+        if (h.Gain is { } gain) lines.Add(new(gain, Good));
+        Say(l => l == DangerLevel.Minor);
+        if (lines.Count > Most) lines.RemoveRange(Most, lines.Count - Most);
 
-        if (h.Leans is { } leans) lines.Add(new(leans, Good));
         Line? shot = h.Shot switch
         {
             null => null,
@@ -154,7 +160,8 @@ public partial class HexTip : HudPart
         };
         // As many as can be read before the click: of those who only might see him most are left out, and the shot where the dangers fill the card.
         if (shot is { } best && lines.Count < Most) lines.Add(best);
-        var maybe = Math.Min(h.Perhaps.Count, Math.Max(1, Most - lines.Count));
+        if (h.Leans is { } leans && lines.Count < Most) lines.Add(new(leans, Good));
+        var maybe = Math.Min(h.Perhaps.Count, Most - lines.Count);
         for (var i = 0; i < maybe; i++) lines.Add(new(h.Perhaps[i].Words, Soft, i == maybe - 1 && h.Perhaps.Count > maybe ? $"and {h.Perhaps.Count - maybe} more" : null));
         return lines;
     }

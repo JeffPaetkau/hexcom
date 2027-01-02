@@ -83,6 +83,7 @@ public partial class TagLayer
         var grave = moment is { Grave: true };
 
         const float sign = 18f;
+        var left = e.ShotLeft ? 13f : 0f;
         var (hp, most) = e.HpMax is { } full ? (e.Hp ?? full, full) : e.Health is { } share ? (Mathf.CeilToInt(share * 10), 10) : (0, 0);
         var pips = most > 0 ? PipsWide(most) : 0;
         var level = 2;
@@ -92,7 +93,7 @@ public partial class TagLayer
         Rect2 Shape(int at)
         {
             var words = at == 0 ? 0 : HudStyle.Width(name, Strong, 15) + (at == 2 && doing != "" ? 7 + HudStyle.Width(doing, Body, 14) : 0);
-            var wide = Mathf.Max(sign + words, pips) + 10;
+            var wide = Mathf.Max(sign + words + left, pips) + 10;
             var tall = 19f + (pips > 0 ? 9 : 0);
             return new Rect2(-wide / 2, -tall, wide, tall);
         }
@@ -108,11 +109,13 @@ public partial class TagLayer
         if (plate.End.Y < head.Y - 16 || Mathf.Abs(seat.X - head.X) > 14) DrawLine(new Vector2(Mathf.Clamp(head.X, plate.Position.X + 4, plate.End.X - 4), plate.End.Y), head + new Vector2(0, -2), colour.Fade(0.6f), 1f, true);
 
         var says = level == 0 ? 0 : HudStyle.Width(name, Strong, 15) + (level == 2 && doing != "" ? 7 + HudStyle.Width(doing, Body, 14) : 0);
-        var x = Mathf.Round(seat.X - (sign + says) / 2);
+        var x = Mathf.Round(seat.X - (sign + says + left) / 2);
         Know(new Vector2(x + (level == 0 ? sign / 2 : 7), plate.Position.Y + 9.5f), state, colour.Fade(strength), memory.Changed);
         if (level > 0)
         {
             var end = x + sign + this.Words(new Vector2(x + sign, plate.Position.Y + 1), name, Strong, 15, (state is >= Awareness.Suspicious ? colour : meant ? Ink : Soft).Fade(strength));
+            // His shot out of turn is still in him: one round beside his name.
+            if (left > 0) { this.Icon("round", new Vector2(end + 8, plate.Position.Y + 9.5f), 12, Theirs.Fade(strength)); end += left; }
             if (level == 2 && doing != "") this.Words(new Vector2(end + 7, plate.Position.Y + 2), doing, Body, 14, grave ? Red : moment is not null ? Yellow : Soft);
         }
         if (pips > 0) Pips(this, new Rect2(Mathf.Round(seat.X - pips / 2), plate.End.Y - 8, pips, PipTall), hp, most, Theirs.Fade(strength));

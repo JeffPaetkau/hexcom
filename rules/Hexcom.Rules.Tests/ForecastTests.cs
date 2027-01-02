@@ -243,6 +243,33 @@ public sealed class ForecastTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void A_way_that_ends_before_a_room_nobody_has_looked_into_says_so_on_the_doorway_itself(bool known)
+    {
+        // A hut with an arch in its west wall and a window in its south wall, where a mate may be looking in.
+        Building room = new("b", "Hut", new Point[] { new(5, -6), new(20, -6), new(20, 6), new(5, 6) }, 3);
+        var walls = new[]
+        {
+            new Wall("w1", new(5, -6), new(5, -0.9), 3), new Wall("w2", new(5, 0.9), new(5, 6), 3), new Wall("n", new(5, -6), new(20, -6), 3), new Wall("e", new(20, -6), new(20, 6), 3),
+            new Wall("s1", new(5, 6), new(6, 6), 3), new Wall("sill", new(6, 6), new(19, 6), 0.8), new Wall("s2", new(19, 6), new(20, 6), 3),
+        };
+        var battle = new Battle(Plans.Empty(40, walls) with { Buildings = new[] { room } }, new[]
+        {
+            Rosters.Ours(new(-4, 8), 90), Rosters.Ours(known ? new(12, 7.5) : new(-20, 9), 0, alertness: Alertness.Combat, name: "Mate"), Rosters.Theirs(new(-35, -35), 270, alertness: Alertness.Relaxed),
+        }, 1);
+        CombatTests.Until(battle, 0);
+        var view = battle.View(Side.Player);
+        bool Blind(double x, double z) { var plan = battle.Plan(new MoveOrder(At(battle, x, z), Gait.Walk)); Assert.True(plan.Allowed, plan.Refusal); return view.EndsBlind(plan); }
+
+        Assert.Equal(!known, Blind(4.3, 0));
+        Assert.Equal(!known, Blind(5.6, 0));
+        // Out in the open, and at the blank wall, there is nothing to look into.
+        Assert.False(Blind(-3, 2));
+        Assert.False(Blind(4, 5));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void Opening_a_door_shows_who_would_have_a_line_through_it_and_whether_anybody_has_looked_in(bool known)
     {
         // A room with a door in its west wall and a window in its south wall. The guard inside looks at the door; a mate may be at the window.

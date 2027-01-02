@@ -145,6 +145,8 @@ before. No dice and nothing that builds up:
 Half of it out of a lit room, one and a half times for a warier one (not the 3 m). He hears a walk at 6 m and a run at 12 m and is suspicious. It counts at every step, and where each
 of ours stands when our turn ends.
 
+- `view.EndsBlind(move)`: its way ends with a room before him that nobody of the squad has looked into this round, by an open door, an arch or a window (`Battle.Unlooked.cs`).
+  A door the move itself opens is in `OrderPlan.Door`. `view.NoticesHim(soldier)` is what each known guard sees of one of ours where he stands.
 - `view.Notices(hex, gait)` says which known guards would make what of the chosen one there (`Guard`, `Notice`, `ByEar`, and `InView`: if false it holds if he is still there), and
   `view.NoticeMarks(hexes, gait)` the worst for each hex: the marks on the ground. The battle asks the same question, so **what is marked is what happens**. `Plan(...).Witnesses` is the same
   for a whole order. Nothing is said of guards nobody has found.

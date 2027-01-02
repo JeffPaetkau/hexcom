@@ -75,6 +75,15 @@ public partial class TargetPanel : HudPart
             Right(y + 36, "damage", Body, 15, Soft);
         }
         y += 66;
+        if (t.Back is { } back)
+        {
+            var red = back.Level <= DangerLevel.Found;
+            var parts = Break(back.Words, Strong, 17, W - Pad - 21 - 12);
+            if (draw) DrawRect(new Rect2(8, y, W - 16, 6 + 20 * parts.Count), (red ? Red : Amber).Fade(0.16f));
+            if (draw) this.Icon("warning", new Vector2(Pad + 7, y + 12), 15, red ? Red : Amber);
+            foreach (var part in parts) { Say(Pad + 21, y + 3, part, Strong, 17, red ? Red : Amber); y += 20; }
+            y += 14;
+        }
         if (t.Rounds.Count > 1)
         {
             Say(Pad, y, $"{t.Rounds.Count} rounds", Body, 16, Soft);

@@ -76,18 +76,20 @@ public partial class ClockPart : HudPart
             var from = Mathf.Max(at, line.Position.X);
             DrawRect(new Rect2(from, line.Position.Y, Mathf.Max(0, Mathf.Min(at + 36, line.End.X) - from), 2), Theirs);
         }
-        var sign = State.Hidden == true ? "Hidden" : null;
+        // Nobody knows of them, and yet somebody is about to: that is not to be read as safe.
+        var half = State.Hidden == true && State.Team.Any(m => m is { Down: false, Away: false, HalfSeen: not null });
+        var sign = half ? "Half seen" : State.Hidden == true ? "Hidden" : null;
         var words = theirs ? "Enemy turn" : sign;
         if (words is null) return;
         var both = HudStyle.Width(words, Strong, 16) + (sign is null ? 0 : 22);
         var left = Mathf.Round(mid - both / 2);
         if (sign is not null)
         {
-            this.Icon("eye-closed", new Vector2(left + 9, 41), 20, new Color(Dark, 0.7f));
-            this.Icon("eye-closed", new Vector2(left + 9, 40), 18, Ours);
+            this.Icon(half ? "eye" : "eye-closed", new Vector2(left + 9, 41), 20, new Color(Dark, 0.7f));
+            this.Icon(half ? "eye" : "eye-closed", new Vector2(left + 9, 40), 18, half ? Yellow : Ours);
             left += 22;
         }
-        this.WordsOver(new Vector2(left, 31), words, Strong, 16, theirs ? Theirs : Ours);
+        this.WordsOver(new Vector2(left, 31), words, Strong, 16, theirs ? Theirs : half ? Yellow : Ours);
     }
 }
 
