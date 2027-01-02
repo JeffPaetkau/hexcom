@@ -76,7 +76,7 @@ public partial class Soldier
     private void StandOff(Vector3 ground, float covered, float dt)
     {
         // Two who have hold of each other make no room for each other, and who works at something stays where he is to it.
-        if (_motion is Takedown { Begun: true } or Soldiers.Struggle { Begun: true } or Resisting or PaneBlow { Begun: true } or CoreLift { Begun: true } || _taken) { _drift = Vector3.Zero; return; }
+        if (_motion is Takedown { Begun: true } or Soldiers.Struggle { Begun: true } or Resisting or PaneBlow { Begun: true } or CoreLift { Begun: true } or DoorHand || _taken) { _drift = Vector3.Zero; return; }
         if (Away == null) { _asideWanted = Berth; }
         else if (_motion is VaultMotion over) { _aside += (over.Off(Away) - _aside).LimitLength(2.5f * dt); return; }
         else if (_motion is ClimbMotion) _asideWanted = Vector3.Zero;

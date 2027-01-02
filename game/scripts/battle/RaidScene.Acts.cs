@@ -8,7 +8,7 @@ using Hexcom.Rules.Grounds;
 
 namespace Hexcom.Game.Play;
 
-// For --acts knife,struggle,core,pane,falls,throws: what two men do to each other, or one with his hands, staged on the real ground and filmed from near by and low, twelve
+// For --acts knife,struggle,core,pane,falls,throws,doors,reloads: what two men do to each other, or one with his hands, staged on the real ground and filmed from near by and low, twelve
 // pictures a second with HEXCOM_FPS=24. Nothing happens in the battle. Each goes into a folder of its own; --only-places picks some of them by their number.
 public partial class RaidScene
 {
@@ -229,6 +229,30 @@ public partial class RaidScene
                     given = !_intent.Open;
                 });
                 break;
+            case "doors":
+                // Doors opened and shut by hand from where the rules let one do it: before the opening and beside the frame, from within and from without, standing and crouched.
+                var nth = 0;
+                foreach (var door in _site.Site.Doors.Where(d => d.Building is not null).OrderBy(d => d.Id, StringComparer.Ordinal))
+                {
+                    var (da, db) = (door.A.ToVector(), door.B.ToVector());
+                    var through = new Vector2(-(db - da).Y, (db - da).X);
+                    foreach (var group in _battle.Field.Standable().Where(h => _battle.Field.ToTouch(door.Id, h) <= 1.1).GroupBy(h => (_battle.Field.BesideFrame(door.Id, h), (_footing.At(h) is var w ? new Vector2(w.X, w.Z) - da : default).Dot(through) > 0)).OrderBy(g => g.Key.Item1).ThenBy(g => g.Key.Item2))
+                    {
+                        var spot = group.OrderBy(h => _battle.Field.ToTouch(door.Id, h)).ElementAt(group.Count() / 2);
+                        var (feet, opens, low, missed) = (_footing.At(spot), nth % 2 == 0, nth % 5 == 3, -1f);
+                        nth++;
+                        var looks = Bearings.From(feet, new Vector3((da.X + db.X) / 2, feet.Y, (da.Y + db.Y) / 2));
+                        yield return new Act($"door-{door.Id}-{(group.Key.Item1 ? "beside" : "before")}-{(opens ? "opens" : "shuts")}", feet + Bearings.Ahead(looks) * 0.3f, looks, 48, () =>
+                        {
+                            (hand.Feet, hand.Crouched, hand.Bearing, hand.Wanted, hand.Works) = (feet, low, looks, looks, true);
+                            hand.Figure.CarryCore(false); Seen(hand); _site.SetDoor(door.Id, !opens, false);
+                        }, () => _playback.Stage(new DoorMoved(door.Id, opens, false, hand.Id)), () => { hand.Works = false; _site.SetDoor(door.Id, false, false); },
+                            Tells: () => $"{_battle.Field.ToTouch(door.Id, spot):0.00} m to reach{(low ? ", crouched" : "")}; {(missed < 0 ? "NO HAND on it" : $"palm {missed * 100:0} cm from its place a frame after the leaf began to move")}",
+                            During: () => { if (hand.Figure.Node is Soldiers.Soldier { MissedDoor: { } m } && m >= 0) missed = m; }, Away: 2.6f);
+                    }
+                }
+
+                break;
             case "throws":
                 // Far with a step, half far, underhand, from his knee, and far with a wall at his right; each from near by and as the player has it.
                 var (flat, wall) = (Places().First(p => p.Kind == "open" && p.Off == 0), Places().FirstOrDefault(p => p.Kind == "wall-beside"));
@@ -253,6 +277,32 @@ public partial class RaidScene
                             flies = true;
                             _ = _effects.SmokeGrenade(from, to, far > 8 ? 3f : 2f);
                         }, Above: above);
+                    }
+
+                break;
+            case "reloads":
+                // Ours and theirs, standing, kneeling and on the way; from near by, from his left where the hand is, and as the player has it.
+                var free = Places().First(p => p.Kind == "open" && p.Off == 0).By;
+                var guard = Plays(SoldierLook.Enemy(SoldierRole.Patrolman), 6300);
+                foreach (var (name, who, low, pace) in new[] { ("ours-stand", hand, false, 0f), ("ours-kneel", hand, true, 0f), ("theirs-stand", guard, false, 0f), ("theirs-kneel", guard, true, 0f), ("ours-walk", hand, false, 1.3f) })
+                    foreach (var above in new[] { false, true })
+                    {
+                        var steps = 0;
+                        yield return new Act($"reload-{name}-{(above ? "above" : "near")}", free, above ? 180 : 330, 84, () =>
+                        {
+                            if (who != hand) Gone(hand);
+                            (who.Bearing, who.Wanted, who.Crouched) = (90, 90, low);
+                            who.Feet = free + Vector3.Right * (pace > 0 ? pace * (steps++ - 50) / 24f : 0);
+                            who.Feet = who.Feet with { Y = _site.HeightAt(who.Feet.X, who.Feet.Z) };
+                            if (pace > 0) (who.Pace, who.MovedOn) = (pace, Engine.GetProcessFrames());
+                            who.Figure.CarryCore(false); who.Figure.Feel(Alertness.Alert); Seen(who);
+                        }, () => who.Figure.Do(Deed.Reload, 3), After: () => { who.Pace = 0; Gone(who); }, During: () =>
+                        {
+                            if (pace <= 0) return;
+                            who.Feet = free + Vector3.Right * (pace * (steps++ - 50) / 24f);
+                            who.Feet = who.Feet with { Y = _site.HeightAt(who.Feet.X, who.Feet.Z) };
+                            (who.Pace, who.MovedOn) = (pace, Engine.GetProcessFrames());
+                        }, Away: 1.9f, Above: above);
                     }
 
                 break;

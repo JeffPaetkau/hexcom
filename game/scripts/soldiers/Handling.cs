@@ -96,6 +96,92 @@ internal sealed class PaneBlow : Motion
 }
 
 /// <summary>
+/// A hand on the leaf of a door: there before it moves, along with it as far as he reaches without going after it, and back to the rifle.
+/// </summary>
+internal sealed class DoorHand : Motion
+{
+    private const float There = 0.36f, Most = 0.42f, Back = 0.34f;
+    private readonly Func<Vector3> _at;
+    private readonly Vector3 _into;
+    private readonly Action? _moves;
+    private Vector3 _last;
+    private float _near, _off, _waits;
+    private bool _moved;
+
+    /// <summary>How far the palm was from the leaf when it began to move, for checks; negative before that.</summary>
+    public float Missed { get; private set; } = -1;
+
+    /// <param name="at">Where on the leaf the hand is, in the world, and it goes with the leaf; <paramref name="into"/> straight through the door, away from him.</param>
+    public DoorHand(Func<Vector3> at, Vector3 into, Action? moves) => (_at, _into, _moves) = (at, into, moves);
+
+    public override void Begin(Soldier s)
+    {
+        _last = _at();
+        s.WantsYaw = Route.Heading((_last - s.GlobalPosition) with { Y = 0 });
+        _near = Mathf.Clamp(((_last - s.GlobalPosition) with { Y = 0 }).Length() - 0.58f, 0, 0.46f);
+    }
+
+    public override bool Step(Soldier s, float dt)
+    {
+        // His hand goes out as he turns to it, and is there when he is.
+        float round = Mathf.Abs(Mathf.AngleDifference(s.Yaw, s.WantsYaw));
+        if (Time < 0.12f ? round < 1.2f || (_waits += dt) > 0.6f : Time > There - 0.06f || round < 0.25f || (_waits += dt) > 0.6f) Time += dt;
+        else Time += dt * 0.35f;
+        // As it was drawn last, when he had done turning: the leaf has hardly begun to go.
+        if (_moved && Missed < 0) Missed = s.At(Rig.HandL, Rig.PalmL.Origin - Rig.Rest[Rig.HandL]).DistanceTo(_last);
+        if (!_moved && Time >= There)
+        {
+            _moved = true;
+            _moves?.Invoke();
+        }
+
+        // He lets go when it has gone as far as he goes with it, and at once if he is off already.
+        bool follows = _moved && !s.Walks && Time < There + Most;
+        if (_moved && !follows) _off += dt * (s.Walks ? 1.8f : 1);
+        if (!_moved || follows) _last = _at();
+        return _off >= Back;
+    }
+
+    public override void End(Soldier s)
+    {
+        if (!_moved) { _moved = true; _moves?.Invoke(); }
+        s.Brace = null;
+    }
+
+    private (float On, Vector3 Place, float Placed, float Open) _held;
+
+    /// <summary>Whatever a wall has done to his chest and his rifle since, the palm is on the leaf.</summary>
+    public void Keeps(ref Pose p) => (p.LeftOn, p.LeftPlace, p.LeftPlaced, p.LeftOpen) = _held;
+
+    public override void Shape(Soldier s, ref Pose p)
+    {
+        float on = Mathf.SmoothStep(0.04f, There - 0.03f, Time) * (1 - Mathf.SmoothStep(0, Back, _off)), low = Mathf.SmoothStep(0, There, Time) * (1 - Mathf.SmoothStep(0, Back, _off));
+        Basis mine = s.GlobalBasis.Orthonormalized().Transposed();
+        Vector3 to = s.ToLocal(_last), into = mine * _into;
+        float left = Mathf.RadToDeg(Mathf.Atan2(-to.X, -to.Z));
+        Pose q = p;
+        q.Aiming = 0; q.DownL = p.DownL; q.LeftSlide = Vector3.Zero;
+        // His shoulder goes with the hand, and his eyes are on it until it moves.
+        float turn = Mathf.Clamp(left, -60, 60);
+        q.Hip += new Vector3(2 + 8 * _near, turn * 0.25f - 8 * _near, 0); q.Chest += new Vector3(5 + 22 * _near, turn * 0.5f - 14 - 18 * _near, 0);
+        q.Head = new(Mathf.Lerp(18, 2, Mathf.SmoothStep(There - 0.05f, There + 0.2f, Time)), turn * 0.8f, 0);
+        q.Hold(new(0.20f, -0.44f, -0.12f), 22, -54, 0);
+        q.Pelvis += new Vector3(to.X, 0, to.Z).Normalized() * (_near * 0.62f) + Vector3.Down * (0.10f * _near);
+        if (_near > 0.10f && p.DownR < 0.5f && p.DownL < 0.5f && !s.Walks) s.Brace = low > 0.05f && _off <= 0 ? (p.FootL + new Vector3(0, 0, -_near), p.FootR, p.HeelR + 50 * _near) : null;
+        Basis chest = Rig.Turn(Pose.Lerp(p, q, low).Chest).Transposed();
+        // The palm on the leaf, and the fingers along it the way his arm comes, a little up: no wrist goes further round than that.
+        Vector3 palm = into * 0.95f, arm = (to - s.ToLocal(s.At(Rig.UpperArmL, Vector3.Zero))).Normalized(), fingers = Vector3.Up * 0.6f + arm * 0.9f;
+        fingers -= into * (Mathf.Max(0, fingers.Dot(into)) * 0.55f);
+        q.Left(chest * (to - into * 0.035f - s.ChestAt), chest * fingers, chest * palm);
+        q.LeftElbow = chest * new Vector3(-0.7f, -0.8f, 0.1f); q.LeftOpen = 0.55f; q.Supple = 0.35f;
+        Pose free = q; (free.LeftOn, free.LeftHand, free.LeftTurn, free.LeftElbow, free.LeftOpen) = (p.LeftOn, p.LeftHand, p.LeftTurn, p.LeftElbow, p.LeftOpen);
+        p = Pose.Lerp(Pose.Lerp(p, free, low), Pose.Lerp(p, q, low), on);
+        (p.LeftPlace, p.LeftPlaced) = (to - into * 0.035f, on);
+        _held = (p.LeftOn, p.LeftPlace, on, p.LeftOpen);
+    }
+}
+
+/// <summary>
 /// The core out of its stand: he looks at how it sits, takes it low with both hands, and it comes only when his back does; against his belly, his weight behind it, round
 /// under his right arm and onto his back, and he shrugs the straps into place.
 /// </summary>

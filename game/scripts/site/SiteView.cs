@@ -338,6 +338,32 @@ public partial class SiteView : Node3D
         if (_doors.TryGetValue(id, out var door) && door.Bar is { } bar) bar.Visible = locked && door.OpenTo == 0;
     }
 
+    /// <summary>
+    /// Where somebody at a door puts his hand on it: on the leaf on his side, at the pull by its edge or as near to that as he reaches, and along with the leaf from there.
+    /// Null for a gate, and for a door he cannot reach.
+    /// </summary>
+    /// <param name="high">How high over the floor his hand goes.</param>
+    public (Func<Vector3> At, Vector3 Into)? LeafFor(string id, Vector3 from, float high)
+    {
+        if (!_doors.TryGetValue(id, out var door) || Site.Doors.FirstOrDefault(d => d.Id == id) is not { Building: not null } plan) return null;
+        Vector2 a = plan.A.ToVector(), b = plan.B.ToVector(), middle = (a + b) / 2;
+        Vector3 along = door.Slide.Normalized(), centre = new(middle.X, FloorOrGround(middle.X, middle.Y), middle.Y), off = (from - centre) with { Y = 0 };
+        var into = along.Cross(Vector3.Up);
+        if (into.Dot(off) > 0) into = -into;
+        float half = a.DistanceTo(b) / 2, aside = off.Dot(along), away = Mathf.Abs(off.Dot(into));
+        // Before the middle of it he takes the one at his left hand.
+        var side = Mathf.Abs(aside) > 0.12f ? Mathf.Sign(aside) : Mathf.Sign(into.Cross(Vector3.Up).Dot(along)) * -1;
+        aside *= side;
+        var reach = Mathf.Sqrt(Mathf.Max(0, 0.96f * 0.96f - away * away));
+        if (aside - reach > half - 0.08f) return null;
+        // Beside the frame his arm goes round it and not through it; of a leaf slid home there is only the edge to take hold of.
+        float gone() => door.Left.Position.Length();
+        var home = gone() > 0.5f * door.Slide.Length();
+        float nearest = Mathf.Max(0.05f, aside - reach), furthest = Mathf.Max(nearest, half - (home ? 0.04f : aside > half ? 0.12f : 0.06f));
+        var on = Mathf.Clamp(home ? gone() + 0.03f : 0.11f, nearest, furthest) - gone();
+        return (() => centre + along * (side * Mathf.Clamp(on + gone(), nearest, furthest)) - into * 0.075f + Vector3.Up * high, into);
+    }
+
     /// <summary>Whether it is drawn standing open, or on its way there. A crack is not open.</summary>
     public bool DoorOpen(string id) => _doors.TryGetValue(id, out var door) && door is { OpenTo: > 0, Cracked: false };
 

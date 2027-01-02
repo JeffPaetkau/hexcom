@@ -239,7 +239,7 @@ public sealed class SoldierFigure : IFigure
         switch (deed)
         {
             case Deed.Reload or Deed.Cool:
-                _soldier.Reload();
+                _soldier.Reload(seconds);
                 break;
             case Deed.Use:
                 _soldier.Use();
@@ -299,6 +299,10 @@ public sealed class SoldierFigure : IFigure
     public void CarryCore(bool on) => _soldier.SetCarrying(on);
 
     public bool BreaksPane(Vector3 pane, Vector3 into, float sill, Action breaks, Action<Vector3> sweeps) { _ = _soldier.BreakPane(pane, into, sill, breaks, sweeps); return true; }
+
+    public bool Reloads => _soldier.Reloads;
+
+    public bool OpensDoor(Func<Vector3> at, Vector3 into, Action moves) { _ = _soldier.HandToDoor(at, into, moves); return true; }
 
     public bool LiftsCore(Vector3 core, Action off) { _ = _soldier.LiftCore(core, off); return true; }
 
