@@ -630,7 +630,10 @@ public partial class Soldier : Node3D
 
     private float GroundAt(Vector3 at) => Ground?.Invoke(at) ?? GroundBetween(at);
 
-    private float GroundBetween(Vector3 at) => _motion is WalkMotion || _driven ? at.Y : GlobalPosition.Y;
+    private float GroundBetween(Vector3 at) => Under(at, _motion is WalkMotion || _driven ? at.Y : GlobalPosition.Y);
+
+    /// <summary>The ground under a boot where that is known: on a slope the two stand at different heights. Past an edge, on a ladder and over something it is his own height.</summary>
+    private float Under(Vector3 at, float own) => Lie != null && _motion is not (ClimbMotion or VaultMotion) && Lie(at) is var g && Mathf.Abs(g - own) < 0.45f ? g : own;
 
     /// <summary>Where an action wants his boots (left, right, and how far the right heel is up) instead of where he stands; gone when it ends.</summary>
     internal (Vector3 Left, Vector3 Right, float Heel)? Brace { get; set; }
@@ -642,6 +645,7 @@ public partial class Soldier : Node3D
         Vector3 at = ground + new Basis(Vector3.Up, yaw) * (new Vector3(foot.X, 0, foot.Z) * Scale.X);
         if (Ground != null) at.Y = Ground(at);
         else if (_motion is Takedown && Brace != null) at.Y = FloorAt(at);
+        else at.Y = Under(at, at.Y);
         return at;
     }
 
@@ -775,7 +779,20 @@ public partial class Soldier : Node3D
     private FootState Boot(int side)
     {
         ref Feet.Boot b = ref _feet[side];
-        return new FootState { Ball = ToLocal(b.At), Yaw = Mathf.RadToDeg(Mathf.AngleDifference(Yaw, b.Yaw)), Pitch = b.Pitch, Flat = b.Flat };
+        return new FootState { Ball = ToLocal(b.At), Yaw = Mathf.RadToDeg(Mathf.AngleDifference(Yaw, b.Yaw)), Pitch = b.Pitch, Flat = b.Flat, Leans = Leans(b.At) };
+    }
+
+    /// <summary>The lean of the ground under a boot, in his space.</summary>
+    private Quaternion? Leans(Vector3 at)
+    {
+        if (Lie == null || _motion is ClimbMotion or VaultMotion || _fallen != null) return null;
+        const float by = 0.11f;
+        float own = GlobalPosition.Y;
+        Vector3 normal = new Vector3(Under(at - new Vector3(by, 0, 0), own) - Under(at + new Vector3(by, 0, 0), own), 2 * by, Under(at - new Vector3(0, 0, by), own) - Under(at + new Vector3(0, 0, by), own)).Normalized();
+        if (normal.Y > 0.9997f) return null;
+        Vector3 up = new Basis(Vector3.Up, Yaw).Inverse() * normal;
+        float lean = Mathf.Min(Mathf.Acos(normal.Y), 0.5f);
+        return new Quaternion(Vector3.Up.Cross(up).Normalized(), lean);
     }
 
     /// <summary>For checks: the joints of his body and points along the weapon, in the world.</summary>
