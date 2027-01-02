@@ -85,6 +85,9 @@ internal sealed class Reloading : Motion
 
     public float Seconds => _take.Seconds / _rate;
 
+    /// <summary>The rules' seconds are real ones, and fingers are no quicker when the play is.</summary>
+    public override bool AsInLife => true;
+
     private Basis Gun(float t) => Rig.Turn(_take.At(t, 15));
 
     public override bool Step(Soldier s, float dt)

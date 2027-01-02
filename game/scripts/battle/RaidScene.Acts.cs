@@ -288,20 +288,21 @@ public partial class RaidScene
                     foreach (var above in new[] { false, true })
                     {
                         var steps = 0;
-                        yield return new Act($"reload-{name}-{(above ? "above" : "near")}", free, 250, 84, () =>
+                        yield return new Act($"reload-{name}-{(above ? "above" : "near")}", free, above ? 180 : 330, 84, () =>
                         {
+                            if (who != hand) Gone(hand);
                             (who.Bearing, who.Wanted, who.Crouched) = (90, 90, low);
                             who.Feet = free + Vector3.Right * (pace > 0 ? pace * (steps++ - 50) / 24f : 0);
                             who.Feet = who.Feet with { Y = _site.HeightAt(who.Feet.X, who.Feet.Z) };
                             if (pace > 0) (who.Pace, who.MovedOn) = (pace, Engine.GetProcessFrames());
                             who.Figure.CarryCore(false); who.Figure.Feel(Alertness.Alert); Seen(who);
-                        }, () => who.Figure.Do(Deed.Reload, 3), After: () => who.Pace = 0, During: () =>
+                        }, () => who.Figure.Do(Deed.Reload, 3), After: () => { who.Pace = 0; Gone(who); }, During: () =>
                         {
                             if (pace <= 0) return;
                             who.Feet = free + Vector3.Right * (pace * (steps++ - 50) / 24f);
                             who.Feet = who.Feet with { Y = _site.HeightAt(who.Feet.X, who.Feet.Z) };
                             (who.Pace, who.MovedOn) = (pace, Engine.GetProcessFrames());
-                        }, Away: 2.3f, Above: above);
+                        }, Away: 1.9f, Above: above);
                     }
 
                 break;
