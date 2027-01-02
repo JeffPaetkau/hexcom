@@ -16,6 +16,7 @@ The game before it (his own eyes, initiative, walking by hand) and this file as 
 - The station is too passive: after a man down most posts calm down again, the siren came in round 17. A suspicious guard may stand still for five rounds.
 - No warning at a doorway nobody has looked into. "Nobody we know of would notice" with a guard in plain view.
 - Running saves 3 points in 39 and costs the next turn's aim. Orders have to wait while one of ours walks. Containers hide the chosen man.
+- The brown puff over the squad as a raid starts is still there (its cure was not in, though reported). A grenade indoors gets an action shot of the roof, with nobody in it.
 - Sandbags and bare rooms look cheap in action shots (Site builder). Nobody has listened to the sound.
 
 **The new game, measured on 1 January 2027** (branch `xcom-rules`: team turns, shared sight, three states of a guard, cover. 200 raids by the careful bot, trainees, Normal; a figure for
