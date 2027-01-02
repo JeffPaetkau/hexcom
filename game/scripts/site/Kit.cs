@@ -522,9 +522,10 @@ internal sealed class Kit
     // Out --------------------------------------------------------------------------------------------------------------------------
 
     /// <summary>The mesh: solid parts first, decals second.</summary>
-    public ArrayMesh Build(Material solid, Material decals)
+    /// <param name="welded">With a bare shape of it for shadows and depth. Not for what its shader bends or cuts.</param>
+    public ArrayMesh Build(Material solid, Material decals, bool welded = false)
     {
-        var mesh = new ArrayMesh();
+        ArrayMesh mesh = new(), shade = new();
         if (_i.Count > 0)
         {
             var a = new Godot.Collections.Array();
@@ -540,6 +541,7 @@ internal sealed class Kit
             var format = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift);
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a, flags: format);
             mesh.SurfaceSetMaterial(0, solid);
+            if (welded) shade.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Welded(_v, _i));
         }
         if (_di.Count > 0)
         {
@@ -553,16 +555,78 @@ internal sealed class Kit
             a[(int)Mesh.ArrayType.Index] = _di.ToArray();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, decals);
+            if (welded) shade.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Welded(_dv, _di));
         }
+        if (welded) mesh.ShadowMesh = shade;
         return mesh;
     }
 
+    /// <summary>The bare shape: where only depth is drawn, a corner is one point and not one for each face that meets in it.</summary>
+    private static Godot.Collections.Array Welded(List<Vector3> v, List<int> i)
+    {
+        var (at, points, index) = (new Dictionary<Vector3, int>(v.Count), new List<Vector3>(v.Count / 2), new int[i.Count]);
+        for (var k = 0; k < index.Length; k++)
+        {
+            var p = v[i[k]];
+            if (!at.TryGetValue(p, out var n)) { at[p] = n = points.Count; points.Add(p); }
+            index[k] = n;
+        }
+        var a = new Godot.Collections.Array();
+        a.Resize((int)Mesh.ArrayType.Max);
+        a[(int)Mesh.ArrayType.Vertex] = points.ToArray();
+        a[(int)Mesh.ArrayType.Index] = index;
+        return a;
+    }
+
+    /// <summary>The same things in squares of so many metres, each a kit of its own: what the camera does not see, and what throws no shadow into its picture, is then not worked through.</summary>
+    public IEnumerable<((int X, int Z) Square, Kit Kit)> Squares(float side)
+    {
+        var all = new Dictionary<(int, int), (Kit Kit, Dictionary<int, int> Solid, Dictionary<int, int> Marks)>();
+        (Kit Kit, Dictionary<int, int> Solid, Dictionary<int, int> Marks) Of(Vector3 a, Vector3 b, Vector3 c)
+        {
+            var middle = (a + b + c) / 3;
+            var key = (Mathf.FloorToInt(middle.X / side), Mathf.FloorToInt(middle.Z / side));
+            if (!all.TryGetValue(key, out var part)) all[key] = part = (new Kit { Floor = Floor }, new(), new());
+            return part;
+        }
+        for (var k = 0; k < _i.Count; k += 3)
+        {
+            var (kit, known, _) = Of(_v[_i[k]], _v[_i[k + 1]], _v[_i[k + 2]]);
+            for (var j = k; j < k + 3; j++)
+            {
+                var from = _i[j];
+                if (!known.TryGetValue(from, out var n))
+                {
+                    known[from] = n = kit._v.Count;
+                    kit._v.Add(_v[from]); kit._n.Add(_n[from]); kit._c.Add(_c[from]); kit._uv.Add(_uv[from]); kit._uv2.Add(_uv2[from]);
+                    for (var q = 0; q < 4; q++) { kit._t.Add(_t[from * 4 + q]); kit._x.Add(_x[from * 4 + q]); }
+                }
+                kit._i.Add(n);
+            }
+        }
+        for (var k = 0; k < _di.Count; k += 3)
+        {
+            var (kit, _, known) = Of(_dv[_di[k]], _dv[_di[k + 1]], _dv[_di[k + 2]]);
+            for (var j = k; j < k + 3; j++)
+            {
+                var from = _di[j];
+                if (!known.TryGetValue(from, out var n))
+                {
+                    known[from] = n = kit._dv.Count;
+                    kit._dv.Add(_dv[from]); kit._dn.Add(_dn[from]); kit._dc.Add(_dc[from]); kit._duv.Add(_duv[from]); kit._duv2.Add(_duv2[from]);
+                }
+                kit._di.Add(n);
+            }
+        }
+        foreach (var (key, part) in all) yield return (key, part.Kit);
+    }
+
     /// <summary>The mesh in a node of its own, or null if nothing was made.</summary>
-    public MeshInstance3D? Node(string name, Material solid, Material decals, uint layers = 1, bool shadows = true)
+    public MeshInstance3D? Node(string name, Material solid, Material decals, uint layers = 1, bool shadows = true, bool welded = false)
         => Empty ? null : new MeshInstance3D
         {
             Name = name,
-            Mesh = Build(solid, decals),
+            Mesh = Build(solid, decals, welded),
             Layers = layers,
             CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
         };

@@ -67,9 +67,6 @@ public abstract partial class HudPart : Control
     /// <summary>False for a part drawn straight on the battlefield, where a click between its zones belongs to the battlefield.</summary>
     public virtual bool Solid => true;
 
-    /// <summary>It stays while the screen is several soldiers' pictures. Whatever is about one man, or can be pressed, waits for his to be the whole of it.</summary>
-    protected virtual bool OverViews => false;
-
     /// <summary>How opaque it is when fully in; lowered while the player cannot use it.</summary>
     protected float Strength = 1f;
 
@@ -107,7 +104,7 @@ public abstract partial class HudPart : Control
         return null;
     }
 
-    public bool Covers(Vector2 at) => Solid && Visible && Wanted && new Rect2(Position, Size).HasPoint(at);
+    public virtual bool Covers(Vector2 at) => Solid && Visible && Wanted && new Rect2(Position, Size).HasPoint(at);
 
     /// <summary>Come in again from nothing.</summary>
     protected void Restart() => _reveal.Value = 0;
@@ -119,22 +116,10 @@ public abstract partial class HudPart : Control
     {
         using var part = Stalls.Of("hud.part");
         var step = Mathf.Min((float)delta, 0.05f);
-        // Not shown behind the scenes either: with the whole picture it comes in from nothing.
-        if (Hud.Split && !OverViews && this is not HudScreen)
-        {
-            Restart();
-            Visible = false;
-            return;
-        }
-        var moving = _reveal.Step(step, Slate ? 30f : 18f);
+        var moving = _reveal.Step(step, 18f);
         // Nothing of the battle shows through a page, and nothing on it grows old behind one.
-        Visible = _reveal.Value > 0.01f && (this is HudScreen || !Hud.Covered) && (Look != "visor" || this is HudScreen or Study2060);
-        if (!Visible)
-        {
-            // The camera still asks where they stand.
-            if (Look == "visor" && _dirty && _reveal.Value > 0.01f) { _dirty = false; Arrange(Hud.Screen); }
-            return;
-        }
+        Visible = _reveal.Value > 0.01f && (this is HudScreen || !Hud.Covered);
+        if (!Visible) return;
 
         moving |= Animate(step);
         if (moving || _dirty)
@@ -196,15 +181,33 @@ public abstract partial class HudPart : Control
         }
     }
 
-    /// <summary>The line at the foot of a panel that does what it is about, with the key that does the same.</summary>
-    protected void Order(Rect2 at, string id, string words, string price, Color colour, Action click)
+    /// <summary>The two buttons at the foot of a panel on the right: what it is about, if that can be done, and back. Each with the key that does the same.</summary>
+    protected void Feet(string id, string? words, string price, Color colour, Action? click)
     {
-        DrawRect(at, new Color(1, 1, 1, Hot == id ? 0.16f : 0.08f));
-        this.Outline(at, colour.Fade(Hot == id ? 0.9f : 0.4f));
+        const float back = 76f, tall = 44f;
+        var y = Home.Size.Y - 8 - tall;
+        if (words is not null) Button(new Rect2(8, y, Home.Size.X - 16 - back - 6, tall), id, words, price, "Space", colour, click);
+        Button(new Rect2(Home.Size.X - 8 - back, y, back, tall), "back", "Back", "", "Esc", Soft, () => Hud.RaiseCancel());
+    }
+
+    private void Button(Rect2 at, string id, string words, string price, string key, Color colour, Action? click)
+    {
+        var hot = Hot == id;
+        DrawRect(at, new Color(1, 1, 1, hot ? 0.2f : price == "" ? 0.05f : 0.12f));
+        this.Outline(at, colour.Fade(hot ? 1f : 0.45f));
         var mid = at.GetCenter().Y;
-        this.Words(new Vector2(at.Position.X + 8, mid - 8), words, Strong, 16, colour);
-        this.WordsRight(new Vector2(at.End.X - 8, mid - 8), price, Strong, 15, colour);
-        this.WordsMid(new Vector2(at.GetCenter().X, mid - 7), "Space", Body, 13, Faint);
+        if (price == "")
+        {
+            this.WordsMid(new Vector2(at.GetCenter().X, at.Position.Y + 5), words, Strong, 16, colour);
+            this.WordsMid(new Vector2(at.GetCenter().X, at.Position.Y + 25), key, Body, 13, Faint);
+        }
+        else
+        {
+            var size = HudStyle.Width(words, Strong, 22) > 90 ? 18 : 22;
+            this.Words(new Vector2(at.Position.X + 12, mid - size / 2f - 1), words, Strong, size, colour);
+            this.WordsRight(new Vector2(at.End.X - 10, mid - 17), price, Strong, 16, Ink);
+            this.WordsRight(new Vector2(at.End.X - 10, mid + 2), key, Body, 13, Faint);
+        }
         Zone(at, id, click);
     }
 }

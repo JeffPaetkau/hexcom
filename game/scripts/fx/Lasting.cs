@@ -9,7 +9,10 @@ internal sealed partial class Stains : Node3D
 {
     public enum Kind { Pock, Burn, Crack, Scuff, Scorch, Blood }
 
-    private const int Most = 64;
+    // A scorch is the size of a room and there are few: no hole drives one out.
+    private const int Most = 144, Scorches = 16;
+    private readonly List<Decal> _burnt = new();
+    private int _burns;
     private readonly List<Decal> _all = new();
     private static readonly Texture2D?[] _pictures = new Texture2D?[6];
     private int _next;
@@ -17,12 +20,19 @@ internal sealed partial class Stains : Node3D
     public void Add(Kind kind, Vector3 at, Vector3 normal, float size, RandomNumberGenerator dice)
     {
         Decal decal;
-        if (_all.Count < Most) { decal = new Decal(); AddChild(decal); _all.Add(decal); }
-        else { decal = _all[_next]; _next = (_next + 1) % Most; }
+        var (all, most) = kind == Kind.Scorch ? (_burnt, Scorches) : (_all, Most);
+        if (all.Count < most)
+        {
+            decal = new Decal { DistanceFadeEnabled = kind != Kind.Scorch, DistanceFadeBegin = 45f, DistanceFadeLength = 15f };
+            AddChild(decal);
+            all.Add(decal);
+        }
+        else if (kind == Kind.Scorch) { decal = all[_burns]; _burns = (_burns + 1) % most; }
+        else { decal = all[_next]; _next = (_next + 1) % most; }
 
         decal.TextureAlbedo = _pictures[(int)kind] ??= Baked.Picture(kind.ToString());
         size *= dice.RandfRange(0.85f, 1.25f);
-        decal.Size = new Vector3(size, kind == Kind.Scorch ? 0.8f : 0.2f, size);
+        decal.Size = new Vector3(size, kind == Kind.Scorch ? 0.8f : 0.4f, size);
         decal.NormalFade = 0f;
         decal.AlbedoMix = 1f; decal.UpperFade = 0.05f; decal.LowerFade = 0.05f;
         var side = (Math.Abs(normal.Y) < 0.9f ? Vector3.Up : Vector3.Right).Cross(normal).Normalized();
@@ -39,6 +49,7 @@ internal sealed partial class Stains : Node3D
     public void Clear()
     {
         foreach (var decal in _all) decal.Visible = false;
+        foreach (var decal in _burnt) decal.Visible = false;
         foreach (var pool in _pools) pool.Decal.QueueFree();
         _pools.Clear();
     }

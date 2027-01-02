@@ -48,8 +48,8 @@ public sealed partial class HudFeed
         return view with
         {
             Cost = _survey.KnifeCost(me), Walk = best.Walk.Cost, ThisTurn = best.Walk.ApAfter >= _survey.KnifeCost(me),
-            Why = !best.Unseen ? "He would notice you coming: a struggle at best" : contact.Mind.Noticed == Rung.Unaware ? "Sure, if he still has no idea of you then"
-                : contact.Mind.Noticed is null ? "Sure only if he has no idea of you" : "He is on his guard: a struggle",
+            Why = !best.Unseen ? "He would notice you coming: a struggle at best" : contact.Mind.Awareness == Rules.Battles.Awareness.Unaware ? "Sure, if he still has no idea of you then"
+                : contact.Mind.Awareness is null ? "Sure only if he has no idea of you" : "He is on his guard: a struggle",
             WalkRisk = !best.Unseen ? null : best.Walk.Witnesses.Any(w => w.After > w.Before) ? "Somebody might notice you on the way" : null,
             Spots = places.Select((p, i) => new KnifeSpot(At(p.At), p.Walk.Cost, p.Unseen, i == 0)).ToArray(),
         };
@@ -87,6 +87,8 @@ public sealed partial class HudFeed
     }
 
     /// <summary>What there is to say of the door, when it goes in at one. Whom he does not know of he cannot be warned of, so it is said that nobody has looked.</summary>
+    private static string More(int all) => all > 1 ? $" and {all - 1} more" : "";
+
     private DoorThrow? AtDoor(OrderPlan plan)
     {
         if (plan.Order is not ThrowInOrder toss) return null;
@@ -114,23 +116,6 @@ public sealed partial class HudFeed
         return doors;
     }
 
-    /// <summary>
-    /// What is lost by ending the turn now: a man in plain view is calling or has his hand on the alarm, and his own turn, in which he gets through with it
-    /// for certain, comes before the next of ours. Of anybody else at it nothing is said, for the squad does not know.
-    /// </summary>
-    private string? TooLate()
-    {
-        if (_stage.Mission is { AlarmRaised: true }) return null;
-        var at = _survey.Pressing.Where(p => !_stage.IsOurs(p.Soldier) && p.Kind is PressingKind.Calling or PressingKind.AtTheAlarm).ToDictionary(p => p.Soldier, p => p.Kind);
-        if (at.Count == 0) return null;
-        var strip = _stage.Strip;
-        foreach (var next in strip.Where(s => !s.Active && !s.Acted).Concat(strip.Where(s => s.Acted && !s.Active)))
-        {
-            if (_stage.IsOurs(next.Soldier)) return null;
-            if (at.TryGetValue(next.Soldier, out var kind)) return kind == PressingKind.AtTheAlarm ? "By then the alarm goes" : "By then he has called it in";
-        }
-        return null;
-    }
 
     /// <summary>Whoever in view is in the middle of something that can be stopped. The clock stands while the player thinks, so the figure does too.</summary>
     private IReadOnlyList<MomentView> Moments()

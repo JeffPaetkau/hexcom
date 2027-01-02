@@ -56,7 +56,7 @@ public partial class SiteView : Node3D
     public string? Mute { get; set; }
     private readonly SiteBuildings _buildings;
     private readonly Dictionary<string, DoorView> _doors;
-    private readonly HashSet<string> _open = new();
+    private readonly HashSet<string> _open = new(), _low = new();
     /// <summary>A light within doors: the room it is in, and how far it has come up since that was last looked into.</summary>
     private sealed class RoomLight
     {
@@ -107,6 +107,8 @@ public partial class SiteView : Node3D
         // Nothing but sums, both of them: worked out while the paints are fetched and the walls put up.
         strewn ??= System.Threading.Tasks.Task.Run(() => SiteGround.Strew(site));
         var plan = System.Threading.Tasks.Task.Run(() => new RoomPlan(site));
+        var tones = GD.Load<Texture2D>("res://assets/site/ground_tone.png").GetImage();
+        var bounce = System.Threading.Tasks.Task.Run(() => Bounce.Work(site, ToSun, tones));
 
         Stalls.Note("paints");
 
@@ -134,16 +136,18 @@ public partial class SiteView : Node3D
         if (works.Gate is { } gate) _doors[site.Doors.First(d => d.Building is null).Id] = gate;
         AddLamps(yard);
         AddChild(_air = new RoomAir(site, _plan, ToSun, GroundAt));
+        AddChild(new Drift());
         if (site.Props.FirstOrDefault(p => p.Look == "dish") is { } stand)
         {
             var mast = new Relay(_paints, (float)stand.Height);
             AddChild(mast);
+            mast.AddChild(new Windsock(_paints) { Position = new Vector3(0, 5.2f, 0) });
             mast.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
         }
 
         Stalls.Note("works and lamps");
-        Add(yard.Node("yard", _paints.Outside, _paints.Decals, OutdoorLayer));
-        foreach (var (id, room) in _buildings.Rooms) Add(room.Node($"room_{id}", _paints.Inside, _paints.DecalsInside, IndoorLayer));
+        foreach (var ((x, z), part) in yard.Squares(16)) Add(part.Node($"yard_{x}_{z}", _paints.Outside, _paints.Decals, OutdoorLayer, welded: true));
+        foreach (var (id, room) in _buildings.Rooms) Add(room.Node($"room_{id}", _paints.Inside, _paints.DecalsInside, IndoorLayer, welded: true));
 
         Stalls.Note("yard and rooms");
         _core = BuildCore();
@@ -151,11 +155,24 @@ public partial class SiteView : Node3D
         _ring = BuildRing();
         AddChild(_ring);
         BuildSky();
+        Bounce.Tell(bounce.Result, ToSun, Sun.LightColor, SunEnergy, SkyEnergy);
+        Tries.Asked(this);
+        _shownLast = this;
         Stalls.Note("sky");
         SiteGround.Build(this, site, _paints, strewn.Result);
         Stalls.Note("ground");
         NoteOutdoors();
         Stalls.Note("what is out of doors");
+    }
+
+    /// <summary>Whose light the shaders have: with "try again" the next site is there before this one has gone.</summary>
+    private static SiteView? _shownLast;
+
+    public override void _Notification(int what)
+    {
+        if (what != NotificationPredelete || _shownLast != this) return;
+        _shownLast = null;
+        Bounce.Forget();
     }
 
     private void Add(Node? node)
@@ -229,12 +246,21 @@ public partial class SiteView : Node3D
     /// Every frame: which buildings are open to view, and where the camera is. Their roofs go and the walls between the camera and the rooms
     /// are cut down; the others close up again. Not needed if <see cref="ShowInterior"/> is used: the view then follows the current camera.
     /// </summary>
-    public void Cutaway(IReadOnlySet<string> openBuildings, Vector3 cameraPosition)
+    /// <param name="low">Those with somebody behind them: of these the walls on the far side go too.</param>
+    public void Cutaway(IReadOnlySet<string> openBuildings, Vector3 cameraPosition, IReadOnlySet<string>? low = null)
     {
+        _low.Clear();
+        if (low is not null) _low.UnionWith(low);
         _open.Clear();
         _open.UnionWith(openBuildings);
         _camera = cameraPosition;
     }
+
+    /// <summary>Roofs and walls are where they are to be in this frame, and do not go there by and by.</summary>
+    public bool AtOnce { get; set; }
+
+    /// <summary>Whether its roof is off, or on its way.</summary>
+    public bool Opened(string building) => _open.Contains(building);
 
     /// <summary>Open or shut a door, sliding over about half a second or at once. A speed of 2 is twice as fast.</summary>
     /// <param name="crack">Not open, but so far that one can look through between the leaves.</param>
@@ -363,9 +389,9 @@ public partial class SiteView : Node3D
 
             // Walls sink and rise through their own height; above that there is nothing to see.
             float cut = Mathf.Min(section.Cut, 3.8f), to = Mathf.Min(section.CutTo, 3.8f);
-            var moved = Mathf.MoveToward(cut, to, delta * 14f);
+            var moved = AtOnce ? to : Mathf.MoveToward(cut, to, delta * 14f);
             var shown = moved >= 3.8f ? SiteBuildings.Whole : moved;
-            var fade = Mathf.MoveToward(section.Fade, section.FadeTo, delta * 5f);
+            var fade = AtOnce ? section.FadeTo : Mathf.MoveToward(section.Fade, section.FadeTo, delta * 5f);
             if (shown == section.Cut && fade == section.Fade) continue;
             (section.Cut, section.Fade) = (shown, fade);
             foreach (var leaf in section.Leaves) leaf.SetInstanceShaderParameter("cut_at", Mathf.Max(shown, CutLeaf));
@@ -376,6 +402,8 @@ public partial class SiteView : Node3D
                 if (section.Roof) part.Visible = fade < 0.99f;
             }
         }
+        var off = _buildings.Sections.Where(s => s.Roof).Select(s => s.Fade).DefaultIfEmpty(0).Max();
+        if (off != _roofOff) RenderingServer.GlobalShaderParameterSet("roof_off", _roofOff = off);
         LightRooms(Eyes is { Count: > 0 } eyes ? eyes : new[] { (eye, Vector3.Zero, 0f) }, delta);
         HideOutdoors(eye);
     }
@@ -384,6 +412,7 @@ public partial class SiteView : Node3D
     private readonly List<(GeometryInstance3D Node, Vector3 Middle, float Round)> _patches = new();
     private readonly List<GeometryInstance3D> _abroad = new();
     private bool _hiding, _shut;
+    private float _roofOff = -1;
     private const float ShadowsTo = 130f;
 
     private void NoteOutdoors()
@@ -410,12 +439,12 @@ public partial class SiteView : Node3D
     {
         var here = new Point(eye.X, eye.Z);
         var within = Eyes is not { Count: > 1 } && _seen is not null && _plan.At(here) != RoomPlan.Outside && !Site.Buildings.Any(b => _open.Contains(b.Id));
+        if (!within) ShadowsUpTo(Furthest());
         if (!within && !_hiding) return;
         if (_hiding != within)
         {
-            // Shadows are drawn once more for all that is further off than fifty metres. At a window nobody sees whether it has any; up to there they are as sharp as before.
-            Sun.DirectionalShadowMode = within ? DirectionalLight3D.ShadowMode.Orthogonal : DirectionalLight3D.ShadowMode.Parallel2Splits;
-            Sun.DirectionalShadowMaxDistance = within ? 50f : ShadowsTo;
+            // At a window nobody sees whether what is further off than fifty metres has a shadow.
+            if (within) ShadowsUpTo(50);
         }
         _hiding = within;
         foreach (var (node, middle, round) in _patches)
@@ -427,6 +456,40 @@ public partial class SiteView : Node3D
         if (shut == _shut) return;
         _shut = shut;
         foreach (var node in _abroad) node.Visible = !shut;
+    }
+
+    private float _shadowsTo = ShadowsTo;
+
+    /// <summary>
+    /// Shadows are drawn as far as the picture goes and no further. From above that is some fifty metres, and for so much one map will do, finer than two that go to the horizon.
+    /// It goes by steps, and to a shorter one only when there is room to spare, so that they do not swim while the camera moves.
+    /// </summary>
+    private void ShadowsUpTo(float far)
+    {
+        var step = Steps.First(s => s >= Mathf.Min(far, ShadowsTo));
+        if (step == _shadowsTo || step < _shadowsTo && far > step * 0.92f) return;
+        _shadowsTo = step;
+        Sun.DirectionalShadowMode = step > OneMap ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal;
+        Sun.DirectionalShadowMaxDistance = step;
+    }
+
+    private static readonly float[] Steps = { 50, 70, 95, ShadowsTo };
+    private const float OneMap = 70;
+
+    /// <summary>How deep in the picture the furthest ground is, or the whole reach if the horizon is in it.</summary>
+    private float Furthest()
+    {
+        if (Eyes is { Count: > 1 } || GetViewport()?.GetCamera3D() is not { } camera) return ShadowsTo;
+        var size = GetViewport().GetVisibleRect().Size;
+        var (from, ahead, far) = (camera.GlobalPosition, -camera.GlobalBasis.Z, 0f);
+        foreach (var x in new[] { 0f, size.X })
+        {
+            var ray = camera.ProjectRayNormal(new Vector2(x, 0));
+            if (ray.Y > -0.05f) return ShadowsTo;
+            // The wash is the lowest there is.
+            far = Mathf.Max(far, (from.Y + 2.5f) / -ray.Y * ray.Dot(ahead));
+        }
+        return far + 2;
     }
 
     /// <summary>
@@ -496,10 +559,13 @@ public partial class SiteView : Node3D
         // A corner never stands on alone when a wall that meets in it has gone.
         if (section.Follows.Count > 0) return section.Follows.Min(side => Cut(side, eye));
         if (section.Outwards.Count == 0) return CutInner;
+        if (_low.Contains(section.Building)) return CutOuter;
         var to = eye - section.On;
         to.Y = 0;
         to = to.Normalized();
-        return section.Outwards.Any(n => n.Dot(to) > 0.12f) ? CutOuter : SiteBuildings.Whole;
+        // Once down it stays so until the camera is well round to the other side.
+        var past = section.CutTo == CutOuter ? 0.02f : 0.14f;
+        return section.Outwards.Any(n => n.Dot(to) > past) ? CutOuter : SiteBuildings.Whole;
     }
 
     // Building -----------------------------------------------------------------------------------------------------------------------
@@ -835,7 +901,7 @@ public partial class SiteView : Node3D
         MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.4f, 0.95f, 1f), EmissionEnabled = true, Emission = new Color(0.3f, 0.9f, 1f), EmissionEnergyMultiplier = 1.5f },
     };
 
-    private const float SunEnergy = 3.7f, SkyEnergy = 0.55f;
+    internal const float SunEnergy = 3.7f, SkyEnergy = 0.55f;
 
     // Well down in the west-south-west, behind thin cloud: shadows twice as long as what casts them, soft at the edge and never black.
     private const float SunBearing = 246f, SunHeight = 22f;
@@ -848,7 +914,7 @@ public partial class SiteView : Node3D
         Sun = new DirectionalLight3D
         {
             Name = "sun", LightColor = new Color(1f, 0.915f, 0.80f), LightEnergy = SunEnergy, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
-            DirectionalShadowMaxDistance = ShadowsTo, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 3.0f, LightAngularDistance = 0f,
+            DirectionalShadowMaxDistance = ShadowsTo, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.0f, LightAngularDistance = 0.7f,
             DirectionalShadowBlendSplits = false, LightSpecular = 0.8f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, LightVolumetricFogEnergy = RoomAir.InSun,
         };
         AddChild(Sun);
@@ -872,11 +938,14 @@ public partial class SiteView : Node3D
             // No ambient occlusion pass: what stands on the ground is seated by a baked map (SiteGround.Contact), and the pass cost 1.5 ms to add nothing seen.
             SsaoEnabled = false,
             FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.0012f, FogLightColor = new Color(0.70f, 0.715f, 0.73f), FogAerialPerspective = 0.5f, FogSkyAffect = 0f, FogSunScatter = 0.12f,
+            // A little more of it low down, for the far side of the yard in a shot from a man's height; from above it is not seen. Dust in the open as volumetric fog greyed the whole yard and drew no shafts.
+            FogHeight = 5f, FogHeightDensity = 0.006f,
             // For the air of the rooms (RoomAir), and nowhere else: none of it in the open. It costs the same whatever it is asked to show, 0.3 ms at 4K and 0.9 in four views.
             VolumetricFogDensity = 0, VolumetricFogAnisotropy = 0.4f, VolumetricFogLength = 32f, VolumetricFogAmbientInject = 0, VolumetricFogGIInject = 0, VolumetricFogSkyAffect = 0,
             AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.0f,
         };
-        // Dusk shadows are long and soft-edged anyway; the cheap filter over a smaller map looks the same from where a commander sits.
+        // The sun is a disc and not a point: a shadow is sharp at a man's boots and soft where his head falls. From above that is what tells how he stands and how high a thing is, and it
+        // costs half a millisecond at 4K; blurred alike all over (3.0) it was cheaper, and everybody had a smudge.
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftLow);
         RenderingServer.PositionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftVeryLow);
         RenderingServer.DirectionalShadowAtlasSetSize(4096, true);

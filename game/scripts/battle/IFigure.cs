@@ -61,6 +61,26 @@ public interface IFigure
     /// <param name="upright">He only looks: before him is no room for the weapon, and he keeps it up against him.</param>
     void Aim(Vector3? at, Vector3? eye = null, bool upright = false);
 
+    /// <summary>
+    /// The cover he makes use of where he stands, or where he is going to: told on his last step, with <see cref="WillStop"/>, he brakes straight into it.
+    /// Told another side, he changes over by himself; null, he stands as anywhere. It may be said every frame. While he is on his way it only waits.
+    /// </summary>
+    void Covers(Hexcom.Game.Soldiers.Cover? cover) { }
+
+    /// <summary>Somebody keeps his head down for him: as low behind it as it lets him, until this is taken back.</summary>
+    bool Suppressed { set { } }
+
+    /// <summary>
+    /// How long there is until the shot, seconds on the screen, said before <see cref="Aim"/>: out of cover he is out and on his target by then. Null: in his own time.
+    /// </summary>
+    float? ShootsIn { set { } }
+
+    /// <summary>
+    /// The weapon is on what <see cref="Aim"/> named, and wherever he had to go for it he is there: round the corner, up over the top, or where he stood. In cover
+    /// he finds his way out himself when <see cref="Aim"/> is told no eye; <c>Aim(null)</c> takes him back in.
+    /// </summary>
+    bool OnTarget => LeanedOut;
+
     /// <summary>He is out where he was sent to lean, with the weapon on its target.</summary>
     bool LeanedOut { get; }
 

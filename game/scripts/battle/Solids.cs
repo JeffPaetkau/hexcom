@@ -162,15 +162,18 @@ public sealed class Solids : IRoom
     /// <summary>How deep a place is inside something, metres; below zero, about how far the nearest thing is, no further than it matters.</summary>
     public float Depth(Vector3 at) => Inside(at).Depth;
 
+    /// <summary>The same with doors that are shut, for whoever takes cover by one.</summary>
+    public float Shelter(Vector3 at) => Inside(at, doors: true).Depth;
+
     /// <summary>The same with the name of what it is that is nearest, or that he is deepest in.</summary>
-    public (float Depth, string Name) Inside(Vector3 at, bool panes = true)
+    public (float Depth, string Name) Inside(Vector3 at, bool panes = true, bool doors = false)
     {
         var deepest = -Around;
         var name = "";
         if (!_cells.TryGetValue((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)), out var here)) return (deepest, name);
         foreach (var box in here)
         {
-            if (box.Door is not null || (box.Pane && !panes)) continue;
+            if (box.Door is { } door && (!doors || _site.DoorOpen(door)) || (box.Pane && !panes)) continue;
             var off = new Vector2(at.X, at.Z) - box.Middle;
             var depth = Math.Min(box.Along - Math.Abs(off.Dot(box.Way)), box.Across - Math.Abs(off.Cross(box.Way)));
             depth = Math.Min(depth, Math.Min(box.High - at.Y, at.Y - box.Low + 0.3f));

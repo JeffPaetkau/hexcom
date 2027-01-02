@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "site_kit.gdshaderinc"
+#include "bounce.gdshaderinc"
 
 void vertex() {
 	kit = CUSTOM0;
@@ -21,4 +22,5 @@ void fragment() {
 	SPECULAR = 0.4;
 	AO = shade;
 	EMISSION = light;
+	if (weather > 0.5) EMISSION += albedo * (1.0 - metal) * bounced(world_at, world_up, max(UV2.x, 0.0)) * shade;
 }

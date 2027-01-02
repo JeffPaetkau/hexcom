@@ -24,10 +24,11 @@ public sealed class Gait
     private struct Side
     {
         public int Next;
-        public bool Up;
+        public bool Up, Ends;
         public Vector3 From;
         public float FromYaw, FromPitch, LiftedAt, LandedPitch, Over;
         public Vector3? To;
+        public Vector3 Off;
         public float Share, Rate;
     }
 
@@ -309,20 +310,22 @@ public sealed class Gait
             if (!s.Up)
             {
                 if (Phase < liftAt) break;
-                s.Up = true; s.From = boot.At; s.FromYaw = boot.Yaw; s.FromPitch = boot.Pitch; s.LiftedAt = liftAt; s.To = null; s.Share = 0; s.Rate = 0;
+                s.Up = true; s.From = boot.At; s.FromYaw = boot.Yaw; s.FromPitch = boot.Pitch; s.LiftedAt = liftAt; s.To = null; s.Share = 0; s.Rate = 0; s.Off = Vector3.Zero; s.Ends = false;
             }
 
             // Out of a stand or out of a turn he is quick, but no boot is through the air in less time than that: it comes down nearer under him instead.
-            if (Led) landAt = Mathf.Max(landAt, Mathf.Min(s.LiftedAt + 0.20f * speed / Step, s.Next - 0.12f));
+            if (Led || s.Next < 3) landAt = Mathf.Max(landAt, Mathf.Min(s.LiftedAt + 0.20f * speed / Step, s.Next - 0.12f));
             // Coming to a stand he has both boots down when he is there, and not one of them still on its way to a step he will not take.
-            bool last = Ends is { } so && (s.Next - Phase) * Step > so.Left;
+            // Once it is the last step it stays that: his step grows shorter as he brakes, and it would be one and not one by turns.
+            bool last = s.Ends = Ends is { } so && (s.Ends || (s.Next - Phase) * Step > so.Left);
             if (last) landAt = Mathf.Min(landAt, Phase + Mathf.Max(0, Ends!.Value.Left - 0.02f) / Step);
             float t = Mathf.Clamp((Phase - s.LiftedAt) / Mathf.Max(landAt - s.LiftedAt, 0.08f), 0, 1);
             float goes = Mathf.Max(0, t - s.Share) / Mathf.Max(seconds, 1e-5f);
-            if (last && seconds > 1e-5f)
+            if ((last || s.Next < 3 && !Led) && seconds > 1e-5f)
             {
                 // Hurried up it does not whip: it gathers speed.
-                goes = Mathf.MoveToward(s.Rate, Mathf.Min(goes, Mathf.Max(4.5f, 1.8f * speed)), 50 * Mathf.Max(1, speed / 3) * seconds);
+                float whole = s.To is { } at0 ? ((at0 - s.From) with { Y = 0 }).Length() : 0.5f;
+                goes = Mathf.MoveToward(s.Rate, Mathf.Min(goes, Mathf.Max(6.5f, 2.1f * speed) / (2.0f * Mathf.Max(0.4f, whole))), 50 * Mathf.Max(1, speed / 3) * seconds);
                 t = Mathf.Min(1, s.Share + goes * seconds);
             }
 
@@ -347,7 +350,7 @@ public sealed class Gait
 
             if (Beside is { } beside) to = beside(to, heading);
             // Told in mid-air that he is there already, or that it goes on after all, he puts it down nearer or further, but not with a jerk.
-            if (s.To is { } meant) to = meant.MoveToward(to with { Y = meant.Y }, Led ? _hurries * Mathf.Lerp(0.9f, 0.3f, Mathf.SmoothStep(0.6f, 1, t)) : _hurries);
+            if (s.To is { } meant) to = meant.MoveToward(to with { Y = meant.Y }, Led ? _hurries * Mathf.Lerp(0.9f, 0.3f, Mathf.SmoothStep(0.6f, 1, t)) : last ? Mathf.Min(_hurries, 4.5f * seconds) : _hurries);
             to.Y = ground(to);
             s.To = to;
             float yaw = turned;
@@ -358,13 +361,15 @@ public sealed class Gait
             // Over whoever lies there: up at once, across, and down behind him.
             s.Over = Mathf.MoveToward(s.Over, High > 0 ? High + 0.10f : 0, seconds * 2.5f);
             if (s.Over > 0) now.Y += s.Over * Mathf.SmoothStep(0, 0.35f, t) * (1 - Mathf.SmoothStep(0.62f, 1, t));
-            boot.At = spare != null ? spare(now) : now;
+            // Out of a wall's way it is led and not thrown.
+            s.Off = s.Off.MoveToward(spare != null ? spare(now) - now : Vector3.Zero, 2.2f * seconds);
+            boot.At = now + s.Off;
             boot.Yaw = Mathf.LerpAngle(s.FromYaw, yaw, Mathf.SmoothStep(0, 0.9f, t));
             boot.Pitch = Mixed(side, Of.Tilt, t) + (s.FromPitch - Mixed(side, Of.Tilt)) * (1 - Mathf.SmoothStep(0, 0.35f, t));
             boot.Flat = Mathf.Lerp(1 - Mathf.SmoothStep(0, 0.34f, t), Mathf.SmoothStep(0.62f, 1, t), _back);
             boot.Moving = false;
             if (t < 1) return;
-            boot.At = to; boot.Yaw = yaw;
+            boot.At = to + s.Off; boot.Yaw = yaw;
             s.LandedPitch = boot.Pitch; s.Up = false; s.Next += 2; Last = side;
             _feet.Land(side);
         }

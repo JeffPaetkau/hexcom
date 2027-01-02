@@ -56,7 +56,8 @@ public partial class Soldier
         _gunMean = _gunMean == Vector3.Zero ? of * 0.5f : _gunMean.Lerp(of, mean);
         Vector3 sways = of - _gunMean;
         Basis chest = Rig.Turn(p.Chest), level = Rig.Turn(calm.Chest);
-        float holds = much * (1 - p.Aiming);
+        // Running he lets it go with his shoulders: a rifle that hangs still in the air before a running man is carried by nobody.
+        float holds = much * (1 - p.Aiming) * (1 - 0.55f * run);
         p.Gun += chest.Inverse() * ((Kept(sways, most) - sways) * holds);
         // And it points where it pointed, all but a little.
         Quaternion now = chest.GetRotationQuaternion(), then = level.GetRotationQuaternion();

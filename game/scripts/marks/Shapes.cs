@@ -29,8 +29,7 @@ internal sealed class Curve
     public IReadOnlyList<Vector3> Points => _points;
     public float Length { get; private set; }
 
-    /// <summary>Metres along at which the bank drops to a snap shot, and to nothing. Far beyond the end if it does not.</summary>
-    public float SnapFrom { get; private set; } = 1000f;
+    /// <summary>Metres along from where on nothing is left to fire with. Far beyond the end if that does not come.</summary>
     public float SpentFrom { get; private set; } = 1000f;
 
     public static Curve Through(IReadOnlyList<PathStop> stops)
@@ -73,7 +72,6 @@ internal sealed class Curve
 
     private void Note(ReachBand band, ref ReachBand last, float along)
     {
-        if (band >= ReachBand.Snap && last < ReachBand.Snap) SnapFrom = along;
         if (band >= ReachBand.Spent) SpentFrom = along;
         last = band;
     }

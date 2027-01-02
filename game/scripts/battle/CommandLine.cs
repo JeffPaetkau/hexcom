@@ -36,6 +36,7 @@ public sealed class CommandLine
         Range = Has("--range");
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
+        Frames = Has("--frames");
         Stalls = Has("--stalls");
         Tell = Has("--tell");
         Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
@@ -51,8 +52,7 @@ public sealed class CommandLine
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
         Trials = Has("--trials");
-        FourTest = Has("--four");
-        HandTest = Has("--hand-test") || Has("--behind-test") || Has("--step-test") || Has("--four-test") || Has("--ride-test") || Has("--look-test") || Has("--keys-test") || Has("--free-test");
+        HandTest = Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--cut-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
@@ -63,21 +63,19 @@ public sealed class CommandLine
         KnifeOnly = Text("--only-places")?.Split(',').Select(int.Parse).ToArray();
         FourFall = Has("--four-fall");
         Stage = Has("--stage");
-        FilmEyes = Has("--film-eyes");
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
-        AirTest = Has("--air-test");
-        AirFire = Text("--air-test") == "fire";
-        Other = Pair("--other");
-        Behind = Has("--behind") || Has("--step-test") || Has("--four-test") || Has("--look-test") || Has("--ride-test") || Has("--keys-test") || Has("--free-test");
-        CameraWatch = Has("--camera-watch") || (Has("--four-test") || Has("--look-test") || Has("--keys-test") || Has("--free-test") || Has("--step-test")) && DisplayServer.GetName() == "headless";
         NoHud = Has("--no-hud");
+        Action = Has("--action") || Has("--cut-test");
         Msaa = Has("--msaa");
         QuitTest = Text("--quit-test");
         Headless = DisplayServer.GetName() == "headless";
     }
 
     public int? Seed { get; }
+
+    /// <summary>Every shot is seen from near by, and not two in five; also where nobody watches.</summary>
+    public bool Action { get; }
 
     /// <summary>Leave at a bad moment: see <see cref="Play.QuitTest"/>.</summary>
     public string? QuitTest { get; }
@@ -139,6 +137,8 @@ public sealed class CommandLine
 
     /// <summary>Print frame times once a second.</summary>
     public bool Measure { get; }
+    /// <summary>With <see cref="Measure"/>: the card's time of every single frame.</summary>
+    public bool Frames { get; }
 
     /// <summary>Print every frame that took over 25 ms, with what was in it: see <see cref="Game.Stalls"/>.</summary>
     public bool Stalls { get; }
@@ -171,14 +171,6 @@ public sealed class CommandLine
     /// <summary>Whether anything drawn or heard of a shot from somebody unseen leads back to him.</summary>
     public bool UnseenTest { get; }
 
-    /// <summary>What light in the air costs, with a scenario: see <see cref="Play.AirTest"/>. With <c>fire</c> after it somebody shoots meanwhile; with <c>--focus</c> and <c>--yaw</c> whoever is up stands there.</summary>
-    public bool AirTest { get; }
-
-    /// <summary>With it: one of theirs stands there too.</summary>
-    public Vector2? Other { get; }
-
-    public bool AirFire { get; }
-
     /// <summary>The way in: gate, gap, rear or pad.</summary>
     public string? Way { get; }
 
@@ -193,9 +185,6 @@ public sealed class CommandLine
 
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }
-
-    /// <summary>What four views at once cost: see <see cref="Play.FourTest"/>.</summary>
-    public bool FourTest { get; }
 
     /// <summary>Play part of a turn with made-up mouse and key events and say what came of each.</summary>
     public bool HandTest { get; }
@@ -229,12 +218,6 @@ public sealed class CommandLine
 
     /// <summary>With <c>--scenario</c>: one of the squad goes out of sight and comes back, then they fall one after another, the last is watched for a while and the stains are put off.</summary>
     public bool Stage { get; }
-    /// <summary>What one of ours does, one thing after another, seen by the camera behind his head.</summary>
-    public bool FilmEyes { get; }
-
-    /// <summary>With the camera behind the soldier, whatever the settings say.</summary>
-    public bool Behind { get; }
-
     /// <summary>The place and the people alone, without the interface and without a mark: for judging the picture.</summary>
     public bool NoHud { get; }
 
@@ -247,7 +230,7 @@ public sealed class CommandLine
     public bool Headless { get; }
 
     /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
-    public bool Unattended => Auto || FilmShots || UnseenTest || AirTest || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || KnifePlaces > 0 || HandTest || Trials || QuitTest is not null;
+    public bool Unattended => Auto || FilmShots || UnseenTest || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || KnifePlaces > 0 || HandTest || Trials || QuitTest is not null;
 
     private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
 

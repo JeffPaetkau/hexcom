@@ -57,6 +57,8 @@ public static class Scenarios
         "vault" or "barrier" or "window" => b => Ours(b) && Over(b, name) is not null,
         "gap" => BeforeShots(),
         "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
+        // One of ours behind a wall or a corner from somebody in sight.
+        "pressed" => b => Ours(b) && Sees(b) && b.View(Side.Player).Contacts.Any(c => c.InView && c.Mind.Awareness == Awareness.Alerted && b.Field.CoverAgainst(b.Active!.Hex, c.Place.Point(), out _) == Rules.Grounds.Cover.Full),
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
             && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && b.Field.BuildingAt(c.Place)?.Id == "main"),
@@ -64,7 +66,7 @@ public static class Scenarios
         // A few metres short of a way out, where Leave is on the bar and cannot be done yet.
         "leaving" => b => Ours(b) && b.Round > 1 && b.View(Side.Player) is var v && v.ExitAt(b.Active!.Hex) is null && b.Mission.Exits.Any(e => e.At.DistanceTo(b.Field.Stand(b.Active!.Hex).Plan) < 18),
         // Somebody near who has no idea; somebody the silenced pistol is for; people in a room gas would fill; somebody who can still be stopped.
-        "knife" => b => Ours(b) && Off(b, c => c.Mind.Noticed == Rung.Unaware && Enumerable.Range(0, 6).Select(c.Place.Neighbour)
+        "knife" => b => Ours(b) && Off(b, c => c.Mind.Awareness == Awareness.Unaware && Enumerable.Range(0, 6).Select(c.Place.Neighbour)
             .Any(b.View(Side.Player).Reach(b.Active!, b.Active!.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk).Contains)),
         "silenced" => b => Ours(b) && Off(b, c => b.Plan(new FireOrder(c.Subject, "Aimed", true)) is { Allowed: true, Shot: { Unsuspecting: true, Chance: > 0.4 } }),
         "gas" => b => Ours(b) && b.Active!.Gases > 0 && Roomful(b) is not null,

@@ -26,6 +26,30 @@ window/stretch/aspect="expand"
 project/assembly_name="Hexcom.Game"
 project/solution_directory="res://.."
 
+[shader_globals]
+
+; Filled in by Bounce.cs when a site is built; without one, open ground in the sun.
+bounce_map={
+"type": "sampler2D",
+"value": "res://assets/site/bounce_none.png"
+}
+sun_way={
+"type": "vec3",
+"value": Vector3(-0.847, 0.375, 0.377)
+}
+sky_light={
+"type": "vec3",
+"value": Vector3(0.10, 0.11, 0.13)
+}
+roof_off={
+"type": "float",
+"value": 0.0
+}
+sun_light={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+
 [rendering]
 
 renderer/rendering_method="forward_plus"
