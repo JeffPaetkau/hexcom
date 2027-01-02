@@ -51,8 +51,22 @@ public sealed class Survey
     public void Prepare()
     {
         _ahead = true;
+        _aheadBy = System.Environment.CurrentManagedThreadId;
         try { Foresee(); }
-        finally { _ahead = false; }
+        finally { (_ahead, _aheadBy) = (false, 0); }
+    }
+
+    /// <summary>Whether the referee is at work: then the battle and all this belong to his thread.</summary>
+    public Func<bool>? Taken { get; set; }
+
+    private volatile int _aheadBy;
+    private readonly HashSet<string> _outOfTurn = new();
+
+    /// <summary>Asked from the picture while the referee works, it can find the tables half written and falls over once in many raids. So it is said every time, and the checks fail by it.</summary>
+    private void InTurn(string what)
+    {
+        if (Taken?.Invoke() != true || _aheadBy == System.Environment.CurrentManagedThreadId || !_outOfTurn.Add(what)) return;
+        Godot.GD.PushError($"{what} was asked while the referee was at work: {System.Environment.StackTrace.Split('\n').Skip(3).Take(4).Aggregate("", (all, line) => all + line.Trim() + " ")}");
     }
 
     /// <summary>He walks on by a key held down, and another step will follow: only what that needs is worked out ahead. Set from the picture's thread.</summary>
@@ -260,7 +274,10 @@ public sealed class Survey
     }
 
     public OrderPlan Plan(Order order)
-        => _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Told(Timed(order.GetType().Name, () => _view.Plan(order)));
+    {
+        InTurn(order.GetType().Name);
+        return _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Told(Timed(order.GetType().Name, () => _view.Plan(order)));
+    }
 
     // ---- the quiet ways
 
@@ -325,6 +342,7 @@ public sealed class Survey
 
     private T Timed<T>(string what, Func<T> ask)
     {
+        InTurn(what);
         using var part = Stalls.Of("survey." + what);
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         var answer = ask();
