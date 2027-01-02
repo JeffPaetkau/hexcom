@@ -8,7 +8,9 @@ The game before it (his own eyes, initiative, walking by hand) and this file as 
 - Camera from above (Q E, middle mouse, W A S D, wheel; C and F roofs). Left click chooses, right click goes. Grid, blue and yellow border, red and yellow ground where he would be noticed.
 - Action shots (every kill of ours, two shots in five), an option switches them off. Soldiers take cover, step out to shoot and go back.
 - Sharp sun shadows, light thrown back by the ground, an edge of light on soldiers, new roofs.
-- Checked: `tools/check.sh` 16 of 16 (444 rules tests, 7 hand tests, 3 raids by mouse, 3 by the bot), a drawn raid with seed 21 in two pieces.
+- Checked: `tools/check.sh` 16 of 16 on the branch, 14 of 16 on master with the computer busy (444 rules tests, 7 hand tests, 3 raids by mouse, 3 by the bot); a drawn raid with seed 21 in two pieces.
+  The two: *camera*, a house opens and shuts again for 0.03 s when the pointer goes to and fro over it, in 2 of 4 runs, not mended; *briefing*, all steps passed but the engine reported a texture made twice
+  at the start, once in 4 runs, only ever seen without a picture, cause not known.
 - At 4K in a firefight 60 frames a second in 18 of 20 readings; card 14.3 ms on average, 16.7 at worst.
 
 **Known**
