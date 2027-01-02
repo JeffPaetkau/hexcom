@@ -182,7 +182,7 @@ alarm makes it harder and does not end it.
 - Whoever guards the core can be read [ours]: two rounds he watches the one door of the room, one round the other, and every fourth (on Hard every sixth) he walks across the
   room and back with no door held, and his steps are heard. With somebody near him or in his sight he fights as anybody does.
 - **Paces**, points a metre: run 4.3, walk 6.5, crouched 9 [trial, 2 January 2027; at 6 nobody ran]. What a run costs besides: heard at 12 m instead of 6, no aimed shot that turn,
-  and he notices less to his sides. On the way he is 20 points harder to hit, walking 10. Nothing is left over for the next turn.
+  and he notices less to his sides; with the core in his arms he is no faster than at a walk. On the way he is 20 points harder to hit, walking 10. Nothing is left over for the next turn.
 - The **specialists** are the same raid with everybody's own strengths and weapons: leader (energy carbine), scout (quick, quiet, SMG), gunner
   (automatic rifle), marksman (long rifle), and guards of several sorts. They wait until there is a way up to them, and a loadout screen [Jeff: "Or
   maybe a loadout screen"]. The rules keep both (`Force`).
@@ -210,6 +210,8 @@ alarm makes it harder and does not end it.
   | the same, no more than 50 a round | 28 of 80 | 14 of 32 |
   | the same, shared, strides 15 % dearer | | 59 |
   | once the alarm is up the core comes free only at his next turn | 29 of 80 | |
+
+  With the cheap run of 2 January 2027 the runner won 47 of 80 (8 of 80 before it); with no gain from running while he has the core RUNRES. The careful bot: 49 of 80 (42 before).
 
   Only what takes a whole turn from them at the core, or makes them go home slowly, stops the runner: the rest of the turn he arrives in is worth little to him.
   Next to try: after the alarm it takes a whole turn of his. He starts, stands there through his next turn and has the core as the one after begins; whoever comes
