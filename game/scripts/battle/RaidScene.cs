@@ -64,6 +64,7 @@ public partial class RaidScene : Node3D
         _settings = _asked.Unattended ? new Settings { Kept = false } : Settings.Load();
         _pictures = new Pictures(_asked);
         if (_asked.Stalls) Stalls.Begin(this);
+        if (_asked.Compiled is { } list) Stalls.TellCompiled(list);
         Stalls.Note("the scene begins");
         Soldiers.Fitting.Keeps = !_asked.Unattended || _asked.Stalls;
         if (_asked.Speed is { } speed) _settings.Speed = speed;

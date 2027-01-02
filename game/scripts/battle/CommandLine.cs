@@ -40,6 +40,7 @@ public sealed class CommandLine
         Timed = Has("--timed") || Has("--cut-test") && Has("--auto");
         Frames = Has("--frames");
         Stalls = Has("--stalls");
+        Compiled = Text("--compiled");
         Tell = Has("--tell");
         Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
@@ -157,6 +158,9 @@ public sealed class CommandLine
 
     /// <summary>Print every frame that took over 25 ms, with what was in it: see <see cref="Game.Stalls"/>.</summary>
     public bool Stalls { get; }
+
+    /// <summary>A file for the names of everything that is compiled on the main thread while the game runs.</summary>
+    public string? Compiled { get; }
 
     /// <summary>Write to the log what is shown, as when somebody plays.</summary>
     public bool Tell { get; }
