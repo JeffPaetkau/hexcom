@@ -53,6 +53,21 @@ public class OpeningTests
     }
 
     [Fact]
+    public void Every_window_of_the_outpost_can_be_broken_and_climbed_from_within_and_from_without()
+    {
+        var site = Rosters.Station;
+        var field = new Field(site);
+        foreach (var pane in site.Walls.Where(w => w.Matter == Matter.Glass && w.Foot is > 0.5 and < 1.3))
+        {
+            var middle = new Point((pane.A.X + pane.B.X) / 2, (pane.A.Z + pane.B.Z) / 2);
+            var sides = Enumerable.Range(-3, 7).SelectMany(q => Enumerable.Range(-3, 7).Select(r => new Hex(middle.Hex().Q + q, middle.Hex().R + r)))
+                .Where(h => h.Point().DistanceTo(middle) < 1.6 && field.ThroughPane(h, pane.Id) is not null)
+                .Select(h => Math.Sign((pane.B.X - pane.A.X) * (h.Point().Z - pane.A.Z) - (pane.B.Z - pane.A.Z) * (h.Point().X - pane.A.X))).Distinct().Count();
+            Assert.True(sides == 2, $"{pane.Id} from {sides} sides");
+        }
+    }
+
+    [Fact]
     public void Nobody_goes_through_a_window_he_does_not_stand_before_and_no_way_leads_through_one_by_itself()
     {
         var battle = new Battle(Glazed(30).Site, new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(30, 0), 90) }, 1);
