@@ -101,7 +101,7 @@ public sealed partial class HudFeed
             Phase = phase,
             Round = _stage.Round,
             Soldier = own is null ? null : SoldierOf(own, sights),
-            Preview = plan is { Allowed: true, Cost: > 0, Order: not StrideOrder } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
+            Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
             Turn = _stage.Turn == Side.Player ? HudSide.Ours : HudSide.Theirs, Team = Team(sights), Chosen = (_intent.Chosen ?? _stage.Active) is { } chosen ? Id(chosen) : null,
             Heads = Heads(me), CanAct = CanStill(), Hidden = Unseen(),
             // In at a door it costs more than thrown, and one price is to stand everywhere.

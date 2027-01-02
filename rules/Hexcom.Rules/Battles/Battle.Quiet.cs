@@ -81,9 +81,9 @@ public sealed partial class Battle
 
         // What he has seen of him since he set out counts as well, and once he is wary he looks harder.
         var (awake, sure, n) = (him.Mind.Alertness ?? Alertness.Wary, off == OffGuard.Unready ? Rules.Noticing.Suspicious : 0.0, Rules.Noticing);
-        for (var i = 1; i < run.Way.Count && run.Way[i].Tick <= lands; i++)
+        for (var i = 1; i < run.Steps.Count && run.Steps[i].Tick <= lands; i++)
         {
-            sure += Glimpse(run.Subject, reactor, awake, run.Way[i].Where, run.Way[i].Facing, run.Way[i].Tick - run.Way[i - 1].Tick);
+            sure += Glimpse(run.Subject, reactor, awake, run.Steps[i].Where, run.Steps[i].Facing, run.Steps[i].Tick - run.Steps[i - 1].Tick);
             if (sure >= n.Searching) return OffGuard.No;
             if (sure >= n.Suspicious && awake < Alertness.Wary) awake = Alertness.Wary;
         }

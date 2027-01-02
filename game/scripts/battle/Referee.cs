@@ -29,15 +29,12 @@ public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, He
     /// <summary>He has been told to keep what he has, or can do nothing more this turn.</summary>
     public bool Acted { get; init; }
 
-    /// <summary>The spot he stands on when he was walked there by hand, and null on his hex's own place.</summary>
-    public Rules.Grounds.Spot? Free { get; init; }
-
     public bool InPlay => !Down && !Left;
 
     public static OwnState Of(Soldier s) => new(s.Id, s.Name, s.Role, s.Weapon, s.Hex, (float)s.Facing, s.Stance, s.HitPoints, s.Stats.HitPoints, s.Ap, s.Bank,
         s.Loaded, s.Heat, s.Grenades, s.Smokes, s.Held, s.CarriesCore, s.Down, s.Left, s.Record, s.Title)
     {
-        Main = s.Main, MainLoaded = s.LoadedIn(s.Main), Sidearm = s.Sidearm, SidearmLoaded = s.Sidearm is { } second ? s.LoadedIn(second) : 0, SidearmMagazines = s.SidearmMagazines, Gases = s.Gases, Free = s.Free, Acted = s.Acted,
+        Main = s.Main, MainLoaded = s.LoadedIn(s.Main), Sidearm = s.Sidearm, SidearmLoaded = s.Sidearm is { } second ? s.LoadedIn(second) : 0, SidearmMagazines = s.SidearmMagazines, Gases = s.Gases, Acted = s.Acted,
     };
 }
 

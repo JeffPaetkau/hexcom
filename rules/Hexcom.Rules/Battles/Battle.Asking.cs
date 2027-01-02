@@ -70,9 +70,9 @@ public sealed partial class Battle
         // The way still to go is on the bar the player is shown; what he would make of it is judged as for any guard on his toes.
         var awake = mind.Alertness ?? Alertness.Wary;
         var gain = 0.0;
-        for (var i = run.At + 1; i < run.Way.Count; i++)
-            gain += Glimpse(subject, reactor, awake, run.Way[i].Where, run.Way[i].Facing, run.Way[i].Tick - run.Way[i - 1].Tick);
-        gain += run.Steps.Count > 0 ? Glimpse(subject, reactor, awake, run.Way[^1].Where, run.Way[^1].Facing, Rules.Noticing.LeastLook) : Glimpse(subject, reactor, awake, subject.Where, subject.Facing, Rules.Noticing.LeastLook);
+        for (var i = run.At + 1; i < run.Steps.Count; i++)
+            gain += Glimpse(subject, reactor, awake, run.Steps[i].Where, run.Steps[i].Facing, run.Steps[i].Tick - run.Steps[i - 1].Tick);
+        gain += run.Steps.Count > 0 ? Glimpse(subject, reactor, awake, run.Steps[^1].Where, run.Steps[^1].Facing, Rules.Noticing.LeastLook) : Glimpse(subject, reactor, awake, subject.Where, subject.Facing, Rules.Noticing.LeastLook);
         return gain >= Rules.Noticing.Suspicious ? Danger.WillSee : Danger.None;
     }
 

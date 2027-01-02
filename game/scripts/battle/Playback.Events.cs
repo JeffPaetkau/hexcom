@@ -137,10 +137,6 @@ public sealed partial class Playback
                 Along(t.At, t.Ticks, _ => { });
                 break;
 
-            case MadeRoom m:
-                Yield(m);
-                break;
-
             case Leaned l:
                 Lean(l);
                 break;

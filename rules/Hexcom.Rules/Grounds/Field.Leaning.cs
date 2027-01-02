@@ -58,7 +58,7 @@ public sealed partial class Field
     private Spot[] LeansAt(int index, Where hex, Stance stance)
     {
         if (hex.Head is { } head) return new[] { head };
-        if (_supposing || hex.Free is not null) return FindLeans(hex, stance);
+        if (_supposing) return FindLeans(hex, stance);
         var key = index * 2 + (stance == Stance.Crouching ? 1 : 0);
         return _leans[key] ??= FindLeans(hex, stance);
     }

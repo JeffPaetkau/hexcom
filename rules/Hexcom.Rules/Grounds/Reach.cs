@@ -26,19 +26,13 @@ public enum StepKind
 /// <param name="Door">The door opened on the way in, if one was.</param>
 public sealed record PathStep(Hex Hex, Spot Spot, int Tick, double Facing, StepKind Kind, string? Door = null)
 {
-    /// <summary>He goes to that very spot, and not to where one stands in the hex.</summary>
-    public bool Free { get; init; }
-
-    public Where Where => Free ? new Where(Hex, Spot) : Hex;
+    public Where Where => Hex;
 
     /// <summary>The friend he has to squeeze past on this step, there being no way round worth the walk: the step into his hex and the one out of it, or the one close by him.</summary>
     public int? Squeezes { get; init; }
 
     /// <summary>With <see cref="Squeezes"/>: on which side of the friend there is most room, as the walker goes. That is where he gets by.</summary>
     public Hand Room { get; init; }
-
-    /// <summary>With <see cref="Squeezes"/>, for a walk by hand: how he gets by.</summary>
-    public Passing Passing { get; init; }
 
     /// <summary>Somebody fallen lies in the way, and he steps over him.</summary>
     public int? Over { get; init; }
@@ -52,7 +46,7 @@ public enum Hand
 }
 
 /// <summary>Somebody in a hex, standing or fallen.</summary>
-internal readonly record struct Occupant(int Id, Hex Hex, Spot? Free = null);
+internal readonly record struct Occupant(int Id, Hex Hex);
 
 /// <summary>A hex that can be got to, and what it leaves.</summary>
 public readonly record struct Reached(Hex Hex, int Cost, int ApAfter, int BankAfter);

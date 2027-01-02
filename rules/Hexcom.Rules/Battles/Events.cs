@@ -65,30 +65,15 @@ public sealed record Stepped(int Soldier, Hex From, Hex To, Spot FromSpot, Spot 
     /// <summary>The friend he squeezes past, as in <see cref="PathStep.Squeezes"/>. Null also when this side does not see that there is anybody.</summary>
     public int? Squeezes { get; init; }
 
-    /// <summary>He is walked by hand: a piece of a way that keeps to no hexes, both its ends being the spots alone. <see cref="MoveEnded"/> comes when that walk is over, and not after each piece.</summary>
-    public bool Free { get; init; }
-
     /// <summary>How he goes. A step aside to make room is a walk.</summary>
     public Gait Gait { get; init; }
 
     /// <summary>With <see cref="Squeezes"/>: on which side of him, as the walker goes.</summary>
     public Hand Room { get; init; }
 
-    /// <summary>With <see cref="Squeezes"/>, for a walk by hand: how he gets by.</summary>
-    public Passing Passing { get; init; }
-
     /// <summary>The one he steps over, if this side knows that somebody lies there.</summary>
     public int? Over { get; init; }
 }
-
-/// <summary>
-/// A friend steps out of the way of somebody walked by hand, and back. It begins at <see cref="BattleEvent.At"/>. Only his picture moves: in the rules he stands where he
-/// stood. Told to his own side alone.
-/// </summary>
-/// <param name="There">Ticks until he is <paramref name="Aside"/>.</param>
-/// <param name="Returns">Ticks until he begins to go back.</param>
-/// <param name="Back">Ticks until he stands at <paramref name="Home"/> again.</param>
-public sealed record MadeRoom(int Soldier, int For, Passing Passing, Spot Home, Spot Aside, int There, int Returns, int Back) : BattleEvent;
 
 public sealed record MoveEnded(int Soldier, Hex Place) : BattleEvent;
 
