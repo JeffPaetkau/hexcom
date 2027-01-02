@@ -532,7 +532,9 @@ public sealed partial class HostileMind
         {
             var first = turn % 3 < 2;
             var door = doors[first ? 0 : doors.Count - 1];
-            return Settle(view, me, head, believed, Bearing.Of(me.Hex.Point(), door) ?? head.HomeFacing, Activity.Guarding, $"{errand.Why}, watching {(first ? "the one door" : "the other door")}", hold: true, width: 100);
+            var then = (view.Round + 1) % Model.WalkByTheCoreEvery;
+            var later = Bearing.Of(me.Hex.Point(), doors[then % 3 < 2 || then == Model.WalkByTheCoreEvery - 1 ? 0 : doors.Count - 1]);
+            return Settle(view, me, head, believed, Bearing.Of(me.Hex.Point(), door) ?? head.HomeFacing, Activity.Guarding, $"{errand.Why}, watching {(first ? "the one door" : "the other door")}", hold: true, width: 100) with { Looks = later };
         }
 
         const string walks = ", a turn across the room";
@@ -551,7 +553,7 @@ public sealed partial class HostileMind
             if (me.Hex != errand.Where && Can(view, new MoveOrder(errand.Where))) return Again(head, new MoveOrder(errand.Where), Activity.Guarding, errand.Why + walks);
         }
 
-        return Settle(view, me, head, believed, Bearing.Of(me.Hex.Point(), doors[0]) ?? head.HomeFacing, Activity.Guarding, errand.Why + walks, hold: false);
+        return Settle(view, me, head, believed, Bearing.Of(me.Hex.Point(), doors[0]) ?? head.HomeFacing, Activity.Guarding, errand.Why + walks, hold: false) with { Looks = Bearing.Of(me.Hex.Point(), doors[0]) };
     }
 
     /// <summary>Gets to where he can run it from, tells people what to do, and keeps his head down.</summary>

@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
+    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors lifting core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -68,16 +68,22 @@ public static class Scenarios
         // Somebody near who has no idea; somebody the silenced pistol is for; people in a room gas would fill; somebody who can still be stopped.
         "knife" => b => Ours(b) && Off(b, c => c.Mind.Awareness == Awareness.Unaware && Enumerable.Range(0, 6).Select(c.Place.Neighbour)
             .Any(b.View(Side.Player).Reach(b.Active!, b.Active!.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk).Contains)),
+        // A guard whose beat has been watched, and somewhere to go that he turns to next.
+        "beat" => b => Ours(b) && b.View(Side.Player) is var v && v.Contacts.Any(c => c.InView && v.LooksNext(c.Subject) is not null)
+            && v.Reach(b.Active!, Gait.Walk).All.Any(r => r.Cost > 0 && v.NoticesAhead(r.Hex, Gait.Walk).Any(n => n is { Next: true, Notice: NoticeLevel.Nothing })),
         "silenced" => b => Ours(b) && Off(b, c => b.Plan(new FireOrder(c.Subject, "Aimed", true)) is { Allowed: true, Shot: { Unsuspecting: true, Chance: > 0.4 } }),
         "gas" => b => Ours(b) && b.Active!.Gases > 0 && Roomful(b) is not null,
         // At a shut door with something to throw in at it, and at a locked one.
         "door-gas" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, GrenadeKind.Gas) is not null,
         "door-frag" => b => Ours(b) && b.Active!.Grenades > 0 && AtDoor(b, GrenadeKind.Frag) is not null,
         "door-smoke" => b => Ours(b) && b.Active!.Smokes > 0 && AtDoor(b, GrenadeKind.Smoke) is not null,
+        // Before an unbroken window that he could break and climb through.
+        "pane" => b => Ours(b) && b.Site.Walls.Any(w => w.Matter == Matter.Glass && b.Plan(new WindowOrder(w.Id)).Allowed),
         "door-locked" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, null) is not null,
         "stopping" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player } && b.View(Side.Player).Pressing.Any(p => b.Everyone[p.Soldier].Side == Side.Hostile),
         // One of ours is down already, and the others go on.
         "fallen" => b => Ours(b) && b.View(Side.Player).Own.Any(o => o.Down),
+        "lifting" => b => Ours(b) && b.Mission.Core == CoreState.InPlace && b.Mission.WorkLeft < b.Mission.WorkInAll,
         "core" => b => Ours(b) && b.Mission.Core == CoreState.Carried,
         "debrief" or "account" => b => b.Phase == Phase.Over,
         // The first turn of ours in that round, for what is known to come soon after it with that seed.
@@ -86,7 +92,7 @@ public static class Scenarios
     };
 
     /// <summary>The action to have chosen once there, or null.</summary>
-    public static string? Then(string name) => name switch { "aiming" or "mate" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", "knife" => "knife", "silenced" => "pistol", "gas" => "gas", _ => null };
+    public static string? Then(string name) => name switch { "aiming" or "mate" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", "knife" => "knife", "silenced" => "pistol", "gas" or "door-gas" => "gas", "door-frag" => "grenade", "door-smoke" => "smoke", _ => null };
 
     /// <summary>A door in reach where that can be thrown in, or a locked one for null.</summary>
     public static Door? AtDoor(Battle b, GrenadeKind? kind)

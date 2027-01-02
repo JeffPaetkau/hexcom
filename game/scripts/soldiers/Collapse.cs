@@ -107,6 +107,12 @@ internal sealed class Collapse
     /// <summary>Somebody holds him by the chest and lets him down: where to, for as long as he does. Null: he has let go.</summary>
     public Func<Vector3?>? Held;
 
+    /// <summary>And how his chest is turned meanwhile, in the world.</summary>
+    public Func<Quaternion>? Turned;
+
+    /// <summary>Where he comes to sit before he is laid back, and where his boots slide out to.</summary>
+    public Func<(Vector3 Seat, Vector3 Boots)>? Seated;
+
     public float Time { get; private set; }
 
     /// <summary>Nothing of him moves any more.</summary>
@@ -650,6 +656,34 @@ internal sealed class Collapse
             ref Body c = ref _b[Chest];
             c.V += (((to - c.X) / 0.06f).LimitLength(1.6f) - c.V) * 0.3f;
             c.W *= 0.97f; _b[Head].W *= 0.98f;
+            if (Turned?.Invoke() is { } lies)
+            {
+                // Back against whoever has him, and then on his back: his shoulders are turned, and the rest of him follows.
+                Quaternion off = lies * ((Quaternion)c.Q).Inverse();
+                if (off.W < 0) off = -off;
+                Vector3 axis = new(off.X, off.Y, off.Z);
+                float by = 2 * Mathf.Atan2(axis.Length(), off.W);
+                if (by > 1e-3f) c.W += ((V3)(axis.Normalized() * Mathf.Min(by / 0.10f, 5)) - c.W) * 0.12f;
+            }
+            if (Seated?.Invoke() is { } sits)
+            {
+                ref Body seat = ref _b[Pelvis];
+                seat.V += ((((V3)sits.Seat - seat.X) / 0.10f).LimitLength(1.9f) - seat.V) * 0.10f;
+                for (int k = 0; k < 2; k++)
+                {
+                    // Out from under him, along the ground.
+                    ref Body boot = ref _b[k == 0 ? FootL : FootR];
+                    V3 out_ = (V3)sits.Boots - boot.X; out_.Y = 0;
+                    if (out_.Length() < 0.08f) continue;
+                    // Lifted off it a little, or his own weight on them would fold his legs beneath him.
+                    V3 on = (out_ * 5).LimitLength(3.0f);
+                    float up = boot.X.Y - _floor[0] < 0.17f ? 0.45f : -0.3f;
+                    boot.V += new V3(on.X - boot.V.X, up - boot.V.Y, on.Z - boot.V.Z) * 0.16f;
+                    ref Body shin = ref _b[k == 0 ? ShinL : ShinR];
+                    shin.V += new V3(on.X - shin.V.X, 0, on.Z - shin.V.Z) * 0.05f;
+                }
+            }
+
             _quiet = 0; _let = t;
         }
 
@@ -687,6 +721,15 @@ internal sealed class Collapse
                 _b[Chest].V += on * (3.5f * more); _b[Head].V += on * (3.5f * more);
                 // Elbows give, whichever way they were locked.
                 for (int k = 0; k < 2; k++) { int fore = k == 0 ? ForeL : ForeR; _b[fore].V += (_b[fore].Q * V3.Up with { Y = 0 }).Normalized() * (6 * more); }
+            }
+
+            // Nor stays on his knees with his face on the ground: they slide out behind him, and his hips come down beside them.
+            if (alone < 3 && _b[Pelvis].X.Y - _floor[0] > 0.24f * _size && _b[Chest].X.Y - _floor[0] < 0.36f * _size)
+            {
+                V3 back = _b[Pelvis].X - _b[Chest].X; back.Y = 0; back = back.Normalized();
+                V3 aside = back.Cross(V3.Up) * (_tips >= 0 ? 1 : -1);
+                _b[Pelvis].V += (aside * 1.6f + back * 2.4f) * more;
+                for (int k = 0; k < 2; k++) { _b[k == 0 ? ShinL : ShinR].V += back * (7 * more); _b[k == 0 ? FootL : FootR].V += back * (9 * more); }
             }
 
             for (int k = 0; k < 2; k++)

@@ -212,7 +212,7 @@ public sealed record ApPreview(int Spend, int Banked);
 public enum ActionKind
 {
     Move, SnapShot, StandardShot, AimedShot, Burst, Overwatch, Ambush, Crouch, Stand, Reload, Cool, Grenade,
-    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke, Knife, Pistol, Gas,
+    Use, Door, Window, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke, Knife, Pistol, Gas,
 
     /// <summary>How he goes: <see cref="ActionView.Paces"/> from the slowest to the fastest and <see cref="ActionView.Pace"/>, the one he has. Each click is the next.</summary>
     Pace,
@@ -486,12 +486,15 @@ public sealed record EnemyTag
     public int? Hp { get; init; }
     public int? HpMax { get; init; }
 
-    /// <summary>He still has his shot out of turn, as far as it can be known: a round beside his name, gone once he has fired it. It never says that he is waiting to.</summary>
-    public bool ShotLeft { get; init; }
+    /// <summary>Whether he still has his shot out of turn, as far as it can be known: a round beside his name, pale for perhaps, none once he has fired it. It never says that he is waiting to.</summary>
+    public ShotLeft ShotLeft { get; init; }
 
     /// <summary>Which of the three states he is in, when the squad can see it: what he knows is shown over his head.</summary>
     public Awareness? Awareness { get; init; }
 }
+
+/// <summary>What the squad can say of a shot somebody may still fire out of turn.</summary>
+public enum ShotLeft { No, Perhaps, Yes }
 
 /// <summary>Whether a soldier of ours has been noticed, as far as the squad knows.</summary>
 public enum Notice
@@ -679,6 +682,9 @@ public sealed record MissionView
 
     /// <summary>A second line: "Then out by the gate, the fence gap or the landing pad".</summary>
     public string? Next { get; init; }
+
+    /// <summary>The second line is what it is all about now, and not what comes later: who has the core and how far he has to go.</summary>
+    public bool NextCounts { get; init; }
 
     public bool AlarmRaised { get; init; }
 

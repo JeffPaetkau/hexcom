@@ -51,8 +51,14 @@ public sealed partial class Battle
             var entry = listed with { Sidearm = Rules.Quiet.Pistol ? listed.Sidearm : null, Gases = Rules.Quiet.Gas ? listed.Gases : 0 };
             var soldier = new Soldier(_everyone.Count, entry) { Waiting = entry.Relief, Bank = Rules.Turns.OpeningBank };
             _everyone.Add(soldier);
-            if (!entry.Relief) Settle(soldier, entry.At);
-            else _reliefAt[soldier.Id] = entry.At;
+            if (entry.Relief)
+            {
+                _reliefAt[soldier.Id] = entry.At;
+                continue;
+            }
+
+            Settle(soldier, entry.At);
+            if (entry.Side == Side.Hostile && entry.Role is Role.Sentry or Role.Watchman or Role.Officer) _postedAt[soldier.Id] = soldier.Hex;
         }
 
         _tracks = new Track[_everyone.Count, _everyone.Count];
@@ -147,7 +153,11 @@ public sealed partial class Battle
     /// Note something that happened. While an action runs its events are gathered and put in order of time before they are logged, because
     /// a shot may land half way through a stride that is only known to be finished later.
     /// </summary>
-    private void Note(BattleEvent e, Sides knownTo, int? at = null) => _unsorted.Add(e with { At = at ?? Clock, KnownTo = knownTo });
+    private void Note(BattleEvent e, Sides knownTo, int? at = null)
+    {
+        CountWhatHeSpends(e, knownTo);
+        _unsorted.Add(e with { At = at ?? Clock, KnownTo = knownTo });
+    }
 
     private void Flush()
     {
@@ -208,6 +218,7 @@ public sealed partial class Battle
     private void Stir(Soldier soldier, Alertness least)
     {
         soldier.LastTrouble = Round;
+        soldier.LooksNext = null;
         if (soldier.Alertness < least) Become(soldier, least);
     }
 }

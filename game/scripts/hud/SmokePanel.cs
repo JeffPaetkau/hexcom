@@ -30,6 +30,9 @@ public sealed record SmokeView
     public bool Leaning { get; init; }
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
 
+    /// <summary>As <see cref="TargetView.Back"/>: who could fire at him for it.</summary>
+    public Danger? Back { get; init; }
+
     /// <summary>Set when it goes in at a shut door.</summary>
     public DoorThrow? In { get; init; }
 
@@ -68,7 +71,7 @@ public partial class SmokePanel : ThrowPanel
         if (_shown is not { } v) return 100;
         if (v.Refusal is not null) return RefusedTall;
         var shown = Order(v);
-        var height = 38f;
+        var height = 38f + TallOf(Worst(v.In, v.Back));
         if (shown.Count == 0) height += 30;
         else
         {
@@ -85,6 +88,7 @@ public partial class SmokePanel : ThrowPanel
         if (v.Refusal is { } no) { PaintRefusal(no, v.Elsewhere, v.In); return; }
 
         var y = 38f;
+        PaintWorst(ref y, Worst(v.In, v.Back));
         var shown = Order(v);
         if (shown.Count == 0)
         {

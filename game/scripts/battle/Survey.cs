@@ -128,7 +128,12 @@ public sealed class Survey
     }
 
     /// <summary>He goes as he stands: a crouching soldier creeps.</summary>
-    public Gait Gait => Active is not { } me ? Gait.Walk : _paces.TryGetValue(me.Id, out var p) && p.At == me.Stance ? p.Pace : me.Stance == Stance.Crouching ? Gait.Crouched : p.Upright is { } up ? up : Gait.Walk;
+    public Gait Gait => Active is { CarriesCore: true, Stance: Stance.Standing } carrier && !_runsWithCore.Contains(carrier.Id) && Chosen == Gait.Run ? Gait.Walk : Chosen;
+
+    /// <summary>Whoever takes the core walks with it until he is told to run again: it is no quicker then, and heard much further.</summary>
+    private readonly HashSet<int> _runsWithCore = new();
+
+    private Gait Chosen => Active is not { } me ? Gait.Walk : _paces.TryGetValue(me.Id, out var p) && p.At == me.Stance ? p.Pace : me.Stance == Stance.Crouching ? Gait.Crouched : p.Upright is { } up ? up : Gait.Walk;
 
     /// <summary>The pace chosen for each of ours, and how he stood then: when he has ducked or got up since, he goes as he stands.</summary>
     private readonly Dictionary<int, (Gait Pace, Stance At, Gait? Upright)> _paces = new();
@@ -136,6 +141,8 @@ public sealed class Survey
     public void SetPace(Gait pace)
     {
         if (Active is not { } me) return;
+        if (me.CarriesCore && pace == Gait.Run) _runsWithCore.Add(me.Id);
+        else _runsWithCore.Remove(me.Id);
         _paces[me.Id] = (pace, me.Stance, pace == Gait.Crouched ? _paces.GetValueOrDefault(me.Id).Upright : pace);
         _reach = null;
     }
@@ -167,13 +174,29 @@ public sealed class Survey
     private static readonly Dictionary<Hex, NoticeLevel> NoHexes = new();
 
     /// <summary>Who colours that hex, and whether by ear: nothing where the ground says nothing.</summary>
-    public IReadOnlyList<Noticed> NoticedBy(Hex hex) => Noticed.ContainsKey(hex) ? _view.Notices(hex, Gait) : Array.Empty<Noticed>();
+    public IReadOnlyList<Noticed> NoticedBy(Hex hex) => _view.Hidden ? _view.NoticesAhead(hex, Gait) : Noticed.ContainsKey(hex) ? _view.Notices(hex, Gait) : Array.Empty<Noticed>();
 
     /// <summary>Who of theirs has half an eye on one of ours where he stands. Nobody once somebody is alerted.</summary>
     public IReadOnlyList<Noticed> HalfSeen(int soldier) => _view.Hidden ? _view.NoticesHim(soldier).Where(n => n.Notice == NoticeLevel.Suspicious).ToList() : Array.Empty<Noticed>();
 
     /// <summary>Whether one of theirs still has his shot out of turn, as far as the squad can know.</summary>
-    public bool? MayFireBack(int enemy) => _view.MayFireBack(enemy);
+    public FiresBack? MayFireBack(int enemy) => _view.MayFireBack(enemy);
+
+    /// <summary>
+    /// Whether a shot that is only perhaps there is worth a word on a move: when he would have a line to where it ends. Most ways out of a place somebody once looked at begin in his line,
+    /// and said of all of them it would be believed of none.
+    /// </summary>
+    public bool EndsBefore(ShotBack perhaps, MovePlan way)
+    {
+        var end = way.Steps[^1].Where.Hex;
+        return perhaps.Near is not null ? perhaps.At == end : Report(end, way.Gait == Gait.Crouched ? Stance.Crouching : Stance.Standing).Lines.Any(l => l.Enemy.Subject == perhaps.Enemy && l.OfMe > 0.02);
+    }
+
+    /// <summary>Where a guard looks next, compass degrees, if ours have watched his beat for long enough to know.</summary>
+    public double? LooksNext(int enemy) => _view.LooksNext(enemy);
+
+    /// <summary>The nearest way out for one of ours, and how far it is to walk.</summary>
+    public (Rules.Sites.Place Exit, double Metres)? NearestExit(int soldier) => _view.NearestExit(soldier);
 
     /// <summary>Its way ends before a room nobody of ours has looked into.</summary>
     public bool EndsBlind(OrderPlan move)
@@ -192,6 +215,18 @@ public sealed class Survey
     /// <summary>The best place behind a door for what he has in his hand. Many places are tried for it, so it is asked once and kept like the rest.</summary>
     public OrderPlan ThrowIn(string door, GrenadeKind kind)
         => _throwsIn.TryGetValue((door, kind), out var plan) ? plan : _throwsIn[(door, kind)] = Told(Timed("throw in", () => _view.BestThrowIn(door, kind)));
+
+    /// <summary>What he has in his hand, in at a shut door to a place behind it. Only if the place is behind that door.</summary>
+    public OrderPlan? ThrowIn(string door, Hex at, GrenadeKind kind) => _view.Behind(door, at) ? Plan(new ThrowInOrder(door, at, kind)) : null;
+
+    /// <summary>The unbroken windows he stands before, so that he could break one and climb through.</summary>
+    public IReadOnlyList<Wall> Panes()
+    {
+        if (Active is not { } me) return Array.Empty<Wall>();
+        var feet = _view.Field.Stand(me.Hex).Plan;
+        return _view.Field.Site.Walls.Where(w => w.Matter == Matter.Glass && !_view.Field.IsBroken(w.Id) && _view.Field.ToDoor(w.Id, feet) <= 1.5 && Plan(new WindowOrder(w.Id, Gait)).Move is not null)
+            .OrderBy(w => _view.Field.ToDoor(w.Id, feet)).ToList();
+    }
 
     private readonly Dictionary<Hex, IReadOnlyList<double>> _peaks = new();
 

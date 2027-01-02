@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Hexcom.Game.Interface.HudStyle;
 
@@ -16,7 +17,7 @@ public sealed record DoorThrow
     /// <summary>Who could shoot at him while it stands open: "Sentry 1 could shoot through it".</summary>
     public string? Danger { get; init; }
 
-    /// <summary>Nobody has looked in there, so an empty list says nothing.</summary>
+    /// <summary>Nobody has looked in there, so an empty list says nothing: said in amber under the name.</summary>
     public bool Unseen { get; init; }
 
     /// <summary>The key that makes an ordinary throw of it.</summary>
@@ -48,18 +49,53 @@ public abstract partial class ThrowPanel : HudPart
 
     protected void PaintRefusal(string no, bool elsewhere, DoorThrow? door = null)
     {
-        this.Words(new Vector2(Pad, 42), Fit(no, Strong, 16, W - 2 * Pad), Strong, 16, Amber);
+        var line = 40f;
+        foreach (var part in Break(no, Strong, 16, W - 2 * Pad).Take(2)) { this.Words(new Vector2(Pad, line), part, Strong, 16, Amber); line += 19; }
         PaintKeys(RefusedTall - 78, elsewhere, door);
         Feet("throw", null, "", Ink, null);
+    }
+
+    internal const string Unlooked = "Nobody has looked in there yet";
+
+    /// <summary>
+    /// What can go wrong with it, red first. It stands right under the name and is broken over lines, never cut: at the end of a long card, in grey or half a line of it, it is not read.
+    /// </summary>
+    protected static List<(string Words, Color Colour, string Icon)> Worst(DoorThrow? d, Danger? back, string? warning = null, bool grave = false)
+    {
+        var all = new List<(string, Color, string)>();
+        if (d?.Warning is { } first) all.Add((first, Red, "exclaim"));
+        if (warning is not null) all.Add((warning, grave ? Red : Amber, "warning"));
+        if (back is not null) all.Add((back.Words, back.Level <= DangerLevel.Found ? Red : Amber, "warning"));
+        if (d?.Danger is { } danger) all.Add((danger, Amber, "eye"));
+        if (d?.Unseen == true) all.Add((Unlooked, Amber, "question"));
+        return all.OrderByDescending(l => l.Item2 == Red).ToList();
+    }
+
+    private const float Line = 19f;
+
+    /// <summary>The room for words beside a sign.</summary>
+    internal const float Inner = W - 2 * Pad - 20;
+
+    protected static float TallOf(List<(string Words, Color Colour, string Icon)> worst)
+        => worst.Count == 0 ? 0 : 8 + worst.Sum(l => Break(l.Words, Strong, 15, W - 2 * Pad - 20).Count * Line + 6);
+
+    protected void PaintWorst(ref float y, List<(string Words, Color Colour, string Icon)> worst)
+    {
+        foreach (var (words, colour, icon) in worst)
+        {
+            var parts = Break(words, Strong, 15, W - 2 * Pad - 20);
+            DrawRect(new Rect2(8, y - 2, W - 16, parts.Count * Line + 4), colour.Fade(0.15f));
+            this.Icon(icon, new Vector2(Pad + 7, y + 9), 14, colour);
+            foreach (var part in parts) { this.Words(new Vector2(Pad + 20, y), part, Strong, 15, colour); y += Line; }
+            y += 6;
+        }
+        if (worst.Count > 0) y += 8;
     }
 
     private static List<(string Words, Color Colour, string? Icon)> Lines(DoorThrow? d)
     {
         var lines = new List<(string, Color, string?)>();
-        if (d?.Warning is { } warning) lines.Add((warning, Red, "exclaim"));
         if (d?.Heard is { } far) lines.Add(($"The door is heard {far:0.#} m", Soft, "ear"));
-        if (d?.Danger is { } danger) lines.Add((danger, Amber, "eye"));
-        if (d?.Unseen == true) lines.Add(("Nobody has looked in there", Soft, null));
         return lines;
     }
 

@@ -35,6 +35,8 @@ public sealed partial class Playback
         if (next is not Snapshot && !Starts(next))
             foreach (var item in _waiting)
             {
+                // The lamps go out in the picture of the core, for that is why.
+                if (item is PowerCut && action.Of is { } of && _stage.Mission is { Carrier: { } carrier } && carrier == of.Id) return false;
                 if (item is ShotFired { Round: > 1 } or Hurt or WentDown { FoundSo: false } or GrenadeBurst or GlassBroken or GasGrew or SmokeGrew) return false;
                 if (item is Snapshot || Starts(item)) break;
             }
@@ -57,10 +59,19 @@ public sealed partial class Playback
                 var ours = _stage.IsOurs(s.Shooter);
                 var target = Drawn(s.Aimed);
                 var kills = ours && _waiting.TakeWhile(w => w is not Snapshot).Any(w => w is WentDown { FoundSo: false } d && d.By == s.Shooter && !_stage.IsOurs(d.Soldier));
-                if (!(kills || EveryShot || _cuts.NextDouble() < OfShots)) return false;
+                var quiet = ours && s.Weapon == "Silenced pistol";
+                if (!(kills || quiet || EveryShot || _cuts.NextDouble() < OfShots)) return false;
                 var at = target?.Chest ?? s.End.ToVector();
                 // Of a kill every second is seen from beside the one who goes down.
                 var close = kills && target is not null && _cuts.NextDouble() < 0.5;
+                // One who has no idea, from behind and with next to no sound: both of them from the side, as with the knife.
+                if (quiet && target is not null && shooter.Chest.DistanceTo(at) < 7f && action.Beside(shooter, target))
+                {
+                    Note($"{action.Told}; quiet shot at {shooter.Chest.DistanceTo(at):0} m");
+                    _hud.CutTo(Tell(s, new List<ShotFired> { s }, false));
+                    Hold(0.4);
+                    return true;
+                }
                 // Past his head where it is when he shoots: until then he may well be down behind what he shoots over.
                 if (!(close && action.CloseOn(target!, shooter.Chest, true) || action.OverShoulder(shooter, at, LeanEye(s, shooter), target) || target is not null && action.CloseOn(target, shooter.Chest, kills))) return false;
                 Note($"{(close ? "close wanted, " : "")}{(s.Leaning ? "leaning, " : "")}{action.Told}; {(kills ? "kill" : "shot")} of {(ours ? "ours" : "theirs")} at {shooter.Chest.DistanceTo(at):0} m");
@@ -68,9 +79,60 @@ public sealed partial class Playback
                 // Long enough to read who fires at whom.
                 Hold(0.35);
                 return true;
+            case Knifed k when Drawn(k.By) is { } hand && Drawn(k.Soldier) is { Down: false } other:
+                if (!action.Beside(hand, other)) { Note($"no cut: {action.Told}; {(k.Down ? "knife" : "knife that fails")}"); return false; }
+                Note($"{action.Told}; {(k.Down ? "knife" : "knife that fails")}");
+                // A breath before it, and nothing written over it.
+                Hold(0.4);
+                return true;
+            case CoreTaken c when _stage.IsOurs(c.By) && Drawn(c.By) is { } taker && _site.CoreAt is { } core && core.DistanceTo(taker.Chest) < 3f:
+                if (!action.At(taker, core)) { Note($"no cut: {action.Told}; core"); return false; }
+                Note($"{action.Told}; core");
+                // He turns to it while one sees what it is; what he does with it comes with the event.
+                taker.Wanted = Bearings.From(taker.Feet, core, taker.Bearing);
+                Hold(0.35);
+                return true;
             default:
                 return false;
         }
+    }
+
+    /// <summary>He turns to the core first: the rules let him work at it whichever way he looks, and what his hands do holds his feet where they are.</summary>
+    private void WorksAtCore(Actor worker)
+    {
+        var turns = 0.0;
+        // Out of his cover for as long as it takes, or he would stay with his shoulder to the stand.
+        worker.Works = true;
+        worker.Figure.Covers(null);
+        Later(Action is { Holding: true } ? 2.4 : 1.2, () => worker.Works = false);
+        if (_site.CoreAt is { } core)
+        {
+            worker.Wanted = Bearings.From(worker.Feet, core, worker.Bearing);
+            turns = Mathf.Abs(Bearings.Difference(worker.Bearing, worker.Wanted)) / 260f;
+        }
+        if (turns < 0.05) worker.Figure.Do(Deed.Use, 0.9f);
+        else Hold(turns + 0.1, () => worker.Figure.Do(Deed.Use, 0.9f));
+    }
+
+    /// <summary>It is done and he has let go of him: a breath, and back.</summary>
+    private void Laid() => Action?.Done(0.5f);
+
+    /// <summary>
+    /// The core is out of its stand: the lamps feel it, and go out if what comes of it says so. Then back, with the camera turned the way he has to go now, which is to
+    /// the nearest way out; and only there is it said.
+    /// </summary>
+    private void Lifted(CoreTaken c, Action say, bool felt = false)
+    {
+        if (!felt) _site.Falter();
+        var cut = Action is { Holding: true };
+        if (_cast.Of(c.By) is { } taker && _stage.Mission is { Exits: { Count: > 0 } exits } && !Instant)
+        {
+            var out_ = exits.Select(e => new Vector3((float)e.At.X, taker.Feet.Y, (float)e.At.Z)).MinBy(e => e.DistanceTo(taker.Feet));
+            _eye.Toward(taker.Feet, out_, atOnce: cut);
+        }
+        if (!cut) { say(); Hold(0.6); return; }
+        Action!.Done(1.3f);
+        HoldUntil(() => Action is not { Holding: true }, 5 * Rate, say);
     }
 
     /// <summary>Somebody new in sight while it is quiet is cut to, one for a group; and then nobody need glide there first.</summary>

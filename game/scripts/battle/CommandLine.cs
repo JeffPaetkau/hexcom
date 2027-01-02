@@ -31,6 +31,7 @@ public sealed class CommandLine
         Pitch = Number("--pitch");
         Zoom = Number("--zoom");
         Hover = Pair("--hover");
+        Place = Pair("--place");
         Pin = Pair("--throw");
         ThrowsSmoke = Has("--smokes");
         Range = Has("--range");
@@ -39,6 +40,7 @@ public sealed class CommandLine
         Timed = Has("--timed") || Has("--cut-test") && Has("--auto");
         Frames = Has("--frames");
         Stalls = Has("--stalls");
+        Compiled = Text("--compiled");
         Tell = Has("--tell");
         Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
@@ -51,7 +53,7 @@ public sealed class CommandLine
         Switch = Has("--switch");
         SmokeFirst = Has("--smoke-first");
         Again = Int("--again") ?? 0;
-        SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
+        SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places") || Has("--acts");
         Trials = Has("--trials");
         Lead = Text("--lead");
         HandTest = Lead is not null || Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--cut-test") && !Auto;
@@ -64,6 +66,7 @@ public sealed class CommandLine
         FilmNear = Has("--film-near");
         FilmKnife = Has("--film-knife");
         KnifePlaces = Int("--knife-places") ?? 0;
+        Acts = Text("--acts")?.Split(',');
         KnifeOnly = Text("--only-places")?.Split(',').Select(int.Parse).ToArray();
         FourFall = Has("--four-fall");
         Stage = Has("--stage");
@@ -145,6 +148,9 @@ public sealed class CommandLine
     /// <summary>Without a screen nothing takes time, unless with this: everything lasts as long as it does for a player, and after each of their turns it says how long that was.</summary>
     public bool Timed { get; }
 
+    /// <summary>--film-cuts, with --action: a picture every 0.15 s of every cut, and not two a second.</summary>
+    public bool FilmCuts { get; } = OS.GetCmdlineUserArgs().Contains("--film-cuts");
+
     /// <summary>--cut-test --auto: in how many frames of every cut the one it is of can be seen.</summary>
     public bool CutWatch { get; }
 
@@ -153,6 +159,9 @@ public sealed class CommandLine
 
     /// <summary>Print every frame that took over 25 ms, with what was in it: see <see cref="Game.Stalls"/>.</summary>
     public bool Stalls { get; }
+
+    /// <summary>A file for the names of everything that is compiled on the main thread while the game runs.</summary>
+    public string? Compiled { get; }
 
     /// <summary>Write to the log what is shown, as when somebody plays.</summary>
     public bool Tell { get; }
@@ -197,6 +206,9 @@ public sealed class CommandLine
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }
 
+    /// <summary>The first of ours begins there, standing, so that what is to be tried is at hand: before a door, a window, the core.</summary>
+    public Vector2? Place { get; }
+
     /// <summary>A raid is played from outside, by words in this folder; the orders are kept there and played again at the next start.</summary>
     public string? Lead { get; }
 
@@ -224,6 +236,9 @@ public sealed class CommandLine
     /// <summary>Of those only these, by their numbers: for pictures.</summary>
     public int[]? KnifeOnly { get; }
 
+    /// <summary>What is staged to be looked at from near by: see <c>RaidScene.Acts.cs</c>.</summary>
+    public string[]? Acts { get; }
+
     /// <summary>Films two men who pass close by each other, from near by; with <c>--wall-watch</c>.</summary>
     public bool FilmPassing { get; }
 
@@ -247,7 +262,7 @@ public sealed class CommandLine
     public bool Headless { get; }
 
     /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
-    public bool Unattended => Auto || FilmShots || UnseenTest || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || KnifePlaces > 0 || HandTest || Trials || QuitTest is not null;
+    public bool Unattended => Auto || FilmShots || UnseenTest || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || KnifePlaces > 0 || Acts is not null || HandTest || Trials || QuitTest is not null;
 
     private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
 

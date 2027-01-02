@@ -7,10 +7,13 @@ namespace Hexcom.Game.SiteParts;
 /// The relay itself, the reason there is a station here at all. The foot of it is the old lattice, as it has stood for sixty years; on that somebody has set a
 /// slim pole with three flat faces round its head, which look every way at once and turn towards nothing.
 /// </summary>
-/// <remarks>It is all above head height and thin enough to look past, so it hides nobody, and it stands on the footprint the rules give the dish.</remarks>
+/// <remarks>It is all above head height and stands on the footprint the rules give the dish, so nobody hides behind it; it is the camera it can stand before.</remarks>
 internal sealed partial class Relay : Node3D
 {
-    private const float Tip = 14.2f, Lattice = 7.8f;
+    public const float Tip = 14.2f, Across = 1.7f;
+    private const float Lattice = 7.8f;
+
+    public MeshInstance3D Mast { get; }
 
     public Relay(Paints paints, float foot)
     {
@@ -77,6 +80,6 @@ internal sealed partial class Relay : Node3D
         for (var s = -1; s <= 1; s += 2) k.Bar(new Vector3(s * 0.17f, foot, 0.50f), new Vector3(s * 0.15f, top, 0.32f), 0.012f, steel, 5);
         for (var y = foot + 0.3f; y < top; y += 0.3f) { var z = Mathf.Lerp(0.50f, 0.32f, (y - foot) / (top - foot)); k.Bar(new Vector3(-0.16f, y, z), new Vector3(0.16f, y, z), 0.007f, steel, 4, false); }
         for (var i = 0; i < 4; i++) k.Pipe(new List<Vector3> { new(-0.05f + 0.035f * i, foot - 0.05f, -0.26f), new(-0.05f + 0.035f * i, foot + 1.0f, -0.22f), new(-0.05f + 0.035f * i, top + 0.1f, -0.16f) }, 0.014f, Paints.Rubber, 0.1f, 5);
-        AddChild(k.Node("relay_mast", paints.Outside, paints.Decals, SiteView.OutdoorLayer)!);
+        AddChild(Mast = k.Node("relay_mast", paints.Outside, paints.Decals, SiteView.OutdoorLayer)!);
     }
 }

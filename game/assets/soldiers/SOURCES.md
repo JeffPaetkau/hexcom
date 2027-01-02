@@ -19,5 +19,5 @@ as above; his carbine was modelled here.
 `motion/motion.json`: recorded human movement from the CMU Motion Capture Database and 100STYLE (CC BY 4.0), cut and scaled by
 `art/characters/motion/extract.py`. Terms and credit lines, which must go into the game's credits: `art/characters/motion/SOURCES.md`.
 
-`hand.json`: how fingers close round the rifles, fitted to their surfaces by `art/characters/hands/fit_hands.py`; and where on the glove each finger bone
+`hand.json`: how fingers close round each of the eight rifles, fitted to the surfaces the game draws (`SoldierDemo --surfaces`) by `art/characters/hands/fit_hands.py`; and where on the glove each finger bone
 pulls, from Sgt. Morgan's own.

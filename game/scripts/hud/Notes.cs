@@ -21,7 +21,7 @@ public partial class MissionLine : HudPart
 
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(20, 10, 360, Depth(State.Mission));
+        Home = new Rect2(20, 10, 480, Depth(State.Mission));
         Glass.Visible = false;
     }
 
@@ -31,14 +31,14 @@ public partial class MissionLine : HudPart
         // For everything along the top, not only for itself: it is the first of them to be drawn.
         this.ShadeFromTop(new Rect2(-Home.Position.X - Slide.X * (1 - Reveal), -Home.Position.Y, Hud.Screen.X, Trouble(m) ? 110 : 92), 0.8f);
         this.WordsOver(new Vector2(0, 0), m.Title, Body, 14, Soft);
-        this.WordsOver(new Vector2(0, 17), Fit(m.Objective, Strong, 17, 366), Strong, 17, Ink);
+        this.WordsOver(new Vector2(0, 17), Fit(m.Objective, Strong, 17, 470), Strong, 17, Ink);
         var y = 38f;
-        if (m.Next is { } next) { this.WordsOver(new Vector2(0, y), Fit(next, Body, 15, 366), Body, 15, Soft); y += 20; }
+        if (m.Next is { } next) { this.WordsOver(new Vector2(0, y), Fit(next, m.NextCounts ? Strong : Body, 15, 470), m.NextCounts ? Strong : Body, 15, m.NextCounts ? Ink : Soft); y += 20; }
         if (!Trouble(m)) return;
         var x = m.AlarmRaised ? this.WordsOver(new Vector2(0, y), "Alarm raised", Strong, 15, Red) + 10 : 0;
         var detail = m.ReliefIn switch { null => "", <= 0 => "Relief has arrived", 1 => "Relief next round", var n => $"Relief in {n} rounds" };
         if (detail != "" && m.ReliefFrom is { } from) detail += ", " + from;
-        this.WordsOver(new Vector2(x, y), Fit(detail, Body, 15, 366 - x), Body, 15, Ink);
+        this.WordsOver(new Vector2(x, y), Fit(detail, Body, 15, 470 - x), Body, 15, Ink);
     }
 }
 

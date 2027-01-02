@@ -29,7 +29,7 @@ public static class Papers
         Title = "Kestrel",
         Place = "A relay station in the dry uplands, an hour before the shift changes",
         Situation = "The station's data core holds the convoy routes. Four of you go in on foot, take it from the command block and "
-            + "walk out again. They do not know you are coming. "
+            + "walk out again. They do not know you are coming, but lifting the core silences the relay: then they will know. "
             + $"If the alarm goes, {(rosters[difficulty].Count(r => r.Relief) == 1 ? "one more of them" : "a relief team")} is here {Rounds(relief)} later; the raid goes on.",
         Objectives = new[] { "Take the data core from the command block", "Get it out by any of the three exits", "Bring everybody home" },
         WaysIn = new[]

@@ -31,6 +31,9 @@ public sealed record BlastView
     /// <summary>What it gives away, as for a shot.</summary>
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
 
+    /// <summary>As <see cref="TargetView.Back"/>: who could fire at him for it.</summary>
+    public Danger? Back { get; init; }
+
     /// <summary>Set when it goes in at a shut door.</summary>
     public DoorThrow? In { get; init; }
 
@@ -69,12 +72,14 @@ public partial class BlastPanel : ThrowPanel
 
     private static IEnumerable<BlastCatch> Sorted(BlastView b) => b.Caught.OrderByDescending(c => c.Ours).ThenByDescending(c => c.Chance * c.Most).Take(Rows);
 
+    private static List<(string Words, Color Colour, string Icon)> Dangers(BlastView b) => Worst(b.In, b.Back, Warned(b), b.Caught.Any(c => c.Ours));
+
     protected override float HeightOf()
     {
         if (_shown is not { } b) return 100;
         var height = 38f;
         if (b.Refusal is not null) return RefusedTall;
-        if (Warned(b) is not null) height += 24;
+        height += TallOf(Dangers(b));
         height += b.Caught.Count == 0 ? 30 : 22 + Math.Min(b.Caught.Count, Rows) * Row + Sorted(b).Count(c => c.SeenAgo > 0) * Under + (b.Caught.Count > Rows ? 20 : 0);
         var lines = b.GivesAway.Count + (Short(b) ? 1 : 0) + (b.Leaning ? 1 : 0);
         return height + (lines > 0 ? lines * 19 + 14 : 4) + TallOf(b.In) + Foot;
@@ -88,11 +93,7 @@ public partial class BlastPanel : ThrowPanel
         if (b.Refusal is { } no) { PaintRefusal(no, b.Elsewhere, b.In); return; }
 
         var ours = b.Caught.Any(c => c.Ours);
-        if (Warned(b) is { } warning)
-        {
-            this.Words(new Vector2(Pad, y), Fit(warning, Strong, 15, W - 2 * Pad), Strong, 15, ours ? Red : Amber);
-            y += 24;
-        }
+        PaintWorst(ref y, Dangers(b));
 
         if (b.Caught.Count == 0)
         {

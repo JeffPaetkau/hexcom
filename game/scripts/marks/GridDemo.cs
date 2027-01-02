@@ -233,7 +233,7 @@ public partial class GridDemo : Node3D
         var view = new GridView
         {
             Units = stage.Mates.Select(m => new GridUnit(Place(Free(m.X, m.Z)), UnitKind.Ours)).Append(new GridUnit(Place(me), UnitKind.Chosen))
-                .Concat(guards.Select((g, i) => new GridUnit(Place(g.At), UnitKind.Theirs, i == 0 ? null : (NoticeLevel)(i % 2), Facing: g.Facing))).ToList(),
+                .Concat(guards.Select((g, i) => new GridUnit(Place(g.At), UnitKind.Theirs, i == 0 ? null : (NoticeLevel)(i % 2), Facing: g.Facing, Next: i == 0 ? null : g.Facing + 75f * i))).ToList(),
             Reach = without.Contains("reach") ? null : new GridReach(hexes, cost.Where(c => c.Value.Cost > all).Select(c => Place(c.Key)).Concat(taken.Select(Place)).ToList()),
             Zones = without.Contains("zones") ? [] : zones,
             Cover = without.Contains("cover") ? [] : cover,

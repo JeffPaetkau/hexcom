@@ -509,6 +509,30 @@ public class CombatTests
         Assert.Null(battle.Commit(new EndTurnOrder()).Keeps);
     }
 
+    [Fact]
+    public void Everybody_who_watched_or_lay_in_wait_goes_on_with_it_when_the_turn_ends_and_it_is_said_beforehand_at_what_price()
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Ours(new(3, 0), 90, name: "Two"), Rosters.Ours(new(6, 0), 90, name: "Three"), Rosters.Theirs(new(40, 40), 180) }, 1);
+        foreach (var (who, order) in new (int, Order)[] { (0, new OverwatchOrder(60, 120)), (1, new ArmAmbushOrder(90, 60)), (2, new StanceOrder(Stance.Crouching)) })
+        {
+            Assert.True(battle.Active!.Id == who || battle.Choose(who));
+            Assert.True(battle.Commit(order).Allowed);
+        }
+        battle.Commit(new EndTurnOrder());
+
+        for (var round = 0; round < 3; round++)
+        {
+            Until(battle, 2);
+            var view = battle.View(Side.Player);
+            var told = battle.Everyone.Take(3).Select(view.GoesOn).ToList();
+            Assert.Equal(new HeldArc(60, 120), told[0]!.Value.Arc);
+            Assert.Equal(new HeldArc(90, 60, Ambush: true), told[1]!.Value.Arc);
+            Assert.Null(told[2]);
+            battle.Commit(new EndTurnOrder());
+            for (var i = 0; i < 2; i++) Assert.Equal(told[i]!.Value.Arc, battle.Everyone[i].Held);
+        }
+    }
+
     [Theory]
     [InlineData(12, true)]
     [InlineData(12, false)]

@@ -43,7 +43,7 @@ public partial class RaidScene
         var elsewhere = _camera.Holder is { Holding: true };
         foreach (var (prop, ground) in _site.Hiding)
         {
-            var now = people.Any(a => Hides(prop, ground, eye, a.Chest) || Hides(prop, ground, eye, a.Feet + Vector3.Up * 0.3f) || Hides(prop, ground, eye, a.Figure.HeadTop));
+            var now = Looms(prop, ground, eye) || people.Any(a => Hides(prop, ground, eye, a.Chest) || Hides(prop, ground, eye, a.Feet + Vector3.Up * 0.3f) || Hides(prop, ground, eye, a.Figure.HeadTop));
             var was = _thingReasons.TryGetValue(prop.Id, out var r) ? r : Reason.None;
             var open = was.Goes(now, cursor is { } at && Hides(prop, ground, eye, at), delta);
             _thingReasons[prop.Id] = was;
@@ -51,6 +51,10 @@ public partial class RaidScene
         }
         _site.SeeThrough(_thinThings);
     }
+
+    /// <summary>It goes up past the camera right beside it, and would fill the picture whatever lies behind.</summary>
+    private static bool Looms(Prop prop, float ground, Vector3 eye)
+        => prop.Look == "windsock" ? new Vector3((float)prop.Centre.X - eye.X, ground + (float)prop.Height / 2 - eye.Y, (float)prop.Centre.Z - eye.Z).Length() < 11f : prop.Height > 8 && eye.Y < ground + prop.Height + 1.5 && new Vector2((float)prop.Centre.X - eye.X, (float)prop.Centre.Z - eye.Z).Length() < 8f;
 
     /// <summary>Whether a thing stands between the lens and a place.</summary>
     private static bool Hides(Prop prop, float ground, Vector3 eye, Vector3 at)

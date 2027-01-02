@@ -34,6 +34,7 @@ public partial class Soldier : Node3D
     private SoldierLook _look = SoldierLook.Squad(SoldierRole.Leader);
     private WeaponSpec _weapon = WeaponSpec.Of(WeaponKind.EnergyCarbine);
     private SoldierBody? _body;
+    internal SoldierBody? Body => _body;
     private Motion? _motion;
     private FallMotion? _fallen;
 
@@ -469,8 +470,9 @@ public partial class Soldier : Node3D
     /// <summary>His outline where he is behind something, in this colour; nothing of it while he is in the open. Null for none.</summary>
     public void SetThrough(Color? tint) => _body?.Through(tint);
 
+    internal (bool Any, bool Line, bool Fades) Over => _body?.Over ?? default;
+
     /// <summary>Shows the data core on his back.</summary>
-    public void SetCarrying(bool core) => _body?.Carry(core);
 
     /// <summary>A head-and-shoulders picture for the interface. One is drawn per look and then kept.</summary>
     public static Task<Texture2D> Portrait(Node anywhere, SoldierLook look, int size = 256) => Portraits.Of(anywhere, look, size);
@@ -644,7 +646,7 @@ public partial class Soldier : Node3D
     {
         Vector3 at = ground + new Basis(Vector3.Up, yaw) * (new Vector3(foot.X, 0, foot.Z) * Scale.X);
         if (Ground != null) at.Y = Ground(at);
-        else if (_motion is Takedown && Brace != null) at.Y = FloorAt(at);
+        else if ((_motion is Takedown or Soldiers.Struggle or Resisting or PaneBlow or CoreLift) && Brace != null) at.Y = FloorAt(at);
         else at.Y = Under(at, at.Y);
         return at;
     }
@@ -722,6 +724,7 @@ public partial class Soldier : Node3D
         if (_fallen == null) Live(ref p, life);
         if (_fallen == null) CoverLife(ref p, life);
         if (_fallen == null) Moments(ref p, life);
+        if (_fallen == null) Laden(ref p, life);
         if (_motion is { } now) now.Shape(this, ref p);
         TurnAShoulder(ref p);
         Curb(ref p, dt);
@@ -761,11 +764,15 @@ public partial class Soldier : Node3D
         _solver.Press = Mathf.MoveToward(_solver.Press, _firing > 0 ? 1 : 0, life / (_firing > 0 ? 0.09f : 0.2f));
         // Hips that a boot left behind has pulled down come up again when it is off the ground, and do not spring.
         _sags = Mathf.Max(0, _sags - 1.3f * dt); p.Pelvis.Y -= _sags;
+        // Nobody has his weight on a knee whose boot is in the air.
+        if (_feet[0].Moving) p.DownL = 0;
+        if (_feet[1].Moving) p.DownR = 0;
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         _sags = _motion?.Share == null ? Mathf.Min(0.2f, _sags + _solver.Pulled) : 0;
         if (Squeeze()) _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         KeepsOff(p, aim, dt);
         _solver.Settle();
+        (_motion as CoreLift)?.Places(this);
         _shown = p;
 
         if (finished == null) return;

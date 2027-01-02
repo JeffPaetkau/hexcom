@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Hexcom.Rules.Grounds;
 
@@ -83,6 +84,9 @@ public sealed record OrderPlan(
     /// <summary>For the core in a locked stand: he has it as his next turn begins, not now.</summary>
     public bool FreeNextTurn { get; init; }
 
+    /// <summary>For the core in its stand: with this it comes out, now or at his next turn, and the relay falls silent. They will know that it is gone. False if the power is off already.</summary>
+    public bool Silences { get; init; }
+
     /// <summary>For something thrown, when it can be: how it goes.</summary>
     public ThrowPlan? Throw { get; init; }
 
@@ -104,12 +108,34 @@ public sealed record OrderPlan(
 /// <param name="IfLooking">He was last seen looking another way, a round ago or more, and would see it if he has turned since.</param>
 public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung After, bool FromMemory = false, bool FromLitRoom = false, bool IfLooking = false);
 
+/// <summary>Whether a guard could still fire out of turn, as far as the squad can know.</summary>
+public enum FiresBack
+{
+    /// <summary>He has fired, or has spent his turn before somebody's eyes.</summary>
+    No,
+
+    /// <summary>Nobody has watched what he did with his turn, or where he has got to.</summary>
+    Perhaps,
+
+    /// <summary>He was watched, and has the points for it.</summary>
+    Yes,
+}
+
 /// <summary>A guard who could answer an order with his one shot out of turn.</summary>
 /// <param name="Chance">That its first round hits, where the order shows him worst.</param>
 /// <param name="DownChance">That it puts him down with the health he has now.</param>
 /// <param name="IfLooking">He was last seen looking another way, and would only know of it if he has turned since.</param>
 public sealed record ShotBack(int Enemy, double Chance, double DownChance, bool InView, bool IfLooking)
 {
+    /// <summary>Yes, or only perhaps. Somebody of whom it is known that he cannot is not in the list.</summary>
+    public FiresBack May { get; init; } = FiresBack.Yes;
+
+    /// <summary>
+    /// For somebody heard or seen only lately, who would have no line from there and may by now be where he has one: the hex it is about. There is no chance to give then, and
+    /// <see cref="Chance"/> is 0.
+    /// </summary>
+    public Hex? Near { get; init; }
+
     /// <summary>For a move: where on the way that is. Null for all others.</summary>
     public Hex? At { get; init; }
 
@@ -122,7 +148,7 @@ public sealed record ShotBack(int Enemy, double Chance, double DownChance, bool 
 
 /// <summary>What opening a door would lay him open to, as far as his side knows.</summary>
 /// <param name="Lines">Known opponents who have no line to him now and would have one through the open door, with the chance of a shot. The likeliest first.</param>
-/// <param name="Unseen">It leads indoors, and nobody of his side has looked in there this round. It says nothing about whether anybody is there.</param>
+/// <param name="Unseen">It leads indoors, and nobody of his side has looked in there in this round or the two before. It says nothing about whether anybody is there.</param>
 public sealed record DoorPlan(string DoorId, IReadOnlyList<Threat> Lines, bool Unseen);
 
 /// <summary>
@@ -221,6 +247,17 @@ public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Ran
 
     /// <summary>What it is fired with, which need not be what he has in his hands.</summary>
     public Firearm Weapon { get; init; } = Armoury.ServiceRifle;
+
+    /// <summary>What a hit does before luck, and the least and the most it may do. No hit does less or more than that.</summary>
+    public int Damage { get; init; }
+
+    public int Least => Of(1 - Weapon.Spread);
+    public int Most => Of(1 + Weapon.Spread);
+
+    internal int Of(double luck) => Math.Max(1, (int)Math.Round(Damage * luck));
+
+    /// <summary>He is wholly behind something light, and the round does half its damage by the time it has gone through: "through the crate". Null if any of him shows, for then the cover's points are the whole price.</summary>
+    public string? Through { get; init; }
 
     /// <summary>
     /// The man suspects nothing, is only just startled or has not made anybody out, and this is the weapon, the care and the distance for it: a hit puts an ordinary man down. As far as the shooter's side can tell; <see cref="DownChance"/> has it in it.

@@ -114,7 +114,7 @@ internal sealed class Watching
         p.GunTurn = (Rig.Turn(-_carry.Y * much * room, (_carry.X + _shoulders * 0.06f) * much * room, _roll * held * much) * new Basis(p.GunTurn)).GetRotationQuaternion();
         p.Gun = p.Gun.Lerp(butt - p.GunTurn * weapon.Butt, p.Butted);
         p.Gun += new Vector3(0, _lift, -0.3f * _lift) * held * much;
-        p.LeftSlide += new Vector3(0, 0, (_slide + 0.02f) * much);
+        p.LeftSlide += weapon.Along(_slide * much);
         p.LeftOpen = Mathf.Max(p.LeftOpen, 0.45f * Mathf.SmoothStep(0, 0.25f, _grip) * (1 - Mathf.SmoothStep(0.65f, 0.95f, _grip)) * much);
     }
 

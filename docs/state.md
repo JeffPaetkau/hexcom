@@ -26,7 +26,7 @@ all of them is good to 7 points, one for a single way in to 14)
 
 | | |
 |---|---|
-| Won | 52 % with the cheaper run and guards who run less (xcom-rules 044f78a0): by the gap 70, over the rear wall 48, by the pad 72, by the gate 18. Before that 58 %: 68, 62, 76 and 26. The rows below are from before |
+| Won | 52 % on the joined state (104 of 200, xcom 03dea207: they hunt whoever has the core, and a round goes through light cover at full worth if any of him shows): by the gap 68, over the rear wall 46, by the pad 72, by the gate 22. In 21 rounds on average. The rows below are from before both |
 | Rounds | 22 on average, nine raids in ten are over after 30; three of the 200 were still undecided after 40 |
 | Shots at ours a round, once the fight is on | 0.9 (0.6 in their turn, 0.3 out of it); more than three in 3 rounds of 100 |
 | Guards who fire in an enemy phase, once the fight is on | 0.5; none in 56 %, one in 34 %, more in 9 % |

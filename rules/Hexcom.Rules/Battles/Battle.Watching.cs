@@ -29,7 +29,14 @@ public enum NoticeLevel
 /// <summary>What one known guard would make of somebody of ours in a hex.</summary>
 /// <param name="By">He would hear him, and not see him.</param>
 /// <param name="InView">He is seen now. If not, this is if he still stands where he was last seen, looking the way he did.</param>
-public sealed record Noticed(int Guard, NoticeLevel Notice, bool ByEar, bool InView);
+public sealed record Noticed(int Guard, NoticeLevel Notice, bool ByEar, bool InView)
+{
+    /// <summary>He would make more of him there once he has turned to where he looks next, which is known.</summary>
+    public bool Next { get; init; }
+
+    /// <summary>He would make more of him there if he turned round, and nobody knows which way he turns.</summary>
+    public bool Turned { get; init; }
+}
 
 // What the guards notice. One question, Notices(where he stands, how he goes), is asked by the battle itself at every step, by the marks on the ground and by every
 // forecast, so that what is marked is what happens.

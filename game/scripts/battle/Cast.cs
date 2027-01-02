@@ -70,6 +70,9 @@ public sealed class Actor
     /// <summary>He has somebody by the throat: seen with him, his own back would hide it.</summary>
     public bool Grips { get; set; }
 
+    /// <summary>He has both hands at something before him, and not his shoulder to it: so long he is in no cover.</summary>
+    public bool Works { get; set; }
+
     /// <summary>A step has him in the picture whatever the contacts say, until it ends.</summary>
     public bool Held { get; set; }
 

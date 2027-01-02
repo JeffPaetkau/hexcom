@@ -33,7 +33,7 @@ public sealed partial class HudFeed
             var heard = knife.From == KnifeFrom.Unawares ? $"his fall is heard {_survey.Quiet.Fall:0} m" : $"the struggle is heard {_survey.Quiet.Struggle:0.#} m, his fall {_survey.Quiet.Fall:0} m";
             return view with
             {
-                Back = Back(stab), Chance = (float)knife.Chance, StepsIn = knife.StepsTo is not null, InTime = stab.InTime, Stir = StirOf(stab, id, heard),
+                Back = Back(stab), Chance = (float)knife.Chance, StepsIn = knife.StepsTo is not null, InTime = stab.InTime, Stir = StirOf(stab, id, heard, At(me.Hex), _survey.Quiet.Fall),
                 Why = knife.From switch
                 {
                     KnifeFrom.Unawares => "He has no idea of you", KnifeFrom.Behind => "From behind, but he is awake", KnifeFrom.TheSide => "From the side, and he is awake",
@@ -56,15 +56,31 @@ public sealed partial class HudFeed
     }
 
     /// <summary>Who of those known would notice, beside the man it is done to. By name only if he has been made out.</summary>
-    private StirView? StirOf(OrderPlan plan, int? but, string rest)
+    /// <param name="at">Where it is heard from, and <paramref name="far"/> how far.</param>
+    private StirView? StirOf(OrderPlan plan, int? but, string rest, Vector3 at, double far)
     {
         var all = plan.Witnesses.Where(w => w.Enemy != but && w.After > w.Before).OrderByDescending(w => w.Sees).ThenByDescending(Certain).ToList();
-        if (all.Count == 0) return new StirView(Stir.None, "Nobody we know of would notice", rest);
+        if (all.Count == 0)
+        {
+            // Green is a promise, and none can be made for a room nobody has looked into, nor for a man who was near a moment ago and is out of sight.
+            if (plan.Door is { Unseen: true }) return new StirView(Stir.Unsure, "Who would notice is not known", rest);
+            var lost = _stage.Contacts.Where(c => c.Subject != but && !c.InView && c.RoundsOld < LostLong && At(c.Place).DistanceTo(at) <= far + c.Blur + Strolls * (c.RoundsOld + 1))
+                .OrderBy(c => How(c) == Known.Stranger).ThenBy(c => c.RoundsOld).ToList();
+            if (lost.Count == 0) return new StirView(Stir.None, "Nobody we know of would notice", rest);
+            var near = How(lost[0]) == Known.Stranger ? "Somebody" : Capital(_stage.Called(lost[0].Subject));
+            return new StirView(Stir.Unsure, $"{near} may be near enough to notice", rest) { Who = Ids(lost.Where(c => How(c) != Known.Stranger).Select(c => c.Subject)) };
+        }
         var first = all[0];
         var who = How(first.Enemy) == Known.Stranger ? "Somebody" : _stage.NameOf(first.Enemy);
         if (all.Count > 1) who += $" and {all.Count - 1} more";
         return new StirView(first.Sees ? Stir.Known : Stir.Look, $"{Capital(who)} {(Certain(first) ? "would" : "might")} {(first.Sees ? "see" : "hear")} it", rest) { Who = Ids(all.Select(w => w.Enemy)) };
     }
+
+    /// <summary>After so many rounds he may be anywhere, and then it would be said of everybody always.</summary>
+    private const int LostLong = 3;
+
+    /// <summary>How far he may have got in a round, metres, when nobody knows that he went anywhere.</summary>
+    private const double Strolls = 4;
 
     private static string Capital(string words) => words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
 
@@ -82,7 +98,8 @@ public sealed partial class HudFeed
             In = AtDoor(plan), Cost = plan.Cost, Elsewhere = elsewhere, Walk = walk, Refusal = plan.Refusal, Leaning = plan.Throw is { Leans: true }, Thin = gas.Thin, Closed = gas.Closed, GoneRound = gas.GoneRound,
             FallsShort = (float)gas.Landings.Where(l => l.FallsShort).Sum(l => l.Chance), Heart = heart, Doors = gas.Thin ? Array.Empty<GasDoor>() : DoorsOf(gas.Cloud),
             Inside = gas.Inside.Select(v => new GasRow(_stage.NameOf(v.Soldier), _stage.IsOurs(v.Soldier), (float)v.Chance, (float)v.OutCold, _stage.IsOurs(v.Soldier) ? 0 : v.RoundsOld)).ToArray(),
-            Stir = StirOf(plan, null, $"canister and coughing are heard {_survey.Quiet.CanisterHeard:0} m"),
+            Stir = StirOf(plan, null, $"canister and coughing are heard {_survey.Quiet.CanisterHeard:0} m", gas.Cloud.Centre.ToVector(), _survey.Quiet.CanisterHeard),
+            Back = Back(plan), Warning = plan.Order is ThrowInOrder ? null : plan.Warning,
         };
     }
 

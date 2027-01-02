@@ -173,6 +173,15 @@ public partial class HudDemo
         for (var i = 0; i < 120; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); _cost.Add(HudPart.Spent); HudPart.Spent = 0; }
         _cost.Sort();
         GD.Print($"hits: {_cost[60]:0.00} ms of our own drawing code a frame with ten enemies, the median; the worst {_cost[^1]:0.00}");
+        // Nothing of the page changes while it is read but the dashes of the way.
+        await At("briefing");
+        for (var i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        _cost.Clear();
+        (HudPart.Spent, HudPart.Draws) = (0, 0);
+        for (var i = 0; i < 120; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); _cost.Add(HudPart.Spent); HudPart.Spent = 0; }
+        _cost.Sort();
+        Check("the briefing is drawn once and then lies still", HudPart.Draws == 0, $"drawn {HudPart.Draws} times in 120 frames");
+        GD.Print($"hits: {_cost[60]:0.00} ms a frame under the briefing, the median; the worst {_cost[^1]:0.00}");
         GD.Print($"hits: keys: {_good + _bad} checks, {_bad} failed");
         GetTree().Quit(_bad == 0 ? 0 : 1);
     }
