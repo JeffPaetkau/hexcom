@@ -15,6 +15,8 @@ internal sealed class PaneBlow : Motion
     private float _near, _waits;
     private bool _begun, _broke;
 
+    public bool Begun => _begun;
+
     /// <param name="pane">Where the butt meets it, in the world; <paramref name="into"/> straight through it, away from him.</param>
     public PaneBlow(Vector3 pane, Vector3 into, Action? breaks) => (_pane, _into, _breaks) = (pane, into, breaks);
 
@@ -84,6 +86,8 @@ internal sealed class CoreLift : Motion
     private readonly Vector3 _core;
     private readonly Action? _off;
     private bool _begun, _came, _sits;
+
+    public bool Begun => _begun;
     private float _waits, _near, _high;
 
     /// <param name="core">The middle of it in its stand, in the world.</param>
@@ -99,7 +103,7 @@ internal sealed class CoreLift : Motion
         {
             if ((_waits += dt) < 1.2f && (s.Walks || Mathf.Abs(Mathf.AngleDifference(s.Yaw, s.YawTo(_core))) > 0.12f)) return false;
             _begun = true;
-            _near = Mathf.Clamp(Soldier.Flat(_core - s.GlobalPosition - s.Aside) - 0.60f, 0, 0.55f);
+            _near = Mathf.Clamp(Soldier.Flat(_core - s.GlobalPosition) - 0.50f, 0, 0.60f);
             _high = _core.Y - s.GlobalPosition.Y;
         }
 

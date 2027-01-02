@@ -83,6 +83,8 @@ public partial class Soldier
 
     internal void ShowKnife(bool on)
     {
+        // All four fingers round it, and none on a trigger.
+        _body?.Round(on);
         if (!on) { _knife?.QueueFree(); _knife = null; return; }
         if (_knife != null || _body is null) return;
         _knife = _body.Hold(Rig.HandR, KnifeMesh());
@@ -122,10 +124,16 @@ public partial class Soldier
 
         Bar(-0.065f, 0.050f, -0.014f, 0.014f, 0.010f, 0.010f, -0.012f, 0.012f);
         Bar(0.050f, 0.057f, -0.022f, 0.022f, 0.009f, 0.009f, -0.022f, 0.022f);
-        Bar(0.057f, 0.150f, -0.014f, 0.014f, 0.0022f, 0.0020f, -0.013f, 0.014f);
-        Bar(0.150f, 0.205f, -0.013f, 0.014f, 0.0020f, 0.0004f, 0.012f, 0.014f);
         st.GenerateNormals();
         ArrayMesh mesh = st.Commit();
+        st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        Bar(0.057f, 0.160f, -0.0155f, 0.0155f, 0.0024f, 0.0022f, -0.0145f, 0.0155f);
+        Bar(0.160f, 0.218f, -0.0145f, 0.0155f, 0.0022f, 0.0004f, 0.013f, 0.0155f);
+        st.GenerateNormals();
+        st.Commit(mesh);
+        // Plain steel: from two metres one has to see what he has in his hand.
+        mesh.SurfaceSetMaterial(1, new StandardMaterial3D { AlbedoColor = new Color(0.50f, 0.51f, 0.53f), Metallic = 0.75f, Roughness = 0.34f });
         mesh.SurfaceSetMaterial(0, new StandardMaterial3D { AlbedoColor = new Color(0.10f, 0.105f, 0.11f), Metallic = 0.55f, Roughness = 0.42f });
         return mesh;
     }

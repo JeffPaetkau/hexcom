@@ -17,7 +17,9 @@ internal sealed class Struggle : Motion
     private readonly bool _wins;
     private readonly Action? _stroke, _lays;
     private bool _begun, _gone;
-    private float _waits, _near, _rises;
+
+    public bool Begun => _begun;
+    private float _waits, _near, _rises, _clear;
     private Vector3 _hold, _down, _left, _grip;
 
     public Struggle(Soldier him, bool wins, Action? stroke = null, Action? laid = null) => (_him, _wins, _stroke, _lays) = (him, wins, stroke, laid);
@@ -43,6 +45,8 @@ internal sealed class Struggle : Motion
 
         float was = Time;
         Time += dt;
+        float heads = s.At(Rig.Head, new Vector3(0, 0.07f, 0.01f)).DistanceTo(_him.At(Rig.Head, new Vector3(0, 0.07f, 0.01f)));
+        _clear = Mathf.MoveToward(_clear, Mathf.Clamp(_clear + 0.345f - heads, 0, 0.30f), dt * 1.6f);
         bool At(float t) => Time >= t && was < t;
         if (At(Meets + 0.1f)) _stroke?.Invoke();
         if (!_wins) return Time >= Over;
@@ -102,7 +106,8 @@ internal sealed class Struggle : Motion
         q.Aiming = 0; q.RightOn = q.LeftOn = 0; q.Tense = 1; q.DownL = 0; q.DownR = Mathf.SmoothStep(0.6f, 0.95f, low);
         q.Hold(new(0.25f, -0.50f + 0.08f * low, 0.02f), 6, -80 + 25 * low, 0);
         q.Hip = new(11 - 14 * parts + 18 * low, -6 + twist * 0.4f, 0); q.Chest = new(22 - 34 * parts + 44 * low, -14 + twist + 12 * low, 4 * side / 0.05f); q.Head = new(10 - 4 * parts + 26 * low, 0, 0);
-        q.Pelvis = new Vector3(side, 0.885f - 0.42f * low - 0.03f * parts + (_near > 0 ? _rises * near / _near : 0), -near - push + 0.14f * low);
+        q.Pelvis = new Vector3(side, 0.885f - 0.42f * low - 0.03f * parts + (_near > 0 ? _rises * near / _near : 0), -near - push + 0.14f * low + 0.6f * _clear);
+        q.Chest.X -= 40 * _clear; q.Chest.Z -= 30 * _clear;
         float steps = _near * (Time > 0.04f ? 1 : 0) * (1 - (_wins ? 0.5f * Mathf.SmoothStep(Gives + 0.1f, Laid - 0.3f, Time) : 0));
         if (Time > over - 0.45f) steps = 0;
         // Thrown back he catches himself on the hind boot.

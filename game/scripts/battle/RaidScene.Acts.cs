@@ -177,6 +177,23 @@ public partial class RaidScene
                 }
 
                 break;
+            case "order":
+                // The real thing, with what the rules make of it: where --scenario pane or lifting has brought them, the order itself is given.
+                if (_survey.Active is not { } one || _cast.Of(one.Id) is not { } doer) yield break;
+                var glass = _asked.Scenario == "pane" ? _survey.Panes().FirstOrDefault() : null;
+                var (faces, given) = (doer.Bearing, false);
+                if (glass is not null) faces = Bearings.From(doer.Feet, new Vector3((float)(glass.A.X + glass.B.X) / 2, 0, (float)(glass.A.Z + glass.B.Z) / 2));
+                else if (_site.CoreAt is { } there) faces = Bearings.From(doer.Feet, there);
+                yield return new Act($"order-{_asked.Scenario}", doer.Feet + Bearings.Ahead(faces) * 0.4f, faces, 190, () => { }, () => { }, During: () =>
+                {
+                    if (given) return;
+                    var id = glass is not null ? $"pane:{glass.Id}" : "use";
+                    if (_actFrame % 24 == 0) GD.Print($"act order: open {_intent.Open}, {id} {_intent.Actions.FirstOrDefault(a => a.Id == id)?.Refusal ?? "allowed"}; there are {string.Join(" ", _intent.Actions.Select(a => a.Id))}");
+                    if (!_intent.Open) return;
+                    if (glass is not null) _intent.Give(new WindowOrder(glass.Id)); else _intent.Choose(id);
+                    given = !_intent.Open;
+                });
+                break;
             case "falls":
                 // Out in the open, hit from before, from the side, from behind, running, and by something that burst.
                 var open = Places().First(p => p.Kind == "open").By;

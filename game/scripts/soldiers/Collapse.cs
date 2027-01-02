@@ -723,6 +723,15 @@ internal sealed class Collapse
                 for (int k = 0; k < 2; k++) { int fore = k == 0 ? ForeL : ForeR; _b[fore].V += (_b[fore].Q * V3.Up with { Y = 0 }).Normalized() * (6 * more); }
             }
 
+            // Nor stays on his knees with his face on the ground: they slide out behind him, and his hips come down beside them.
+            if (alone < 3 && _b[Pelvis].X.Y - _floor[0] > 0.24f * _size && _b[Chest].X.Y - _floor[0] < 0.36f * _size)
+            {
+                V3 back = _b[Pelvis].X - _b[Chest].X; back.Y = 0; back = back.Normalized();
+                V3 aside = back.Cross(V3.Up) * (_tips >= 0 ? 1 : -1);
+                _b[Pelvis].V += (aside * 1.6f + back * 2.4f) * more;
+                for (int k = 0; k < 2; k++) { _b[k == 0 ? ShinL : ShinR].V += back * (7 * more); _b[k == 0 ? FootL : FootR].V += back * (9 * more); }
+            }
+
             for (int k = 0; k < 2; k++)
             {
                 int hand = k == 0 ? HandL : HandR, arm = hand - 2;

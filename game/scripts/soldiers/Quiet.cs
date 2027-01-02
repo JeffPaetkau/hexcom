@@ -85,8 +85,14 @@ internal sealed class Takedown : Motion
     /// <summary>When he has him by the mouth, when the knife goes in, when the other gives, when he lies, and when it is over.</summary>
     public const float Has = 0.36f, In = 0.58f, Gives = 0.98f, Laid = 2.05f, Over = 2.75f;
 
+    /// <summary>Where a palm lies that holds somebody's mouth shut, from the joint of the head: a hand below his eyes.</summary>
+    private static readonly Vector3 Mouth = new(-0.012f, -0.036f, -0.142f);
+
+    private float _clear;
+    private const float Helmets = 0.335f;
+
     /// <summary>How near he comes: his chest at the other's back, past whatever that carries on it.</summary>
-    private const float Close = 0.39f;
+    private const float Close = 0.41f;
 
     private readonly Soldier _him;
     private Vector3 _hold, _down;
@@ -104,6 +110,8 @@ internal sealed class Takedown : Motion
     public override bool AsInLife => true;
 
     private bool _begun, _turned;
+
+    public bool Begun => _begun;
     private float _waits;
 
     public override void Begin(Soldier s) => s.WantsYaw = s.YawTo(_him.GlobalPosition);
@@ -134,6 +142,9 @@ internal sealed class Takedown : Motion
         }
 
         Time += dt;
+        // Two helmets side by side, and not one in the other.
+        float heads = s.At(Rig.Head, new Vector3(0, 0.07f, 0.01f)).DistanceTo(_him.At(Rig.Head, new Vector3(0, 0.07f, 0.01f)));
+        _clear = Mathf.MoveToward(_clear, Mathf.Clamp(_clear + Helmets - heads, 0, 0.30f), dt * 1.6f);
         if (!_turned && Time > Has - 0.22f) { _turned = true; _him.PulledRound(s.Yaw); }
         if (Time >= Laid - 0.25f && Time - dt < Laid - 0.25f) _lays?.Invoke();
         if (Time >= In && Time - dt < In) _stroke?.Invoke();
@@ -195,12 +206,14 @@ internal sealed class Takedown : Motion
         // The rifle hangs from its sling at his right side.
         q.Hold(new(0.25f, -0.50f + 0.08f * low, 0.02f + 0.02f * low), 6, -80 + 25 * low, 0);
         q.DownR = Mathf.SmoothStep(0.6f, 0.95f, low);
-        q.Pelvis = new Vector3(0.04f * pulls, 0.90f - 0.44f * low + (_near > 0 ? _rises * near / _near : 0), -0.03f + 0.05f * pulls + 0.16f * low - near);
+        q.Pelvis = new Vector3(0.04f * pulls, 0.90f - 0.44f * low + (_near > 0 ? _rises * near / _near : 0), -0.03f + 0.05f * pulls + 0.16f * low - near + 0.5f * _clear);
+        // His head goes past the other's ear, on the side of the knife.
+        q.Chest.X -= 46 * _clear; q.Chest.Z -= 30 * _clear; q.Pelvis.X += 0.25f * _clear;
         s.Brace = (new(-0.18f, 8, -0.20f + 0.10f * low - steps), new(0.20f, -30, 0.22f + 0.24f * low - steps), 55 * low);
 
         // The left hand on his mouth until he lies; the right one with the knife at the side of his neck, then under his arm to carry him.
         float to = Mathf.SmoothStep(0.10f, Has, Time);
-        Vector3 mouth = _him.At(Rig.Head, new Vector3(-0.015f, 0.012f, -0.158f));
+        Vector3 mouth = _him.At(Rig.Head, Mouth);
         // As he goes limp it slips from there to the front of his shoulder.
         float slips = Mathf.SmoothStep(Gives + 0.02f, Gives + 0.34f, Time);
         mouth = mouth.Lerp(_him.At(Rig.Chest, new Vector3(-0.13f, 0.06f, -0.15f)), slips);
