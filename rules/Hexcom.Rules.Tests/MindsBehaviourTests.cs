@@ -164,9 +164,15 @@ public class MindsBehaviourTests
     public void The_same_seed_plays_the_same_match()
         => Assert.Equal(MindsPlay.Raid(5).Story(), MindsPlay.Raid(5).Story());
 
+    /// <summary>Five nights by each of the four ways. HEXCOM_NIGHTS=1-50 plays other ones, here two hundred.</summary>
+    public static IEnumerable<object[]> Nights()
+    {
+        var range = (Environment.GetEnvironmentVariable("HEXCOM_NIGHTS") is { Length: > 0 } wanted ? wanted : "6-10").Split('-').Select(int.Parse).ToArray();
+        return from seed in Enumerable.Range(range[0], range[^1] - range[0] + 1) from way in Approach.Outpost select new object[] { seed, way.Name };
+    }
+
     [Theory]
-    [InlineData(6, "gap")]
-    [InlineData(7, "gate")]
+    [MemberData(nameof(Nights))]
     public void Nobody_in_a_whole_match_knows_what_he_had_no_means_of_knowing(int seed, string way)
         => MindsPlay.Raid(seed, way, watcher: battle => new Audit(battle).Check);
 
