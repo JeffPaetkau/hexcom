@@ -11,6 +11,9 @@ public sealed partial class Intent
 {
     private static readonly IReadOnlyList<string> Upright = new[] { "walk", "run" };
 
+    /// <summary>Of whoever takes the core: said before, for afterwards it is too late to choose another.</summary>
+    internal const string Laden = "He will walk with it: no running";
+
     public Gait Pace => _survey.Going;
 
     /// <summary>For the tests: how many places the ground shows as within his reach.</summary>
@@ -35,7 +38,7 @@ public sealed partial class Intent
     private ActionView PaceOf(Soldier me) => new()
     {
         Id = "pace", Kind = ActionKind.Pace, Name = "Pace", Pace = Named(Pace), Paces = me.Stance == Stance.Standing && !_survey.BoundToWalk(me) ? Upright : Array.Empty<string>(),
-        Refusal = me.Stance == Stance.Crouching ? "Stand up to walk or run" : _survey.BoundToWalk(me) ? "With the core he walks: running he would be no quicker" : null,
+        Refusal = me.Stance == Stance.Crouching ? "Stand up to walk or run" : _survey.BoundToWalk(me) ? "Cannot run with the core" : null,
         Detail = "Running he is quickest and heard far off, has no aimed shot, and a long run costs points of his next turn.",
     };
 

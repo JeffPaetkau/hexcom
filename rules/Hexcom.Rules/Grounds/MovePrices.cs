@@ -37,7 +37,7 @@ public sealed record MovePrices
     /// <summary>What a stride costs whoever carries the core against anybody else. On trial: 1 is no heavier than nothing.</summary>
     public double Carrying { get; init; } = 1;
 
-    /// <summary>Whether whoever has the core gains anything by running with it.</summary>
+    /// <summary>Whether whoever has the core can run with it.</summary>
     public bool CarrierRuns { get; init; }
 
     /// <summary>Things no higher than this are stepped over without a thought.</summary>

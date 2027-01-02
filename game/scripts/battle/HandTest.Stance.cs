@@ -21,7 +21,18 @@ public sealed partial class HandTest
             await Frames(3);
         }
 
+        // Whoever has the core, where somebody has it.
+        if (_referee.View.Own.ToList().FindIndex(o => o.CarriesCore) is >= 0 and var laden) await Press(Key.F1 + laden);
         if (Him().Stance == Stance.Crouching) await Changes();
+        if (Him().CarriesCore)
+        {
+            await Press(Key.H);
+            Check("with the core he walks, and H says why", _intent.Pace == Gait.Walk && Act("pace").Refusal == "Cannot run with the core", $"{_intent.Pace} {Act("pace").Refusal}");
+            await Changes();
+            Check("and crouching he sneaks with it", _intent.Pace == Gait.Crouched && Him().Stance == Stance.Crouching || Act("stance").Refusal is { } none && none.Contains("short"), $"{_intent.Pace} {Act("stance").Refusal} {Him().Ap} {_referee.Busy} {_intent.Open}");
+            return;
+        }
+
         var id = Him().Id;
         Check("9 gets him up", Him().Stance == Stance.Standing && Act("stance").Name == "Crouch", $"{Him().Stance} {Act("stance").Name}");
         await Press(Key.H);

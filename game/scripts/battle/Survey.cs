@@ -33,7 +33,8 @@ public sealed class Survey
     public Survey(SideView view)
     {
         _view = view;
-        foreach (var hex in view.Field.Standable()) if (view.ExitAt(hex) is { } exit) _exits[hex] = exit;
+        Standable = view.Field.Standable().ToHashSet();
+        foreach (var hex in Standable) if (view.ExitAt(hex) is { } exit) _exits[hex] = exit;
         _outs = _exits.GroupBy(e => e.Value.Id).ToDictionary(e => e.Key, e => e.Select(o => view.Field.Stand(o.Key).Plan).ToList());
     }
 
@@ -132,8 +133,8 @@ public sealed class Survey
 
     private Gait GoingAs(Stance stance) => stance == Stance.Crouching ? Gait.Crouched : Active is { } me && !BoundToWalk(me) ? _upright.GetValueOrDefault(me.Id, Gait.Walk) : Gait.Walk;
 
-    /// <summary>With the core he is no quicker at a run, only heard much further.</summary>
-    public bool BoundToWalk(Soldier me) => me.CarriesCore && !_view.Rules.Moving.CarrierRuns;
+    /// <summary>He has the core. What he was told before, he goes by again once he is rid of it.</summary>
+    public bool BoundToWalk(Soldier me) => _view.Quickest(me) != Gait.Run;
 
     /// <summary>Walk or run, for each of ours as last chosen. It outlasts his getting down and up again.</summary>
     private readonly Dictionary<int, Gait> _upright = new();
@@ -292,6 +293,11 @@ public sealed class Survey
     private readonly Dictionary<Hex, Rules.Sites.Place> _exits = new();
 
     private readonly Dictionary<string, List<Rules.Sites.Point>> _outs;
+
+    public HashSet<Hex> Standable { get; }
+
+    /// <summary>The very hexes one can leave from by a way out: the ground is drawn round these and the order is given on these.</summary>
+    public HashSet<Hex> LeavesBy(Rules.Sites.Place exit) => _exits.Where(e => e.Value.Id == exit.Id).Select(e => e.Key).ToHashSet();
 
     /// <summary>All the ground a way out covers, by the middles of its hexes. It is the same for the whole raid.</summary>
     public IReadOnlyList<Rules.Sites.Point> GroundOf(Rules.Sites.Place exit) => _outs.TryGetValue(exit.Id, out var ground) ? ground : Array.Empty<Rules.Sites.Point>();

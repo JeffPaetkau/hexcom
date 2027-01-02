@@ -384,7 +384,7 @@ public sealed partial class HudFeed
             var shoots = Back(does) ?? InSights(does);
             return new HexView { At = At(hex), Cost = does.Cost, Does = direct.Name, Thing = CornersOf(direct.Order),
                 Gain = direct.Order is UseOrder { PlaceId: { } spot } && _field.Site.Places.Any(p => p.Id == spot && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.Dark : null,
-                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (does.Silences ? new Danger[] { Silence } : ComesOut(does) is { } gasses ? new[] { gasses } : Array.Empty<Danger>()).Concat(new[] { shoots }.OfType<Danger>()).Concat(AtTheDoor(does, shoots?.Who.ToHashSet()).Select(w => new Danger(w))).ToList() };
+                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning ?? (direct.Order is UseOrder { PlaceId: var taken } && (taken is null || _field.Site.Places.Any(p => p.Id == taken && p.Kind == Rules.Sites.PlaceKind.Objective)) ? Intent.Laden : null), Risks = (does.Silences ? new Danger[] { Silence } : ComesOut(does) is { } gasses ? new[] { gasses } : Array.Empty<Danger>()).Concat(new[] { shoots }.OfType<Danger>()).Concat(AtTheDoor(does, shoots?.Who.ToHashSet()).Select(w => new Danger(w))).ToList() };
         }
         var report = _survey.Report(hex, _survey.Stands);
         var lines = report.Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();
@@ -541,7 +541,7 @@ public sealed partial class HudFeed
         if (action.Refusal is not null || _intent.OrderOf(action.Id) is not { } order || _survey.Plan(order) is not { Allowed: true } plan) return action;
         // A perhaps is for the card of the order he points at: as a sign on half the row it would be on all of it, and read by nobody.
         var danger = (ComesOut(plan) ?? Answers(plan) ?? InSights(plan))?.Words ?? AtTheDoor(plan).FirstOrDefault();
-        if (plan.Silences) (danger, action) = danger is null ? (Silence, action) : (danger, action with { Detail = $"{Silence}." });
+        if (plan.Silences) (danger, action) = danger is null ? (Silence, action) : (danger, action with { Detail = $"{Silence}. {Intent.Laden}." });
         return danger is null ? action : action with { Danger = danger };
     }
 
@@ -1066,24 +1066,8 @@ public sealed partial class HudFeed
 
     private void WayOut(Rules.Sites.Place exit)
     {
-        var ground = _survey.GroundOf(exit);
-        // Asked for every spot of a picture of forty metres, and for all the ways out in the one frame in which the core is taken: so by squares and not all through.
-        var near = new Lazy<Func<double, double, bool>>(() =>
-        {
-            var squares = ground.ToLookup(o => ((int)Math.Floor(o.X), (int)Math.Floor(o.Z)));
-            return (x, z) =>
-            {
-                int across = (int)Math.Floor(x), along = (int)Math.Floor(z);
-                var at = new Rules.Sites.Point(x, z);
-                for (var i = -1; i <= 1; i++)
-                    for (var j = -1; j <= 1; j++)
-                        foreach (var o in squares[(across + i, along + j)])
-                            if (o.DistanceTo(at) < 0.95) return true;
-                return false;
-            };
-        });
-        // As far as anybody has to see it: beyond that there is nothing but the edge of the map. Rounded, since the hexes are nobody's business.
-        var reach = Math.Min(ground.Select(o => o.DistanceTo(exit.At)).DefaultIfEmpty(0).Max() + 1, 20);
-        _marks.ShowWayOut(exit.Id, At(exit.At.Hex()), (float)reach, (x, z) => near.Value(x, z));
+        var hexes = _survey.LeavesBy(exit);
+        var heights = hexes.Select(h => At(h).Y).DefaultIfEmpty(0).ToList();
+        _marks.ShowWayOut(exit.Id, At(exit.At.Hex()), hexes, _survey.Standable, heights.Min(), heights.Max());
     }
 }
