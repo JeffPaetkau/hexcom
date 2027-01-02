@@ -22,7 +22,7 @@ public sealed partial class HandTest
         }
 
         // Whoever has the core, where somebody has it.
-        if (_referee.View.Own.ToList().FindIndex(o => o.CarriesCore) is >= 0 and var laden) await Press(Key.F1 + laden);
+        if (_referee.View.Own.FirstOrDefault(o => o.CarriesCore) is { } laden) { await Press(Key.F1 + laden.Id); await Frames(30); }
         if (Him().Stance == Stance.Crouching) await Changes();
         if (Him().CarriesCore)
         {
