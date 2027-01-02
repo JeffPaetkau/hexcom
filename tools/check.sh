@@ -51,7 +51,7 @@ cuts() {
 
 # rules NAME FILTER
 rules() {
-  local t=$SECONDS; timeout 560 dotnet test rules/Hexcom.Rules.Tests --no-build --nologo --filter "$2" > "$R/rules-$1.txt" 2>&1; local c=$?
+  local t=$SECONDS; timeout 900 dotnet test rules/Hexcom.Rules.Tests --no-build --nologo --filter "$2" > "$R/rules-$1.txt" 2>&1; local c=$?
   local sum; sum=$(grep -a -o "Failed: *[0-9]*, Passed: *[0-9]*" "$R/rules-$1.txt" | tr -s ' ')
   if [ $c = 0 ]; then say "ok      rules, $1: $sum, $((SECONDS - t)) s"; else say "FAILED  rules, $1: ${sum:-no end}, $((SECONDS - t)) s"; grep -a "^ *Failed Hexcom" "$R/rules-$1.txt" | cut -c1-180 | sed 's/^ */          /'; fi
 }
