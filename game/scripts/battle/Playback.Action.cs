@@ -19,7 +19,7 @@ public sealed partial class Playback
 
     private readonly Random _cuts = new(7);
 
-    private void Note(string what) { if (EveryShot) GD.Print($"cut {Action?.Cuts}: {what}, {Action?.Blocked} without a place so far"); }
+    private void Note(string what) { if (EveryShot) GD.Print($"cut {Action?.Cuts}: {what}, {Action?.Blocked} without a place so far; the last one stayed {Action?.After:0.00} s after a fall"); }
 
     /// <summary>
     /// Nothing but what the picture is of goes on while it is somewhere else: who is alerted by a shot, sees us or comes up is told when it is back, for
@@ -70,7 +70,7 @@ public sealed partial class Playback
     }
 
     /// <summary>Somebody new in sight while it is quiet is cut to, one for a group; and then nobody need glide there first.</summary>
-    private bool WillMeet(ContactChanged c) => Action is not null && !Hurrying && !Instant && !_stage.Fighting && _clock - _bannered > 60 && _stage.OwnOf(c.Observer) is not null;
+    private bool WillMeet(ContactChanged c) => Action is not null && !Hurrying && !Instant && !_stage.Fighting && _clock - _bannered > 60 && _stage.ArrivedOf(c.Observer) is not null;
 
     /// <summary>He has come into view and stands there: his face, and not his back, or past the shoulder of whoever saw him.</summary>
     private void Meet(int subject, int observer)

@@ -26,6 +26,10 @@ public sealed class ActionCamera : ILensHolder
     private float _since, _left;
     private bool _waits;
     private Func<bool>? _until;
+    private float? _over;
+
+    /// <summary>How long the last picture stayed when what it waited for had happened (<see cref="Done"/>): for the tests.</summary>
+    public float? After { get; private set; }
     private float _patience;
 
     public ActionCamera(Solids solids, Func<float, float, float> ground, Func<IEnumerable<Actor>> people) => (_solids, _ground, _people) = (solids, ground, people);
@@ -60,7 +64,7 @@ public sealed class ActionCamera : ILensHolder
 
     public void CutBack()
     {
-        if (Holding) CutOn = Engine.GetProcessFrames();
+        if (Holding) (CutOn, After) = (Engine.GetProcessFrames(), _over is { } at ? _since - at : null);
         (_shot, Focus) = (null, null);
     }
 
@@ -68,7 +72,7 @@ public sealed class ActionCamera : ILensHolder
     {
         if (_shot is not { } shot) return null;
         _since += delta;
-        if (_until is { } over && ((_patience -= delta) <= 0 || over())) (_until, _waits) = (null, false);
+        if (_until is { } over && ((_patience -= delta) <= 0 || over())) (_until, _waits, _over) = (null, false, _since);
         if (!_waits) _left -= delta;
         if (_since > AtMost || !_waits && _left <= 0) { CutBack(); return null; }
         // Two seconds take it half the way, and it never stops: a picture that stands quite still looks as if the game did.
@@ -133,7 +137,7 @@ public sealed class ActionCamera : ILensHolder
                 if (open && !Open(at, look, wide) || !Stands(at, his) || !Stands(to, his) || sees.Any(s => !Clear(at, s.At, s.Slack, his) || !Clear(to, s.At, s.Slack, his))) continue;
                 _shot = (Pose(at, look, wide), Pose(to, look, wide));
                 Focus = sharp is { } man ? ShotFocus.On(at, man, Mathf.Max(1.6f, at.DistanceTo(man) * 0.2f)) : null;
-                _until = null;
+                (_until, _over) = (null, null);
                 (_since, _left, _waits, CutOn) = (0, 0, true, Engine.GetProcessFrames());
                 Cuts++;
                 return true;

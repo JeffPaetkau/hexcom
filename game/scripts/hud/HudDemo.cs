@@ -540,7 +540,7 @@ public partial class HudDemo : Node3D
                 // As in the battle: all else is hidden, and the words hang on a layer of their own.
                 var mine = moment is "cut" or "cut-hit";
                 var shot = new Exchange(mine ? "Reyes" : "Sentry 2", null, mine, mine ? "Sentry 2" : "Reyes", null, "", "", ExchangeResult.Pending)
-                    { Mode = "aimed", Chance = 0.72f, ShooterAt = _heads[mine ? "reyes" : "gate2"] + Vector3.Down * 0.6f, TargetAt = _heads[mine ? "gate2" : "reyes"] + Vector3.Down * 0.6f, TargetSeen = true, HpBefore = 24, HpMax = 26 };
+                    { Mode = "aimed", Chance = 0.72f, ShooterAt = _heads[mine ? "reyes" : "gate2"] + Vector3.Down * 0.6f, TargetAt = _heads[mine ? "gate2" : "reyes"] + Vector3.Down * 0.6f, TargetHead = _heads[mine ? "gate2" : "reyes"], HpBefore = 24, HpMax = 26 };
                 _hud.CutTo(shot);
                 if (moment is "cut-hit" or "cut-missed") { _hud.ShowExchange(shot); _hud.UpdateExchange(moment == "cut-hit" ? shot with { Outcome = ExchangeResult.Hit, Damage = 14 } : shot with { Outcome = ExchangeResult.Miss }); }
                 _after = () => { _hud.Visible = false; _hud.Cut.Settle(0.4f); };

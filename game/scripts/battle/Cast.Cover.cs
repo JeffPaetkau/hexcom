@@ -30,7 +30,7 @@ public sealed partial class Cast
         var at = _footing.At(hex);
         var danger = (ours
                 ? _stage.Contacts.Where(c => c.Rung >= Rung.Alerted && c.RoundsOld <= 2).Select(c => (At: _footing.At(c.Place), Seen: c.InView))
-                : _stage.Own.Where(o => o.InPlay).Select(o => (At: _footing.At(o), Seen: true)))
+                : _stage.Arrived.Where(o => o.InPlay).Select(o => (At: _footing.At(o), Seen: true)))
             .Where(d => d.At.DistanceTo(at) is > 0.5f and < 45f).OrderByDescending(d => d.Seen).ThenBy(d => d.At.DistanceTo(at)).Take(3).ToList();
         var cover = _footing.CoverOf(hex);
         (float Worth, Body.Cover? Best) best = (0, null);

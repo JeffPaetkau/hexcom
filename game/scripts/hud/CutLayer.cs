@@ -73,7 +73,7 @@ public sealed partial class CutLayer : CanvasLayer
         public void After(Exchange e)
         {
             // Of somebody nobody sees nothing is said, not even that nothing was seen.
-            if (!_on || e.Outcome == ExchangeResult.Pending || !e.TargetSeen || e.TargetAt is not { } at) return;
+            if (!_on || e.Outcome == ExchangeResult.Pending || e.TargetHead is not { } at) return;
             var ours = e.TargetOurs ?? !e.ShooterOurs;
             Hurt(new HudHurt(at, e.Damage, e.Outcome, ours) { Before = e.HpBefore, Most = e.HpMax, From = e.ShooterAt, Name = _before is { } b && b.Target != e.Target ? e.Target : null });
         }
@@ -156,9 +156,9 @@ public sealed partial class CutLayer : CanvasLayer
         /// <summary>Beside him at the height of his head, on the side away from whoever fired, so that it lies on neither.</summary>
         private void PaintMark(HudHurt h, float age, Vector2 screen)
         {
-            if (_hud.Lens is not { } lens || !BattleHud.Put(lens, new Rect2(Vector2.Zero, screen), h.At + Vector3.Up * 0.3f, out var at)) return;
+            if (_hud.Lens is not { } lens || !BattleHud.Put(lens, new Rect2(Vector2.Zero, screen), h.At + Vector3.Down * 0.15f, out var at)) return;
             // How large he is in the picture says how far beside him is beside him.
-            BattleHud.Put(lens, new Rect2(Vector2.Zero, screen), h.At + Vector3.Up * 0.3f + lens.GlobalBasis.X * 0.36f, out var beside);
+            BattleHud.Put(lens, new Rect2(Vector2.Zero, screen), h.At + Vector3.Down * 0.15f + lens.GlobalBasis.X * 0.36f, out var beside);
             var off = Mathf.Clamp(Mathf.Abs(beside.X - at.X), 20, 170) + 10;
             var words = Told(h);
             const int size = 38;

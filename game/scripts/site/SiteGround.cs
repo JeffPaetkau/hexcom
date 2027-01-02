@@ -308,7 +308,8 @@ internal static class SiteGround
             {
                 var kit = new Kit { Floor = -1 };
                 kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.57f, 0.565f, 0.55f));
-                into.AddChild(Many($"stones_{k}", kit.Build(paints.Outside, paints.Decals), stones[k], null, 90));
+                var stone = kit.Build(paints.Outside, paints.Decals, true);
+                foreach (var bed in stones[k].GroupBy(s => (X: Mathf.FloorToInt(s.Origin.X / square), Z: Mathf.FloorToInt(s.Origin.Z / square)))) into.AddChild(Many($"stones_{k}_{bed.Key.X}_{bed.Key.Z}", stone, bed.ToList(), null, 90));
             }
             var tuft = Grass.Tuft(3, 13, 2, 0.42f, 0.08f, 0.014f, 0.9f);
             tuft.SurfaceSetMaterial(0, paints.Scrub);

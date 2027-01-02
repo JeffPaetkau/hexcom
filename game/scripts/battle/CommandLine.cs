@@ -36,6 +36,7 @@ public sealed class CommandLine
         Range = Has("--range");
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
+        Frames = Has("--frames");
         Stalls = Has("--stalls");
         Tell = Has("--tell");
         Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
@@ -51,12 +52,14 @@ public sealed class CommandLine
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
         Trials = Has("--trials");
-        HandTest = Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--cut-test");
+        Lead = Text("--lead");
+        HandTest = Lead is not null || Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--cut-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
         FilmKills = Has("--film-kills");
         FilmPassing = Has("--film-passing");
+        FilmNear = Has("--film-near");
         FilmKnife = Has("--film-knife");
         KnifePlaces = Int("--knife-places") ?? 0;
         KnifeOnly = Text("--only-places")?.Split(',').Select(int.Parse).ToArray();
@@ -136,6 +139,8 @@ public sealed class CommandLine
 
     /// <summary>Print frame times once a second.</summary>
     public bool Measure { get; }
+    /// <summary>With <see cref="Measure"/>: the card's time of every single frame.</summary>
+    public bool Frames { get; }
 
     /// <summary>Print every frame that took over 25 ms, with what was in it: see <see cref="Game.Stalls"/>.</summary>
     public bool Stalls { get; }
@@ -183,6 +188,9 @@ public sealed class CommandLine
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }
 
+    /// <summary>A raid is played from outside, by words in this folder; the orders are kept there and played again at the next start.</summary>
+    public string? Lead { get; }
+
     /// <summary>Play part of a turn with made-up mouse and key events and say what came of each.</summary>
     public bool HandTest { get; }
 
@@ -209,6 +217,9 @@ public sealed class CommandLine
 
     /// <summary>Films two men who pass close by each other, from near by; with <c>--wall-watch</c>.</summary>
     public bool FilmPassing { get; }
+
+    /// <summary>Films whoever goes past a rock, through an open door or over a slope, from near by, into <c>--shots</c>.</summary>
+    public bool FilmNear { get; }
 
     /// <summary>The four of the squad fall at once, in the picture only, and what that costs is told; then it ends.</summary>
     public bool FourFall { get; }

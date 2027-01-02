@@ -25,7 +25,11 @@ public partial class Soldier
     /// <param name="Mirror">The right leg is the one in front, and kneeling the left knee is down.</param>
     /// <param name="Back">How far both boots are drawn back from the wall.</param>
     /// <param name="Upright">He looks through a gap: his head goes there, and the weapon stays up against him.</param>
-    private sealed record Lean(Vector3 Eye, Vector3 Shift, float Yaw, float Rise, float Tilt, int Inner, float Slack, bool Mirror, float Back, bool Upright);
+    private sealed record Lean(Vector3 Eye, Vector3 Shift, float Yaw, float Rise, float Tilt, int Inner, float Slack, bool Mirror, float Back, bool Upright)
+    {
+        /// <summary>How much of him would be in something out there.</summary>
+        public float In { get; init; }
+    }
 
     private readonly PoseSolver _trial = new();
     private Lean? _lean;
@@ -45,11 +49,12 @@ public partial class Soldier
     /// he stands. False when the place is too far from him to be a lean.
     /// </summary>
     /// <param name="upright">He only puts his eye there, close before something: the weapon stays up.</param>
-    public bool LeanAt(Vector3 target, Vector3 eye, bool upright = false)
+    /// <param name="clear">Only if there is room for him out there.</param>
+    public bool LeanAt(Vector3 target, Vector3 eye, bool upright = false, bool clear = false)
     {
         if (Dead) return false;
         Lean lean = PlanLean(target, eye, upright);
-        if ((lean.Shift with { Y = 0 }).Length() > Furthest) return false;
+        if ((lean.Shift with { Y = 0 }).Length() > Furthest || clear && lean.In > 0.30f) return false;
 
         // Whatever turn or lowering was still to come would only take him back.
         foreach (Motion waiting in _queue) waiting.Done.TrySetResult();
@@ -131,9 +136,9 @@ public partial class Soldier
                 }
             }
 
-            float bad = way % 12 * 0.004f + draw * 0.1f + short_ * 0.8f + Within(new Transform3D(facing.Scaled(Scale), feet + plan.Shift));
+            float within = Within(new Transform3D(facing.Scaled(Scale), feet + plan.Shift)), bad = way % 12 * 0.004f + draw * 0.1f + short_ * 0.8f + within;
             if (bad >= least) continue;
-            (best, least) = (plan, bad);
+            (best, least) = (plan with { In = within }, bad);
         }
 
         return best!;

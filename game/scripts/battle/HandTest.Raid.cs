@@ -72,6 +72,47 @@ public sealed partial class HandTest
         }
 
         await EndTurn();
+        await Meanwhile();
+    }
+
+    /// <summary>Orders are wanted already though somebody is still walking.</summary>
+    private bool _early;
+
+    /// <summary>While one walks another is chosen and sent off, and both come to where they were sent.</summary>
+    private async Task Meanwhile()
+    {
+        var two = _stage.Own.Where(o => o is { InPlay: true, Ap: >= 60 }).OrderBy(o => o.Id).Take(2).ToList();
+        if (two.Count < 2) return;
+        // Without a screen nobody walks: this once he does.
+        var instant = _playback.Instant;
+        _playback.Instant = false;
+        try
+        {
+            async Task<Hex?> Send(OwnState who)
+            {
+                if (Me.Id != who.Id) await Press(PortraitOf(_stage.Own.OrderBy(o => o.Id).ToList().FindIndex(o => o.Id == who.Id)));
+                for (var i = 0; i < 60 && !(_intent.Open && Me.Id == who.Id); i++) await Frames(1);
+                // The camera goes to him first, and a hand points when it stands.
+                await Still();
+                if (!_intent.Open || Me.Id != who.Id || Somewhere(Me) is not { } there) return null;
+                await Point(there);
+                await Right(_at);
+                for (var i = 0; i < 60 && !_intent.Open; i++) await Frames(1);
+                return there;
+            }
+            bool On(OwnState who, Hex? at) => at is { } hex && Flat(_cast.Of(who.Id)!.Feet - _intent.PlaceOf(hex)) < 0.8f;
+            var sent = await Send(two[0]);
+            if (sent is not { } first) return;
+            _early = true;
+            Check("while he walks the next order is asked for, and what he has left is said", _intent.Open && !On(two[0], first) && _hud.State.Team.First(t => t.Id == $"{two[0].Id}").Ap == Me.Ap, $"open {_intent.Open}, there {On(two[0], first)}, {_hud.State.Team.First(t => t.Id == $"{two[0].Id}").Ap} {Me.Ap}");
+            var second = await Send(two[1]);
+            Check("another is chosen and sent off meanwhile", second is not null && Me.Id == two[1].Id && !On(two[1], second), $"{second}, {Me.Name}");
+            await Picture();
+            _early = false;
+            await Told();
+            Check("and both come to where they were sent", On(two[0], first) && On(two[1], second), $"{first} {second}: he is at {_cast.Of(two[0].Id)!.Feet} for {_intent.PlaceOf(first)}, the other at {_cast.Of(two[1].Id)!.Feet} for {(second is { } b ? _intent.PlaceOf(b) : default)}; idle {_playback.Idle}");
+        }
+        finally { (_early, _playback.Instant) = (false, instant); }
     }
 
     private bool OnTheScreen(Vector3 at) => !_camera.Lens.IsPositionBehind(at) && new Rect2(_hud.Screen * 0.1f, _hud.Screen * 0.75f).HasPoint(_camera.Lens.UnprojectPosition(at)) && !_hud.Covers(_camera.Lens.UnprojectPosition(at));

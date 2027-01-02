@@ -124,7 +124,7 @@ public sealed partial class Cast : Node3D
     {
         if (_actors.TryGetValue(id, out var actor)) return actor;
 
-        var own = _stage.OwnOf(id);
+        var own = _stage.ArrivedOf(id);
         var side = own is null ? Side.Hostile : Side.Player;
         var role = own?.Role ?? _stage.Best(id)?.Mind.Role;
         actor = new Actor { Id = id, Side = side, Role = role, Figure = _make(id, side, role), Feet = feet, Bearing = bearing, Wanted = bearing };
@@ -149,7 +149,7 @@ public sealed partial class Cast : Node3D
     public void Settle(bool atOnce = false)
     {
         using var part = Stalls.Of("cast.settle");
-        foreach (var own in _stage.Own)
+        foreach (var own in _stage.Arrived)
         {
             var at = _footing.At(own);
             var actor = Need(own.Id, at, own.Facing);
@@ -191,7 +191,7 @@ public sealed partial class Cast : Node3D
             actor.Figure.Feel(actor.Side == Side.Player
                 ? _stage.Fighting ? Alertness.Combat : Alertness.Alert
                 : _stage.Best(actor.Id)?.Mind.Alertness ?? Alertness.Wary);
-            actor.Figure.OnWatch = _stage.OwnOf(actor.Id) is { Held: not null };
+            actor.Figure.OnWatch = _stage.ArrivedOf(actor.Id) is { Held: not null };
             var how = How(actor);
             if (how == actor.Showing) continue;
             actor.Figure.Show(how, atOnce ? 0f : how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);
@@ -203,7 +203,7 @@ public sealed partial class Cast : Node3D
 
     private Showing How(Actor actor)
     {
-        if (_stage.OwnOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
+        if (_stage.ArrivedOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
         // Whoever one of ours sees, all see.
         return actor.Down || actor.Held || _stage.Best(actor.Id) is { } best && Drawn(best) ? Showing.Solid : Showing.Hidden;
     }

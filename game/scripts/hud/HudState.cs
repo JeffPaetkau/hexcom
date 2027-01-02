@@ -689,8 +689,8 @@ public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool S
     /// <summary>For somebody unseen: which of the eight winds the shot came from, as a bearing. Never finer: the round's own line would lead straight to him.</summary>
     public float? CameFrom { get; init; }
 
-    /// <summary>Somebody of ours sees the one fired at. If not, no cut says what came of it.</summary>
-    public bool TargetSeen { get; init; }
+    /// <summary>The top of his head now, crouched or not, if somebody of ours sees him. If not, no cut says what came of it.</summary>
+    public Vector3? TargetHead { get; init; }
 
     /// <summary>For one of ours, what was decided on: "aimed", "overwatch, standard", and the chance as it stood when he was told to.</summary>
     public string? Mode { get; init; }
@@ -703,7 +703,7 @@ public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool S
 }
 
 /// <summary>Somebody is hit, or missed, before a picture that is cut to it.</summary>
-/// <param name="At">His chest as it is hit: the words stay there when he falls.</param>
+/// <param name="At">The top of his head as he is hit: the words stay there when he falls.</param>
 public sealed record HudHurt(Vector3 At, int Damage, ExchangeResult Outcome, bool Ours)
 {
     public int? Before { get; init; }

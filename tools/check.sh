@@ -12,21 +12,31 @@ done
 
 say() { echo "$1" | tee -a "$res"; }
 
+# What a log complains of. Without a picture Godot keeps its textures in a list that is not meant for several threads (texture_owner in
+# servers/rendering/dummy/storage/texture_storage.h; the one of the real renderer is), and the site is built on another thread while the briefing is
+# drawn: now and then two get the same place. Nobody with a screen can meet that, so an error from there does not count, nor the ones it began with.
+errors() {
+  tr -d '\r' < "$1" | awk '
+    /^ERROR/ { line = $0; getline; if (/rendering\/dummy/ || line ~ /RendererDummy/) { held = ""; next } if (/rid_owner\.h/) { held = held line "\n"; next } printf "%s%s\n", held, line; held = ""; next }
+    /Unhandled/
+    END { printf "%s", held }'
+}
+
 # hand NAME SECONDS flags: a raid, or a part of one, by made-up mouse and keys
 hand() {
   local n=$1 s=$2 t=$SECONDS c; shift 2
   bash run.sh $s headless --hand-test "$@" > "$R/$n.txt" 2>&1; c=$?
   local sum; sum=$(grep -a -o "[0-9]* steps, [0-9]* failed" "$R/$n.txt" | tail -1)
-  if [ $c = 0 ] && ! grep -a -q "Unhandled\|^ERROR" "$R/$n.txt"; then say "ok      $n: $sum, $((SECONDS - t)) s"
-  else say "FAILED  $n: exit $c$([ $c = 124 ] && echo " (time limit $s s)"), ${sum:-no end}, $((SECONDS - t)) s"; grep -a "FAILED\|Unhandled\|^ERROR" "$R/$n.txt" | head -4 | cut -c1-200 | sed 's/^/          /'; fi
+  if [ $c = 0 ] && [ -z "$(errors "$R/$n.txt")" ]; then say "ok      $n: $sum, $((SECONDS - t)) s"
+  else say "FAILED  $n: exit $c$([ $c = 124 ] && echo " (time limit $s s)"), ${sum:-no end}, $((SECONDS - t)) s"; { grep -a "FAILED" "$R/$n.txt"; errors "$R/$n.txt"; } | head -4 | cut -c1-200 | sed 's/^/          /'; fi
 }
 
 # auto SEED: a whole raid by the bot
 auto() {
   local t=$SECONDS c end; bash run.sh 120 headless --auto --seed $1 > "$R/auto$1.txt" 2>&1; c=$?
   end=$(grep -a -o "^over: seed [0-9]* [A-Za-z]* in round [0-9]*" "$R/auto$1.txt")
-  if [ -n "$end" ] && grep -a -q "faults 0;" "$R/auto$1.txt" && ! grep -a -q "Unhandled\|^ERROR" "$R/auto$1.txt"; then say "ok      auto $1: ${end#over: seed $1 }, $((SECONDS - t)) s"
-  else say "FAILED  auto $1: exit $c, ${end:-no end}, $((SECONDS - t)) s"; grep -a "FAULT\|Unhandled\|^ERROR" "$R/auto$1.txt" | head -4 | cut -c1-200 | sed 's/^/          /'; fi
+  if [ -n "$end" ] && grep -a -q "faults 0;" "$R/auto$1.txt" && [ -z "$(errors "$R/auto$1.txt")" ]; then say "ok      auto $1: ${end#over: seed $1 }, $((SECONDS - t)) s"
+  else say "FAILED  auto $1: exit $c, ${end:-no end}, $((SECONDS - t)) s"; { grep -a "FAULT" "$R/auto$1.txt"; errors "$R/auto$1.txt"; } | head -4 | cut -c1-200 | sed 's/^/          /'; fi
 }
 
 # rules NAME FILTER
