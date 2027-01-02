@@ -68,6 +68,7 @@ public partial class Soldier
     private float _arrive, _keeps;
 
     internal float Comes => _arrive;
+    internal string PalmState => $"{_handOn:0.00} glance {_glances:0.00}";
     internal string Pitches => $"{_feet[0].Pitch:0} {_feet[1].Pitch:0} out {_out:0.00}";
 
     private bool Arrives => _arrive > 0.72f && _hold != null;
@@ -144,6 +145,8 @@ public partial class Soldier
             float up = high;
             Vector3 within = at + wall * (hold.Face + 0.04f);
             while (up < 2.6f && Deep(within + Vector3.Up * up) > -0.005f) up += 0.03f;
+            float under = up - 0.03f;
+            for (int i = 0; i < 5; i++) { float m = (under + up) / 2; if (Deep(within + Vector3.Up * m) > -0.002f) under = m; else up = m; }
             hold.Top = up;
         }
 
@@ -298,13 +301,13 @@ public partial class Soldier
         // Too high to kneel: both knees bent, the hind one off the ground.
         float up = Mathf.Clamp(hold.Drop / 0.16f, 0, 1);
         if (up > 0) { p.KneeR = p.KneeR.Lerp(new(0.20f, 0, -1), up); p.KneeL = p.KneeL.Lerp(new(-0.20f, 0, -1), up); p.HeelL *= 1 - 0.55f * up; p.HeelR *= 1 - 0.55f * up; }
-        if (hold.Faces && hold.Way != 3)
+        if (hold.Faces && hold.Way == 0)
         {
             // In his right hand, its butt under his arm and the muzzle up past the other shoulder; the left is on the wall.
             p.Hold(new(0.165f, -0.285f, -0.165f), 30, 38, 0);
             p.RightElbow = new(0.34f, -1, 0.35f);
         }
-        else Carries(ref p, hold.Of.Kind == CoverKind.Half || hold.Way == 2);
+        else Carries(ref p, !hold.Faces && (hold.Of.Kind == CoverKind.Half || hold.Way == 2));
         return p;
 
         void Carries(ref Pose q, bool low)
@@ -356,13 +359,14 @@ public partial class Soldier
         }
 
         // His palm on top of it.
-        bool rests = now && hold.Faces && hold.Way != 3 && !_suppressed && _shies < 0.1f;
+        // One keeps it there, another only holds on to it while he looks over.
+        bool rests = now && hold.Faces && (hold.Way == 0 || hold.Way == 1 && _glance > 0) && !_suppressed && _shies < 0.1f;
         _handOn = Mathf.MoveToward(_handOn, rests ? 1 : 0, life / (rests ? 0.45f : 0.22f));
         // It stays where he put it until it has left.
         if (rests && _handOn < 0.2f || rests && _palmAt is null)
         {
-            float off = -0.27f + 0.03f * Mathf.Sin(_seed * 5);
-            _palmAt = (hold.At + hold.Aside + hold.Wall * (hold.Face - hold.Aside.Dot(hold.Wall) + 0.035f) + hold.Wall.Cross(Vector3.Up) * off + Vector3.Up * (hold.Top + 0.028f), hold.Wall);
+            float off = -0.13f + 0.03f * Mathf.Sin(_seed * 5);
+            _palmAt = (hold.At + hold.Aside + hold.Wall * (hold.Face - hold.Aside.Dot(hold.Wall) + 0.07f) + hold.Wall.Cross(Vector3.Up) * off + Vector3.Up * (hold.Top + 0.020f), hold.Wall);
         }
 
         PalmOn(ref p);
@@ -374,8 +378,8 @@ public partial class Soldier
         Vector3 place = GlobalTransform.AffineInverse() * palm.At, ahead = (GlobalBasis.Inverse() * palm.Ahead).Normalized();
         Pose q = p;
         Basis chest = Rig.Turn(p.Chest).Inverse();
-        q.Left(Vector3.Zero, chest * (ahead + Vector3.Right * 0.25f + Vector3.Down * 0.10f), chest * (Vector3.Down + ahead * 0.06f));
-        q.LeftPlace = place; q.LeftPlaced = 1; q.LeftOpen = 0.85f; q.LeftElbow = new(-0.75f, -0.75f, 0.25f);
+        q.Left(Vector3.Zero, chest * (ahead + Vector3.Right * 0.18f + Vector3.Down * 0.04f), chest * (Vector3.Down + ahead * 0.02f));
+        q.LeftPlace = place; q.LeftPlaced = 1; q.LeftOpen = 1; q.LeftElbow = new(-0.62f, -0.75f, 0.55f);
         p = Pose.Lerp(p, q, Ease(_handOn));
         // Straight from the weapon to the wall, and not by way of his chest.
         p.LeftPlace = place; p.LeftPlaced = 1; p.LeftTurn = q.LeftTurn;
