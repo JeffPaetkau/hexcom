@@ -11,12 +11,14 @@ namespace Hexcom.Game.Play;
 internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects effects, Cast cast)
 {
     private List<(MeshInstance3D Node, TriangleMesh Faces, Aabb Box)>? _drawn;
-    private int _cut = -1, _frames, _seen;
+    private int _cut = -1, _frames, _seen, _pointed;
+    private readonly HashSet<(int, int)> _daubed = new();
     private readonly Dictionary<string, int> _hindered = new();
     private string _of = "", _met = "";
 
     public void Look(Camera3D lens)
     {
+        Daubed();
         if (action.Cuts != _cut || !action.Holding) Tell();
         // In the frame it is cut in the lens still stands where it did.
         if (!action.Holding || action.Since == 0 || action.Of is not { } man) return;
@@ -30,9 +32,23 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
         foreach (var one in why.Distinct()) _hindered[one!] = _hindered.GetValueOrDefault(one!) + 1;
     }
 
+    /// <summary>The pointer stands on each in turn, as it may in any frame: nobody may be white for it in a cut, or while he comes or goes.</summary>
+    private void Daubed()
+    {
+        foreach (var one in cast.All)
+        {
+            if (one.Showing == Showing.Hidden || one.Figure is not SoldierFigure man) continue;
+            _pointed++;
+            man.Highlight(true);
+            if (man.Daubed && _daubed.Add((action.Cuts, one.Id))) GD.Print($"DAUBED {one.Id}, {(action.Holding ? "in" : "after")} cut {action.Cuts}: a mark is drawn over him");
+            man.Highlight(false);
+        }
+    }
+
     private void Tell()
     {
         if (_frames > 0) GD.Print($"watched cut {_cut} {_of}: {_seen} of {_frames} frames" + string.Concat(_hindered.OrderByDescending(h => h.Value).Take(4).Select(h => $", {h.Value} {h.Key}")) + (_met == "" ? "" : $"; first {_met}"));
+        if (_frames > 0 && _pointed == 0) GD.Print("DAUBED unknown: there were no soldiers to look at");
         _met = "";
         (_frames, _seen) = (0, 0);
         _hindered.Clear();

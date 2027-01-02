@@ -346,7 +346,7 @@ public partial class RaidScene : Node3D
         _sound.Room = solids;
         _sound.Place = Around();
         var barriers = new Solids(_site, fences: true);
-        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers) { Treads = (at, way) => { if (_playback.Under(at) == Fx.Surface.Dirt) _effects.Tread(at, way); } }, barriers);
+        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch && !_asked.CutWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers) { Treads = (at, way) => { if (_playback.Under(at) == Fx.Surface.Dirt) _effects.Tread(at, way); } }, barriers);
         AddChild(_cast);
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.Timed && !_asked.WallWatch && !_asked.CameraWatch, Barriers = barriers, Accounts = _asked.Auto || _asked.HandTest };
@@ -582,6 +582,14 @@ public partial class RaidScene : Node3D
         _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
         await Turn();
         if (Gone) return;
+        var page = new CanvasLayer();
+        AddChild(page);
+        foreach (var letters in Letters.Parts())
+        {
+            page.AddChild(letters);
+            await Turn();
+            if (Gone) return;
+        }
         foreach (var paint in _feed.WaysOut())
         {
             paint();
@@ -616,8 +624,10 @@ public partial class RaidScene : Node3D
         }
         foreach (var figure in strangers) figure.Node.QueueFree();
         thing?.QueueFree();
+        page.QueueFree();
         if (ground is not null) Unrehearse();
         if (rehearsing && !_started) _feed.Rehearsed();
+        _hud.Rehearsing = false;
 
         // By now they have been drawn, and a fight may have begun above.
         void Unrehearse()

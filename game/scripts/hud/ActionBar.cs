@@ -113,7 +113,7 @@ public partial class ActionBar : HudPart
             Zone(cell, id, refused ? () => Hud.Refuse(id) : () => Hud.RaiseAction(id));
             x += cell.Size.X;
         }
-        if (told is not null && Hud.HeadHot is null) PaintLine(told, x);
+        if (told is not null && Hud.HeadHot is null) PaintLine(told, Mathf.Min(x, Hud.Cards - 14 - Home.Position.X));
     }
 
     private void PaintCell(Rect2 cell, ActionView action, bool selected, bool hot, bool refused)
@@ -157,8 +157,10 @@ public partial class ActionBar : HudPart
         var danger = action.Refusal is null ? action.Danger : null;
         var w1 = HudStyle.Width(name, Strong, 16);
         var wd = danger is null ? 0 : 14 + HudStyle.Width(danger, Strong, 15);
-        var w2 = rest.Length > 0 ? 12 + HudStyle.Width(rest, Body, 15) : 0;
         var wp = action.Paces.Sum(p => HudStyle.Width(p, Strong, 15) + 14);
+        // No wider than the row: beside it stand the end of the turn and the squad. What is said last is the first to go.
+        while (w1 + wp + wd + 12 + HudStyle.Width(rest, Body, 15) > width && rest.TrimEnd('.').LastIndexOf(". ", StringComparison.Ordinal) is > 0 and var stop) rest = rest[..(stop + 1)];
+        var w2 = rest.Length > 0 ? 12 + HudStyle.Width(rest, Body, 15) : 0;
         // Beside a danger the detail is the lesser thing, and goes when there is no room for both.
         if (danger is not null && w1 + wp + wd + w2 > 760) w2 = 0;
         var at = new Vector2(Mathf.Round((width - w1 - wp - wd - w2) / 2f), 6);
