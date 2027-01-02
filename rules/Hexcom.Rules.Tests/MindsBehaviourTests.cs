@@ -80,7 +80,7 @@ public class MindsBehaviourTests
     public void One_shot_wakes_the_place_and_each_does_his_own_job()
     {
         var play = With(2, 5, new Puppet().Do("Lindqvist", 1, new StanceOrder(Stance.Standing), new FireOrder(4)), ("Lindqvist", -9.5, 34.6));
-        play = With(2, 6, new Puppet().Do("Lindqvist", 2, new StanceOrder(Stance.Standing), new FireOrder(Man(play, "Vasik").Id, "Standard"), new StanceOrder(Stance.Crouching)), ("Lindqvist", -9.5, 34.6));
+        play = With(2, 4, new Puppet().Do("Lindqvist", 2, new StanceOrder(Stance.Standing), new FireOrder(Man(play, "Vasik").Id, "Standard"), new StanceOrder(Stance.Crouching)), ("Lindqvist", -9.5, 34.6));
         _out.WriteLine(play.Story());
         Assert.True(Man(play, "Lindqvist").Record.Shots > 0, "the test never got its shot off");
         Assert.All(Theirs(play).Where(s => s.InPlay), s => Assert.True(s.Alertness > Alertness.Relaxed, $"{s.Name} is oblivious"));

@@ -26,10 +26,10 @@ internal static class MindsPlay
         => Environment.GetEnvironmentVariable("HEXCOM_QUIET") is { Length: > 0 } only
             ? rules with { Quiet = rules.Quiet with { Knife = only.Contains("knife"), Pistol = only.Contains("pistol"), Gas = only.Contains("gas"), Moment = only.Contains("moment"), RollCall = only.Contains("roll"), TellsOfFalls = only.Contains("falls"), WarnsAtDoors = only.Contains("doors") } } : rules;
 
-    public static Rehearsal Raid(int seed, string way = "gate", bool rash = false, MindModel? model = null, Func<Battle, Action<string>>? watcher = null, Force force = Force.Specialists)
+    public static Rehearsal Raid(int seed, string way = "gate", bool rash = false, MindModel? model = null, Func<Battle, Action<string>>? watcher = null, Force force = Force.Specialists, bool runs = false)
     {
         var site = Outpost.Build();
-        return new Rehearsal(site, OutpostRoster.Build(site, seed, way, model, force), new SquadBot(seed, Approach.Outpost.First(a => a.Name == way), rash), new HostileMind(seed, model), seed, way, (model ?? MindModel.Normal).Rules(Rules, way), watcher: watcher);
+        return new Rehearsal(site, OutpostRoster.Build(site, seed, way, model, force), runs ? new Runner() : new SquadBot(seed, Approach.Outpost.First(a => a.Name == way), rash), new HostileMind(seed, model), seed, way, (model ?? MindModel.Normal).Rules(Rules, way), watcher: watcher);
     }
 
     /// <summary>A squad that does nothing at all, so that the others can be watched at their own business.</summary>
