@@ -21,7 +21,7 @@ public enum HudPhase
     /// <summary>One of ours is up but an order is being carried out: everything stays, dimmed, and refuses input.</summary>
     Busy,
 
-    /// <summary>Somebody else is acting. Never says who unless <see cref="HudState.Order"/> does.</summary>
+    /// <summary>Their turn, or the picture of it. The interface shows that it goes on and nothing of who or what.</summary>
     Others,
 
     /// <summary>An enemy's move is held while the player answers <see cref="HudState.Reaction"/>.</summary>
@@ -37,6 +37,34 @@ public sealed record HudState
     public HudPhase Phase { get; init; } = HudPhase.Orders;
 
     public int Round { get; init; } = 1;
+
+    // ---- Our turn and theirs, and the squad: what the screen is built on since 1 January 2027.
+
+    /// <summary>
+    /// Whose turn it is, also while <see cref="Phase"/> is Busy or Reaction. When it changes the interface itself lets "Your turn" or "Enemy turn" go over the
+    /// screen: change it as the picture gets there and not as the rules do.
+    /// </summary>
+    public HudSide Turn { get; init; }
+
+    /// <summary>All of ours, always the same and in the same order, whatever has become of them: a hand learns a place. F1 to F4 go by it.</summary>
+    public IReadOnlyList<MemberView> Team { get; init; } = Array.Empty<MemberView>();
+
+    /// <summary>The <see cref="MemberView.Id"/> of the one who is given orders. Null while nobody is.</summary>
+    public string? Chosen { get; init; }
+
+    /// <summary>Every enemy one of ours sees now, for the row of heads. Keep the order while they stay in sight; Tab goes through those with a chance.</summary>
+    public IReadOnlyList<HeadView> Heads { get; init; } = Array.Empty<HeadView>();
+
+    /// <summary>How many of ours can still do something worth doing. Not zero, and End turn asks once more before <see cref="BattleHud.EndTurnPressed"/> comes.</summary>
+    public int CanAct { get; init; }
+
+    /// <summary>Nobody of theirs is alerted as far as the squad knows. Going from true to false is the moment it ends, and is shown as one. Null shows nothing.</summary>
+    public bool? Hidden { get; init; }
+
+    /// <summary>What ended it, said with that moment: "Sentry 1 saw Reyes". Null when the squad cannot tell.</summary>
+    public string? HiddenEndedBy { get; init; }
+
+    // ---- The order under the pointer, and the rest.
 
     /// <summary>The soldier in the bottom left panel: ours who is up, or the last of ours to act while others do. Null hides the panel.</summary>
     public SoldierView? Soldier { get; init; }
@@ -113,6 +141,72 @@ public sealed record HudState
     public ReactionView? Reaction { get; init; }
 
     public MissionView? Mission { get; init; }
+}
+
+/// <summary>What one of ours has declared for their turn.</summary>
+public enum Hold { None, Overwatch, Ambush }
+
+/// <summary>One of ours at the lower left. What he carries is shown for the chosen one alone, so give it for all.</summary>
+public sealed record MemberView
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public string Role { get; init; } = "";
+    public Texture2D? Portrait { get; init; }
+
+    public int Hp { get; init; }
+    public int HpMax { get; init; }
+    public int Ap { get; init; }
+    public int ApMax { get; init; } = 100;
+
+    /// <summary>He has points for something. Without it his picture is dimmed.</summary>
+    public bool CanAct { get; init; } = true;
+
+    /// <summary>Somebody of theirs knows of him, as far as the squad can tell.</summary>
+    public bool Seen { get; init; }
+    public Hold Holds { get; init; }
+
+    /// <summary>He holds it with the pistol.</summary>
+    public bool WithPistol { get; init; }
+    public bool Core { get; init; }
+    public bool Down { get; init; }
+
+    /// <summary>He is out of the place and safe.</summary>
+    public bool Away { get; init; }
+    public bool Crouching { get; init; }
+
+    public WeaponView? Weapon { get; init; }
+    public WeaponView? Pistol { get; init; }
+
+    /// <summary>What is left of each. Null when he was given none at all.</summary>
+    public int? Grenades { get; init; }
+    public int? Smokes { get; init; }
+    public int? Gases { get; init; }
+
+    /// <summary>One short line more about the chosen one: "Long run: 20 AP fewer next turn".</summary>
+    public string? Note { get; init; }
+}
+
+/// <summary>The three states of the design. In this order, for the colours: grey, yellow, red.</summary>
+public enum Awareness { Unaware, Suspicious, Alerted }
+
+/// <summary>One head in the row of targets: somebody of theirs in the squad's sight, and what the chosen one could do about him.</summary>
+public sealed record HeadView
+{
+    /// <summary>The same as his <see cref="EnemyTag.Id"/>.</summary>
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public Texture2D? Portrait { get; init; }
+
+    /// <summary>Of the shot that is chosen, or of the usual one. Null when the chosen man has none: then say why.</summary>
+    public float? Chance { get; init; }
+
+    /// <summary>"No line to him", "Out of range", "Not enough points". Shown on hovering.</summary>
+    public string? WhyNot { get; init; }
+
+    /// <summary>He has no cover from the chosen one.</summary>
+    public bool Flanked { get; init; }
+    public Awareness? Awareness { get; init; }
 }
 
 /// <summary>Everything about the soldier in the corner panel.</summary>
@@ -295,6 +389,9 @@ public sealed record TargetView
     public required string Id { get; init; }
     public required string Name { get; init; }
 
+    /// <summary>He has no cover from the shooter: said in yellow under his name.</summary>
+    public bool Flanked { get; init; }
+
     /// <summary>How the shot is taken: "Aimed shot".</summary>
     public required string Mode { get; init; }
     public int Cost { get; init; }
@@ -365,6 +462,10 @@ public sealed record HexView
 
     /// <summary>AP to walk there, or null when he cannot.</summary>
     public int? Cost { get; init; }
+
+    /// <summary>What he would have left there, and whether that is enough for a standard shot.</summary>
+    public int? Left { get; init; }
+    public bool StillFires { get; init; }
     public int Strides { get; init; }
 
     /// <summary>What a click does here if it is not to walk: "Open door". It stands where the strides do.</summary>
@@ -484,6 +585,13 @@ public sealed record EnemyTag
 
     /// <summary>His health as a share when it can be told; null draws none.</summary>
     public float? Health { get; init; }
+
+    /// <summary>The true figures, for one of theirs in sight. Drawn as pips.</summary>
+    public int? Hp { get; init; }
+    public int? HpMax { get; init; }
+
+    /// <summary>Which of the three states he is in, when the squad can see it: what he knows is shown over his head.</summary>
+    public Awareness? Awareness { get; init; }
 }
 
 /// <summary>Whether a soldier of ours has been noticed, as far as the squad knows.</summary>

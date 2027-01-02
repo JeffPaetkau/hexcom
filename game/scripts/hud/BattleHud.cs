@@ -26,7 +26,16 @@ public partial class BattleHud : CanvasLayer
     /// <summary>Esc or a right-click that was not a drag, with something selected: go back to moving.</summary>
     public event Action? Cancelled;
 
-    /// <summary>Backspace or the button. Ignored for the first third of a second of a turn, so that a second press meant for the last one does not end it.</summary>
+    /// <summary>A portrait of ours was clicked, or F1 to F4 pressed: he is to have the orders, by <see cref="MemberView.Id"/>.</summary>
+    public event Action<string>? SoldierChosen;
+
+    /// <summary>The same twice at once: and the camera is to go to him.</summary>
+    public event Action<string>? SoldierCentred;
+
+    /// <summary>A head in the row was clicked: aim at him, by <see cref="HeadView.Id"/>. Only for one with a chance.</summary>
+    public event Action<string>? TargetChosen;
+
+    /// <summary>Backspace or the button, and once more if <see cref="HudState.CanAct"/> is not zero. Ignored for the first third of a second of a turn, so that a second press meant for the last one does not end it.</summary>
     public event Action? EndTurnPressed;
 
     /// <summary>Tab (+1) or Shift+Tab (-1), also the arrows on the target panel.</summary>
