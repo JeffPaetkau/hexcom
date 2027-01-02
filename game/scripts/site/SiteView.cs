@@ -81,6 +81,7 @@ public partial class SiteView : Node3D
     /// </summary>
     private int _airDue = 20;
     private readonly RoomPlan _plan;
+    private readonly RoomGlow _glow;
     private float _lamps = 1;
     private IReadOnlySet<int>? _seen;
     private readonly List<Node3D> _beacons = new();
@@ -113,6 +114,7 @@ public partial class SiteView : Node3D
         Stalls.Note("paints");
 
         _plan = plan.Result;
+        _glow = new RoomGlow(site, _plan);
         Stalls.Note("plan of the rooms");
         _buildings = new SiteBuildings(site, _paints, this);
         _buildings.Build(Homely);
@@ -156,6 +158,7 @@ public partial class SiteView : Node3D
         AddChild(_ring);
         BuildSky();
         Bounce.Tell(bounce.Result, ToSun, Sun.LightColor, SunEnergy, SkyEnergy);
+        _glow.Tell();
         Tries.Asked(this);
         _shownLast = this;
         Stalls.Note("sky");
@@ -344,12 +347,16 @@ public partial class SiteView : Node3D
 
     private void Advance(float delta)
     {
+        var swung = false;
         foreach (var door in _doors.Values)
         {
             if (door.Open == door.OpenTo) continue;
+            swung = true;
             door.Open = Mathf.MoveToward(door.Open, door.OpenTo, delta * door.Speed);
             door.Settle();
         }
+
+        _glow.Carry(swung ? _doors.Where(d => d.Value.OpenTo > 0.3f).Select(d => d.Key) : null, _powerTo > 0, Sun.LightEnergy / SunEnergy);
 
         if (_alarm != _alarmTo)
         {
@@ -807,7 +814,7 @@ public partial class SiteView : Node3D
                 var home = Site.Buildings.First(b => Plan.Inside(b.Outline, lamp.At)).Id;
                 var light = new OmniLight3D
                 {
-                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.90f, 0.77f), 0.55f), LightEnergy = 4.0f, OmniRange = reach * (lamp.Id.Contains("corridor") ? 0.85f : 1.10f), OmniAttenuation = 1.1f,
+                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.90f, 0.77f), 0.55f), LightEnergy = 9.0f, OmniRange = reach * (lamp.Id.Contains("corridor") ? 0.85f : 1.10f), OmniAttenuation = 1.1f,
                     LightCullMask = MovingLayer | IndoorLayer, Visible = false, LightSpecular = 0.6f, LightVolumetricFogEnergy = RoomAir.InLamp,
                 };
                 AddChild(light);

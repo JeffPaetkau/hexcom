@@ -66,7 +66,7 @@ Every change to what is seen is checked with a picture. `run.sh` draws muted on 
 bash run.sh 60 --scenario firefight --shot E:/somewhere/out.png      # one moment, one picture
 bash run.sh 280 --auto --seed 11 --shot-every 1 --shots E:/somewhere # a bot plays, a picture each second
 bash run.sh 110 headless --auto --seed 11                            # a whole match in seconds, no window
-bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms, and how long the loading took
+bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --frames adds every single frame, --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms, and how long the loading took
 bash run.sh 400 headless --hand-test --skip-briefing --seed 11        # a turn and then a whole raid by made-up mouse and keys, each answer checked; --turn-only: the turn alone; with --scenario round or knife: a grenade past a corner, the knife
 bash run.sh 110 --camera-test --skip-briefing --seed 7 --shots E:/somewhere   # the camera by made-up keys, measured in every frame, and orders by the two buttons (also headless)
 bash run.sh 110 --auto --action --scenario firefight --seed 7 --shots E:/somewhere   # every shot from near by, with pictures of each and a line that says what it is of
