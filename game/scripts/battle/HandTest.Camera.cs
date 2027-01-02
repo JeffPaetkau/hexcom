@@ -179,7 +179,8 @@ public sealed partial class HandTest
         await Snap("house-shut");
         var (changes, last, since) = (0, false, 9f);
         var soonest = 99f;
-        for (var i = 0; i < 240; i++)
+        // By the clock and not by the frame: on a busy machine the same way of the hand takes the same time.
+        for (float i = 0, began = Time.GetTicksMsec(); i < 960; i = (Time.GetTicksMsec() - began) * 0.06f)
         {
             await Move(new Vector2(0.5f + 0.38f * Mathf.Sin(i * 0.11f), 0.5f + 0.25f * Mathf.Cos(i * 0.17f)) * screen);
             await Frames(1);
