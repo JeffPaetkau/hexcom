@@ -90,3 +90,7 @@ In `E:/hexcom/art/characters/sgt_morgan/assets/mocap`: CMU 35_01 and 82_08 (walk
 strides, most starts and stops, one stretch of standing). `motion.json` names the take each piece came from.
 
 Subject 143 and the trials 77_09, 77_10 and 77_14 were filmed at 60 frames a second although their files say 120; `extract.py` puts that right.
+
+## Mixamo (not in git)
+
+Fourteen recordings from Adobe Mixamo lie outside the repository (`E:/hexcom-wt/material/mocap/mixamo`, terms in SOURCE.txt there). They may be used in the game but not given away on their own, and this repository is public: neither they nor motion taken from them are committed. `fbx_joints.py` and `mixamo.py` make `game/assets/soldiers/motion/local/reload.json` from the three reloads; without it the reload made by hand (`Actions.Reload`) is played.

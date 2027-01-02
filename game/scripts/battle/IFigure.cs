@@ -149,6 +149,9 @@ public interface IFigure
     /// <param name="sill">How high the lower edge is, which he clears with the butt; <paramref name="sweeps"/> where, as he does.</param>
     bool BreaksPane(Vector3 pane, Vector3 into, float sill, Action breaks, Action<Vector3> sweeps) => false;
 
+    /// <summary>He is at his magazine.</summary>
+    bool Reloads => false;
+
     /// <summary>He puts a hand on the leaf of a door, and it is there when <paramref name="moves"/> sets it off. False if it cannot be shown.</summary>
     /// <param name="at">Where the hand is on it, as the leaf goes; <paramref name="into"/> straight through the door, away from him.</param>
     bool OpensDoor(Func<Vector3> at, Vector3 into, Action moves) => false;

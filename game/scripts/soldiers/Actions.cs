@@ -7,28 +7,31 @@ internal static class Actions
 {
     private static readonly Vector3 Up = Vector3.Up, Down = Vector3.Down, Fore = Vector3.Forward, Right = Vector3.Right, Left = Vector3.Left;
 
-    public static Clip Reload(WeaponSpec w)
+    /// <param name="what">The magazine, if it can be taken out.</param>
+    public static Clip Reload(WeaponSpec w, Magazine? what)
     {
         Vector3 fore = w.GripLeft.Origin, toMag = w.Magazine - fore;
         Edit tilt = (ref Pose p) =>
         {
             p.Aiming = 0; p.Hold(new(0.15f, -0.20f, -0.26f), 20, 14, 24); p.Head = new(24, 6, 0);
         };
-        return new Clip { Reaching = true }
+        Clip clip = new Clip { Reaching = true, Reloads = true }
             .Key(0.25f, (ref Pose p) => { tilt(ref p); p.LeftSlide = toMag * 0.8f; p.LeftOpen = 0.6f; })
             .Key(0.42f, (ref Pose p) => { tilt(ref p); p.LeftSlide = toMag; })
             .Key(0.58f, (ref Pose p) => { tilt(ref p); p.LeftSlide = toMag + new Vector3(-0.03f, -0.16f, 0.02f); })
-            .On(0.55f, s => s.Say(SoldierCue.MagazineOut))
+            .On(0.42f, s => { if (what != null) s.Changes.Takes(s, what); })
+            .On(0.55f, s => s.Say(SoldierCue.MagazineOut)).On(0.74f, s => s.Changes.Drops(s)).On(1.05f, s => s.Changes.Fresh())
             .Key(0.95f, (ref Pose p) => { tilt(ref p); p.Left(new(-0.17f, -0.50f, -0.12f), new(0.3f, -0.9f, -0.2f), new(0.6f, 0, 0.6f)); p.Head = new(26, 14, 0); p.Chest += new Vector3(9, 9, -5); p.Hip += new Vector3(4, 4, -2); p.Pelvis += new Vector3(-0.02f, -0.03f, 0.01f); })
             .Key(1.10f, (ref Pose p) => { tilt(ref p); p.Left(new(-0.17f, -0.47f, -0.14f), new(0.3f, -0.9f, -0.2f), new(0.6f, 0, 0.6f)); p.Head = new(26, 14, 0); p.Chest += new Vector3(9, 9, -5); p.Hip += new Vector3(4, 4, -2); p.Pelvis += new Vector3(-0.02f, -0.03f, 0.01f); })
             .Key(1.45f, (ref Pose p) => { tilt(ref p); p.LeftSlide = toMag + new Vector3(-0.02f, -0.12f, 0.01f); })
             .Key(1.58f, (ref Pose p) => { tilt(ref p); p.LeftSlide = toMag; p.Hold(new(0.15f, -0.17f, -0.25f), 20, 18, 24); p.Chest += new Vector3(-3, -4, 1); }, Clip.Way.In)
-            .On(1.58f, s => s.Say(SoldierCue.MagazineIn))
+            .On(1.58f, s => { s.Changes.Seats(); s.Say(SoldierCue.MagazineIn); })
             .Key(1.72f, (ref Pose p) => { tilt(ref p); p.LeftSlide = toMag; })
             .Key(1.92f, (ref Pose p) => { tilt(ref p); p.LeftSlide = new Vector3(-0.03f, 0.10f, -0.09f) - fore; p.LeftOpen = 0.4f; })
             .Key(2.04f, (ref Pose p) => { tilt(ref p); p.LeftSlide = new Vector3(-0.03f, 0.10f, 0.02f) - fore; })
             .On(2.04f, s => s.Say(SoldierCue.Cocked))
             .Key(2.45f, null);
+        return clip;
     }
 
     public static Clip Radio()

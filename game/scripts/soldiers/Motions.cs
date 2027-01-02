@@ -48,6 +48,9 @@ internal sealed class Clip : Motion
 
     public bool Timed { get; init; }
 
+    /// <summary>He changes his magazine in it.</summary>
+    public bool Reloads { get; init; }
+
     /// <summary>He reaches for something on himself or below him.</summary>
     public bool Reaching { get; init; }
 

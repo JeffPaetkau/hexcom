@@ -80,6 +80,7 @@ public partial class SoldierDemo : Node3D
             Line();
             if (Has("surfaces")) { Surfaces(); GetTree().Quit(); }
         else if (Has("wrists")) { Wrists(); GetTree().Quit(); }
+        else if (Has("reloads")) { Reloads(_args["reloads"]); GetTree().Quit(); }
         else if (Has("turns")) { Turning((int)Number("turns", 200000)); GetTree().Quit(); }
             else if (picture) _ = Guard(Picture());
         }
