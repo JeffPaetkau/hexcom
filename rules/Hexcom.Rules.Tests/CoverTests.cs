@@ -153,6 +153,30 @@ public class CoverTests
             Assert.Equal(Cover.None, field.CoverAgainst(Hex.At(0, 0), field.Stand(near).Plan, out _));
     }
 
+    [Fact]
+    public void Two_behind_the_same_round_tank_who_could_touch_each_other_are_not_covered_by_it()
+    {
+        var tank = new Prop("t", "tank-round", new Point(0, 0), 2.6, 2.6, 2.8) { Round = true };
+        var field = new Field(With(Plans.Empty(20), tank));
+        var beside = field.Standable().Where(h => field.Stand(h).Plan.DistanceTo(new Point(0, 0)) < 2).ToList();
+        var near = 0;
+        foreach (var he in beside)
+        {
+            Assert.Equal(Cover.Full, field.CoverOf(he).Best);
+            foreach (var other in beside.Where(o => o != he && field.Stand(o).Plan.DistanceTo(field.Stand(he).Plan) < 2.5))
+            {
+                near++;
+                Point a = field.Stand(he).Plan, b = field.Stand(other).Plan;
+                if (new Point((a.X + b.X) / 2, (a.Z + b.Z) / 2).DistanceTo(new Point(0, 0)) > 1.1) Assert.Equal(Cover.None, field.CoverAgainst(he, b, out _));
+            }
+
+            // From the far side of it he is.
+            Assert.Equal(Cover.Full, field.CoverAgainst(he, new Point(-6 * field.Stand(he).X, -6 * field.Stand(he).Z), out _));
+        }
+
+        Assert.True(near > 10);
+    }
+
     /// <summary>
     /// The whole site against a reckoning made another way: how much of a man's own breadth what is close to him hides from somebody twelve metres off, over the
     /// middle of each side. The two have to agree nearly everywhere; HEXCOM_COVER_MAP names a folder for a map to look at.
@@ -268,6 +292,7 @@ public class CoverTests
             if (q.Matter is not (Matter.Solid or Matter.Light) || q.Centre.DistanceTo(p) > 6) continue;
             var a = q.TurnDegrees * Math.PI / 180;
             double dx = p.X - q.Centre.X, dz = p.Z - q.Centre.Z;
+            if (q.Round && dx * dx + dz * dz > q.Width * q.Width / 4) continue;
             if (Math.Abs(dx * Math.Cos(a) + dz * Math.Sin(a)) > q.Width / 2 || Math.Abs(dz * Math.Cos(a) - dx * Math.Sin(a)) > q.Depth / 2) continue;
             // A thing on a deck stands as high as whoever stands on it beside it; from below it is out of reach.
             var deck = q.Centre.Hex() is var on && field.OnDeck(on) || field.OnDeck(hex) && field.GroundAt(p.X, p.Z) + q.Height < feet.Y;
