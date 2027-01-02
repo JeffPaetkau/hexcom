@@ -345,7 +345,9 @@ public partial class Soldier
     {
         _shot -= dt;
         PullIn(ref p, dt);
-        if (Barrier == null || _fallen != null || _motion is PaneBlow || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
+        // Getting up from a table, or down behind it, what counts is where he will have it: when it is in there it is too late.
+        bool comes = _motion == null && !_gait.Active && (_pose.Gun.DistanceSquaredTo(_will.Gun) > 4e-4f || _pose.Pelvis.Y > _will.Pelvis.Y + 0.02f), rises = comes && Mood != SoldierMood.Relaxed && _will.RightOn > 0.5f;
+        if (Barrier == null || _fallen != null || _motion is PaneBlow || _motion?.Share != null || Leaning || Seated && Mood == SoldierMood.Relaxed || !rises && (p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f)
             || Behind && _keeps > 0.8f && _hold!.Of.Kind != CoverKind.None || (p.Aiming > 0.05f || _short > 0) && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForRoom(p))
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
@@ -354,11 +356,11 @@ public partial class Soldier
         else
         {
             // Standing quietly nothing about it changes from one frame to the next.
-            bool quiet = !_gait.Active && Edge == 0 && (Others == null || Others(GlobalPosition + Vector3.Up) <= -0.59f && Others(GlobalPosition + Vector3.Up - GlobalBasis.Z * 0.5f) <= -0.59f) && _motion == null && _stood > 0.7f && Mathf.Abs(_turnSpeed) < 0.01f;
+            bool quiet = !comes && !_gait.Active && _aside.DistanceSquaredTo(_asideWanted) < 1e-4f && Edge == 0 && (Others == null || Others(GlobalPosition + Vector3.Up) <= -0.59f && Others(GlobalPosition + Vector3.Up - GlobalBasis.Z * 0.5f) <= -0.59f) && _motion == null && _stood > 0.7f && Mathf.Abs(_turnSpeed) < 0.01f;
             if (!quiet || (_guardAgain -= dt) <= 0)
             {
                 _guardAgain = 0.15f;
-                _guarded = Mathf.Abs(Edge) > 0.35f && _target == null || InTheWay(p) || Hemmed;
+                _guarded = Mathf.Abs(Edge) > 0.35f && _target == null || InTheWay(p) || Hemmed || comes && InTheWay(_will);
             }
 
             _guard = Mathf.MoveToward(_guard, _guarded ? 1 : 0, dt / (_guarded ? 0.16f : 0.35f));
@@ -377,10 +379,19 @@ public partial class Soldier
             up.Aiming = 0; HoldUpright(ref up);
             // Turning on the spot he keeps it down across him: the muzzle goes up before his face only for what it would really swing through.
             // Standing there with room all round he takes it down too.
-            _high = Hemmed && (_gait.Active || _arrive > 0.04f && (_stood < 0.5f || _hold?.Of.Kind != CoverKind.None || Swings(q, true)) || Swings(q)) || Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
+            _high = Hemmed && (_gait.Active || _arrive > 0.04f && (_stood < 0.5f || _hold?.Of.Kind != CoverKind.None || Swings(q, true)) || Swings(q)) || Barrier != null && Held(q, false) is > -0.04f and var low && Held(up, true) < low - (_high ? 0 : 0.03f);
         }
 
         if (_guard < 0.1f && Hemmed && _high) _highs = 1;
+        float Held(in Pose now, bool up)
+        {
+            float deep = Blocked(now);
+            if (_motion != null || _gait.Active || _pose.Pelvis.Y <= _will.Pelvis.Y + 0.02f) return deep;
+            Pose then = _will; then.Aiming = 0;
+            if (up) HoldUpright(ref then); else HoldLow(ref then, 0);
+            return Mathf.Max(deep, Blocked(then));
+        }
+
         _highs = Mathf.MoveToward(_highs, _high ? 1 : 0, dt / 0.25f);
         if (_highs > 0) { Pose up = q; HoldUpright(ref up); q = Pose.Lerp(q, up, Ease(_highs)); }
         // The hand that has something else to do goes on with it.

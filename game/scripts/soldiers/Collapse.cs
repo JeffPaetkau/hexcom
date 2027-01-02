@@ -6,7 +6,19 @@ using Godot;
 namespace Hexcom.Game.Soldiers;
 
 /// <summary>Something that stands in the world, for a body to fall against: seen from above a rectangle, from <c>Low</c> to <c>High</c>.</summary>
-public readonly record struct Block(Vector2 Middle, Vector2 Way, float Along, float Across, float Low, float High);
+public readonly record struct Block(Vector2 Middle, Vector2 Way, float Along, float Across, float Low, float High)
+{
+    /// <summary>How much higher a hand there must be for the top of this, if it has one he can reach over: beside it the less the further off, so that it is up before it gets there.</summary>
+    /// <param name="steep">How steeply that falls off beside it.</param>
+    public float Lift(Vector3 at, float steep = 2.5f)
+    {
+        float up = High - at.Y;
+        if (up is <= 0 or > 0.5f || Low - (Low > 1.3f ? 0 : 0.3f) > at.Y || Mathf.Min(Along, Across) < 0.15f) return 0;
+        Vector2 off = new Vector2(at.X, at.Z) - Middle;
+        float x = Mathf.Max(0, Mathf.Abs(off.Dot(Way)) - Along), z = Mathf.Max(0, Mathf.Abs(off.Cross(Way)) - Across);
+        return Mathf.Max(0, up - steep * Mathf.Sqrt(x * x + z * z));
+    }
+}
 
 /// <summary>How somebody was hit: from where, about where on him, and whether it was a blast.</summary>
 /// <param name="From">The place it came from, in the world.</param>

@@ -9,6 +9,12 @@ public partial class Soldier
     /// <summary>What there is near a place on the ground to sit on or lean against, if anything.</summary>
     public Func<Vector3, float, Seat?>? SeatNear { get; set; }
 
+    /// <summary>How much higher a hand must be at a place to be on top of the table there and not in it.</summary>
+    public Func<Vector3, float, float>? Lift { get; set; }
+
+    private Func<Vector3, float, float>? _lifted;
+    private float Lifted(Vector3 own, float steep) => Lift!(ToGlobal(own), steep) / Scale.Y;
+
     private Idling? _idling;
     private Seat? _seat;
     private Vector3 _seatFor = Vector3.Inf;

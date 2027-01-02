@@ -1150,7 +1150,7 @@ public partial class RaidScene : Node3D
         if (_asked.Acts is { } acts) FilmActs(acts);
         if (_asked.FourFall) FourFall(delta);
         if (_asked.Stage) StageFalls();
-        if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());
+        if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true), at => _site.GroundAt(at.X, at.Z))).Look(_cast, Engine.GetProcessFrames());
         if (_asked.WallWatch)
         {
             (_pairWatch ??= new PairWatch()).Look(_cast, Engine.GetProcessFrames());

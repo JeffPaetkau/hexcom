@@ -32,7 +32,7 @@ public sealed class SoldierFigure : IFigure
         if (barrier is null) return;
         _soldier.Barrier = barrier.Depth; _soldier.Shelter = barrier.Shelter;
         _soldier.Away = barrier.Away;
-        _soldier.SeatNear = barrier.Seat;
+        _soldier.SeatNear = barrier.Seat; _soldier.Lift = barrier.Lift;
         _soldier.Things = barrier.Near;
     }
 
@@ -111,6 +111,9 @@ public sealed class SoldierFigure : IFigure
 
     /// <summary>For checks: the frame he was last on his way over something, and where his joints and his weapon are.</summary>
     public ulong CrossedOn { get; private set; }
+
+    /// <summary>For checks: the undersides of the boots he stands on.</summary>
+    internal System.Collections.Generic.IEnumerable<Vector3> Soles() => _soldier.Soles();
 
     public System.Collections.Generic.IEnumerable<(string Part, Vector3 At)> Outline() => _soldier.Outline();
 

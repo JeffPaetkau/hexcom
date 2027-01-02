@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Hexcom.Game.Fx;
+using Hexcom.Game.SiteParts;
 using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game.Play;
@@ -13,7 +14,10 @@ public sealed class Solids : IRoom
     private const float Cell = 4f, Around = 0.6f;
 
     /// <summary>Seen from above a rectangle, <c>Along</c> its half length on the way it runs; from <c>Low</c> to <c>High</c> in the world.</summary>
-    private sealed record Box(Vector2 Middle, Vector2 Way, float Along, float Across, float Low, float High, string Name = "", bool Pane = false, string? Door = null)
+    /// <param name="Whole">A piece of furniture from end to end: for what has to get past it. What a body comes up against are its pieces.</param>
+    /// <param name="Piece">One of those, as it is drawn: the slab of a table, its benches, the screen on a desk.</param>
+    /// <param name="Flat">So low that it is in the way of nothing but a hand that wants to lie there.</param>
+    private sealed record Box(Vector2 Middle, Vector2 Way, float Along, float Across, float Low, float High, string Name = "", bool Pane = false, string? Door = null, bool Whole = false, bool Piece = false, bool Flat = false)
     {
         public int Asked;
     }
@@ -41,7 +45,12 @@ public sealed class Solids : IRoom
             var middle = o.Centre.ToVector();
             var ground = site.HeightAt(middle.X, middle.Y);
             var turn = Mathf.DegToRad((float)o.TurnDegrees);
-            Add(new Box(middle, new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)), (float)o.Width / 2f, (float)o.Depth / 2f, ground, ground + (float)o.Height, o.Id));
+            var pieces = o.Look is "table" or "desk" or "console" or "holotable" or "counter" or "couch" or "bunk";
+            Add(new Box(middle, new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)), (float)o.Width / 2f, (float)o.Depth / 2f, ground, ground + (float)o.Height, o.Id, Whole: pieces));
+            if (!pieces) continue;
+            var kit = new Kit { Solid = new() };
+            Parts.Draw(kit, o, ground);
+            foreach (var (frame, at, size) in kit.Solid) Piece(o.Id, frame, at, size);
         }
         foreach (var d in site.Site.Doors)
         {
@@ -65,6 +74,24 @@ public sealed class Solids : IRoom
             var (one, other) = (((IRoom)this).Inside(hole.Middle + out_), ((IRoom)this).Inside(hole.Middle - out_));
             _holes[i] = hole with { Of = one is null ^ other is null ? one ?? other : null };
         }
+    }
+
+    /// <summary>One box of a piece of furniture, as upright as it will go.</summary>
+    private void Piece(string name, Transform3D frame, Vector3 at, Vector3 size)
+    {
+        var x = frame.Basis.X;
+        var way = new Vector2(x.X, x.Z).Normalized();
+        Vector3 middle = frame * at, least = Vector3.Inf, most = -Vector3.Inf;
+        for (var i = 0; i < 8; i++)
+        {
+            var off = frame.Basis * (size / 2 * new Vector3(i % 2 * 2 - 1, i / 2 % 2 * 2 - 1, i / 4 * 2 - 1));
+            var own = new Vector3(new Vector2(off.X, off.Z).Dot(way), off.Y, way.Cross(new Vector2(off.X, off.Z)));
+            (least, most) = (least.Min(own), most.Max(own));
+        }
+        var half = (most - least) / 2;
+        // Handles, slots and seams are only paint to somebody who leans there.
+        if (Math.Max(half.X, half.Z) < 0.03f || Math.Min(half.X, half.Z) < 0.012f) return;
+        Add(new Box(new Vector2(middle.X, middle.Z), way, half.X, half.Z, middle.Y - half.Y, middle.Y + half.Y, name, Piece: true, Flat: half.Y < 0.013f));
     }
 
     public float Ground(Vector3 at) => _site.HeightAt(at.X, at.Z);
@@ -94,7 +121,7 @@ public sealed class Solids : IRoom
                 {
                     if (box.Asked == _asking) continue;
                     box.Asked = _asking;
-                    if (box.Door is { } door && _site.DoorOpen(door)) continue;
+                    if (box.Piece || box.Door is { } door && _site.DoorOpen(door)) continue;
                     near.Add(new(box.Middle, box.Way, box.Along, box.Across, box.Low, box.High));
                 }
             }
@@ -111,7 +138,7 @@ public sealed class Solids : IRoom
         if (!_cells.TryGetValue((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)), out var here)) return nearest;
         foreach (var box in here)
         {
-            if (box.Door is not null || box.High < at.Y + 1.25f || box.Low > at.Y + 1.7f) continue;
+            if (box.Piece || box.Door is not null || box.High < at.Y + 1.25f || box.Low > at.Y + 1.7f) continue;
             var off = new Vector2(at.X, at.Z) - box.Middle;
             nearest = Math.Min(nearest, new Vector2(Mathf.Max(0, Math.Abs(off.Dot(box.Way)) - box.Along), Mathf.Max(0, Math.Abs(box.Way.Cross(off)) - box.Across)).Length());
         }
@@ -134,7 +161,7 @@ public sealed class Solids : IRoom
             var push = Vector2.Zero;
             foreach (var box in here)
             {
-                if (box.Door is not null || box.High < at.Y + 0.3f || box.Low > at.Y + 1.5f) continue;
+                if (box.Whole || box.Flat || box.Door is not null || box.High < at.Y + 0.3f || box.Low > at.Y + 1.5f) continue;
                 var off = now - box.Middle;
                 Vector2 across = new(box.Way.Y, -box.Way.X), own = new(off.Dot(box.Way), off.Dot(across));
                 var near = new Vector2(Mathf.Clamp(own.X, -box.Along, box.Along), Mathf.Clamp(own.Y, -box.Across, box.Across));
@@ -162,6 +189,16 @@ public sealed class Solids : IRoom
     /// <summary>How deep a place is inside something, metres; below zero, about how far the nearest thing is, no further than it matters.</summary>
     public float Depth(Vector3 at) => Inside(at).Depth;
 
+    /// <summary>How much higher a hand must be there to be on top of what stands there and not in it.</summary>
+    public float Lift(Vector3 at, float steep)
+    {
+        var most = 0f;
+        if (!_cells.TryGetValue((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)), out var here)) return most;
+        foreach (var box in here)
+            if (!box.Whole && box.Door is null && !box.Pane && box.High > at.Y && box.High < at.Y + 0.5f) most = Math.Max(most, new Hexcom.Game.Soldiers.Block(box.Middle, box.Way, box.Along, box.Across, box.Low, box.High).Lift(at, steep));
+        return most;
+    }
+
     /// <summary>The same with doors that are shut, for whoever takes cover by one.</summary>
     public float Shelter(Vector3 at) => Inside(at, doors: true).Depth;
 
@@ -173,10 +210,10 @@ public sealed class Solids : IRoom
         if (!_cells.TryGetValue((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)), out var here)) return (deepest, name);
         foreach (var box in here)
         {
-            if (box.Door is { } door && (!doors || _site.DoorOpen(door)) || (box.Pane && !panes)) continue;
+            if (box.Whole || box.Flat || box.Door is { } door && (!doors || _site.DoorOpen(door)) || (box.Pane && !panes)) continue;
             var off = new Vector2(at.X, at.Z) - box.Middle;
             var depth = Math.Min(box.Along - Math.Abs(off.Dot(box.Way)), box.Across - Math.Abs(off.Cross(box.Way)));
-            depth = Math.Min(depth, Math.Min(box.High - at.Y, at.Y - box.Low + 0.3f));
+            depth = Math.Min(depth, Math.Min(box.High - at.Y, at.Y - box.Low + (box.Piece && box.Low > 1.3f ? 0 : 0.3f)));
             if (depth > deepest) (deepest, name) = (depth, box.Name);
         }
         return (deepest, name);
@@ -187,35 +224,8 @@ public sealed class Solids : IRoom
     public Hexcom.Game.Soldiers.Seat? Seat(Vector3 at, float yaw)
     {
         if (((IRoom)this).Inside(at) is null || !_cells.TryGetValue((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)), out var here)) return null;
-        Hexcom.Game.Soldiers.Seat? best = null;
-        var least = 0.85f;
-        Vector2 flat = new(at.X, at.Z), fore = new(-Mathf.Sin(yaw), -Mathf.Cos(yaw));
-        foreach (var box in here)
-        {
-            var bunk = box.Name.StartsWith("bunk", StringComparison.Ordinal);
-            var high = bunk ? 0.54f : box.High - at.Y;
-            if (box.Door is not null || box.Pane || high is < 0.40f or > 0.98f || Math.Min(box.Along, box.Across) < 0.18f) continue;
-            Vector2 across = new(box.Way.Y, -box.Way.X), off = flat - box.Middle, own = new(off.Dot(box.Way), off.Dot(across));
-            for (var side = 0; side < 4; side++)
-            {
-                var ends = side < 2;
-                float sign = side % 2 == 0 ? 1 : -1, half = ends ? box.Along : box.Across, wide = ends ? box.Across : box.Along;
-                if (wide < 0.32f || bunk && wide < 0.8f) continue;
-                Vector2 outward = (ends ? box.Way : across) * sign, along = ends ? across : box.Way;
-                var from = (ends ? own.X : own.Y) * sign - half;
-                if (from < 0.05f) continue;
-                var place = Mathf.Clamp(ends ? own.Y : own.X, -wide + 0.32f, wide - 0.32f);
-                var edge = box.Middle + outward * half + along * place;
-                var facing = outward.Dot(fore);
-                // Not across it: with his back to it he sits, facing it he leans on it, if it is high enough.
-                if (facing is > -0.26f and < 0.2f || facing <= -0.26f && high < 0.64f) continue;
-                var far = edge.DistanceTo(flat) + (high < 0.64f ? 0 : 0.1f) + (facing > 0 ? (1 - facing) * 0.2f : 0);
-                if (far >= least) continue;
-                least = far;
-                best = new(new Vector3(edge.X, at.Y + high, edge.Y), new Vector3(outward.X, 0, outward.Y));
-            }
-        }
-        return best;
+        return Hexcom.Game.Soldiers.Seat.Near(at, yaw, here.Where(b => !b.Whole && b.Door is null && !b.Pane)
+            .Select(b => (new Hexcom.Game.Soldiers.Block(b.Middle, b.Way, b.Along, b.Across, b.Low, b.High), b.Name.StartsWith("bunk", StringComparison.Ordinal))));
     }
 
     string? IRoom.Inside(Vector3 at)
@@ -361,7 +371,7 @@ public sealed class Solids : IRoom
             {
                 if (box.Asked == _asking) continue;
                 box.Asked = _asking;
-                if (box.Door is { } door && _site.DoorOpen(door)) continue;
+                if (box.Piece || box.Door is { } door && _site.DoorOpen(door)) continue;
                 enough |= each(box);
             }
             if (enough) return;

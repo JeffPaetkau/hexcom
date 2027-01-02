@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Hexcom.Game.Play;
 using Hexcom.Game.SiteParts;
 using Hexcom.Rules.Sites;
 
@@ -94,6 +95,9 @@ public partial class SiteView : Node3D
     private float _alarm, _alarmTo;
     private string? _hovered;
 
+    /// <summary>How high what stands in a house stands.</summary>
+    public const float Floor = 0.031f;
+
     /// <summary>Everything that goes dark when the generators stop, and how bright each lamp is while they run.</summary>
     private readonly List<(Light3D Light, float Energy)> _powered = new();
     private readonly List<Node3D> _live = new();
@@ -126,7 +130,7 @@ public partial class SiteView : Node3D
         foreach (var prop in site.Props)
         {
             var home = site.Buildings.FirstOrDefault(b => Plan.Inside(b.Outline, prop.Centre));
-            var on = home is null ? HeightAt((float)prop.Centre.X, (float)prop.Centre.Z) : 0.03f;
+            var on = HeightAt((float)prop.Centre.X, (float)prop.Centre.Z);
             if (prop.Height >= Hides && prop.Look != "core") AddThing(prop, on, home is not null);
             else Parts.Draw(home is null ? yard : _buildings.Rooms[home.Id], prop, on);
         }
@@ -189,7 +193,10 @@ public partial class SiteView : Node3D
 
     // Asking -------------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The height of the ground at a point, or of the deck over it. For standing things on and for the camera.</summary>
+    /// <summary>
+    /// The height at a point of whatever is drawn there to stand on: the ground, the floor of a house, the sill of its door, a deck. Everything that stands or
+    /// lies anywhere is set on this, people and furniture and what falls down.
+    /// </summary>
     public float HeightAt(float x, float z)
     {
         foreach (var deck in Site.Decks)
@@ -197,8 +204,47 @@ public partial class SiteView : Node3D
             var (along, across) = Plan.ToLocal(deck.Centre, deck.TurnDegrees, new Point(x, z));
             if (Math.Abs(along) <= deck.Width / 2 && Math.Abs(across) <= deck.Depth / 2) return GroundAt(x, z) + (float)deck.Height;
         }
-        return GroundAt(x, z);
+        return FloorOrGround(x, z);
     }
+
+    /// <summary>The ground, or the floor of the house there; decks ignored.</summary>
+    public float FloorOrGround(float x, float z) => Mathf.Max(GroundAt(x, z), FloorAt(new Vector2(x, z)));
+
+    private sealed record House(Rect2 Round, Vector2[] Outline, (Vector2 Middle, Vector2 Way, float Half)[] Doors);
+    private House[]? _houses;
+
+    /// <summary>
+    /// The floor of a house, which is laid on the ground and that much higher, and the sills of its doors, which are a little higher still: whoever goes over one
+    /// comes up to it and down again within a boot's length. Far down where there is none.
+    /// </summary>
+    private float FloorAt(Vector2 at)
+    {
+        _houses ??= Site.Buildings.Select(b =>
+        {
+            var outline = b.Outline.Select(p => p.ToVector()).ToArray();
+            var round = new Rect2(outline[0], Vector2.Zero);
+            foreach (var corner in outline) round = round.Expand(corner);
+            return new House(round.Grow(0.4f), outline, Site.Doors.Where(d => d.Building == b.Id).Select(d => (Middle: (d.A.ToVector() + d.B.ToVector()) / 2, Way: d.B.ToVector() - d.A.ToVector())).Select(d => (d.Middle, d.Way.Normalized(), d.Way.Length() / 2)).ToArray());
+        }).ToArray();
+        var high = -1000f;
+        foreach (var house in _houses)
+        {
+            if (!house.Round.HasPoint(at)) continue;
+            var inside = Geometry2D.IsPointInPolygon(at, house.Outline);
+            if (inside) high = Mathf.Max(high, Floor);
+            foreach (var (middle, way, half) in house.Doors)
+            {
+                var off = at - middle;
+                if (Mathf.Abs(off.Dot(way)) > half + 0.1f) continue;
+                var near = 1 - Mathf.SmoothStep(SillDeep, SillDeep + 0.20f, Mathf.Abs(off.Cross(way)));
+                if (near > 0) high = Mathf.Max(high, inside ? Mathf.Lerp(Floor, Sill, near) : Sill * near);
+            }
+        }
+        return high;
+    }
+
+    /// <summary>The top of a door's sill, and how far it reaches from the middle of the wall.</summary>
+    private const float Sill = 0.048f, SillDeep = 0.13f;
 
     /// <summary>The paint of a wall where something hits it, on the side it comes from, and whether it is a steel skin there; null for a wall of no building. A door is a steel leaf.</summary>
     public (Color Paint, bool Sheet)? Skin(string id, Vector3 at, Vector3 from)
