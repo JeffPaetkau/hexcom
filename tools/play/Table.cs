@@ -205,6 +205,7 @@ internal sealed class Table
             "throw" => new ThrowOrder(HexOf(w[1])),
             "smoke" => new ThrowOrder(HexOf(w[1]), GrenadeKind.Smoke),
             "door" => new DoorOrder(w.Length > 1 ? w[1] : Site.Doors.OrderBy(d => View.Field.ToDoor(d.Id, me.Hex.Point())).First().Id),
+            "window" => new WindowOrder(w.Length > 1 ? w[1] : Site.Walls.Where(p => p.Matter == Matter.Glass && !View.Field.IsBroken(p.Id)).OrderBy(p => View.Field.ToDoor(p.Id, me.Hex.Point())).First().Id, me.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk),
             "use" => new UseOrder(w.Length > 1 ? w[1] : null),
             "call" => new CallOrder(w.Length > 1 && w[1] == "shout" ? Channel.Shout : Channel.Radio),
             "leave" => new LeaveOrder(),

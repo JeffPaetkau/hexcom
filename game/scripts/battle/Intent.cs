@@ -129,13 +129,25 @@ public sealed partial class Intent : Node
 
     private bool _ordinary;
 
-    /// <summary>The door under the cursor, and then it is also said why it cannot be done there; else the nearest before him where it can.</summary>
+    /// <summary>
+    /// The door under the cursor, and then it is also said why it cannot be done there; else the one behind which he points, whichever way he faces; else the
+    /// nearest before him where it can.
+    /// </summary>
     private OrderPlan? AtTheDoor()
     {
         if (!Open || Mode != Mode.Grenade || _ordinary || Pinned is not null || Me is not { } me) return null;
         var doors = _survey.ShutDoors();
         if (doors.Count == 0) return null;
         if (HoverDoor is { } meant && doors.Any(d => d.Id == meant)) return _survey.ThrowIn(meant, InHand);
+        if (Cursor is { } point && ThrowAt(point) is var toss && _survey.Plan(toss).Throw is null)
+        {
+            // He has not got to hit on a hex that can be thrown to: the room is meant, and what lands best in it is found for him.
+            foreach (var door in doors)
+                if (_survey.ThrowIn(door.Id, toss.At, InHand) is { Throw: not null } there) return there;
+            foreach (var door in doors)
+                if (_survey.ThrowIn(door.Id, toss.At, InHand) is not null && ((door.A.ToVector() + door.B.ToVector()) / 2).DistanceTo(new Vector2(point.X, point.Z)) < RoomDeep) return _survey.ThrowIn(door.Id, InHand);
+        }
+
         var feet = _footing.At(me);
         foreach (var door in doors)
         {
@@ -146,6 +158,9 @@ public sealed partial class Intent : Node
         }
         return null;
     }
+
+    /// <summary>As far behind a door as this he may point and still mean the room there.</summary>
+    private const float RoomDeep = 9f;
 
     public const double FirstArc = 90;
 
@@ -173,6 +188,9 @@ public sealed partial class Intent : Node
     public Hex? ThrowsFrom => Pinned is not null && Hover is { } hex && hex != Me?.Hex ? hex : null;
 
     public string? HoverDoor { get; private set; }
+
+    /// <summary>The unbroken window he points at, or through, and stands before.</summary>
+    public string? HoverPane { get; private set; }
 
     public Place? HoverPlace { get; private set; }
 
@@ -386,6 +404,9 @@ public sealed partial class Intent : Node
             case "door":
                 Give(new DoorOrder(id[5..]));
                 break;
+            case "pane":
+                Give(new WindowOrder(id[5..], Pace));
+                break;
             case "call":
                 Give(new CallOrder());
                 break;
@@ -509,7 +530,7 @@ public sealed partial class Intent : Node
         yield return new ActionView
         {
             Id = "overwatch", Kind = ActionKind.Overwatch, Name = "Overwatch" + with, Cost = watch.Cost > 0 ? watch.Cost : null, Refusal = watch.Refusal,
-            Detail = "He waits, covering an arc: in their turn whoever moves in it can be shot on the spot. Press again for a wider or narrower arc.",
+            Detail = "He waits, covering an arc: in their turn whoever moves in it can be shot on the spot. Press again for a wider or narrower arc. He goes on with it every turn, at the same price, until he is told anything else.",
             Badge = Mode == Mode.Overwatch ? $"{Arc:0}°" : null,
         };
 
@@ -525,7 +546,7 @@ public sealed partial class Intent : Node
             yield return new ActionView
             {
                 Id = "ambush", Kind = ActionKind.Ambush, Name = "Ambush" + with, Cost = trap.Cost > 0 ? trap.Cost : null, Refusal = trap.Refusal,
-                Detail = "He lies in wait: nobody fires until one of you gives the signal or somebody walks into an arc.",
+                Detail = "He lies in wait: nobody fires until one of you gives the signal or somebody walks into an arc. He goes on with it every turn, at the same price, until he is told anything else.",
                 Badge = Mode == Mode.Ambush ? $"{Arc:0}°" : null,
             };
 
@@ -593,6 +614,7 @@ public sealed partial class Intent : Node
             "stance" => new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing),
             "use" => new UseOrder(),
             "door" => new DoorOrder(what),
+            "pane" => new WindowOrder(what, Pace),
             "call" => new CallOrder(),
             "grenade" => new ThrowOrder(me.Hex),
             _ => null,
@@ -615,6 +637,8 @@ public sealed partial class Intent : Node
             // Shown before it can be done, or nobody would know that it is done with a key, nor what is wanting.
             ? new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = no.Cost > 0 ? no.Cost : null, Refusal = no.Refusal, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." }
             : null);
+
+    private const string ThroughGlass = "Break the window and climb through";
 
     private ActionView? InReach(Soldier me)
     {
@@ -644,6 +668,9 @@ public sealed partial class Intent : Node
             var locked = _field.IsLocked(door.Id);
             return new ActionView { Id = $"door:{door.Id}", Kind = ActionKind.Door, Name = open ? "Shut door" : locked ? "Kick door in" : "Open door", Cost = plan.Cost, Detail = plan.Warning };
         }
+        foreach (var pane in _survey.Panes())
+            if (_survey.Plan(new WindowOrder(pane.Id, Pace)) is { Allowed: true } through)
+                return new ActionView { Id = $"pane:{pane.Id}", Kind = ActionKind.Door, Name = ThroughGlass, Cost = through.Cost, Detail = through.Warning };
         return null;
     }
 
@@ -689,10 +716,11 @@ public sealed partial class Intent : Node
     {
         // The camera is away looking at somebody the card names: what lies under the cursor meanwhile is not meant.
         if (_hud.Glancing && Open) return;
-        var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn);
+        var before = (Hover, HoverUnit, HoverDoor, HoverPane, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn);
         Hover = null;
         HoverUnit = null;
         HoverDoor = null;
+        HoverPane = null;
         HoverPlace = null;
 
         if (CursorAt is { } given)
@@ -714,9 +742,14 @@ public sealed partial class Intent : Node
                 Settle(at);
                 // The thing itself, and not only the ground at its foot: only what he can use from where he stands, for the rest is in the way of the ground.
                 HoverPlace ??= PlaceUnder(origin, direction);
+                if (Open && Mode == Mode.Move && HoverDoor is null) HoverPane = _survey.Panes().FirstOrDefault(p => Crosses(p.A, p.B, p.Foot, p.Top, origin, direction) < origin.DistanceTo(at) + 0.5f)?.Id;
             }
         }
         else Cursor = null;
+
+        // The ground right behind the glass means the same, unless he can walk there.
+        if (Open && Mode == Mode.Move && HoverPane is null && Cursor is { } behind && Hex.At(behind.X, behind.Z) is var far && !Reaches(far))
+            HoverPane = _survey.Panes().FirstOrDefault(p => _survey.Plan(new WindowOrder(p.Id, Pace)).Move?.Steps[^1].Hex == far)?.Id;
 
         if (!Open || Mode != Mode.Grenade) Pinned = null;
         else if (PinAt is { } pin) Pinned = pin;
@@ -732,9 +765,9 @@ public sealed partial class Intent : Node
         if (PointedUnit is { } pointed && (!_stage.IsOurs(pointed) || _hud.CursorOnInterface)) HoverUnit = pointed;
         // A thing he can use comes before any of ours who stands or whose tag hangs before it; and his own tag never hides the ground from him.
         if (HoverUnit is { } self && _stage.IsOurs(self) && (Direct is not null || self == Me?.Id && Hover is { } past && past != Me.Hex)) HoverUnit = null;
-        if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
+        if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPane, HoverPlace) = (null, null, null, null);
         ThrowsIn = AtTheDoor();
-        if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn)) Version++;
+        if (before != (Hover, HoverUnit, HoverDoor, HoverPane, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn)) Version++;
     }
 
     /// <summary>The hex meant: the one under the cursor, or the nearest he can reach when that one is a crate or a wall.</summary>
@@ -782,21 +815,23 @@ public sealed partial class Intent : Node
         string? found = null;
         foreach (var door in _site.Site.Doors)
         {
-            var a = door.A.ToVector();
-            var b = door.B.ToVector();
-            var ground = _site.GroundAt((a.X + b.X) / 2f, (a.Y + b.Y) / 2f);
-            var foot = new Vector3(a.X, ground, a.Y);
-            var other = new Vector3(b.X, ground, b.Y);
-            var up = Vector3.Up * (float)door.Height;
-            var hit = Geometry3D.RayIntersectsTriangle(origin, direction, foot, other, other + up);
-            if (hit.VariantType != Variant.Type.Vector3) hit = Geometry3D.RayIntersectsTriangle(origin, direction, foot, other + up, foot + up);
-            if (hit.VariantType != Variant.Type.Vector3) continue;
-            var away = origin.DistanceTo(hit.AsVector3());
+            var away = Crosses(door.A, door.B, 0, door.Height, origin, direction);
             if (away >= limit) continue;
             limit = away;
             found = door.Id;
         }
         return found;
+    }
+
+    /// <summary>How far along a look from the eye something upright between two points is met, or further than anything.</summary>
+    private float Crosses(Rules.Sites.Point from, Rules.Sites.Point to, double foot, double top, Vector3 origin, Vector3 direction)
+    {
+        Vector2 a = from.ToVector(), b = to.ToVector();
+        var ground = _site.GroundAt((a.X + b.X) / 2f, (a.Y + b.Y) / 2f);
+        Vector3 one = new(a.X, ground + (float)foot, a.Y), other = new(b.X, ground + (float)foot, b.Y), up = Vector3.Up * (float)(top - foot);
+        var hit = Geometry3D.RayIntersectsTriangle(origin, direction, one, other, other + up);
+        if (hit.VariantType != Variant.Type.Vector3) hit = Geometry3D.RayIntersectsTriangle(origin, direction, one, other + up, one + up);
+        return hit.VariantType == Variant.Type.Vector3 ? origin.DistanceTo(hit.AsVector3()) : float.MaxValue;
     }
 
     // ---- the buttons ----
@@ -864,6 +899,7 @@ public sealed partial class Intent : Node
             if (!Open || Mode != Mode.Move) return null;
             if (HoverPlace is { } place && _survey.Plan(new UseOrder(place.Id)).Allowed) return (new UseOrder(place.Id), Actions.FirstOrDefault(a => a.Id == "use")?.Name ?? "Use it");
             if (HoverDoor is { } door && Actions.FirstOrDefault(a => a.Id == $"door:{door}") is { } handy && _survey.Plan(new DoorOrder(door)).Allowed) return (new DoorOrder(door), handy.Name);
+            if (HoverPane is { } pane && _survey.Plan(new WindowOrder(pane, Pace)) is { Allowed: true } through) return (through.Order, ThroughGlass);
             return null;
         }
     }

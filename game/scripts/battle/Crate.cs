@@ -49,6 +49,13 @@ public sealed record Crate(Vector3 Foot, Vector2 Along, float Half, float Deep, 
         return new Crate(On((a + b) / 2f, ground), (b - a).Normalized(), a.DistanceTo(b) / 2f + 0.05f, 0.1f, 0f, (float)door.Height + 0.05f);
     }
 
+    public static Crate? OfPane(Site site, string id, Func<Hex, Vector3> ground)
+    {
+        if (site.Walls.FirstOrDefault(w => w.Id == id) is not { } pane) return null;
+        Vector2 a = pane.A.ToVector(), b = pane.B.ToVector();
+        return new Crate(On((a + b) / 2f, ground), (b - a).Normalized(), a.DistanceTo(b) / 2f, 0.08f, (float)pane.Foot, (float)pane.Top);
+    }
+
     public static Crate? OfPlace(Site site, string id, Func<Hex, Vector3> ground)
     {
         if (site.Places.FirstOrDefault(p => p.Id == id) is not { Kind: PlaceKind.Objective or PlaceKind.Power or PlaceKind.Alarm } place) return null;

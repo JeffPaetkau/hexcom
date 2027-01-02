@@ -186,7 +186,7 @@ public sealed partial class HudFeed
     private float? Share(int subject) => _stage.HealthOf(subject) is { } seen ? Mathf.Clamp((float)seen.Left / seen.Most, 0.05f, 1f) : null;
 
     /// <summary>He lies in wait with the pistol. What he will shoot with out of turn is what he has in his hands.</summary>
-    private static bool WithPistol(OwnState o) => o.Held is not null && o.Sidearm is { } second && ReferenceEquals(o.Weapon, second);
+    private static bool WithPistol(OwnState o) => (o.Held ?? o.GoesOn?.Arc) is not null && o.Sidearm is { } second && ReferenceEquals(o.Weapon, second);
 
     /// <summary>He has had the shots out of turn that the rules give him between two turns of his own.</summary>
     private bool ShotOut(OwnState o) => _survey.ShotsBetweenTurns is > 0 and var most && _stage.Active != o.Id && _stage.ShotsOut(o.Id) >= most;
@@ -463,6 +463,7 @@ public sealed partial class HudFeed
         => (order switch
         {
             DoorOrder { DoorId: var id } => Crate.OfDoor(_field.Site, id, At),
+            WindowOrder { PaneId: var id } => Crate.OfPane(_field.Site, id, At),
             UseOrder { PlaceId: { } id } => Crate.OfPlace(_field.Site, id, At),
             _ => null,
         })?.Corners ?? Array.Empty<Vector3>();
