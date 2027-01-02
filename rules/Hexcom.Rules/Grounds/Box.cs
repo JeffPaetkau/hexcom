@@ -31,6 +31,9 @@ internal sealed class Box
     /// <summary>The level it stands on if that is a deck or a prop's own spot; null to follow the ground along its length.</summary>
     public double? Base { get; init; }
 
+    /// <summary>A circle on the plan, as wide as it is long.</summary>
+    public bool Round { get; init; }
+
     public bool Locked { get; set; }
 
     /// <summary>An open door or a broken pane is not there.</summary>
@@ -62,6 +65,7 @@ internal sealed class Box
     public double Distance(Point p)
     {
         double dx = p.X - Centre.X, dz = p.Z - Centre.Z;
+        if (Round) return Math.Max(0, Math.Sqrt(dx * dx + dz * dz) - HalfLength);
         var a = Math.Max(0, Math.Abs(dx * Ux + dz * Uz) - HalfLength);
         var b = Math.Max(0, Math.Abs(dz * Ux - dx * Uz) - HalfThickness);
         return Math.Sqrt(a * a + b * b);
@@ -71,6 +75,7 @@ internal sealed class Box
     public Point Outside(Point p, double room)
     {
         double dx = p.X - Centre.X, dz = p.Z - Centre.Z, along = dx * Ux + dz * Uz, across = dz * Ux - dx * Uz;
+        if (Round && Math.Sqrt(dx * dx + dz * dz) is > 1e-9 and var off) return new Point(Centre.X + dx / off * (HalfLength + room), Centre.Z + dz / off * (HalfLength + room));
         double a = Math.Clamp(along, -HalfLength, HalfLength), b = Math.Clamp(across, -HalfThickness, HalfThickness);
         double x = along - a, z = across - b, away = Math.Sqrt(x * x + z * z);
         if (away > 1e-9) (a, b) = (a + x / away * room, b + z / away * room);
@@ -85,6 +90,18 @@ internal sealed class Box
         enter = 0;
         leave = 1;
         double ox = x0 - Centre.X, oz = z0 - Centre.Z, dx = x1 - x0, dz = z1 - z0;
+        if (Round)
+        {
+            // Where the line is within the circle: a square equation in the share of the way.
+            double by = dx * dx + dz * dz, radius = HalfLength + margin, half = ox * dx + oz * dz, past = ox * ox + oz * oz - radius * radius;
+            if (by < 1e-18) return past < 0;
+            var root = half * half - by * past;
+            if (root <= 0) return false;
+            root = Math.Sqrt(root);
+            (enter, leave) = (Math.Max(0, (-half - root) / by), Math.Min(1, (-half + root) / by));
+            return enter < leave;
+        }
+
         return Slab(ox * Ux + oz * Uz, dx * Ux + dz * Uz, HalfLength + margin, ref enter, ref leave)
             && Slab(oz * Ux - ox * Uz, dz * Ux - dx * Uz, HalfThickness + margin, ref enter, ref leave);
     }

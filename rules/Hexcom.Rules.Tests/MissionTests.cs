@@ -14,7 +14,7 @@ public class MissionTests
         var site = Plans.Empty(40) with { Places = new[] { new Place("out", PlaceKind.Exit, new Point(20, 0), 8, 90, Name: "East") } };
         OrderPlan Leaving(double x, double z, int points = 100)
         {
-            var battle = new Battle(site, new[] { Rosters.Ours(new(x, z), initiative: 40), Rosters.Theirs(new(-30, 30), 270) }, 1);
+            var battle = new Battle(site, new[] { Rosters.Ours(new(x, z)), Rosters.Theirs(new(-30, 30), 270) }, 1);
             battle.Everyone[0].Ap = points;
             var plan = battle.Plan(new LeaveOrder());
             Assert.Equal(plan.Refusal is null || points < 5, battle.View(Side.Player).ExitAt(battle.Everyone[0].Hex)?.Id == "out");
@@ -35,7 +35,7 @@ public class MissionTests
     {
         foreach (var heavy in new[] { 1.0, 1.5 })
         {
-            var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0), initiative: 40), Rosters.Theirs(new(25, 25), 90) }, 1, RuleBook.Default with { Moving = new MovePrices { Carrying = heavy } });
+            var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0)), Rosters.Theirs(new(25, 25), 90) }, 1, RuleBook.Default with { Moving = new MovePrices { Carrying = heavy } });
             var to = battle.Field.Nearest(new(3, 9))!.Value;
             var before = battle.Plan(new MoveOrder(to)).Cost;
             Assert.True(battle.Commit(new UseOrder("core")).Allowed);
@@ -83,8 +83,8 @@ public class MissionTests
     {
         var battle = new Battle(Small(), new[]
         {
-            Rosters.Ours(new(3, 0), 90, initiative: 40), Rosters.Ours(new(5, 0), 270, initiative: 30, name: "Mate"),
-            Rosters.Theirs(new(8, 3), 90, initiative: 2), Rosters.Theirs(new(20, 3), 90, initiative: 1, name: "Far"),
+            Rosters.Ours(new(3, 0), 90), Rosters.Ours(new(5, 0), 270, name: "Mate"),
+            Rosters.Theirs(new(8, 3), 90), Rosters.Theirs(new(20, 3), 90, name: "Far"),
         }, 1, RuleBook.Default with { Prices = new PriceList { TakeCore = 150 } });
         battle.Commit(new TurnOrder(100));
         var had = battle.Active!.Ap;
@@ -98,9 +98,7 @@ public class MissionTests
         Assert.Empty(battle.View(Side.Hostile).ContactsOf(3));
 
         // His mate goes on where he left off, and has points over.
-        battle.Commit(new EndTurnOrder());
-        battle.AnswerSuggested();
-        Assert.Equal(1, battle.Active!.Id);
+        Assert.True(battle.Choose(1));
         plan = battle.Commit(new UseOrder("core"));
         Assert.Equal((150 - had, 0), (plan.Cost, plan.WorkLeft));
         Assert.Equal((CoreState.Carried, 1), (battle.Mission.Core, battle.Mission.Carrier));
@@ -110,14 +108,13 @@ public class MissionTests
     [Fact]
     public void So_much_of_the_work_can_be_done_in_a_round_however_many_hands_there_are()
     {
-        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0), initiative: 40), Rosters.Ours(new(5, 0), initiative: 30, name: "Mate"), Rosters.Theirs(new(25, 25), 90, initiative: 1) }, 1,
+        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0)), Rosters.Ours(new(5, 0), name: "Mate"), Rosters.Theirs(new(25, 25), 90) }, 1,
             RuleBook.Default with { Prices = new PriceList { TakeCore = 95, CoreARound = 50 } });
         var first = battle.Commit(new UseOrder("core"));
         Assert.Equal((50, 45), (first.Cost, first.WorkLeft));
         Assert.Equal("45 of 95 points of work left after this, no more than 50 in a round. What is done stays done", first.Warning);
         Assert.Equal((45, 0), (battle.Mission.WorkLeft, battle.Mission.WorkNow));
-        battle.Commit(new EndTurnOrder());
-        Assert.Equal(1, battle.Active!.Id);
+        Assert.True(battle.Choose(1));
         Assert.Equal("The next lock lets go next round: 45 of 95 left", battle.Plan(new UseOrder("core")).Refusal);
         while (battle.Round == 1) battle.Commit(new EndTurnOrder());
         while (battle.Active!.Side != Side.Player) battle.Commit(new EndTurnOrder());
@@ -128,11 +125,12 @@ public class MissionTests
     /// <summary>One of ours at the core, a mate near it, and a guard at the panel who goes first and raises the alarm.</summary>
     private static Battle Alarmed(RuleBook? rules = null)
     {
-        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0), initiative: 40), Rosters.Ours(new(5, 0), initiative: 30, name: "Mate"), Rosters.Theirs(new(20, 0), 90, initiative: 90) }, 1, rules ?? RuleBook.Default with { Mission = new MissionRules { StandLocks = true } });
-        while (battle.Active!.Id != 2) Next(battle);
+        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0)), Rosters.Ours(new(5, 0), name: "Mate"), Rosters.Theirs(new(20, 0), 90) }, 1, rules ?? RuleBook.Default with { Mission = new MissionRules { StandLocks = true } });
+        while (battle.Active!.Id != 2 && !battle.Choose(2)) Next(battle);
         Assert.True(battle.Commit(new UseOrder()).Allowed);
+        Next(battle);
         Assert.True(battle.Mission.AlarmRaised);
-        while (battle.Active!.Id != 0) Next(battle);
+        while (battle.Active!.Id != 0 && !battle.Choose(0)) Next(battle);
         return battle;
     }
 
@@ -144,9 +142,9 @@ public class MissionTests
         var plan = battle.Commit(new UseOrder("core"));
         Assert.Equal((true, 100, 0, "Alarm: the stand is locked. Free at his next turn"), (plan.FreeNextTurn, plan.Cost, battle.Active!.Ap, plan.Warning));
         Assert.Equal((CoreState.InPlace, 0), (battle.Mission.Core, battle.Mission.Unlocking));
-        while (battle.Active!.Id != 1) Next(battle);
+        while (battle.Active!.Id != 1 && !battle.Choose(1)) Next(battle);
         Assert.Equal("Ours is at it", battle.Plan(new UseOrder("core")).Refusal);
-        while (battle.Active!.Id != 0) Next(battle);
+        Until(battle, 0);
         Assert.Equal((CoreState.Carried, 0, 100), (battle.Mission.Core, battle.Mission.Carrier, battle.Active!.Ap));
         Assert.False(battle.Mission.StandLocked);
     }
@@ -157,7 +155,7 @@ public class MissionTests
         var battle = Alarmed();
         battle.Commit(new UseOrder("core"));
         battle.Everyone[0].HitPoints = 0;
-        while (battle.Active!.Id != 1) Next(battle);
+        while (battle.Active!.Id != 1 && !battle.Choose(1)) Next(battle);
         Assert.Null(battle.Mission.Unlocking);
         Assert.True(battle.Plan(new UseOrder("core")).Allowed);
     }
@@ -190,8 +188,8 @@ public class MissionTests
     {
         var battle = new Battle(Small(), new[]
         {
-            Rosters.Ours(new(3, 0), initiative: 40) with { Stats = new SoldierStats { Initiative = 40, HitPoints = 1 } },
-            Rosters.Ours(new(3, 4), initiative: 1), Rosters.Theirs(new(4.7, 0), 270, alertness: Alertness.Combat, initiative: 20),
+            Rosters.Ours(new(3, 0)) with { Stats = new SoldierStats { HitPoints = 1 } },
+            Rosters.Ours(new(3, 4)), Rosters.Theirs(new(4.7, 0), 270, alertness: Alertness.Combat),
         }, 1);
         battle.Commit(new UseOrder());
         while (battle.Window is { } w) battle.Answer(2, w.Offers[0].Options[^1]);
@@ -226,28 +224,6 @@ public class MissionTests
         Assert.True(battle.Everyone[2].InPlay);
         Assert.Contains(battle.Log, e => e is ReliefArrived);
         Assert.DoesNotContain(battle.View(Side.Player).EventsFrom(0), e => e is ReliefArrived);
-    }
-
-    [Fact]
-    public void Everybody_acts_once_a_round_in_an_order_that_changes_and_the_strip_names_no_stranger()
-    {
-        var battle = Raid(Rosters.Ours(new(0, 3), initiative: 19), Rosters.Ours(new(0, -3), initiative: 18), Rosters.Theirs(new(25, -20), 0));
-        var orders = Enumerable.Range(0, 6).Select(_ =>
-        {
-            var round = battle.Round;
-            var order = "";
-            Assert.All(battle.View(Side.Player).Strip.Where(e => e.Side == Side.Hostile), e => Assert.True(battle.View(Side.Player).ContactOn(e.Soldier) is not null || e is { Name: null, Role: null }));
-            while (battle.Round == round)
-            {
-                order += battle.Active!.Id;
-                battle.Commit(new EndTurnOrder());
-                battle.AnswerSuggested();
-            }
-
-            return order;
-        }).ToList();
-        Assert.All(orders, o => Assert.Equal("0123", string.Concat(o.OrderBy(c => c))));
-        Assert.True(orders.Distinct().Count() > 1);
     }
 
     [Fact]
@@ -306,8 +282,8 @@ public class MissionTests
         var site = Small() with { Walls = new[] { new Wall("w", new Point(17, -30), new Point(17, 30), 3) } };
         var battle = new Battle(site, new[]
         {
-            Rosters.Ours(new(3, 0)) with { Stance = Stance.Crouching }, Rosters.Theirs(new(14, 0), 90, initiative: 10, name: "Keeper"),
-            Rosters.Theirs(new(25, 0), 90, initiative: 5, name: "Second"), Rosters.Theirs(new(25, 8), 90, name: "Third"),
+            Rosters.Ours(new(3, 0)) with { Stance = Stance.Crouching }, Rosters.Theirs(new(14, 0), 90, name: "Keeper"),
+            Rosters.Theirs(new(25, 0), 90, name: "Second"), Rosters.Theirs(new(25, 8), 90, name: "Third"),
         }, 1);
         Assert.True(battle.Commit(new UseOrder()).Allowed);
         battle.Commit(new EndTurnOrder());
@@ -331,7 +307,7 @@ public class MissionTests
         Assert.DoesNotContain(battle.View(Side.Player).EventsFrom(0), e => e is WordPassed);
 
         // He has not seen it, but he has been told.
-        while (battle.Active!.Id != 2)
+        while (battle.Active!.Id != 2 && !battle.Choose(2))
         {
             battle.AnswerSuggested();
             battle.Commit(new EndTurnOrder());
@@ -345,10 +321,9 @@ public class MissionTests
     {
         var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(30, -50), new Point(30, 50), 3)), new[]
         {
-            Rosters.Ours(new(0, 0), weapon: Armoury.AutoRifle), Rosters.Theirs(new(1.7, 0), 90, initiative: 3) with { Stats = new SoldierStats { Initiative = 3, HitPoints = 5 } },
-            Rosters.Theirs(new(8, 3), 90, initiative: 10, name: "Near"), Rosters.Theirs(new(50, 0), 90, initiative: 5, name: "Far"),
+            Rosters.Ours(new(0, 0), weapon: Armoury.AutoRifle), Rosters.Theirs(new(1.7, 0), 90) with { Stats = new SoldierStats { HitPoints = 5 } },
+            Rosters.Theirs(new(8, 3), 90, name: "Near"), Rosters.Theirs(new(50, 0), 90, name: "Far"),
         }, 1);
-        battle.Commit(new TurnOrder(92));
         Assert.True(battle.Commit(new FireOrder(1)).Allowed);
         Hold(battle);
         Assert.True(battle.Everyone[1].Down);
@@ -363,14 +338,14 @@ public class MissionTests
         Assert.False(battle.Plan(News(Topic.ManDown)).Allowed);
         Assert.True(battle.Plan(News(Topic.Shooting)).Allowed);
 
-        while (battle.Round < 4 || battle.Active!.Id != 3) Until(battle, 3);
+        while (battle.Round < 4 || battle.Active!.Id != 3 && !battle.Choose(3)) Until(battle, 3);
         Assert.False(battle.Plan(News(Topic.Shooting)).Allowed);
     }
 
     [Fact]
     public void Orders_go_to_whoever_can_hear_them_and_need_somebody_who_can()
     {
-        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(-50, 0), 270), Rosters.Theirs(new(0, 0), 90, initiative: 10), Rosters.Theirs(new(40, 0), 90, name: "Far") }, 1);
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(-50, 0), 270), Rosters.Theirs(new(0, 0), 90), Rosters.Theirs(new(40, 0), 90, name: "Far") }, 1);
         Until(battle, 1);
         Assert.Equal("Nobody would hear", battle.Plan(new CallOrder(Channel.Shout, Topic: Topic.Orders)).Refusal);
         var there = Hex.At(20, 10);
@@ -395,6 +370,6 @@ public class MissionTests
             Hold(battle);
             Assert.True(battle.Round < 20);
         }
-        while (battle.Active!.Id != soldier);
+        while (battle.Active!.Id != soldier && !battle.Choose(soldier));
     }
 }

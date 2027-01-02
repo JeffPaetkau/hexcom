@@ -46,7 +46,7 @@ public sealed partial class SquadBot
     /// <summary>Places indoors where one of them is, was, or by the briefing ought to be.</summary>
     private IEnumerable<Hex> Held(SideView view)
     {
-        var known = view.Contacts.Where(c => c.Rung >= Rung.Searching && c.RoundsOld <= 6).Concat(view.Remembered).Select(c => c.Place).Where(p => view.Field.BuildingAt(p) is not null).ToList();
+        var known = view.Contacts.Where(c => c.Rung >= Rung.Searching && c.RoundsOld <= 6).Select(c => c.Place).Where(p => view.Field.BuildingAt(p) is not null).ToList();
         if (view.Mission is { Core: CoreState.InPlace, CoreAt: { } core } && !_seenByTheCore)
         {
             var stand = _lay!.Near(core.Point(), 3) ?? core;

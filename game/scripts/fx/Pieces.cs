@@ -153,7 +153,7 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
     /// What a chip looks like: three flat broken pieces lying in one another, and the shader keeps one of them for each chip (UV says whose a corner is). Flat the
     /// way of Y, a metre across, every edge at a slant of its own: a box is never what comes off a wall.
     /// </summary>
-    private static ArrayMesh Broken()
+    internal static ArrayMesh Broken()
     {
         // Round the edge: how far out and at what angle, then how thick it is there.
         (float Out, float At, float Thick)[][] pieces =

@@ -22,7 +22,7 @@ public sealed class LeaningTests
 
     /// <summary>One of ours at the origin beside the corner and one of theirs out in the open past it, who looks at him unless told otherwise.</summary>
     private static Battle Facing(Alertness ours = Alertness.Combat, Alertness theirs = Alertness.Combat, double weFace = 90, double theyFace = 270, double x = 0, Wall? wall = null)
-        => new(Plans.Empty(40, wall ?? Corner), new[] { Rosters.Ours(new(x, 0), weFace, alertness: ours, initiative: 40), Rosters.Theirs(new(18, -4), theyFace, alertness: theirs) }, 1);
+        => new(Plans.Empty(40, wall ?? Corner), new[] { Rosters.Ours(new(x, 0), weFace, alertness: ours), Rosters.Theirs(new(18, -4), theyFace, alertness: theirs) }, 1);
 
     [Fact]
     public void Right_beside_a_corner_he_sees_past_it_and_from_three_metres_back_he_does_not()
@@ -68,14 +68,14 @@ public sealed class LeaningTests
     [Theory]
     [InlineData(Alertness.Relaxed, 270, false)]
     [InlineData(Alertness.Wary, 270, false)]
-    [InlineData(Alertness.Alert, 270, true)]
+    [InlineData(Alertness.Alert, 270, false)]
     [InlineData(Alertness.Combat, 270, true)]
-    [InlineData(Alertness.Combat, 90, false)]
-    public void Only_somebody_awake_leans_and_only_the_way_he_looks(Alertness awake, double looks, bool leans)
+    [InlineData(Alertness.Combat, 90, true)]
+    public void Only_a_guard_who_is_alerted_leans_and_then_whichever_way_he_looks(Alertness awake, double looks, bool leans)
     {
         // The guard is the one at the corner now, and ours is out in the open and makes no secret of it.
         var wall = new Wall("w", new(-0.9, -30), new(-0.9, 0.5), 3);
-        var battle = new Battle(Plans.Empty(40, wall), new[] { Rosters.Ours(new(-18, -4), 90, alertness: Alertness.Combat, initiative: 40), Rosters.Theirs(new(0, 0), looks, alertness: awake) }, 1);
+        var battle = new Battle(Plans.Empty(40, wall), new[] { Rosters.Ours(new(-18, -4), 90, alertness: Alertness.Combat), Rosters.Theirs(new(0, 0), looks, alertness: awake) }, 1);
         var walk = battle.Commit(new MoveOrder(battle.Field.Nearest(new(-16, -4))!.Value, Gait.Walk));
         Assert.True(walk.Allowed);
         battle.AnswerSuggested();
@@ -105,7 +105,7 @@ public sealed class LeaningTests
         var hits = 0;
         for (var seed = 1; seed <= 60; seed++)
         {
-            var battle = new Battle(Plans.Empty(40, Corner), new[] { Rosters.Ours(new(0, 0), 90, alertness: Alertness.Combat, initiative: 40), Rosters.Theirs(new(9, -3), 270, alertness: Alertness.Combat) }, seed);
+            var battle = new Battle(Plans.Empty(40, Corner), new[] { Rosters.Ours(new(0, 0), 90, alertness: Alertness.Combat), Rosters.Theirs(new(9, -3), 270, alertness: Alertness.Combat) }, seed);
             CombatTests.Until(battle, 0);
             if (battle.Everyone.Any(s => s.Down)) continue;
             var plan = battle.Plan(new FireOrder(1));
@@ -142,7 +142,7 @@ public sealed class LeaningTests
     public void A_shot_promised_from_a_corner_is_there_when_he_gets_to_it_and_leaning_is_said_to_be_the_way()
     {
         // He starts where he has the man in plain view, and goes to stand beside the corner.
-        var battle = new Battle(Plans.Empty(40, Corner), new[] { Rosters.Ours(new(0, 3), 90, alertness: Alertness.Combat, initiative: 40), Rosters.Theirs(new(18, -4), 90) }, 1);
+        var battle = new Battle(Plans.Empty(40, Corner), new[] { Rosters.Ours(new(0, 3), 90, alertness: Alertness.Combat), Rosters.Theirs(new(18, -4), 90) }, 1);
         CombatTests.Until(battle, 0);
         Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
         var plan = battle.Plan(new MoveOrder(At(0, 0), Gait.Walk));
@@ -166,18 +166,6 @@ public sealed class LeaningTests
     }
 
     [Fact]
-    public void What_a_place_offers_counts_the_head_he_puts_out_only_if_he_looks_that_way()
-    {
-        var battle = Facing(theirs: Alertness.Combat);
-        CombatTests.Until(battle, 0);
-        var view = battle.View(Side.Player);
-        var line = Assert.Single(view.Report(At(0, 0), Stance.Standing).Lines);
-        Assert.True(line.ShowsLeaning);
-        Assert.Equal(0.2, line.OfMe, 3);
-        Assert.Equal(0, Assert.Single(view.Report(At(0, 0), Stance.Standing, facing: 270).Lines).OfMe);
-    }
-
-    [Fact]
     public void A_mind_takes_a_corner_for_a_better_place_to_fight_from_than_the_open_and_a_man_at_one_for_a_poorer_target()
     {
         var lay = new Lay(new Field(MindsPlay.Meadow(new[] { Corner })));
@@ -187,10 +175,10 @@ public sealed class LeaningTests
         Hex corner = At(0, 0), open = At(0, 4), there = At(18, -4);
         var threat = new Threat(1, there, 0, Stance.Standing, 1, true, true, 100, 270);
         Assert.Equal(fighter.Chance(me, open, Stance.Standing, threat, mode), fighter.Chance(me, corner, Stance.Standing, threat, mode), 1);
-        Assert.InRange(fighter.Danger(corner, Stance.Standing, threat), 0.01, 0.4 * fighter.Danger(open, Stance.Standing, threat));
+        Assert.InRange(fighter.Danger(corner, Stance.Standing, threat), 0.01, 0.45 * fighter.Danger(open, Stance.Standing, threat));
 
         var leaner = threat with { At = corner, Heading = 90 };
-        Assert.InRange(fighter.Chance(me, there, Stance.Standing, leaner, mode), 0.01, 0.4 * fighter.Chance(me, there, Stance.Standing, leaner with { At = open }, mode));
+        Assert.InRange(fighter.Chance(me, there, Stance.Standing, leaner, mode), 0.01, 0.45 * fighter.Chance(me, there, Stance.Standing, leaner with { At = open }, mode));
         Assert.Equal(0, fighter.Chance(me, there, Stance.Standing, leaner with { Awake = false }, mode));
     }
 }

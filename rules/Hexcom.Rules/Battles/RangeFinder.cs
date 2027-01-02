@@ -67,7 +67,7 @@ public sealed class RangeFinder
                 var metres = from.DistanceTo(spot);
                 if (metres > farthest) continue;
                 var look = _field.LookAt(question.From, question.Stance, hex, Stance.Standing, eyeLeans: true);
-                chances[i] = (float)_battle.FirstRound(weapon, metres, look, mode, question.Skill, question.Stance, question.Fired, question.Winded);
+                chances[i] = (float)_battle.FirstRound(_field, weapon, mode, question.Skill, question.From, hex, Stance.Standing, look, metres, question.Fired, question.Winded);
                 seen[i] = chances[i] > 0 || metres <= _battle.Rules.Noticing.FarthestMetres && look.Eyes >= _battle.Rules.Noticing.LeastExposure;
                 leaning[i] = seen[i] && look.Leaning;
             }

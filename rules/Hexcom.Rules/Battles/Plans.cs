@@ -93,7 +93,7 @@ public sealed record OrderPlan(
 /// <summary>A known opponent who would notice something, by the planner's lights.</summary>
 /// <param name="Before">How sure of the doer the planner thinks he is now.</param>
 /// <param name="After">How sure he would be.</param>
-/// <param name="FromMemory">He is not a contact any more: this is if he is still where he was last known to be.</param>
+/// <param name="FromMemory">Nobody sees him now: this is if he is still where he was last seen.</param>
 /// <param name="FromLitRoom">He would be looking out of a lit room, and so sees half as well: the reason it is no worse.</param>
 /// <param name="IfLooking">He was last seen looking another way, a round ago or more, and would see it if he has turned since.</param>
 public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung After, bool FromMemory = false, bool FromLitRoom = false, bool IfLooking = false);
@@ -132,16 +132,6 @@ public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int Stan
     /// <summary>Which way he would be facing at the end, as far as his side can tell: as he walked, or toward somebody he comes upon.</summary>
     public double EndFacing { get; init; }
 
-    /// <summary>For a walk by hand: how far it goes on the plan, and what stops it short of what was asked, or null.</summary>
-    public double Metres { get; init; }
-
-    public string? Stops { get; init; }
-
-    /// <summary>For a walk by hand: the friends who make room for him on the way, to where, and from when to when.</summary>
-    public IReadOnlyList<MakesRoom> Room { get; init; } = System.Array.Empty<MakesRoom>();
-
-    /// <summary>For a walk by hand: its price before it is rounded to points.</summary>
-    internal double Exactly { get; init; }
 }
 
 /// <summary>A way he cannot finish this turn.</summary>
@@ -155,18 +145,22 @@ public sealed record FarMove(int Cost, int Short, double Metres, string? By, Hex
 /// <summary>A shot he would have after a move, at somebody where he was last known to be.</summary>
 /// <param name="Mode">The best he could pay for; the cheapest if he could pay for none.</param>
 /// <param name="Chance">That its first round hits.</param>
-/// <param name="Affordable">Whether he would have the points left, after finding him if he must.</param>
-/// <param name="TurnCost">What it would cost only to turn to face him. A shot has the turn in its price.</param>
+/// <param name="Affordable">Whether he would have the points left.</param>
 /// <param name="StoppedBy">Glass spends the first round. The energy fence stops all of them.</param>
 /// <param name="RoundsOld">How old the sighting is.</param>
-/// <param name="Refusal">Why he could not take it on arriving, if he could not: he has not made him out himself, whoever else sees him, or the weapon would not fire.
+/// <param name="Refusal">Why he could not take it on arriving, if he could not: something stops it, or the weapon would not fire.
 /// The chance is then what it would be once that is mended. Promise a shot only when this is null and it is affordable.</param>
-/// <param name="FindCost">Points he would have to spend facing him, the turn included, before he had made him out. 0 if he will have on arriving.</param>
 /// <param name="InView">Somebody of his side sees him now. If not, all this supposes him still there.</param>
-public sealed record ShotAfter(int Enemy, FireMode Mode, double Chance, double DownChance, bool Affordable, int TurnCost, Stopper StoppedBy, int RoundsOld, string? Refusal, int FindCost, bool InView)
+public sealed record ShotAfter(int Enemy, FireMode Mode, double Chance, double DownChance, bool Affordable, Stopper StoppedBy, int RoundsOld, string? Refusal, bool InView)
 {
     /// <summary>He would take it leaning past a corner or over something, with only his head and shoulder showing.</summary>
     public bool Leaning { get; init; }
+
+    /// <summary>What the other would have between them.</summary>
+    public Grounds.Cover Behind { get; init; }
+
+    /// <summary>He would have nothing: the move gets round him, or catches him in the open.</summary>
+    public bool Flanked { get; init; }
 }
 
 /// <summary>An opponent who already knows of him, as far as can be told, and has or would have a line to him.</summary>
@@ -189,6 +183,20 @@ public sealed record Threat(int Enemy, double Chance, double OnTheWay, Stopper S
 /// <param name="DownChance">That it puts him down. Known only as far as his state is: a fresh man is assumed.</param>
 public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Range, double Exposure, double Chance, double ExpectedDamage, double DownChance, bool BreaksGlass, IReadOnlyList<double> Rounds, Stopper StoppedBy = Stopper.None)
 {
+    /// <summary>What the chance of the first round that can hit is made of: the weapon's points first, then all that is added to them or taken off. They add up to <see cref="Chance"/> in points. Empty if there is no shot.</summary>
+    public IReadOnlyList<ChanceTerm> Terms { get; init; } = System.Array.Empty<ChanceTerm>();
+
+    internal Battle.Aiming? How { get; init; }
+
+    /// <summary>What the target has between himself and the shooter, as the shields on the ground show it. Nothing for somebody who suspects nothing, whatever he stands beside.</summary>
+    public Grounds.Cover Behind { get; init; }
+
+    /// <summary>Which side of his hex that is, in the order of <see cref="Hex.Directions"/>, or -1.</summary>
+    public int BehindSide { get; init; } = -1;
+
+    /// <summary>He has nothing towards the shooter, and would if he knew of him: in the open, or got round.</summary>
+    public bool Flanked { get; init; }
+
     /// <summary>What it is fired with, which need not be what he has in his hands.</summary>
     public Firearm Weapon { get; init; } = Armoury.ServiceRifle;
 

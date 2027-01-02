@@ -22,10 +22,6 @@ public enum Mode { Move, Aim, Overwatch, Ambush, Grenade, Knife }
 /// </summary>
 public sealed partial class Intent : Node
 {
-    /// <summary>A right button that comes up this soon and this near to where it went down is a click and not an orbit.</summary>
-    private const float ClickPixels = 7f;
-    private const ulong ClickMilliseconds = 350;
-
     private static readonly double[] Arcs = { 60, 90, 120, 180 };
 
     private readonly Referee _referee;
@@ -37,10 +33,6 @@ public sealed partial class Intent : Node
     private readonly BattleHud _hud;
     private readonly Field _field;
     private readonly Footing _footing;
-
-    private float _rightMoved;
-    private ulong _rightAt, _cancelledOn;
-    private bool _rightDown;
 
     public Intent(Referee referee, Stage stage, Survey survey, Cast cast, TacticalCamera camera, SiteView site, BattleHud hud, Footing footing)
     {
@@ -64,6 +56,9 @@ public sealed partial class Intent : Node
         hud.UnitHovered += OnHover;
         hud.ReactionAnswered += Answer;
         hud.ReactionPointedAt += OnReaction;
+        hud.SoldierChosen += OnChosen;
+        hud.SoldierCentred += OnChosen;
+        hud.TargetChosen += OnTarget;
     }
 
     /// <summary>The interface outlives the battle: whoever is done with it must not go on hearing it.</summary>
@@ -78,14 +73,20 @@ public sealed partial class Intent : Node
         _hud.UnitHovered -= OnHover;
         _hud.ReactionAnswered -= Answer;
         _hud.ReactionPointedAt -= OnReaction;
+        _hud.SoldierChosen -= OnChosen;
+        _hud.SoldierCentred -= OnChosen;
+        _hud.TargetChosen -= OnTarget;
     }
+
+    private void OnChosen(string id) { if (int.TryParse(id, out var unit)) ChooseSoldier(unit); }
+
+    private void OnTarget(string id) { if (int.TryParse(id, out var unit)) ClickUnit(unit); }
 
     private void OnUnit(string id)
     {
         // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
         if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
         else if (!int.TryParse(id, out var unit)) return;
-        else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
         else ClickUnit(unit);
     }
 
@@ -116,7 +117,7 @@ public sealed partial class Intent : Node
     public FireMode? FireMode { get; private set; }
 
     /// <summary>The throw of whichever kind he has in hand.</summary>
-    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), InHand) { Peak = PeakTo(Hex.At(at.X, at.Z)) };
+    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), InHand);
 
     private GrenadeKind InHand => Selected switch { "smoke" => GrenadeKind.Smoke, "gas" => GrenadeKind.Gas, _ => GrenadeKind.Frag };
 
@@ -139,7 +140,7 @@ public sealed partial class Intent : Node
         foreach (var door in doors)
         {
             var middle = (door.A.ToVector() + door.B.ToVector()) / 2;
-            if (Math.Abs(Bearings.Difference(Way(me), Bearings.From(feet, new Vector3(middle.X, feet.Y, middle.Y)))) > 60) continue;
+            if (Math.Abs(Bearings.Difference((float)me.Facing, Bearings.From(feet, new Vector3(middle.X, feet.Y, middle.Y)))) > 60) continue;
             // Only points are lacking: that is said, for with an ordinary throw it would be the same.
             if (_survey.ThrowIn(door.Id, InHand) is var plan && (plan.Allowed || plan.Throw is not null)) return plan;
         }
@@ -180,20 +181,6 @@ public sealed partial class Intent : Node
 
     private int? PointedUnit { get; set; }
 
-    /// <summary>How far along a way something solid is, while one sees with one of ours: nothing behind a wall can be pointed at. Null from above, where walls are cut away.</summary>
-    public Func<Vector3, Vector3, float?>? Stops { get; init; }
-
-    /// <summary>The way the pointer points, over the ground, also where that is the sky or a wall: to turn to.</summary>
-    private Vector3? Toward()
-    {
-        if (_camera.Holder is not { Holding: true } || _hud.CursorOnInterface) return Cursor;
-        // Close by, seen past his shoulder, the place would lie another way from him than it looks.
-        var from = _camera.Lens.GlobalPosition;
-        if (Cursor is { } at && new Vector2(at.X - from.X, at.Z - from.Z).Length() > 4f) return Cursor;
-        var way = _camera.Lens.ProjectRayNormal(Middled) with { Y = 0 };
-        return from + way.Normalized() * 50f;
-    }
-
     public string? PointedReaction { get; private set; }
 
     /// <summary>A place to treat as under the cursor: for a bot and for captures.</summary>
@@ -217,6 +204,7 @@ public sealed partial class Intent : Node
         Offer = null;
         PointedReaction = null;
         Open = Me is not null;
+        if (Me is { } up) Chosen = up.Id;
         SetMode(Mode.Move, null);
         Relist();
         // He went there to throw it.
@@ -255,7 +243,6 @@ public sealed partial class Intent : Node
         Mode = mode;
         Selected = selected;
         (_ordinary, ThrowsIn) = (false, null);
-        EmptyHand();
         if (mode is not (Mode.Aim or Mode.Knife)) (Target, FireMode) = (null, null);
         // Overwatch and ambush stand on the bar with the weapon they would be with.
         if (WatchesWithPistol != pistol) Relist();
@@ -270,7 +257,6 @@ public sealed partial class Intent : Node
 
     public bool Give(Order order)
     {
-        if (order is MoveOrder) Stepping = false;
         if (!Open || _referee.Busy) return false;
         var plan = _survey.Plan(order);
         if (!plan.Allowed)
@@ -313,14 +299,14 @@ public sealed partial class Intent : Node
 
     // ---- the bar ----
 
-    /// <summary>Whom he could shoot at, best chance first.</summary>
+    /// <summary>All of theirs in the squad's sight, whoever he can hit first and best chance first.</summary>
     public IReadOnlyList<int> Targets()
     {
         if (Me is not { } me) return Array.Empty<int>();
         var mode = FireMode ?? Usual(me);
         return _stage.Contacts
-            .Where(c => _stage.ContactOf(me.Id, c.Subject) is { InView: true, Rung: >= Rung.Alerted })
-            .Select(c => (c.Subject, Chance: _survey.Plan(ShotAt(me, c.Subject, mode)).Shot?.Chance ?? 0))
+            .Where(Cast.Drawn)
+            .Select(c => (c.Subject, Chance: _survey.Plan(ShotAt(me, c.Subject, mode)) is { Allowed: true, Shot: { } shot } ? shot.Chance : -1))
             .OrderByDescending(t => t.Chance)
             .Select(t => t.Subject)
             .ToList();
@@ -332,6 +318,7 @@ public sealed partial class Intent : Node
     {
         if (!Open || Me is not { } me) return;
         if (Actions.FirstOrDefault(a => a.Id == id) is not { } action) return;
+        if (id == "pace") { SetPace(Paces[(Paces.ToList().IndexOf(Pace) + 1) % Paces.Count]); return; }
         // A shot that cannot be taken still opens the panel, which says why, so long as there is somebody to aim at.
         var kind = id.Split(':')[0];
         if (action.Refusal is { } refusal && (kind is not ("fire" or "pistol") || Targets().Count == 0) && (kind != "knife" || KnifeTargets().Count == 0))
@@ -427,17 +414,19 @@ public sealed partial class Intent : Node
             NextToKnife(by);
             return;
         }
+        if (Mode != Mode.Aim || Me is not { } me)
+        {
+            StepSoldier(by);
+            return;
+        }
         var targets = Targets();
         if (targets.Count == 0)
         {
-            Refuse("nobody in his view to aim at");
+            Refuse("nobody in sight to aim at");
             return;
         }
-        if (Mode != Mode.Aim)
-        {
-            Choose($"fire:{Usual(Me!).Name}");
-            return;
-        }
+        // Whom he cannot hit he aims at only when nobody else is there, or when he is clicked.
+        if (targets.Where(t => _survey.Plan(ShotAt(me, t, FireMode ?? Usual(me))).Allowed).ToList() is { Count: > 0 } open) targets = open;
         var at = Target is { } t ? targets.ToList().IndexOf(t) : -1;
         Aim(targets[(at + by + targets.Count) % targets.Count]);
     }
@@ -467,7 +456,7 @@ public sealed partial class Intent : Node
                 if (Give(new MoveOrder(hex, _survey.Gait))) _inHand = hand;
                 break;
             case Mode.Grenade when Landing is { } at:
-                if (!AsksFirst(ThrowAt(at))) Give(ThrowAt(at));
+                Give(ThrowAt(at));
                 break;
         }
     }
@@ -480,7 +469,6 @@ public sealed partial class Intent : Node
 
     public void Cancel()
     {
-        _cancelledOn = Engine.GetProcessFrames();
         if (!Open || Mode == Mode.Move) return;
         SetMode(Mode.Move, null);
         Relist();
@@ -521,7 +509,7 @@ public sealed partial class Intent : Node
         yield return new ActionView
         {
             Id = "overwatch", Kind = ActionKind.Overwatch, Name = "Overwatch" + with, Cost = watch.Cost > 0 ? watch.Cost : null, Refusal = watch.Refusal,
-            Detail = "End the turn covering an arc: whoever moves in it can be shot on the spot. Press again for a wider or narrower arc.",
+            Detail = "He waits, covering an arc: in their turn whoever moves in it can be shot on the spot. Press again for a wider or narrower arc.",
             Badge = Mode == Mode.Overwatch ? $"{Arc:0}°" : null,
         };
 
@@ -536,9 +524,15 @@ public sealed partial class Intent : Node
             yield return new ActionView
             {
                 Id = "ambush", Kind = ActionKind.Ambush, Name = "Ambush" + with, Cost = trap.Cost > 0 ? trap.Cost : null, Refusal = trap.Refusal,
-                Detail = "End the turn lying in wait: nobody fires until one of you gives the signal or somebody walks into an arc.",
+                Detail = "He lies in wait: nobody fires until one of you gives the signal or somebody walks into an arc.",
                 Badge = Mode == Mode.Ambush ? $"{Arc:0}°" : null,
             };
+
+        yield return new ActionView
+        {
+            Id = "pace", Kind = ActionKind.Pace, Name = "Pace", Paces = Paces.Select(Named).ToList(), Pace = Named(Pace),
+            Detail = "Crouched he is heard and seen least and goes slowest; running he is quickest, and a long run costs points of his next turn.",
+        };
 
         if (Handy(me) is { } handy) yield return handy;
 
@@ -658,8 +652,6 @@ public sealed partial class Intent : Node
     {
         using var part = Stalls.Of("intent");
         Point();
-        SeesItLand(delta);
-        Walk();
         _cast.Light(HoverUnit);
         _site.HoverDoor(Me is { Lean: not null } ? null : Open && Mode == Mode.Move ? HoverDoor : ThrowsIn?.Order is ThrowInOrder { DoorId: var inAt } ? inAt : null);
         _site.HoverPlace(Open && Mode == Mode.Move ? HoverPlace?.Id : null);
@@ -673,31 +665,22 @@ public sealed partial class Intent : Node
         HoverDoor = null;
         HoverPlace = null;
 
-        _hud.GroundMeant = Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade;
         if (CursorAt is { } given)
         {
             Cursor = given;
             HoverUnit = _cast.Near(given)?.Id;
             Settle(given);
         }
-        else if (ByHand() is { } lands) Cursor = lands;
         else if (Hands && !_camera.Dragging && !_hud.CursorOnInterface && !_hud.PageOpen)
         {
-            var mouse = Middled;
+            var mouse = _mouse;
             var origin = _camera.Lens.ProjectRayOrigin(mouse);
             var direction = _camera.Lens.ProjectRayNormal(mouse);
             Cursor = OnDeck(origin, direction) ?? _camera.GroundUnder(mouse);
-            var stop = Stops?.Invoke(origin, direction);
-            // Up against a wall, a crate or a door it is the ground at its foot that is meant.
-            if (stop is { } far && (Cursor is not { } behind || origin.DistanceTo(behind) > far))
-            {
-                var foot = origin + direction * (far - Mathf.Min(0.35f, far * 0.3f));
-                Cursor = foot with { Y = _site.HeightAt(foot.X, foot.Z) };
-            }
-            HoverUnit = _cast.Under(origin, direction, limit: stop + 0.3f ?? float.MaxValue, slack: _hud.Caught ? 0.014f : 0f)?.Id;
+            HoverUnit = _cast.Under(origin, direction)?.Id;
             if (Cursor is { } at)
             {
-                HoverDoor = DoorUnder(origin, direction, stop is { } wall ? wall + 0.3f : origin.DistanceTo(at) + 0.5f);
+                HoverDoor = DoorUnder(origin, direction, origin.DistanceTo(at) + 0.5f);
                 Settle(at);
                 // The thing itself, and not only the ground at its foot: only what he can use from where he stands, for the rest is in the way of the ground.
                 HoverPlace ??= PlaceUnder(origin, direction);
@@ -707,27 +690,19 @@ public sealed partial class Intent : Node
 
         if (!Open || Mode != Mode.Grenade) Pinned = null;
         else if (PinAt is { } pin) Pinned = pin;
-        // Seen with him there is no other place to throw it from.
-        else if (!Hands || !_hud.Elsewhere || Keyed) Pinned = null;
+        else if (!Hands || !_hud.Elsewhere) Pinned = null;
         else Pinned ??= Cursor;
 
+        _oursUnder = HoverUnit is { } body && _stage.IsOurs(body) ? body : null;
         // One of ours is pointed at by his feet or his tag. Past his shoulder it is the ground behind him that is meant, and then the way
         // there is shown: nothing may be ordered by a click that was not on the screen before it.
         if (HoverUnit is { } mate && _stage.OwnOf(mate) is { } own && (Cursor is not { } ground || Hex.At(ground.X, ground.Z) != own.Hex))
             HoverUnit = Cursor is { } foot ? _stage.Own.FirstOrDefault(o => o.InPlay && o.Hex == Hex.At(foot.X, foot.Z))?.Id : null;
-        if (PointedUnit is { } pointed) HoverUnit = pointed;
-        // With a shot chosen it is whoever the hand has brought under the dot.
-        // His own cover may stand before the lens, and he shoots over it all the same: whom he may aim at the rules know.
-        if (_hud.Caught && Open && Mode == Mode.Aim && !OnMark)
-        {
-            HoverUnit ??= _cast.Under(_camera.Lens.ProjectRayOrigin(Middled), _camera.Lens.ProjectRayNormal(Middled), slack: 0.014f) is { } far && Targets().Contains(far.Id) ? far.Id : null;
-            if (HoverUnit is { } met && met != Target && Targets().Contains(met)) Aim(met);
-        }
+        // The name of one of ours over the ground does not hide it: a right click sends somebody there, a left one still takes him.
+        if (PointedUnit is { } pointed && (!_stage.IsOurs(pointed) || _hud.CursorOnInterface)) HoverUnit = pointed;
         // A thing he can use comes before any of ours who stands or whose tag hangs before it; and his own tag never hides the ground from him.
         if (HoverUnit is { } self && _stage.IsOurs(self) && (Direct is not null || self == Me?.Id && Hover is { } past && past != Me.Hex)) HoverUnit = null;
         if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
-        // From behind his head it is keys that move him, and the ground meant is that of his next step.
-        if (Keyed && Mode == Mode.Move && Direct is null) (Hover, HoverDoor, HoverPlace) = (Next?.To, null, null);
         ThrowsIn = AtTheDoor();
         if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn)) Version++;
     }
@@ -809,56 +784,24 @@ public sealed partial class Intent : Node
         if (!Hands) return;
         switch (@event)
         {
-            case InputEventKey key:
-                StepKey(key);
-                break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel when Keyed:
-                if (Throws) Higher(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
-                else Wheel(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true } when HoverUnit is null && Mode == Mode.Move:
+                _camera.Home();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
                 Click();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }:
-                _rightDown = true;
-                _rightMoved = 0f;
-                _rightAt = Time.GetTicksMsec();
-                _rightOn = Toward();
-                break;
-            case InputEventMouseMotion motion when _rightDown:
-                _rightMoved += motion.Relative.Length();
-                break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } when _rightDown:
-                _rightDown = false;
-                if (_rightMoved <= ClickPixels && Time.GetTicksMsec() - _rightAt <= ClickMilliseconds) RightClick();
+                RightClick();
                 break;
         }
     }
 
-    private Vector3? _rightOn;
-
-    private void RightClick()
-    {
-        if (!Open || Me is not { } me) return;
-        if (Mode != Mode.Move)
-        {
-            Cancel();
-            return;
-        }
-        // With the mouse looking he turns where it looks.
-        if (_hud.Caught) return;
-        // The interface hears the same click and may have backed out of something with it already.
-        if (Engine.GetProcessFrames() - _cancelledOn <= 1 || _rightOn is not { } at) return;
-        var bearing = Bearings.From(_footing.At(me), at, (float)me.Facing);
-        if (Math.Abs(Bearings.Difference((float)me.Facing, bearing)) < 8f) return;
-        Give(new TurnOrder(Math.Round(bearing)));
-    }
 
     private void ClickUnit(int id)
     {
         if (_stage.IsOurs(id))
         {
-            if (_cast.Of(id) is { } friend) _camera.GlideTo(new Vector2(friend.Feet.X, friend.Feet.Z));
+            ChooseSoldier(id);
             return;
         }
         if (!Open)
@@ -868,11 +811,6 @@ public sealed partial class Intent : Node
             if (Target == id) Confirm(); else Aim(id);
         }
         else if (Targets().Contains(id)) ClickEnemy(id);
-        else if (_cast.Of(id) is { Showing: not Showing.Hidden } enemy)
-        {
-            _camera.GlideTo(new Vector2(enemy.Feet.X, enemy.Feet.Z));
-            Refuse("only a squadmate sees him");
-        }
     }
 
     private void ClickEnemy(int id)
@@ -916,22 +854,9 @@ public sealed partial class Intent : Node
             return;
         }
 
-        // Held on him by the lens he is meant, though the dot is not on his chest.
-        if (Mode == Mode.Aim && _hud.Caught && OnMark)
-        {
-            Confirm();
-            return;
-        }
-
         // A click on the ground while aiming is more likely a slip than an order to run out into it.
         if (Mode is Mode.Aim or Mode.Knife) return;
 
-        if (Direct is { } direct)
-        {
-            Give(direct.Order);
-            return;
-        }
-
-        if (!Keyed && Hover is { } hex && hex != me.Hex) Give(new MoveOrder(hex, _survey.Gait));
+        if ((HoverUnit ?? _oursUnder) is { } ours) ClickUnit(ours);
     }
 }

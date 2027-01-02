@@ -16,6 +16,8 @@ public static class Bindings
     public const string TurnRight = "camera_turn_right";
     public const string Fast = "camera_fast";
     public const string Home = "camera_home";
+    public const string Higher = "camera_higher";
+    public const string Lower = "camera_lower";
 
     /// <summary>Register every action that is not already in the input map.</summary>
     public static void Ensure()
@@ -27,7 +29,9 @@ public static class Bindings
         Add(TurnLeft, Key.Q);
         Add(TurnRight, Key.E);
         Add(Fast, Key.Shift);
-        Add(Home, Key.Home, Key.F);
+        Add(Home, Key.Home);
+        Add(Higher, Key.F);
+        Add(Lower, Key.C);
     }
 
     private static void Add(string action, params Key[] keys)

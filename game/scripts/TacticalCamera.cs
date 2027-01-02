@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace Hexcom.Game;
@@ -5,124 +7,59 @@ namespace Hexcom.Game;
 /// <summary>Where a lens is and how it looks: a compass bearing and how far down in radians, its angle of view in degrees, and from how near it shows things.</summary>
 public readonly record struct LensPose(Vector3 At, float Yaw, float Pitch, float Lens, float Near = TacticalCamera.NearPlane);
 
-/// <summary>Whatever may carry the lens instead of the free camera. While it holds it, the player's hand does nothing to the camera.</summary>
+/// <summary>Whatever may carry the lens for a while instead of the player. While it holds it, the player's hand does nothing to the camera.</summary>
 public interface ILensHolder
 {
     bool Holding { get; }
 
-    /// <summary>Asked every frame, with where the free camera would have the lens. Null to leave it there.</summary>
+    /// <summary>Asked every frame, with where the camera would have the lens. Null to leave it there.</summary>
     LensPose? Carry(float delta, LensPose free);
 }
 
 /// <summary>
-/// The tactical camera: a point on the ground it looks at, a distance back from it, a yaw and a
-/// pitch. Each of the four eases towards a target, so every way of moving the camera feels the
-/// same and a capture can skip the easing by landing on the targets at once.
+/// The camera of the game: from above, looking at a place on the ground from a distance. What the hand does is in TacticalCamera.Hands.cs; here is how it goes
+/// where it is told. Everything it does has weight, and nothing it does overshoots.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Controls are the genre's: WASD or the arrows pan, Q and E turn while held, the wheel
-/// zooms, the middle button drags the ground, the right button orbits, the screen edges pan,
-/// Shift hurries, Home (or F) recentres. Left click is untouched: it belongs to whatever will
-/// be selected later.
-/// </para>
-/// <para>
-/// Yaw is a compass bearing in radians: zero looks north (-Z) and it increases clockwise seen
-/// from above. It is free: nothing snaps it to the hex grid's six bearings, by the user's
-/// choice, so the grid will have to stay legible from any angle.
-/// </para>
+/// Yaw is a compass bearing: zero looks north (-Z), and it grows clockwise seen from above. How far down it looks follows from how far away it is: flat from near,
+/// where people are wanted, and steep from afar, where the ground is.
 /// </remarks>
-public partial class TacticalCamera : Node3D
+public sealed partial class TacticalCamera : Node3D
 {
-    public const float Closest = 5f;
-    public const float Furthest = 400f;
-    public const float DefaultDistance = 40f;
+    public const float Closest = 8f, Furthest = 45f, DefaultDistance = 21f;
 
-    public const float LowestPitchDegrees = 12f;
-    public const float HighestPitchDegrees = 85f;
-    public const float DefaultPitchDegrees = 55f;
-
-    public const float FieldOfView = 50f;
+    /// <summary>Narrower than most: what is far off then is not so much smaller than what is near, and the grid reads the same all over the picture.</summary>
+    public const float FieldOfView = 36f;
     public const float NearPlane = 0.3f;
 
-    /// <summary>How much one wheel notch multiplies or divides the distance.</summary>
-    private const float ZoomStep = 1.2f;
+    private const float FlattestDegrees = 31f, SteepestDegrees = 60f;
 
-    /// <summary>
-    /// Keyboard pan speed as a share of the distance per second, so the ground crosses the screen
-    /// in about the same time at any zoom.
-    /// </summary>
-    private const float PanRate = 0.7f;
+    /// <summary>How stiff each movement is, per second.</summary>
+    private const float ByHand = 11f, BySelf = 5.5f, Turning = 9f, Freely = 22f, Zooming = 10f, OverHills = 5f;
 
-    private const float FastMultiplier = 2.5f;
-
-    /// <summary>How fast a held Q or E turns the camera.</summary>
-    private const float TurnDegreesPerSecond = 90f;
-    private const float OrbitRadiansPerPixel = 0.005f;
-    private const float EdgeMarginPixels = 8f;
-
-    /// <summary>How quickly each value closes on its target, per second. Larger is snappier.</summary>
-    private const float Smoothing = 12f;
+    /// <summary>So far past the edge of the map it can be pushed, ever harder, and let go it comes back.</summary>
+    private const float Give = 7f;
 
     private Camera3D _camera = null!;
+    private Spring _east, _south, _yaw, _tilt, _away = new(Mathf.Log(DefaultDistance)), _ground, _lift;
+    private float? _pitch;
 
-    private Vector3 _focus, _focusTarget;
-    private float _yaw, _yawTarget;
-    private float _pitch, _pitchTarget;
-    private float _distance, _distanceTarget;
-
-    private bool _dragging, _orbiting;
-    private Vector3 _grabbed;
-    private Vector2 _orbitReturn;
-    private Vector3 _pivot;
-
-    /// <summary>Off during a capture, so nothing at the keyboard or the window edge can move the shot.</summary>
+    /// <summary>Off during a capture, so that nothing at the keyboard or the edge of the window can move the picture.</summary>
     public bool ControlsEnabled { get; set; } = true;
 
-    /// <summary>The ground, for standing the focus on it and for finding what the cursor is over. Flat if null.</summary>
+    /// <summary>The ground, for going over it and for finding what the cursor is over. Flat if null.</summary>
     public Rules.IGround? Terrain { get; set; }
-
-    /// <summary>
-    /// Set to look at someone rather than at the ground: the height, in metres, of what the focus is on. The camera then orbits him instead of
-    /// the ground under the cursor, comes as close as a portrait, stays within ten metres and looks level or a little up. The board leaves it null.
-    /// </summary>
-    public float? SubjectHeight { get; set; }
-
-    /// <summary>
-    /// What stands round the subject, if anything: the camera then comes closer where a rack or the roof would be in the way, and moves out again
-    /// where there is room. The distance asked for is kept, not changed. The board leaves it null.
-    /// </summary>
-    public HangarRoom? Room { get; set; }
-
-    private float _limit = FurthestFromSubject;                 // how far out Room lets it be, eased
-
-    /// <summary>The distance the camera is at: the one asked for, or less where the room says so.</summary>
-    private float Shown => Room is null ? _distance : Mathf.Min(_distance, _limit);
-
-    private const float DrawInRate = 14f, LetOutRate = 3f;
-
-    private const float ClosestToSubject = 0.9f, FurthestFromSubject = 10f, LowestPitchOnSubject = -6f;
-
-    private float Nearest => SubjectHeight is null ? Closest : ClosestToSubject;
-    private float Most => SubjectHeight is null ? Furthest : FurthestFromSubject;
-    private float Lowest => SubjectHeight is null ? LowestPitchDegrees : LowestPitchOnSubject;
-
-    /// <summary>Whether an orbit takes the pointer and puts it back after. Off for a test with made-up events: the real pointer is somebody's.</summary>
-    public bool HoldsPointer { get; set; } = true;
-
-    /// <summary>Whether resting the cursor against the screen's edge pans.</summary>
-    public bool EdgePanning { get; set; } = true;
 
     /// <summary>Off while a page is up: its keys are not the camera's, and a cursor resting at the edge of it means nothing.</summary>
     public bool Listening { get; set; } = true;
 
-    /// <summary>Where Home (or F) goes, on the plan. The origin if null.</summary>
-    public System.Func<Vector2>? HomePoint { get; set; }
+    /// <summary>Where Home goes, on the plan. The origin if null.</summary>
+    public Func<Vector2>? HomePoint { get; set; }
 
-    /// <summary>The part of the plan the focus may not leave, or null for no edge to the world.</summary>
+    /// <summary>The part of the plan it is meant for, or null for no edge to the world.</summary>
     public Rect2? Bounds { get; set; }
 
-    /// <summary>Whoever carries the lens at times instead of this. The board leaves it null.</summary>
+    /// <summary>Whoever carries the lens at times instead of this.</summary>
     public ILensHolder? Holder { get; set; }
 
     private bool Held => Holder is { Holding: true };
@@ -138,13 +75,26 @@ public partial class TacticalCamera : Node3D
 
     public float JoltRoll { get; set; }
 
-    /// <summary>Seconds since the player's hand last moved the camera, so nothing else moves it while they are at it.</summary>
+    /// <summary>Seconds since the player's hand last moved the camera, so that nothing else moves it while they are at it.</summary>
     public float SinceTouched { get; private set; } = 1000f;
 
     /// <summary>Whether a glide asked for by <see cref="GlideTo"/> is still on its way.</summary>
     public bool Gliding { get; private set; }
 
-    private const float GlideRate = 5.5f, GlideDone = 0.6f;
+    private const float GlideDone = 0.6f;
+
+    /// <summary>It is still on its way down to how it usually looks.</summary>
+    public bool Bowing => Mathf.Abs(_tilt.Now - _tilt.To) > 0.004f;
+
+    private float _chosenDistance = DefaultDistance;
+
+    /// <summary>The distance the player last chose, by the wheel or by <see cref="Set"/>.</summary>
+    public float ChosenDistance => _chosenDistance;
+
+    public float Distance => Mathf.Exp(_away.Now);
+
+    /// <summary>The point on the ground being looked at, at the ground's height.</summary>
+    public Vector3 Focus => new(_east.Now, HeightAt(_east.Now, _south.Now), _south.Now);
 
     /// <summary>Go and look at a place of the battle's choosing: slower than the hand, and given up at once when the hand takes over.</summary>
     /// <param name="distance">How far back to be there; null for as far as the player last chose.</param>
@@ -153,26 +103,35 @@ public partial class TacticalCamera : Node3D
     {
         if (Held) return;
         _rested = firm ? GetViewport().GetMousePosition() : null;
-        _focusTarget = new Vector3(focus.X, 0f, focus.Y);
-        _distanceTarget = Mathf.Clamp(distance ?? _chosenDistance, Nearest, Most);
+        Aim(focus);
+        _away.To = Mathf.Log(Mathf.Max(distance ?? _chosenDistance, 1f));
         Gliding = true;
     }
 
-    private Vector2? _rested;
-    private float _chosenDistance = DefaultDistance;
+    /// <summary>Where it is, or is going.</summary>
+    public (Vector2 Focus, float Yaw, float Distance) Stand => (new Vector2(_east.To, _south.To), _yaw.To, Mathf.Exp(_away.To));
 
-    /// <summary>The distance the player last chose, by the wheel or by <see cref="Set"/>.</summary>
-    public float ChosenDistance => _chosenDistance;
+    /// <summary>Gently round to this way of looking, the shorter way, radians.</summary>
+    public void Face(float yaw) { if (!Held) _yaw.To += Mathf.AngleDifference(_yaw.To, yaw); }
+
+    private void Aim(Vector2 at)
+    {
+        if (Bounds is { } bounds) at = at.Clamp(bounds.Position, bounds.End);
+        (_east.To, _south.To) = (at.X, at.Y);
+    }
+
+    /// <summary>How far down it looks from so far away, radians.</summary>
+    private float PitchFrom(float distance)
+        => _pitch ?? Mathf.DegToRad(Mathf.Lerp(FlattestDegrees, SteepestDegrees, Mathf.Clamp(Mathf.Log(distance / Closest) / Mathf.Log(Furthest / Closest), 0f, 1f)));
 
     /// <summary>
-    /// Where the camera would have to look, and from how far, for some places to come out inside a part of the screen (0 to 1 each way), at
-    /// the angle it has now. It never comes closer than the player chose.
+    /// Where the camera would have to look, and from how far, for some places to come out inside a part of the screen (0 to 1 each way), turned
+    /// as it is now. It never comes closer than the player chose.
     /// </summary>
-    public (Vector2 Focus, float Distance) Fit(System.Collections.Generic.IReadOnlyList<Vector3> places, Rect2 part, float furthest)
+    public (Vector2 Focus, float Distance) Fit(IReadOnlyList<Vector3> places, Rect2 part, float furthest)
     {
         var aspect = _camera.GetViewport().GetVisibleRect().Size.Aspect();
         var tall = Mathf.Tan(Mathf.DegToRad(FieldOfView) / 2f);
-        var looking = new Basis(Vector3.Up, -_yawTarget) * new Basis(Vector3.Right, -_pitchTarget);
         var middle = Vector3.Zero;
         foreach (var place in places) middle += place / places.Count;
 
@@ -180,6 +139,8 @@ public partial class TacticalCamera : Node3D
         var distance = _chosenDistance;
         for (; ; distance *= 1.12f)
         {
+            var pitch = PitchFrom(distance);
+            var looking = new Basis(Vector3.Up, -_yaw.To) * new Basis(Vector3.Right, -pitch);
             focus = middle;
             var fits = false;
             for (var i = 0; i < 5; i++)
@@ -198,291 +159,172 @@ public partial class TacticalCamera : Node3D
 
                 // Slide the focus until the middle of what is seen is in the middle of the part.
                 var off = (low + high) / 2f - part.GetCenter();
-                var across = looking.X * (off.X * distance * tall * aspect * 2f);
-                var along = new Vector3(Mathf.Sin(_yawTarget), 0f, -Mathf.Cos(_yawTarget)) * (-off.Y * distance * tall * 2f / Mathf.Sin(_pitchTarget));
-                focus += across + along;
+                focus += looking.X * (off.X * distance * tall * aspect * 2f) + new Vector3(Mathf.Sin(_yaw.To), 0f, -Mathf.Cos(_yaw.To)) * (-off.Y * distance * tall * 2f / Mathf.Sin(pitch));
             }
             if (fits || distance * 1.12f > furthest) break;
         }
         return (new Vector2(focus.X, focus.Z), distance);
     }
 
-    private void Touched()
-    {
-        SinceTouched = 0f;
-        if (!Gliding) return;
-        Gliding = false;
-        _focusTarget = _focus;
-    }
-
-    /// <summary>Print every mouse button that arrives, for finding out what a mouse actually sends.</summary>
-    public bool TraceInput { get; set; }
-
-    /// <summary>The point on the ground being looked at, at the ground's height.</summary>
-    public Vector3 Focus => OnGround(_focus);
-
-    /// <summary>
-    /// Whether a mouse button is moving the camera. The cursor is captured or busy holding the
-    /// ground, so nothing else should read it as pointing at anything.
-    /// </summary>
-    public bool Dragging => _dragging || _orbiting;
-
-    public float Distance => _distance;
-
     public override void _Ready()
     {
         Bindings.Ensure();
-
         _camera = new Camera3D { Fov = FieldOfView, Near = NearPlane, Far = 20000f, Current = true };
         AddChild(_camera);
-
-        Home();
+        Aim(HomePoint?.Invoke() ?? Vector2.Zero);
         Settle();
     }
 
     public override void _Process(double delta)
     {
-        SinceTouched += (float)delta;
-        if (_dragging || _orbiting) SinceTouched = 0f;
-
-        if (ControlsEnabled && !Held && !_dragging && !_orbiting)
+        var step = (float)Math.Min(delta, 0.1);
+        SinceTouched += step;
+        if (_turning) SinceTouched = 0f;
+        var pushed = Vector2.Zero;
+        if (ControlsEnabled && !Held && Listening)
         {
-            if (Listening)
-            {
-                ReadKeys((float)delta);
-                EdgePan((float)delta);
-            }
+            ReadKeys(step);
+            pushed = Pushed();
         }
+        Push(pushed, step);
 
-        Ease((float)delta);
+        var quick = Gliding ? BySelf : ByHand;
+        _east.Step(step, quick);
+        _south.Step(step, quick);
+        _away.Step(step, Gliding ? BySelf : Zooming);
+        _yaw.Step(step, _turning ? Freely : Turning);
+        _tilt.Step(step, _turning ? Freely : Turning);
+        if (Gliding && new Vector2(_east.To - _east.Now, _south.To - _south.Now).Length() < GlideDone) Gliding = false;
+
+        Heed();
+        _ground.Step(step, OverHills);
+        _lift.Step(step, OverHills);
         Place();
-        if (Holder?.Carry((float)delta, Own) is { } carried) Put(carried);
+        if (Holder?.Carry(step, Own) is { } carried) Put(carried);
     }
 
-    public override void _UnhandledInput(InputEvent @event)
+    /// <summary>Pushed by keys or from the edge of the screen: ever less past the edge of the map, and let go there it comes back.</summary>
+    private void Push(Vector2 pushed, float delta)
     {
-        if (!ControlsEnabled) return;
-
-        switch (@event)
+        var at = new Vector2(_east.To, _south.To);
+        var over = Bounds is { } bounds ? at - at.Clamp(bounds.Position, bounds.End) : Vector2.Zero;
+        if (pushed != Vector2.Zero)
         {
-            case InputEventMouseButton button:
-                OnButton(button);
-                break;
-            case InputEventMouseMotion motion:
-                OnMotion(motion);
-                break;
+            for (var i = 0; i < 2; i++)
+                if (over[i] * pushed[i] > 0) pushed[i] *= Mathf.Max(0f, 1f - Mathf.Abs(over[i]) / Give);
+            at += pushed * delta;
         }
+        else if (over != Vector2.Zero) at -= over * (1f - Mathf.Exp(-5f * delta));
+        (_east.To, _south.To) = (at.X, at.Y);
     }
 
-    /// <summary>Back to the origin, looking north from the default height and distance.</summary>
-    public void Home()
-    {
-        var home = HomePoint?.Invoke() ?? Vector2.Zero;
-        _focusTarget = new Vector3(home.X, 0f, home.Y);
-        if (HomePoint is not null && _distance > 0f) return;      // back to him, at the angle and distance chosen
-        _yawTarget = 0f;
-        _pitchTarget = Mathf.DegToRad(DefaultPitchDegrees);
-        _distanceTarget = DefaultDistance;
-    }
-
-    /// <summary>Set any of the four targets directly. Degrees for the angles; null leaves a value alone.</summary>
+    /// <summary>Set any of it directly. Degrees for the angles; null leaves a value alone. A way of looking down that is given is kept until the wheel is turned.</summary>
     public void Set(Vector2? focus = null, float? yawDegrees = null, float? pitchDegrees = null, float? distance = null)
     {
-        if (focus is { } f) _focusTarget = new Vector3(f.X, 0f, f.Y);
-        if (yawDegrees is { } y) _yawTarget = Mathf.DegToRad(y);
-        if (pitchDegrees is { } p) _pitchTarget = Mathf.DegToRad(Mathf.Clamp(p, Lowest, HighestPitchDegrees));
-        if (distance is { } d) _distanceTarget = _chosenDistance = Mathf.Clamp(d, Nearest, Most);
+        if (focus is { } f) (_east.To, _south.To) = (f.X, f.Y);
+        if (yawDegrees is { } y) _yaw.To = Mathf.DegToRad(y);
+        if (pitchDegrees is { } p) _pitch = Mathf.DegToRad(Mathf.Clamp(p, 5f, 88f));
+        if (distance is { } d) _away.To = Mathf.Log(_chosenDistance = Mathf.Max(d, 1f));
     }
 
-    /// <summary>Arrive at every target now. What a capture does instead of waiting.</summary>
+    /// <summary>From a way of looking down that was given, gently to the one that goes with its distance.</summary>
+    public void LookDown()
+    {
+        if (_pitch is not { } given) return;
+        _pitch = null;
+        _tilt.Now += given - PitchFrom(Distance);
+    }
+
+    /// <summary>Be there now. What a capture does instead of waiting.</summary>
     public void Settle()
     {
-        _focus = _focusTarget;
-        _yaw = _yawTarget;
-        _pitch = _pitchTarget;
-        _distance = _distanceTarget;
-        _limit = RoomLeft();
+        _east.Settle();
+        _south.Settle();
+        _yaw.Settle();
+        _tilt.Settle();
+        _away.Settle();
+        Heed();
+        _ground.Settle();
+        _lift.Settle();
         Place();
     }
 
-    /// <summary>One wheel notch in (positive) or out.</summary>
-    public void Zoom(int notches)
+    /// <summary>The height it goes at over the ground below it, and how much further up it must be for no hill to come between.</summary>
+    private void Heed()
     {
-        if (Held) return;
-        SinceTouched = 0f;
-        _distanceTarget = _chosenDistance = Mathf.Clamp(_distanceTarget / Mathf.Pow(ZoomStep, notches), Nearest, Most);
+        // Of a whole patch of ground: a ditch it goes across is not to be felt.
+        float east = _east.Now, south = _south.Now, sum = HeightAt(east, south) * 2f;
+        for (var i = 0; i < 6; i++) sum += HeightAt(east + 3.5f * Mathf.Cos(i * Mathf.Tau / 6f), south + 3.5f * Mathf.Sin(i * Mathf.Tau / 6f));
+        _ground.To = sum / 8f;
 
+        var (on, back) = Back(0f);
+        var wants = 0f;
+        for (var i = 2; i <= 10; i++)
+        {
+            var p = on + back * (i / 10f);
+            wants = Mathf.Max(wants, (HeightAt(p.X, p.Z) + 0.25f + 0.13f * i - p.Y) / (i / 10f));
+        }
+        _lift.To = Mathf.Min(wants, 30f);
     }
 
-    private void ReadKeys(float delta)
+    private float HeightAt(float x, float z) => Terrain is null ? 0f : (float)Terrain.Height(x, z);
+
+    private Vector3 Forward() => new(Mathf.Sin(_yaw.Now), 0f, -Mathf.Cos(_yaw.Now));
+
+    private Vector3 Right() => new(Mathf.Cos(_yaw.Now), 0f, Mathf.Sin(_yaw.Now));
+
+    /// <summary>What it looks at, and the way from there to the lens.</summary>
+    private (Vector3 On, Vector3 Back) Back(float lift)
     {
-        var fast = Input.IsActionPressed(Bindings.Fast) ? FastMultiplier : 1f;
-
-        var move = Input.GetVector(Bindings.Left, Bindings.Right, Bindings.Back, Bindings.Forward);
-        if (move != Vector2.Zero)
-        {
-            Touched();
-            var speed = _distanceTarget * PanRate * fast;
-            _focusTarget += (Right() * move.X + Forward() * move.Y) * speed * delta;
-        }
-
-        // Held keys turn continuously, the way the mouse does; the easing gives them their
-        // start and stop.
-        var turn = Input.GetAxis(Bindings.TurnLeft, Bindings.TurnRight);
-        if (turn != 0f) SinceTouched = 0f;
-        if (turn != 0f) _yawTarget += turn * Mathf.DegToRad(TurnDegreesPerSecond) * fast * delta;
-
-        if (!Input.IsActionJustPressed(Bindings.Home)) return;
-        Home();
+        var distance = Distance;
+        var pitch = Mathf.Clamp(PitchFrom(distance) + _tilt.Now, 0.1f, 1.5f);
+        return (new Vector3(_east.Now, _ground.Now, _south.Now), -Forward() * (distance * Mathf.Cos(pitch)) + Vector3.Up * (distance * Mathf.Sin(pitch) + lift));
     }
 
-    /// <summary>Pan when the cursor rests against an edge of a focused window.</summary>
-    private void EdgePan(float delta)
+    private void Place()
     {
-        // Round one man a cursor left at the edge would only lose him.
-        if (!EdgePanning || SubjectHeight is not null || !GetWindow().HasFocus()) return;
-
-        var mouse = GetViewport().GetMousePosition();
-        var size = GetViewport().GetVisibleRect().Size;
-        if (mouse.X < 0 || mouse.Y < 0 || mouse.X > size.X || mouse.Y > size.Y) return;
-
-        var push = Vector2.Zero;
-        if (mouse.X < EdgeMarginPixels) push.X -= 1;
-        if (mouse.X > size.X - EdgeMarginPixels) push.X += 1;
-        if (mouse.Y < EdgeMarginPixels) push.Y += 1;
-        if (mouse.Y > size.Y - EdgeMarginPixels) push.Y -= 1;
-        if (_rested is { } rested && mouse.DistanceTo(rested) < 4f) return;
-        _rested = null;
-        if (push == Vector2.Zero) return;
-
-        Touched();
-        _focusTarget += (Right() * push.X + Forward() * push.Y) * _distanceTarget * PanRate * delta;
+        var (on, back) = Back(_lift.Now);
+        var position = on + back;
+        // Whatever else it does gently: never inside a hill.
+        position.Y = Mathf.Max(position.Y, HeightAt(position.X, position.Z) + 0.8f);
+        var look = on - position;
+        Own = new LensPose(position, Mathf.Atan2(look.X, -look.Z), Mathf.Atan2(-look.Y, new Vector2(look.X, look.Z).Length()), FieldOfView);
+        Put(Own);
     }
 
-    private void OnButton(InputEventMouseButton button)
+    private void Put(LensPose pose)
     {
-        if (TraceInput) GD.Print($"mouse {button.ButtonIndex} {(button.Pressed ? "down" : "up")} at {button.Position}");
-
-        // A button let go is heard all the same: it may have been pressed before he was looked through.
-        if (Held && button.Pressed) return;
-        switch (button.ButtonIndex)
-        {
-            case MouseButton.WheelUp when button.Pressed:
-                Zoom(1);
-                break;
-            case MouseButton.WheelDown when button.Pressed:
-                Zoom(-1);
-                break;
-
-            case MouseButton.Middle:
-                if (button.Pressed && GroundUnder(button.Position) is { } point)
-                {
-                    Touched();
-                    _dragging = true;
-                    _grabbed = point;
-                }
-                else
-                {
-                    _dragging = false;
-                    if (TraceInput) GD.Print($"drag ended with focus {_focus}");
-                }
-                break;
-
-            case MouseButton.Right:
-                if (button.Pressed)
-                {
-                    Touched();
-                    // The orbit turns about the ground under the cursor, or about the focus
-                    // when the cursor is on the sky.
-                    _orbiting = true;
-                    _orbitReturn = button.Position;
-                    _pivot = GroundUnder(button.Position) ?? _focus;
-                    if (HoldsPointer) Input.MouseMode = Input.MouseModeEnum.Captured;
-                }
-                else if (_orbiting)
-                {
-                    _orbiting = false;
-                    if (!HoldsPointer) break;
-                    Input.MouseMode = Input.MouseModeEnum.Visible;
-                    // The viewport's own, which knows how far the layout is stretched: Input's wants pixels of the window.
-                    GetViewport().WarpMouse(_orbitReturn);
-                }
-                break;
-        }
+        Put(_camera, pose);
+        if (Jolt == Vector3.Zero && JoltRoll == 0f) return;
+        _camera.Position += _camera.Basis * Jolt;
+        _camera.RotateObjectLocal(Vector3.Back, JoltRoll);
     }
 
-    private void OnMotion(InputEventMouseMotion motion)
+    public static void Put(Camera3D lens, LensPose pose)
     {
-        if (Held) return;
-        if (_orbiting)
-        {
-            // Dragging right swings the camera to the right around the pivot; dragging up tilts
-            // it towards top-down. Direct rather than eased: a drag is already continuous under
-            // the hand, and the pivot only stays pinned if the camera is where the maths put it.
-            _yawTarget += motion.Relative.X * OrbitRadiansPerPixel;
-            _pitchTarget = Mathf.Clamp(
-                _pitchTarget - motion.Relative.Y * OrbitRadiansPerPixel,
-                Mathf.DegToRad(Lowest),
-                Mathf.DegToRad(HighestPitchDegrees));
-            _yaw = _yawTarget;
-            _pitch = _pitchTarget;
-            Place();
-
-            if (SubjectHeight is not null) return;
-
-            // Turning about the focus moved the pivot on screen; slide the focus so the pivot
-            // is back under the cursor. A translation is exact, so one correction does it.
-            if (GroundUnder(_orbitReturn) is { } now)
-            {
-                var shift = _pivot - now;
-                shift.Y = 0f;
-                _focus += shift;
-                _focusTarget = _focus;
-                Place();
-            }
-        }
-        else if (_dragging && GroundUnder(motion.Position) is { } under)
-        {
-            // The ground point grabbed stays under the cursor. Moving the camera is a pure
-            // translation, so on flat ground one correction is exact; on a hill the next
-            // motion event corrects the little that the changing height leaves over.
-            var shift = _grabbed - under;
-            shift.Y = 0f;
-            _focusTarget += shift;
-            _focus += shift;
-            Place();
-        }
+        lens.Position = pose.At;
+        lens.Basis = new Basis(Vector3.Up, -pose.Yaw) * new Basis(Vector3.Right, -pose.Pitch);
+        (lens.Fov, lens.Near) = (pose.Lens, pose.Near);
     }
 
     /// <summary>Where the ray through a screen point meets the ground, or null if it never does within reason.</summary>
     /// <remarks>
-    /// Marched along the height function rather than intersected with a plane, in steps that
-    /// start at half a metre and grow with distance, then bisected to the millimetre. A couple
-    /// of hundred height samples at most, which is nothing per frame.
+    /// Marched along the height function rather than intersected with a plane, in steps that start at half a metre and grow with distance, then halved to the
+    /// millimetre. A couple of hundred heights at most, which is nothing in a frame.
     /// </remarks>
     public Vector3? GroundUnder(Vector2 screen)
     {
         var origin = _camera.ProjectRayOrigin(screen);
         var direction = _camera.ProjectRayNormal(screen);
-        var limit = Mathf.Max(200f, _distance * 20f);
-
-        if (Terrain is null)
-        {
-            if (direction.Y >= -1e-4f) return null;
-            var flat = -origin.Y / direction.Y;
-            return flat > limit ? null : origin + direction * flat;
-        }
-
+        var limit = Mathf.Max(200f, Distance * 20f);
         float Above(float at)
         {
             var p = origin + direction * at;
-            return p.Y - (float)Terrain.Height(p.X, p.Z);
+            return p.Y - HeightAt(p.X, p.Z);
         }
 
         if (Above(0f) <= 0f) return null;
-
-        var previous = 0f;
-        var step = 0.5f;
+        float previous = 0f, step = 0.5f;
         for (var t = step; t < limit; t += step)
         {
             if (Above(t) <= 0f)
@@ -496,96 +338,10 @@ public partial class TacticalCamera : Node3D
                 }
                 return origin + direction * high;
             }
-
             if (direction.Y >= 0f && origin.Y + direction.Y * t > 80f) return null;
             previous = t;
             step = Mathf.Max(0.5f, t * 0.02f);
         }
-
         return null;
-    }
-
-    private Vector3 OnGround(Vector3 point)
-        => new(point.X, Terrain is null ? 0f : (float)Terrain.Height(point.X, point.Z), point.Z);
-
-    private void Ease(float delta)
-    {
-        var t = 1f - Mathf.Exp(-Smoothing * delta);
-
-        if (Bounds is { } bounds)
-        {
-            var end = bounds.End;
-            _focusTarget = new Vector3(Mathf.Clamp(_focusTarget.X, bounds.Position.X, end.X), 0f, Mathf.Clamp(_focusTarget.Z, bounds.Position.Y, end.Y));
-        }
-
-        _focus = _focus.Lerp(_focusTarget, Gliding ? 1f - Mathf.Exp(-GlideRate * delta) : t);
-        if (Gliding && _focus.DistanceTo(_focusTarget) < GlideDone) Gliding = false;
-        _yaw = Mathf.Lerp(_yaw, _yawTarget, t);
-        _pitch = Mathf.Lerp(_pitch, _pitchTarget, t);
-
-        // Distance eases in log space, so a notch in feels like a notch out.
-        _distance = Mathf.Exp(Mathf.Lerp(Mathf.Log(_distance), Mathf.Log(_distanceTarget), t));
-
-        if (Room is null) return;
-        // Zooming is as quick as without it; only the room's own changes are eased, quickly in and slowly out.
-        var left = RoomLeft();
-        _limit = Mathf.Lerp(_limit, left, 1f - Mathf.Exp(-(left < _limit ? DrawInRate : LetOutRate) * delta));
-    }
-
-    /// <summary>The furthest the room allows in this direction; never closer than the wheel can go.</summary>
-    private float RoomLeft()
-        => Room is null ? Most : Mathf.Max(Nearest, Room.Allow(OnGround(_focus) + Vector3.Up * LookHeight(_distance), _yaw, _pitch, Most));
-
-    /// <summary>The height looked at. The closer, the higher: from afar all of him, near to his face.</summary>
-    private float LookHeight(float distance)
-        => SubjectHeight is { } height ? Mathf.Lerp(height, 0.95f, Mathf.Clamp((distance - 1.2f) / 2.6f, 0f, 1f)) : 0f;
-
-    /// <summary>The direction along the ground the camera looks in.</summary>
-    private Vector3 Forward() => new(Mathf.Sin(_yaw), 0f, -Mathf.Cos(_yaw));
-
-    private Vector3 Right() => new(Mathf.Cos(_yaw), 0f, Mathf.Sin(_yaw));
-
-    private void Place()
-    {
-        var distance = Shown;
-        var ground = OnGround(_focus) + Vector3.Up * LookHeight(distance);
-        var back = -Forward() * (distance * Mathf.Cos(_pitch));
-        var up = Vector3.Up * (distance * Mathf.Sin(_pitch));
-
-        // Never inside a hill: a low camera behind a rise is lifted just clear of it.
-        var position = ground + back + up;
-        if (Terrain is not null)
-        {
-            position.Y = Mathf.Max(position.Y, (float)Terrain.Height(position.X, position.Z) + 1.5f);
-        }
-
-        else if (SubjectHeight is not null) position.Y = Mathf.Max(position.Y, 0.12f);
-
-        var look = ground - position;
-        Own = new LensPose(position, Mathf.Atan2(look.X, -look.Z), Mathf.Atan2(-look.Y, new Vector2(look.X, look.Z).Length()), FieldOfView);
-        _camera.Position = position;
-        _camera.LookAt(ground, Vector3.Up);
-        (_camera.Fov, _camera.Near) = (FieldOfView, NearPlane);
-        Shake();
-    }
-
-    private void Put(LensPose pose)
-    {
-        Put(_camera, pose);
-        Shake();
-    }
-
-    public static void Put(Camera3D lens, LensPose pose)
-    {
-        lens.Position = pose.At;
-        lens.Basis = new Basis(Vector3.Up, -pose.Yaw) * new Basis(Vector3.Right, -pose.Pitch);
-        (lens.Fov, lens.Near) = (pose.Lens, pose.Near);
-    }
-
-    private void Shake()
-    {
-        if (Jolt == Vector3.Zero && JoltRoll == 0f) return;
-        _camera.Position += _camera.Basis * Jolt;
-        _camera.RotateObjectLocal(Vector3.Back, JoltRoll);
     }
 }

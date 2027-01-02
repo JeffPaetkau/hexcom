@@ -20,7 +20,7 @@ namespace Hexcom.Game;
 public partial class SiteDemo : Node3D
 {
     private SiteView _view = null!;
-    private TacticalCamera _camera = null!;
+    private OrbitCamera _camera = null!;
     private Camera3D? _free;
     private Node _host = null!;
     private readonly Queue<string[]> _batch = new();
@@ -75,7 +75,7 @@ public partial class SiteDemo : Node3D
             RenderingServer.ViewportSetMeasureRenderTime(_bench.GetViewportRid(), true);
         }
         host.AddChild(_view);
-        _camera = new TacticalCamera();
+        _camera = new OrbitCamera();
         host.AddChild(_camera);
         _camera.ControlsEnabled = !picture;
 

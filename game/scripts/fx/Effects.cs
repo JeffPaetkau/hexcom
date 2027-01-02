@@ -30,6 +30,7 @@ public partial class Effects : Node3D
     private Pool<Flare> _flares = null!;
     private Pool<Case> _cases = null!;
     private Stains _stains = null!;
+    private Litter _litter = null!;
     private Texture2D _noise = null!;
 
     private float _now, _trauma, _pause;
@@ -56,7 +57,7 @@ public partial class Effects : Node3D
     public Shake Shake { get; private set; }
 
     /// <summary>How much of normal speed the battle should run at right now: 1, or less for the instant after a heavy hit.</summary>
-    public float TimeScale => _pause > 0f ? 0.12f : 1f;
+    public float TimeScale => _pause > 0f ? 0.04f : 1f;
 
     /// <summary>Whether anything is still on screen or still to come.</summary>
     public bool Busy => _due.Count > 0 || _bursts.Busy + _flashes.Busy + _streaks.Busy + _flares.Busy > 0;
@@ -89,6 +90,7 @@ public partial class Effects : Node3D
         _flares = new Pool<Flare>(this, 10, () => new Flare(_noise));
         _cases = new Pool<Case>(this, 40, () => new Case());
         AddChild(_stains = new Stains());
+        AddChild(_litter = new Litter());
 
         // One of everything far below the ground, one a frame, so the first shot of a battle does not wait for a shader or a picture.
         var away = new Vector3(0f, -400f, 0f);
@@ -109,7 +111,7 @@ public partial class Effects : Node3D
         if (_first.TryDequeue(out var first)) first();
         var real = (float)delta;
         _pause = Math.Max(0f, _pause - real);
-        var step = real * Speed * (_pause > 0f ? 0.25f : 1f);
+        var step = real * Speed * (_pause > 0f ? 0.15f : 1f);
         _now += step;
         _hot *= Mathf.Exp(-step / 2.5f);
 
@@ -156,6 +158,7 @@ public partial class Effects : Node3D
         _due.Clear();
         _bursts.Clear(); _flashes.Clear(); _glows.Clear(); _streaks.Clear(); _flares.Clear(); _cases.Clear();
         _stains.Clear();
+        _litter.Clear();
         foreach (var wait in _waiting.ToArray()) wait.TrySetResult();
         _waiting.Clear();
     }
@@ -165,6 +168,19 @@ public partial class Effects : Node3D
 
     /// <summary>Hold everything for an instant, as a heavy hit deserves. Seconds of real time.</summary>
     public void Punch(float seconds = 0.07f) => _pause = Math.Max(_pause, seconds);
+
+    /// <summary>A round or a knife has met somebody: for a moment next to nothing moves, longer if it is the end of him. Once for a burst, which would stutter otherwise.</summary>
+    public void HitStop(bool down)
+    {
+        if (!down && _now - _stopped < 0.5f) return;
+        _stopped = _now;
+        Punch(down ? 0.13f : 0.06f);
+    }
+
+    private float _stopped = -1f;
+
+    /// <summary>A boot has come down in soft ground and leaves its print. Compass degrees.</summary>
+    public void Tread(Vector3 at, float bearing) => _litter.Tread(at with { Y = Ground(at, 0f) }, bearing, _dice);
 
     // ---- shots ---------------------------------------------------------------------------------------------------------------
 
@@ -344,13 +360,31 @@ public partial class Effects : Node3D
         if (surface is not (Surface.Body or Surface.Armour or Surface.Field))
             _stains.Add(surface switch { Surface.Glass => Stains.Kind.Crack, Surface.Dirt => Stains.Kind.Scuff, _ => Kinetic(gun) ? Stains.Kind.Pock : Stains.Kind.Burn }, at, normal, 0.16f * force, _dice);
 
+        // What comes off a wall lies under it from then on.
+        if (surface == Surface.Concrete) Strew(at, normal, force, Mathf.RoundToInt(3 + 3 * force), paint);
+
         Sound?.PlayAt(surface switch
         {
             Surface.Concrete => Cue.HitConcrete, Surface.Metal => Cue.HitMetal, Surface.Dirt => Cue.HitDirt, Surface.Glass => Cue.HitGlass,
             Surface.Body => Cue.HitBody, Surface.Armour => Cue.HitArmour, _ => Cue.HitWood,
         }, at + normal * 0.4f);
         if (Kinetic(gun) && surface is Surface.Metal or Surface.Concrete && _dice.Randf() < 0.12f) Sound?.PlayAt(Cue.Ricochet, at + normal * 0.4f);
-        if (surface is Surface.Body or Surface.Armour && gun is Gun.Marksman or Gun.EnergyRifle) Punch(0.05f);
+    }
+
+    private void Strew(Vector3 at, Vector3 normal, float force, int count, Color? paint)
+    {
+        var side = new Vector3(-normal.Z, 0f, normal.X);
+        for (var i = 0; i < count; i++)
+        {
+            // Most of it close under the hole, the little further out.
+            var far = 0.10f + 0.9f * force * _dice.Randf() * _dice.Randf();
+            var lies = at + normal with { Y = 0f } * far + side * _dice.RandfRange(-0.6f, 0.6f) * (0.3f + far);
+            lies.Y = Ground(lies, at.Y);
+            if (lies.Y > at.Y) continue;
+            var size = _dice.RandfRange(0.02f, 0.06f) * (1f - 0.4f * far);
+            var tint = new Color(0.52f, 0.50f, 0.47f).Lerp(paint ?? new Color(0.45f, 0.43f, 0.40f), _dice.Randf() * 0.5f);
+            After(0.25f + _dice.Randf() * 0.5f, () => _litter.Chip(lies, size, tint, _dice));
+        }
     }
 
     /// <summary>Whether the fallen bleed.</summary>

@@ -102,7 +102,7 @@ internal sealed class Crossings
     }
 
     /// <summary>How much his left hand is on the top of it.</summary>
-    public float HandOn(float t) => _rolls ? Mathf.SmoothStep(0.06f, 0.19f, t) * (1 - Mathf.SmoothStep(0.60f, 0.74f, t)) : Mathf.SmoothStep(0.06f, 0.18f, t) * (1 - Mathf.SmoothStep(0.36f, 0.50f, t));
+    public float HandOn(float t) => _rolls ? Mathf.SmoothStep(0.06f, 0.19f, t) * (1 - Mathf.SmoothStep(0.57f, 0.82f, t)) : Mathf.SmoothStep(0.06f, 0.18f, t) * (1 - Mathf.SmoothStep(0.36f, 0.56f, t));
 
     /// <summary>How much of the rifle's way out to his right side, along his trunk, it has gone: rolling he must not lie on it.</summary>
     public float Beside(float t) => _rolls ? Mathf.SmoothStep(0.05f, 0.17f, t) * (1 - Mathf.SmoothStep(0.70f, 0.84f, t)) : 0;

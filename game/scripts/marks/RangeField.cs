@@ -55,8 +55,8 @@ public sealed class RangeGround
         _height = Mathf.CeilToInt((high.Y - low.Y) * PerMetre) + 1;
         Area = new Rect2(low - Vector2.One * texel / 2f, new Vector2(_width, _height) * texel);
 
-        var walls = ReachField.Walls(blinds, low, high);
-        var near = new ReachField.Buckets(walls, low, high);
+        var walls = Blinds.Walls(blinds, low, high);
+        var near = new Blinds.Buckets(walls, low, high);
 
         // The places in metre squares, for the few near a point to be found at once.
         int across = (int)(high.X - low.X) + 1, down = (int)(high.Y - low.Y) + 1;
@@ -65,7 +65,7 @@ public sealed class RangeGround
 
         var rows = new (List<ushort> Who, List<float> Share, int[] Counts)[_height];
         var levels = new float[_width * _height * 4];
-        Parallel.For(0, _height, ReachField.Few, y =>
+        Parallel.For(0, _height, Blinds.Few, y =>
         {
             var (who, share, counts) = (new List<ushort>(_width * 12), new List<float>(_width * 12), new int[_width]);
             var reach = (int)MathF.Ceiling(Kernel);
@@ -85,7 +85,7 @@ public sealed class RangeGround
                             var squared = (place - at).LengthSquared();
                             var t = 1f - squared / (Kernel * Kernel);
                             if (t <= 0f) continue;
-                            var seen = ReachField.Seen(at, place, close);
+                            var seen = Blinds.Seen(at, place, close);
                             if (seen <= 0.02f) continue;
                             if (squared < 1.44f) (under, over) = (Math.Min(under, places[i].Y), Math.Max(over, places[i].Y));
                             var weight = t * t * t * seen;
@@ -97,7 +97,7 @@ public sealed class RangeGround
                 counts[x] = who.Count - first;
                 for (var k = first; k < who.Count; k++) share[k] /= total;
                 var l = (y * _width + x) * 4;
-                (levels[l], levels[l + 1], levels[l + 2]) = (under, over, ReachField.OffWall(at, close));
+                (levels[l], levels[l + 1], levels[l + 2]) = (under, over, Blinds.OffWall(at, close));
             }
             rows[y] = (who, share, counts);
         });
@@ -165,7 +165,7 @@ public sealed class RangeGround
     internal Drawing Draw(RangeValues values, float good, float poor)
     {
         var fields = new float[4][];
-        Parallel.For(0, 4, ReachField.Few, band =>
+        Parallel.For(0, 4, Blinds.Few, band =>
         {
             // Each place pulls the ground round it in or out; near a limit only a little, so that the edge runs where the chance passes it.
             var pull = new float[values.Chance.Length];
@@ -202,7 +202,7 @@ public sealed class RangeGround
             for (var i = 0; i < fields[band].Length; i++) fields[band][i] = Math.Min(fields[band][i], fields[band + 1][i]);
 
         var packed = new byte[_width * _height * 4];
-        Parallel.For(0, 4, ReachField.Few, band =>
+        Parallel.For(0, 4, Blinds.Few, band =>
         {
             var distance = Outline.Distances(fields[band], _width, _height, 1f / PerMetre);
             for (var i = 0; i < distance.Length; i++) packed[i * 4 + band] = (byte)Math.Clamp(MathF.Round(127.5f + distance[i] / Deepest * 127.5f), 0f, 255f);

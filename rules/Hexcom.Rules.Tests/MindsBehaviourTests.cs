@@ -19,7 +19,7 @@ public class MindsBehaviourTests
     private static readonly Site Station = Outpost.Build();
 
     /// <summary>The outpost with the squad put where a test wants it. Anybody not named waits at the start, well out of it.</summary>
-    private static Rehearsal With(int seed, int rounds, IMind squad, params (string Name, double X, double Z)[] placed)
+    internal static Rehearsal With(int seed, int rounds, IMind squad, params (string Name, double X, double Z)[] placed)
     {
         var roster = OutpostRoster.Build(Station, seed, force: Force.Specialists).Select(e =>
         {
@@ -84,7 +84,7 @@ public class MindsBehaviourTests
         _out.WriteLine(play.Story());
         Assert.True(Man(play, "Lindqvist").Record.Shots > 0, "the test never got its shot off");
         Assert.All(Theirs(play).Where(s => s.InPlay), s => Assert.True(s.Alertness > Alertness.Relaxed, $"{s.Name} is oblivious"));
-        Assert.NotNull(play.Battle.Mission.Statistics.AlarmRound);
+        Assert.False(play.Battle.Mission.AlarmRaised, "the siren for one shot");
 
         var core = Station.Places.First(p => p.Kind == PlaceKind.Objective).At;
         Assert.True(Man(play, "Hale").Hex.Point().DistanceTo(core) < 8, "nobody stayed with the core");
@@ -123,25 +123,25 @@ public class MindsBehaviourTests
     }
 
     [Fact]
-    public void A_shape_in_the_distance_brings_a_pair_to_look_and_not_the_whole_garrison()
+    public void A_shape_in_the_distance_brings_whoever_saw_it_to_look_and_nobody_else_hears_of_it()
     {
         for (var seed = 1; seed < 100; seed++)
         {
-            var walk = new Puppet().Do("Reyes", 2, new StanceOrder(Stance.Standing), new MoveOrder(new Point(-15, 45).Hex())).Do("Reyes", 3, new MoveOrder(new Point(-26, 44).Hex()))
+            var walk = new Puppet().Do("Reyes", 2, new StanceOrder(Stance.Standing), new MoveOrder(new Point(-13, 41).Hex())).Do("Reyes", 3, new MoveOrder(new Point(-26, 44).Hex()))
                 .Do("Reyes", 4, new MoveOrder(new Point(-38, 46).Hex())).Do("Reyes", 5, new MoveOrder(new Point(-49, 40).Hex())).Do("Reyes", 6, new MoveOrder(new Point(-50, 38).Hex()), new LeaveOrder());
             // The others are nowhere on his trail: whoever goes to look is to find nobody.
             var play = With(seed, 12, walk, ("Reyes", -24, 44), ("Morgan", -50, -37), ("Okafor", -49, -38.5), ("Lindqvist", -51.5, -36));
-            var seen = play.Battle.Log.OfType<ContactChanged>().Where(c => play.Battle.Everyone[c.Observer].Side == Side.Hostile).Select(c => c.Contact.Certainty).DefaultIfEmpty().Max();
-            if (seen is < 50 or >= 75 || !play.Hostile.Trace.Thoughts.Any(t => t.Mood == "Searching" && t.Round <= 10)) continue; // Early enough for somebody to get there.
+            var thoughts = play.Hostile.Trace.Thoughts;
+            var looked = thoughts.Where(t => t.Reason.StartsWith("looking at something", StringComparison.Ordinal)).Select(t => t.Name).Distinct().ToList();
+            if (looked.Count == 0 || Theirs(play).Any(s => s.Alertness == Alertness.Combat)) continue;
 
             _out.WriteLine($"seed {seed}\n{play.Story()}");
-            var thoughts = play.Hostile.Trace.Thoughts;
             Assert.False(play.Battle.Mission.AlarmRaised, "the alarm for a shape in the dark");
-            Assert.Contains(thoughts, t => t.Reason.StartsWith("looking at something", StringComparison.Ordinal));
-            Assert.Contains(play.Battle.Log.OfType<WordPassed>(), w => play.Battle.Everyone[w.Caller].Side == Side.Hostile);
-            var went = thoughts.Where(t => t.Reason.StartsWith("going to look", StringComparison.Ordinal) || t.Reason.StartsWith("searching", StringComparison.Ordinal)).Select(t => t.Name).Distinct().ToList();
-            Assert.InRange(went.Count, 1, 3);
-            Assert.Contains(thoughts, t => t.Reason.StartsWith("covering", StringComparison.Ordinal));
+            Assert.InRange(looked.Count, 1, 2);
+            Assert.DoesNotContain(play.Battle.Log.OfType<WordPassed>(), w => w.Topic == Topic.Contacts && play.Battle.Everyone[w.Caller].Side == Side.Hostile);
+
+            // He found nothing, and is the warier for it.
+            Assert.All(looked, name => Assert.Equal(Alertness.Wary, Man(play, name).Alertness));
             return;
         }
 
@@ -373,7 +373,7 @@ public class MindsBehaviourTests
     public void Whoever_keeps_the_core_does_it_by_a_habit_that_can_be_read_and_every_fourth_round_holds_no_door()
     {
         int walks = 0, held = 0, watches = 0;
-        for (var seed = 1; seed <= 5; seed++)
+        for (var seed = 1; seed <= 8; seed++)
         {
             var play = MindsPlay.Raid(seed, new[] { "gap", "pad" }[seed % 2], force: Force.Trainees);
             var his = play.Hostile.Trace.Thoughts.Where(t => t.Name == "Hale").ToList();
@@ -467,7 +467,7 @@ public class MindsBehaviourTests
             }
 
             var down = new StanceOrder(Stance.Crouching);
-            return me.Stance != Stance.Crouching && view.Plan(down).Allowed ? down : new EndTurnOrder();
+            return me.Stance != Stance.Crouching && view.Plan(down).Allowed ? down : view.AllThrough ? new EndTurnOrder() : new PassOrder();
         }
 
         public ReactionOption React(SideView view, ReactionOffer offer) => offer.Options.First(o => o.Action == ReactionAction.Hold);

@@ -38,10 +38,6 @@ public sealed record BlastView
     public string? Refusal { get; init; }
 }
 
-/// <param name="Radius">Of what hurts there, or of the cloud.</param>
-/// <param name="Goes">It gets there.</param>
-/// <param name="Unseen">From where he stands he cannot see it come down.</param>
-public sealed record LandView(Vector3 From, Vector3 At, float Radius, bool Goes, bool Unseen);
 
 /// <param name="Least">The least it does him, 0 when it may miss him.</param>
 /// <param name="Chance">That it hurts him at all, 0 to 1.</param>
@@ -63,7 +59,7 @@ public partial class BlastPanel : ThrowPanel
     protected override bool Wants(HudState s)
     {
         if (s.Blast is not null) _shown = s.Blast; // keeps what it said while it slides away
-        return s.Blast is not null && Asked(s) && s.Target is null && s.Phase == HudPhase.Orders;
+        return s.Blast is not null && s.Target is null && s.Phase == HudPhase.Orders;
     }
 
     private static bool Short(BlastView b) => b.FallsShort >= WorthSaying;

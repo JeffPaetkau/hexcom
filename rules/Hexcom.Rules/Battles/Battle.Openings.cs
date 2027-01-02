@@ -56,10 +56,10 @@ public sealed partial class Battle
 
         // A hand's breadth more or less is seen only from near, by somebody who looks at it.
         if (!Field.IsOpen(id) && !FieldOf(observer.Side).IsOpen(id) && Field.IsCracked(id) != FieldOf(observer.Side).IsCracked(id)
-            && (metres > Rules.Noticing.CrackMetres || Bearing.Of(feet.Plan, middle) is { } way && Rules.Noticing.Attention(Bearing.Apart(way, observer.Facing)) < 1)) return false;
+            && (metres > Rules.Noticing.CrackMetres || Attention(observer, middle.Hex()) <= 0)) return false;
 
         // Beside a door he knows how it stands whichever way he is looking.
-        if (metres > 2 && Bearing.Of(feet.Plan, middle) is { } b && Rules.Noticing.Attention(Bearing.Apart(b, observer.Facing)) <= Rules.Noticing.RearShare) return false;
+        if (metres > 2 && Attention(observer, middle.Hex()) <= 0) return false;
         return EyesToward(observer, middle.Hex()).Any(eye => Field.SeesOpening(eye, id));
     }
 
@@ -75,7 +75,7 @@ public sealed partial class Battle
     private void SeeThrough(Soldier observer, Soldier subject)
     {
         if (_mistaken[(int)observer.Side].Count == 0) return;
-        if (FieldOf(observer.Side).Exposure(observer.Where, observer.Stance, subject.Where, subject.Stance, Leans(observer, subject.Where), Leans(subject, observer.Where)) >= Rules.Noticing.LeastExposure) return;
+        if (FieldOf(observer.Side).Exposure(observer.Where, observer.Stance, subject.Where, subject.Stance, Leans(observer), Leans(subject)) >= Rules.Noticing.LeastExposure) return;
 
         var look = LookBetween(observer, subject);
         var eye = Field.EyeOf(observer.Where, observer.Stance, look);
@@ -97,7 +97,7 @@ public sealed partial class Battle
 
         // His own side's comings and goings he knows about, so this was somebody else. The squad expects guards to use their doors.
         if (side != Side.Hostile || seen || doer is null) return;
-        Rouse(observer, Alertness.Wary);
+        Rouse(observer, Alertness.Alert);
         if (doer.InPlay) Suspect(observer, doer, Rules.Noticing.SignWorth, Field.MiddleOf(id).Hex(), 3);
     }
 

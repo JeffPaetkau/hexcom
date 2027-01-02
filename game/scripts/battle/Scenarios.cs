@@ -26,9 +26,9 @@ public static class Scenarios
         "smoke" => b => Ours(b) && Sees(b) && b.Active!.Smokes > 0,
         "reaction" => b => b.Phase == Phase.Reaction && b.Window!.Asked == Side.Player,
         "watching" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is not null,
-        "remembered" => b => Ours(b) && b.View(Side.Player).Remembered.Count > 0,
+        "remembered" => b => Ours(b) && false,
         // Somebody gone from sight whom a grenade would still find, if he has not moved.
-        "ago" => b => Ours(b) && b.Active!.Grenades > 0 && b.View(Side.Player).ContactsOf(b.Active.Id).Concat(b.View(Side.Player).Remembered)
+        "ago" => b => Ours(b) && b.Active!.Grenades > 0 && b.View(Side.Player).ContactsOf(b.Active.Id)
             .Any(c => c is { InView: false, RoundsOld: > 0 } && b.Plan(new ThrowOrder(c.Place)) is { Allowed: true, Blast.Victims.Count: > 0 }),
         // Somebody a grenade reaches only if he leans out past a corner for it.
         "round" => b => Ours(b) && b.Active!.Grenades > 0 && Round(b) is not null,
@@ -50,13 +50,15 @@ public static class Scenarios
         "stranger" => b => Ours(b) && Out(b, c => c.How == LearnedBy.Sound && Stranger(b, c)),
         "signs" => b => Ours(b) && Sees(b) && b.View(Side.Player).Contacts.Any(c => c.InView && b.View(Side.Player).ContactsOf(b.Active!.Id).All(o => o.Subject != c.Subject || !o.InView))
             && Out(b, c => c is { Identified: true, How: LearnedBy.Sight }) && Out(b, c => c is { Identified: true, How: LearnedBy.Sound, Blur: > 0.6 }) && Out(b, c => Stranger(b, c))
-            && b.View(Side.Player).Remembered.Count > 0,
+            && false,
         // A shot worth taking that he has to lean out for.
         "lean" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot: { Chance: > 0.3, LeansTo: not null } }),
         // A low wall in his way: he is sent over it.
         "vault" or "barrier" or "window" => b => Ours(b) && Over(b, name) is not null,
         "gap" => BeforeShots(),
         "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
+        // One of ours behind a wall or a corner from somebody in sight.
+        "pressed" => b => Ours(b) && Sees(b) && b.View(Side.Player).Contacts.Any(c => c.InView && c.Mind.Awareness == Awareness.Alerted && b.Field.CoverAgainst(b.Active!.Hex, c.Place.Point(), out _) == Rules.Grounds.Cover.Full),
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
             && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && b.Field.BuildingAt(c.Place)?.Id == "main"),
@@ -64,7 +66,7 @@ public static class Scenarios
         // A few metres short of a way out, where Leave is on the bar and cannot be done yet.
         "leaving" => b => Ours(b) && b.Round > 1 && b.View(Side.Player) is var v && v.ExitAt(b.Active!.Hex) is null && b.Mission.Exits.Any(e => e.At.DistanceTo(b.Field.Stand(b.Active!.Hex).Plan) < 18),
         // Somebody near who has no idea; somebody the silenced pistol is for; people in a room gas would fill; somebody who can still be stopped.
-        "knife" => b => Ours(b) && Off(b, c => c.Mind.Noticed == Rung.Unaware && Enumerable.Range(0, 6).Select(c.Place.Neighbour)
+        "knife" => b => Ours(b) && Off(b, c => c.Mind.Awareness == Awareness.Unaware && Enumerable.Range(0, 6).Select(c.Place.Neighbour)
             .Any(b.View(Side.Player).Reach(b.Active!, b.Active!.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk).Contains)),
         "silenced" => b => Ours(b) && Off(b, c => b.Plan(new FireOrder(c.Subject, "Aimed", true)) is { Allowed: true, Shot: { Unsuspecting: true, Chance: > 0.4 } }),
         "gas" => b => Ours(b) && b.Active!.Gases > 0 && Roomful(b) is not null,

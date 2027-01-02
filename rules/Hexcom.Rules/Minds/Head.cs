@@ -61,6 +61,7 @@ internal sealed class Head
     public int Moves;
     public int StartAp;
     public bool Called;
+    public int ShoutedAt = -1;
     public bool Pottered;
     public bool Closed;
     public int Frozen;
@@ -141,7 +142,6 @@ internal sealed class Head
     public (int Subject, Hex Place, double Blur, int Round)? Trail;
     public Hex? SearchSpot;
     public int SearchSpotSince;
-    public bool WordToMate;
     public int Partner = -1;
 }
 

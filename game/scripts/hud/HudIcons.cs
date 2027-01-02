@@ -52,6 +52,7 @@ public static class HudIcons
     public static string Of(ActionKind kind) => kind switch
     {
         ActionKind.Move => "move",
+        ActionKind.Pace => "walk",
         ActionKind.SnapShot => "snap",
         ActionKind.StandardShot => "standard",
         ActionKind.AimedShot => "aimed",
@@ -134,6 +135,10 @@ public static class HudIcons
         ["overwatch"] = "<path fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\" d=\"M12 20 4.7 6.400M12 20 19.3 6.4\"/><path d=\"M2.3 1.2 9 5.5 2.7 8.900zM21.7 1.2 15 5.500l6.3 3.400z\"/><circle cx=\"12\" cy=\"19.6\" r=\"3.4\"/><path fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" d=\"M8.6 9.700a8 8 0 0 1 6.8 0\"/>",
         ["ambush"] = "<path d=\"M4.5 9.800a4.7 4.7 0 0 1 9.4 0v3.700H4.500z\"/><rect x=\"12\" y=\"9.9\" width=\"11.5\" height=\"1.9\"/><path fill-rule=\"evenodd\" d=\"M.8 14.500h22.400V22.500H.8zM11.2 14.500v3.200h1.600v-3.200zM.8 17.700v1.300h22.400v-1.300zM5.8 19v3.500h1.600V19zM16.6 19v3.500h1.600V19z\"/>",
         ["crouch"] = "<path d=\"M7.8 5.400a3.6 3.6 0 0 1 7.2 0h1v1.200h-1.400a3.1 3.1 0 0 1-6.2 0h-.6z\"/><path d=\"M7.6 10h6.600l1 4.200H18v7.200h2v1.800h-5v-6H9.800l-3.2 6H2.200v-2.300h3z\"/><rect x=\"11\" y=\"10.6\" width=\"12\" height=\"1.8\"/>",
+        // How he goes: bare figures without a weapon, not to be taken for the order to get down or up.
+        ["creep"] = "<circle cx=\"17\" cy=\"8\" r=\"2.7\"/><path d=\"M13.6 11.500L7.600 13.300M7.600 13.300L12 17.300L10.800 21.800M7.600 13.300L6 18L2.600 21M13.400 12L14.800 16.200L18.400 16.800\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+        ["walk"] = "<circle cx=\"12.5\" cy=\"3.8\" r=\"2.7\"/><path d=\"M12 8.400L11.500 14.200M11.500 14.200L8 21.800M11.500 14.200L14.600 17.400L15.800 21.800M12 8.800L8.400 12.800M12 8.800L16.200 12.400\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+        ["run"] = "<circle cx=\"16\" cy=\"3.8\" r=\"2.7\"/><path d=\"M13.600 8L10.600 14M10.600 14L15.200 16.600L13.600 21.800M10.600 14L7.800 18.600L3 18.600M13.600 8.200L17 12L20.600 10.600M13 8.200L8.400 8.200L6.600 11.800\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
         ["stand"] = "<path d=\"M7.3 3.900a3.3 3.3 0 0 1 6.6 0h1V5h-1.300a2.9 2.9 0 0 1-5.7 0h-.6z\"/><path d=\"M7 8.200h6.400l.9 4.3-.7 2.100L16.3 23h-3.100l-2.4-6.600L8.2 23H5l2.5-8.400z\"/><rect x=\"10.5\" y=\"8.8\" width=\"12.5\" height=\"1.8\"/><path d=\"M10.2 10.500h6.500v2h-6.500z\"/>",
         ["reload"] = "<path fill-rule=\"evenodd\" d=\"M8.8 8.200h6.900c.1 4.7 1.2 8.9 3.2 13.100l-6.5 2C10.1 18.5 8.9 13.5 8.8 8.200zM11.2 11.200l.2 1.700h3.700l-.2-1.700zM12 15.300l.5 1.7 3.6-.4-.4-1.700z\"/><path d=\"M4.3 2 8.2 7H5.900v9.500H2.700V7H.4z\"/><rect x=\"8.8\" y=\"4.6\" width=\"7\" height=\"1.9\"/>",
         ["cool"] = "<path fill=\"none\" stroke=\"#fff\" stroke-width=\"2.2\" d=\"M12 1.500v21M2.9 6.750l18.2 10.500M21.1 6.75 2.9 17.250M8.8 3.4 12 6.600l3.2-3.200M8.8 20.600l3.2-3.2 3.2 3.2\"/>",

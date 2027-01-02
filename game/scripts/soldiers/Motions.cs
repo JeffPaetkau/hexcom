@@ -311,8 +311,11 @@ internal sealed class VaultMotion : Motion
 
         // The left palm goes to the top of it first, from above, and leaves it when his arm is at its end.
         Vector3 shoulders = body.Pelvis + new Basis(body.Chest) * (Rig.Shoulders - Rig.Rest[Rig.Pelvis]);
-        float reach = (body.Hand[0] - shoulders - new Basis(body.Chest) * new Vector3(-0.2114f, 0, 0)).Length();
-        float on = _over.HandOn(t) * Mathf.Clamp((0.74f - reach) / 0.16f, 0, 1);
+        Vector3 socket = shoulders + new Basis(body.Chest) * new Vector3(-0.2114f, 0, 0);
+        float reach = (body.Hand[0] - socket).Length();
+        float on = _over.HandOn(t) * Mathf.SmoothStep(0, 1, Mathf.Clamp((0.92f - reach) / 0.34f, 0, 1));
+        // What it cannot reach any more it has let go of, and comes along.
+        if (reach > 0.62f) { Vector3 back = (socket - body.Hand[0]) * (1 - 0.62f / reach); body.Hand[0] += back; body.Elbow[0] += back; }
         body.Hand[0].Y += 0.26f * (1 - on); body.Elbow[0].Y += 0.30f * (1 - on);
         // Before and after, his hands are where they are when he stands.
         body.Arm[0] = Mathf.SmoothStep(0.02f, 0.10f, t) * (1 - Mathf.SmoothStep(0.76f, 0.88f, t)); body.Arm[1] = 0.5f * body.Arm[0];
