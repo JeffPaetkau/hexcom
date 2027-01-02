@@ -37,6 +37,7 @@ internal sealed partial class Net
     {
         _coreOnAir |= onAir;
         foreach (var id in knowers) _dirty |= _coreGone.Add(id);
+        if (onAir) _words++;
     }
 
     // ---- where they came from ----
@@ -154,6 +155,10 @@ internal sealed partial class Net
         _dirty = true;
     }
 
+    /// <summary>Whether a sound he has in mind is shooting he heard, and no step of somebody's.</summary>
+    public bool HeardFightBy(int soldier, Hex place, double blur)
+        => _reports.Values.Any(r => r.Subject < 0 && r.KnownBy.Contains(soldier) && _lay.Metres(r.Place, place) <= Math.Max(6, blur + r.Blur));
+
     // ---- ground somebody has been shot on ----
 
     private readonly List<(Hex Hex, int Round, double Worth, HashSet<int> KnownBy)> _shotOver = new();
@@ -172,6 +177,7 @@ internal sealed partial class Net
         var loss = _losses.FirstOrDefault(l => l.Soldier == soldier);
         if (loss is null) _losses.Add(loss = new Loss { Soldier = soldier, Hex = hex, Round = round });
         loss.OnAir |= onAir;
+        if (onAir) _words++;
         var fresh = knowers.Where(loss.KnownBy.Add).ToList();
         if (fresh.Count == 0) return;
         _dirty = true;
@@ -246,7 +252,14 @@ internal sealed partial class Net
         if (caller != InCharge) return;
         _lastCall = (round, place);
         _ordered[caller] = (round, caller);
-        foreach (var id in reached) _ordered[id] = (round, caller);
+        foreach (var id in reached)
+        {
+            _ordered[id] = (round, caller);
+            Learn(id, round);
+        }
+
+        _wordsAnswered = _words;
+        _toSend = (round, caller, reached.ToList());
         _dirty = true;
     }
 
@@ -257,7 +270,10 @@ internal sealed partial class Net
     /// <summary>Where he would send them, if he is the one to say so and it is time he did.</summary>
     public Hex? OrdersDue(Soldier me, int round)
     {
-        if (InCharge != me.Id || !_known.TryGetValue(me.Id, out var fronts) || Nearest(fronts, me.Hex) is not { } place || !IsHot(me.Id)) return null;
+        if (InCharge != me.Id || !_known.TryGetValue(me.Id, out var fronts) || Nearest(fronts, me.Hex) is not { } place) return null;
+        // Until the siren goes he answers every further call with another order, and no more than one a round.
+        if (!_alarmUp && (_lastCall is not { } first || first.Round < round && _words > _wordsAnswered)) return place;
+        if (!IsHot(me.Id)) return null;
         return _lastCall is { } last && _ordered.TryGetValue(me.Id, out var own) && own.By == me.Id && round - last.Round < OrdersLast && _lay.Metres(last.Place, place) < 14 ? null : place;
     }
 

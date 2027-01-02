@@ -83,6 +83,18 @@ public sealed record MindModel
     /// <summary>How many of them go to watch the way the others came in, once the siren has gone and it is known.</summary>
     public int BackDoor { get; init; } = 1;
 
+    /// <summary>How near to it somebody runs who has been sent to see. The rest of the way he walks, and looks.</summary>
+    public double RunsUpTo { get; init; } = 28;
+
+    /// <summary>What a place is worth from which he can shoot only next time, as a share of what those shots would be.</summary>
+    public double Eager { get; init; } = 0.35;
+
+    /// <summary>How many of those who are free are sent to see with one order.</summary>
+    public int SentAtOnce { get; init; } = 2;
+
+    /// <summary>With which order whoever is in charge has the alarm raised as well.</summary>
+    public int AlarmOnOrder { get; init; } = 2;
+
     /// <summary>Shooting nearer than this, wall or no wall, is happening to him.</summary>
     public double NextDoor { get; init; } = 11;
 

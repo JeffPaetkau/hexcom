@@ -220,9 +220,9 @@ public sealed partial class Battle
         track.Lost = null;
         if (how != LearnedBy.Sight) (track.Heading, track.StanceKnown) = (null, false);
 
-        // What wakes him is more than his own eyes and ears if he is shot at, or told, or finds a friend dead: then he believes it at once.
-        var news = how is LearnedBy.BeingShot or LearnedBy.Flash or LearnedBy.Told or LearnedBy.Body;
-        if (news) observer.Unready = false;
+        // What wakes him is more than his own eyes and ears if he is shot at, or finds a friend dead: then he believes it at once. What he is told is another matter: Word.
+        var news = how is LearnedBy.BeingShot or LearnedBy.Flash or LearnedBy.Body;
+        if (news || how == LearnedBy.Told) observer.Unready = false;
         if (track.Certainty >= n.Alerted || news && track.Certainty >= n.Searching) Stir(observer, Alertness.Combat);
         else if (track.Certainty >= n.Suspicious) Stir(observer, Alertness.Alert);
 
@@ -367,8 +367,8 @@ public sealed partial class Battle
             if (fight) LearnNews(listener, Topic.Shooting);
             var bang = Rules.Noise.OfShot(far);
 
-            // Something with a silencer is no more than a sound somebody goes to look into.
-            if (!fight && bang.Rouses > Alertness.Alert) bang.Rouses = Alertness.Alert;
+            // Whoever has a grenade go off beside him needs nobody to tell him.
+            if (kind == NoiseKind.Blast && Metres(listener.Where, place) <= Rules.Noise.BlastAlerts) bang.Rouses = Alertness.Combat;
 
             if (listener.Side == source.Side)
             {
@@ -488,6 +488,7 @@ public sealed partial class Battle
             {
                 if (!Reaches(caller, friend, channel)) continue;
 
+                Word(caller, friend, channel);
                 var theirs = _tracks[friend.Id, track.Subject];
                 if (theirs.InView) continue;
                 var newer = theirs.Certainty >= Rules.Noticing.Searching && theirs.Confirmed < track.Confirmed;
@@ -510,6 +511,13 @@ public sealed partial class Battle
 
         Overheard(caller, channel);
     }
+
+    /// <summary>
+    /// What a word makes of whoever hears it. Somebody who has seen them and shouts it alerts those he shouts to. A voice on the radio alerts nobody: the man knows that
+    /// there is something, and where, and looks that way.
+    /// </summary>
+    private void Word(Soldier caller, Soldier friend, Channel channel)
+        => Rouse(friend, caller.Side == Side.Player || channel == Channel.Siren || channel == Channel.Shout && caller.Alertness == Alertness.Combat ? Alertness.Combat : Alertness.Alert);
 
     /// <summary>Anybody watching him sees that he calls, and no more than that.</summary>
     private void Seen(Soldier caller, Channel channel)

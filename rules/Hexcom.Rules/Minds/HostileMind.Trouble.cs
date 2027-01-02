@@ -72,7 +72,8 @@ public sealed partial class HostileMind
         var goal = head.SearchSpot ?? place;
         var words = _lay.Metres(goal, place) < 6 ? $"going to look {_marks.Of(place)}" : $"searching {_marks.Of(goal)}";
         var believed = threats.Count > 0 ? threats : new List<Threat> { new(-1, place, blur, Stance.Standing, 0.4, false, false, 50, null) };
-        var spend = 62 - (head.StartAp - me.Ap);
+        // Over there he keeps enough back to answer what he finds. He need not as long as he is well away from it.
+        var spend = _lay.Metres(me.Hex, place) > Model.RunsUpTo ? me.Ap - 15 : 62 - (head.StartAp - me.Ap);
         if (head.SearchSpot is not null && head.Moves < 2 && spend > 12)
         {
             head.Moves++;
@@ -277,7 +278,7 @@ public sealed partial class HostileMind
 
         // What he has found out himself and not passed on goes first.
         var own = contacts.Where(c => c.How != LearnedBy.Told && c.Certainty >= 50 && c.RoundsOld <= 1).OrderByDescending(c => c.Certainty).FirstOrDefault();
-        if (own is not null && CallIn(view, me, head, own) is { } call) return call;
+        if (own is not null && me.Alertness == Alertness.Combat && CallIn(view, me, head, own) is { } call) return call;
 
         // Off-duty people have to find their boots first; a man running for the alarm goes without.
         if (head.KitLeft > 0 && errand.Job != Job.Alarm)
@@ -292,7 +293,7 @@ public sealed partial class HostileMind
             return Stand(view, me, head, believed, new Errand(Job.Guard, me.Hex, errand.Trouble, null, "hurt, staying back and watching"));
 
         // Shooting on the other side of a wall is not something to wait out, whatever he was told to wait for.
-        if (head.CloseBy is { } bang && view.Round - bang.Round <= 1 && errand.Job is Job.Flank or Job.CutOff or Job.Cover or Job.Search or Job.Guard or Job.Hold or Job.DigIn)
+        if (me.Alertness == Alertness.Combat && head.CloseBy is { } bang && view.Round - bang.Round <= 1 && errand.Job is Job.Flank or Job.CutOff or Job.Cover or Job.Search or Job.Guard or Job.Hold or Job.DigIn)
         {
             // Where a mate has just been dropped he does not go in after him; he covers the way in, and goes when it has been quiet a moment.
             if (_net.Trap(bang.Place, view.Round))

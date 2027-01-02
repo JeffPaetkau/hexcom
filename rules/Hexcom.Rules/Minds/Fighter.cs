@@ -228,7 +228,9 @@ internal sealed class Fighter
                     if (shoot == Stance.Crouching && end == Stance.Standing) continue;
                     var forShots = shoot == end ? left : left - 8;
                     var gain = Best(me, hex, shoot, shootable, forShots, want.Suppress);
-                    var kept = gain.Worth > 0 ? 0 : Holding(me, hex, end, threats, left);
+                    // Out of sight and with nobody in his own is safe, and no use to anybody: a place to shoot from next time is worth something.
+                    var kept = gain.Worth > 0 ? 0 : Holding(me, hex, end, threats, left)
+                        + (_model.Eager > 0 ? _model.Eager * Best(me, hex, shoot, shootable, Soldier.FullTurn, want.Suppress).Worth : 0);
                     var score = gain.Worth - (gain.Worth > 0 ? want.Quiet : 0) + kept - risk - task - crowd - haste + blur;
                     if (best is null || score > best.Score)
                         best = new Intent(hex, end, shoot, gain.Target, gain.Mode, false, score, gain.Worth + kept, risk, task);
