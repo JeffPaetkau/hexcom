@@ -264,7 +264,7 @@ public sealed partial class HostileMind : IMind
         if (_lay.Metres(head.WasAt, me.Hex) > 2.5) head.Busy = view.Round - 1;
         head.WasAt = me.Hex;
         head.Glance = view.Round % 3 == me.Id % 3 ? head.Luck.Next(-50, 50) : 0;
-        head.Called = head.Pottered = head.Closed = head.WordToMate = false;
+        head.Called = head.Pottered = head.Closed = false;
         head.Pending = null;
         head.Futile.Clear();
         Look(view, me, head);
@@ -349,6 +349,14 @@ public sealed partial class HostileMind : IMind
             return;
         }
 
+        // Whoever thinks it was nothing goes about his business.
+        if (me.Alertness < Alertness.Alert)
+        {
+            head.Trail = null;
+            if (head.Mood != Mood.Routine || me.Alertness == Alertness.Wary) Be(Mood.Guarding);
+            return;
+        }
+
         // Something more than what he already thought nothing of.
         var on2 = contacts.Where(c => !Forgotten(head, c, round) && c.RoundsOld <= Model.SearchRounds
                 // Shooting a long way off is a direction and not a man.
@@ -359,9 +367,7 @@ public sealed partial class HostileMind : IMind
         if (on2 is not null)
         {
             head.Trail = (on2.Subject, on2.Place, on2.Blur, round - on2.RoundsOld);
-            var sure = on2.Rung >= Rung.Searching || (head.Mood is Mood.Searching or Mood.Fighting && on2.Certainty >= 25)
-                       || (head.Mood == Mood.Suspicious && round - head.MoodSince >= Model.LookRounds && on2.Certainty >= Model.GoAndLookAt);
-            Be(sure ? Mood.Searching : Mood.Suspicious);
+            Be(me.Alertness == Alertness.Combat ? Mood.Searching : Mood.Suspicious);
             return;
         }
 

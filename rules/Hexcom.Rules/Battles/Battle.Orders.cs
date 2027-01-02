@@ -403,6 +403,12 @@ public sealed partial class Battle
                 TakeStance(s, stance.Stance, plan.Cost);
                 break;
 
+            case FireOrder shoots:
+                Clock = done;
+                TakeInHand(s, shoots.Sidearm ?? s.Drawn, Drawing(s, shoots.Sidearm), done - plan.Cost);
+                Shoot(s, _everyone[plan.Shot!.Target], plan.Shot.Mode, done);
+                break;
+
             case ReadyWeaponOrder:
                 if (s.Drawn) s.SidearmMagazines--;
                 (s.Loaded, s.Heat) = (s.Weapon.Magazine, 0);

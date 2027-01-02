@@ -135,7 +135,7 @@ public sealed class Audit
     /// <summary>Points beside a door or a window, for it hides its own middle.</summary>
     private IEnumerable<Spot> Around(Point place)
     {
-        foreach (var r in new[] { 0.15, 0.3, 0.45, 0.6, 0.7, 1.6, 2.4 })
+        foreach (var r in new[] { 0.15, 0.3, 0.45, 0.6, 0.7, 1.6, 2.4, 3.2 })
         for (var a = 0; a < 48; a++)
         foreach (var up in new[] { 0.6, 1.27, 1.44, 1.66 })
         {

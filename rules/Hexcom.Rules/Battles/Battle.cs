@@ -177,6 +177,7 @@ public sealed partial class Battle
         // A guard who is alerted stays so. One who was only suspicious and has found nothing goes back to his post, and is the warier for it.
         if (before != Alertness.Alert || quiet < Rules.Noticing.AlertCools) return;
         soldier.Warier = true;
+        foreach (var o in Opponents(soldier).ToList()) Forget(Of(soldier, o));
         Become(soldier, Alertness.Wary);
     }
 
