@@ -514,7 +514,8 @@ public sealed partial class Intent : Node
         };
 
         var lying = _stage.Own.Any(o => o.Held is { Ambush: true } && o.InPlay);
-        if (lying && targets.Count > 0)
+        // The next of ours can still join them; the signal is for one who lies there himself, or can no longer.
+        if (lying && targets.Count > 0 && (me.Held is { Ambush: true } || trap.Refusal is not null))
             yield return new ActionView
             {
                 Id = "spring", Kind = ActionKind.Ambush, Name = "Spring ambush", Refusal = _survey.Plan(new SpringAmbushOrder(targets[0])).Refusal,
