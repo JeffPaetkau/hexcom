@@ -5,6 +5,9 @@
 D=$(cd "$(dirname "$0")/.." && pwd); cd "$D"
 R="$(cygpath -m "$LOCALAPPDATA")/Temp/hexcom_runs/check-$(basename "$D")"; mkdir -p "$R"
 what=${1:-all}; began=$SECONDS
+# Two at once would empty each other's results.
+if [ -s "$R/busy" ] && kill -0 "$(cat "$R/busy")" 2> /dev/null; then echo "a check is running here already"; exit 1; fi
+echo $$ > "$R/busy"; trap ': > "$R/busy"' EXIT
 
 for p in game rules/Hexcom.Rules.Tests; do
   dotnet build $p --nologo > "$R/build.txt" 2>&1 || { echo "FAILED  build of $p"; grep -m5 " error " "$R/build.txt"; exit 1; }
