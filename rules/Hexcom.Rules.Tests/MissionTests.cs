@@ -57,7 +57,7 @@ public class MissionTests
     private static void Go(Battle battle, double x, double z)
     {
         var to = battle.Field.Nearest(new Point(x, z))!.Value;
-        if (battle.Active!.Hex != to) Assert.True(battle.Commit(new MoveOrder(to, Gait.Run)).Allowed);
+        if (battle.Active!.Hex != to) Assert.True(battle.Commit(new MoveOrder(to, battle.Active.CarriesCore ? Gait.Walk : Gait.Run)).Allowed);
         battle.AnswerSuggested();
     }
 

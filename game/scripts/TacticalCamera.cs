@@ -179,6 +179,7 @@ public sealed partial class TacticalCamera : Node3D
     {
         var step = (float)Math.Min(delta, 0.1);
         SinceTouched += step;
+        ReadGrip((float)delta);
         if (_turning) SinceTouched = 0f;
         var pushed = Vector2.Zero;
         if (ControlsEnabled && !Held && Listening)

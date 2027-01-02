@@ -117,19 +117,19 @@ public sealed partial class HudFeed
     {
         Hex? about = _intent.Mode switch { Mode.Move => _intent.HoverUnit is null ? _intent.Hover : null, Mode.Grenade => _intent.ThrowsFrom, _ => null };
         if (about is not { } hex || hex != me.Hex && _survey.Reach?.Contains(hex) != true) return [];
-        if (_covers.Hex == hex && _covers.Field == _field.Version && _covers.Stance == me.Stance && _covers.Log == _stage.Version) return _covers.Sides;
+        if (_covers.Hex == hex && _covers.Field == _field.Version && _covers.Stance == _survey.Stands && _covers.Log == _stage.Version) return _covers.Sides;
         var sides = new List<CoverSide>();
         // Round it only where he can get to, and from there in one step: nothing of the next room.
         foreach (var near in _field.StepsFrom(hex).Where(s => s.Kind == StepKind.Walk && _survey.Reach?.Contains(s.To) == true).Select(s => s.To).Distinct().Prepend(hex))
         {
             var cover = _field.CoverOf(near);
             // A shield that stands there and is no help: somebody in sight has him without any, round it or along the wall. What does count against another stays as it is.
-            var (flanked, counts) = near == hex ? Against(near, me.Stance) : (false, new HashSet<int>());
+            var (flanked, counts) = near == hex ? Against(near, _survey.Stands) : (false, new HashSet<int>());
             for (var side = 0; side < 6; side++)
                 if (cover[side] != Rules.Grounds.Cover.None || flanked)
                     sides.Add(new CoverSide(On(near), side, cover[side] switch { Rules.Grounds.Cover.Half => CoverHeight.Half, Rules.Grounds.Cover.Full => CoverHeight.Full, _ => CoverHeight.None }, flanked && !counts.Contains(side)));
         }
-        _covers = (hex, _field.Version, me.Stance, _stage.Version, sides);
+        _covers = (hex, _field.Version, _survey.Stands, _stage.Version, sides);
         return sides;
     }
 

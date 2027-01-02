@@ -56,7 +56,7 @@ public sealed class CommandLine
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places") || Has("--acts");
         Trials = Has("--trials");
         Lead = Text("--lead");
-        HandTest = Lead is not null || Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--cut-test") && !Auto;
+        HandTest = Lead is not null || Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--stance-test") || Has("--exit-test") || Has("--cut-test") && !Auto;
         CutWatch = Has("--cut-test") && Auto;
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");

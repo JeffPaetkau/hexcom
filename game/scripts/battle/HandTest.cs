@@ -50,6 +50,10 @@ public sealed partial class HandTest : Node
     /// <summary>Somebody outside plays, by words in this folder.</summary>
     public string? LedFrom { get; init; }
 
+    /// <summary>The ways out, drawn at once, and whether the middle of a hex lies in what is drawn for one.</summary>
+    public Func<System.Collections.Generic.IEnumerable<Action>> PaintWays { get; init; } = () => [];
+    public Func<string, Hex, bool> InWayOut { get; init; } = (_, _) => false;
+
     public override void _Ready()
     {
         Directory.CreateDirectory(_folder);
@@ -121,6 +125,18 @@ public sealed partial class HandTest : Node
             if (OS.GetCmdlineUserArgs().Contains("--point-test"))
             {
                 await Pointing();
+                goto Done;
+            }
+
+            if (OS.GetCmdlineUserArgs().Contains("--exit-test"))
+            {
+                await Exits();
+                goto Done;
+            }
+
+            if (OS.GetCmdlineUserArgs().Contains("--stance-test"))
+            {
+                await Stances();
                 goto Done;
             }
 
