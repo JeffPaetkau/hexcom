@@ -87,7 +87,7 @@ public partial class TagLayer
         var pips = most > 0 ? PipsWide(most) : 0;
         var level = 2;
         if (!meant && moment is null)
-            while (level > 0 && !Room(e.Id, Anchor(Shape(level)), Shape(level), true, 24)) { level--; if (level == 1 && doing == "") level = 0; _memory[e.Id].Bare = 0; }
+            while (level > 1 && !Room(e.Id, Anchor(Shape(level)), Shape(level), true, 24)) { level--; _memory[e.Id].Bare = 0; }
 
         Rect2 Shape(int at)
         {
@@ -172,11 +172,9 @@ public partial class TagLayer
 
             var mark = s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : s.Overwatch ? "overwatch" : "";
             var signs = mark == "" ? 0 : 18f;
-            var named = true;
             var pips = PipsWide(s.HpMax);
-            Rect2 Shape() { var wide = Mathf.Max((named ? HudStyle.Width(s.Name, Strong, 14) : 0) + signs, pips) + 8; return new Rect2(-wide / 2, -25, wide, 25); }
+            Rect2 Shape() { var wide = Mathf.Max(HudStyle.Width(s.Name, Strong, 14) + signs, pips) + 8; return new Rect2(-wide / 2, -25, wide, 25); }
             Vector2 Anchor() => new(Mathf.Clamp(on.X, 6 + Shape().Size.X / 2, Home.Size.X - 6 - Shape().Size.X / 2), on.Y - 9);
-            if (!s.Active && !hot && !Hud.More) named = Room(s.Id, Anchor(), Shape(), true, 24);
             Rect2 body = default;
             if (s.Active)
             {
@@ -190,10 +188,10 @@ public partial class TagLayer
 
             DrawRect(plate, new Color(Dark, s.Active || hot ? 0.74f : 0.42f));
             if (plate.End.Y < on.Y - 16 || Mathf.Abs(seat.X - on.X) > 14) DrawLine(new Vector2(Mathf.Clamp(on.X, plate.Position.X + 4, plate.End.X - 4), plate.End.Y), on, Ours.Fade(0.6f), 1f, true);
-            var wide = (named ? HudStyle.Width(s.Name, Strong, 14) : 0) + signs;
+            var wide = HudStyle.Width(s.Name, Strong, 14) + signs;
             var x = Mathf.Round(seat.X - wide / 2);
-            if (named) x += this.Words(new Vector2(x, plate.Position.Y + 1), s.Name, Strong, 14, s.Active || hot ? Ink : member is { CanAct: false } ? Faint : Ours);
-            if (mark != "") this.Icon(mark, new Vector2(x + (named ? 11 : 9), plate.Position.Y + 9), 13, s.CarryingCore ? Gold : Ink);
+            x += this.Words(new Vector2(x, plate.Position.Y + 1), s.Name, Strong, 14, s.Active || hot ? Ink : member is { CanAct: false } ? Faint : Ours);
+            if (mark != "") this.Icon(mark, new Vector2(x + 11, plate.Position.Y + 9), 13, s.CarryingCore ? Gold : Ink);
             Pips(this, new Rect2(Mathf.Round(seat.X - pips / 2), plate.End.Y - 7, pips, 4), s.Hp, s.HpMax, (float)s.Hp / Mathf.Max(s.HpMax, 1) is var share && share > 0.6f ? Ours : OfHealth(share));
 
             var id = s.Id;

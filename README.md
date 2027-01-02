@@ -54,6 +54,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 [docs/api.md](docs/api.md) is what the rules offer.
 
 ```bash
+bash tools/check.sh                       # everything in under ten minutes: rules, hand tests and three bot raids; also: rules, hands or auto
 dotnet test rules/Hexcom.Rules.Tests --nologo
 ```
 
@@ -75,6 +76,6 @@ bash run.sh 60 res://scenes/GridDemo.tscn --views yard,hall,dark --shot E:/somew
 bash run.sh 40 --quit-test briefing                                  # leaves at a bad moment, for a clean end: briefing, or with --skip-briefing: menu or close
 ```
 
-Moments for `--scenario`: `start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second` (the last three with `--film-vaults`: pictures of him going over it; `--film-ducks`: of whoever ducks). `--film-shots` with `--scenario shot --fixed-fps 60`: shots and what they hit, frame by frame, into `--shots`. `--unseen-test` with `--scenario shot --fixed-fps 60 --headless`: whether anything drawn or heard of a shot leads back to somebody unseen. More flags: `--at-round N`,
+Moments for `--scenario`: `start contact shot pressed aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second` (the last three with `--film-vaults`: pictures of him going over it; `--film-ducks`: of whoever ducks). `--film-shots` with `--scenario shot --fixed-fps 60`: shots and what they hit, frame by frame, into `--shots`. `--unseen-test` with `--scenario shot --fixed-fps 60 --headless`: whether anything drawn or heard of a shot leads back to somebody unseen. More flags: `--at-round N`,
 `--shot-when "Being watched?"` (the picture waits for a label), `--tip see` (a tip by its name, for a picture), `--read N` (with `--auto`: through the briefing, begun N seconds after it is ready), `--careful`, `--switch`,
 `--smoke-first` (bots that creep, cut the power, throw smoke), `--smoke x,z` (a cloud for a picture; with `--as-gas` gas, at the feet of whoever is up), `--skip-briefing`, `--way gap|gate|rear|pad`, `--again N` (try again N times), `--difficulty easy|normal|hard`, `--force trainees|specialists`, `--no-hud` (nothing but the place and the people), `--rigid` (kit that does not swing, cloth without new folds), `--msaa` (edges as they were before, to compare), `--range` (as if Z had been pressed), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.

@@ -360,7 +360,7 @@ public partial class Soldier
 
         // His palm on top of it.
         // One keeps it there, another only holds on to it while he looks over.
-        bool rests = now && hold.Faces && (hold.Way == 0 || hold.Way == 1 && _glance > 0) && !_suppressed && _shies < 0.1f;
+        bool rests = now && hold.Faces && (hold.Way == 0 || hold.Way == 1 && _glance > 0) && !_suppressed && _shies < 0.1f && _ached > 1;
         _handOn = Mathf.MoveToward(_handOn, rests ? 1 : 0, life / (rests ? 0.45f : 0.22f));
         // It stays where he put it until it has left.
         if (rests && _handOn < 0.2f || rests && _palmAt is null)
