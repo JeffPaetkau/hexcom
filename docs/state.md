@@ -1,7 +1,18 @@
-# Where it stands (2 January 2027, 1:05 PM)
+# Where it stands (2 January 2027, 1:50 PM)
 
 **The game close to classic XCOM 2 is playable from briefing to debrief**: `play.cmd`. What it is: [design.md](design.md). Jeff played 15f on 2 January 2027: "Overall much closer to the game I want to build." On Easy, "about right in that context" (a first mission with recruits). Next, by their choice: make this one raid really good.
 The game before it (his own eyes, initiative, walking by hand) and this file as it was then are on tag `tonight-joined-14h`.
+
+**New in fifteen-i (2 January 2027, 1:50 PM, tag `tonight-joined-15i`)**: mends from Jeff's raid with 15h (Easy, rear wall, won in round 10).
+- Q and E, Page Up and Page Down the other way round.
+- The view stays with whoever was sent off with his last points until he has arrived; Tab, F1 to F4 or a click asks for another meanwhile.
+- **Whoever watches is drawn looking along his cone.** Beside a wall he turned his back or shoulder to it; the rules had him right. In one raid 8 of 11 were drawn wrong, now none (`--hand-test --wall-watch`; the stand-in figures of
+  the other headless tests cannot show it).
+- **An open door is its frame and its slid leaves, not the gap**: through the gap it is the floor behind that is meant. Before, a click there shut the door.
+- A shot through a thin wall within a house says "Through the inside wall: half the damage", not the name of the building.
+- **Reloading from recordings**: the magazine is drawn, falls and stays, a new one comes from the pouch. The movement is in `game/assets/soldiers/motion/local/reload.json`, from Mixamo, so not in git: copied by hand into each
+  checkout the game is built from; without it the movement made by hand plays. A hand is on the door before it moves.
+- Checked on master: `tools/check.sh` 28 of 28, no second tries; a whole raid drawn, seed 20493, lost in round 13 (the bot; four down, two of theirs), no fault, a picture of each of its 23 action shots looked at. Reloading seen on film from near by, not in that raid.
 
 **New in fifteen-h (2 January 2027, 1:05 PM, tag `tonight-joined-15h`)**: the larger wishes from Jeff's first raid.
 - **Guards use the points they have**: the three in ten who froze at the first sight of ours are gone. Who sees one of ours in his own turn stops and plans again: shoots, gets behind cover or out of the line, or calls. One who
@@ -66,7 +77,8 @@ a whole raid drawn, seed 21, won in round 22, two out and two down, no fault, it
 - Rarely (5 times in 183 raids) a guard still runs up to one of ours and has no points left for a shot. The gate is the weak way in.
 - Three doors cannot be opened from beside the frame on one side: front and west door of the command block from inside, north door of the barracks from outside.
 - Going to a window, or throwing in at a door, from further off is not one order yet. A throw beside a wall looks tight.
-- Ready and not in it: the hand on the door before it moves (`xcom-soldiers` 4dcf11e0). Still made by hand: reloading, being hit; recordings for both are on this computer (material/mocap, those from Mixamo never on GitHub).
+- Still made by hand: being hit; recordings for it are on this computer (material/mocap, those from Mixamo never on GitHub). Reloading while walking was measured, not looked at.
+- Somebody in a doorway stands a third of a metre behind the line of the wall, so along the wall he is hidden and a shot does half; to Jeff he looked as if he stood in the open doorway.
 - Action shots come as often as they should but have to be much better (Jeff).
 
 **Known since 15f**
