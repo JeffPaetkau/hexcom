@@ -1,6 +1,6 @@
 """Hands fitted to the rifles -> game/assets/soldiers/hand.json, which the game's Hands.cs reads. About a minute.
 
-    python -I fit_hands.py [--rifle-of-morgan faces.bin]
+    python -I fit_first.py [--rifle-of-morgan faces.bin]
 
 A palm is pushed against the weapon until the glove lies on it, each finger is bent joint by joint until the next part of it meets the metal,
 the thumb is the best of ten thousand, the forefinger lies along the receiver, and once more with its pad on the trigger. Needs Morgan's model

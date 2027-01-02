@@ -1,6 +1,6 @@
 """Hands fitted to every rifle -> game/assets/soldiers/hand.json (the fingers) and the palms for WeaponSpec.cs, which it prints. Some five minutes.
 
-    python -I fit_hands.py FOLDER [rifle ...]      FOLDER: what the game wrote with --surfaces (see surfaces.py)
+    python -I fit_hands.py FOLDER [rifle ...] [--left]      FOLDER: what the game wrote with --surfaces (see surfaces.py)
 
 The palm is laid against the weapon in many ways and the best is kept: the left one under the fore-end, cupped, its heel on his side of it; the right one as high on
 the grip as it goes. In each of them the fingers are closed joint by joint, each until the glove's own surface meets the metal, and the thumb comes over from the
@@ -45,7 +45,7 @@ class Hand:
         p = at[None, None] + np.einsum("aij,vj->avi", turns, self.parts[b]); w = (p - self.g.palm_at) @ self.turn.T + self.origin
         return self.r.deep(w.reshape(-1, 3)).reshape(len(turns), -1).max(1)
 
-    def close(self, f, spread, first=(-25, 85), least=(4, 3), most=(105, 70)):
+    def close(self, f, spread, first=(-25, 85), least=(-3, -2), most=(105, 70)):
         g, at, out, gaps = self.g, self.g.joint[f * 3], [], []; side = turn(self.out, spread); total = None
         for k in range(3):
             low, high = first if k == 0 else (total + least[k - 1], total + most[k - 1]); a = np.arange(low, high + .1, 1.5); R = np.array([side @ turn(self.axis[f], x) for x in a]); d = self.deep(f * 3 + k, at, R)
@@ -54,8 +54,11 @@ class Hand:
             if free.any(): i = int(np.argmax(free)); j = i + int(np.argmax(~free[i:])) - 1 if (~free[i:]).any() else len(a) - 1
             else: j = int(np.argmin(d))
             # A finger that meets nothing closes only as the one before it does.
+            # Nor does one go further round than its neighbour.
             if k and not (~free).any(): j = min(j, int(np.argmin(np.abs(a - total - 32))))
-            total = a[j]; out.append(R[j]); gaps.append(-float(d[j])); at = at + R[j] @ (g.joint[f * 3 + k + 1] - g.joint[f * 3 + k] if k < 2 else 0 * self.out)
+            total = a[j]
+            if k == 0: self.root = total
+            out.append(R[j]); gaps.append(-float(d[j])); at = at + R[j] @ (g.joint[f * 3 + k + 1] - g.joint[f * 3 + k] if k < 2 else 0 * self.out)
         return np.array(out), np.array(gaps)
 
     def places(self, f, turns):
@@ -125,15 +128,15 @@ def trigger_of(r):
 def left(glove, r, z):
     """Cupped under the fore-end: his fingers go across under it and up its far side, the thumb up the near one."""
     h = Hand(glove, r); best = (9e9,); x = np.array([0, 0, z]); under = next(y for y in np.arange(-.06, .12, .001) if r.deep(np.array([[0, y, z]]))[0] > 0)
-    for tilt in (10, 20, 30, 40):
+    for tilt in (10, 18, 26):
         for yaw in (24, 34, 44):
             for lean in (6, 18):
-                for off in (-.030, -.018, -.006):
+                for off in (-.030, -.024, -.018, -.010):
                     a, t, l = np.radians([yaw, tilt, lean]); n = np.array([np.sin(t), np.cos(t), 0]); across = np.array([np.cos(t), -np.sin(t), 0]); way = np.cos(a) * across - np.sin(a) * np.array([0, 0, 1.]); way = way + np.sin(l) * n
                     h.lay(way, n, np.array([off, under, z]))
-                    fingers = [h.close(f, s) for f, s in ((1, 5), (2, 1), (3, -2), (4, -6))]; gaps = np.array([g for _, g in fingers]); tips = np.array([h.places(f, t)[3] for f, (t, _) in zip((1, 2, 3, 4), fingers)])
+                    h.root = 71.; fingers = [h.close(f, s, (-25, h.root + 14)) for f, s in ((1, -5), (2, -1), (3, 2), (4, 5))]; gaps = np.array([g for _, g in fingers]); tips = np.array([h.places(f, t)[3] for f, (t, _) in zip((1, 2, 3, 4), fingers)])
                     face = h.lies[h.face]; touch = (face > -.004).mean()
-                    cost = np.clip(gaps, 0, .03)[:, 1:].mean() * 260 + np.clip(gaps, 0, .03)[:, 0].mean() * 60 - touch * 2.2 + np.maximum(0, -gaps - .002).sum() * 300 + np.maximum(0, .004 - tips[:, 0]).sum() * 60 + np.maximum(0, under + .012 - tips[:, 1]).sum() * 40 + abs(yaw - 36) * .012 + abs(tilt - 28) * .010 + abs(lean) * .01
+                    cost = np.clip(gaps, 0, .03)[:, 1:].mean() * 260 + np.clip(gaps, 0, .03)[:, 0].mean() * 60 - touch * 2.2 + np.maximum(0, -gaps - .002).sum() * 450 + np.maximum(0, gaps[:, 2] - .003).sum() * 300 + np.maximum(0, .004 - tips[:, 0]).sum() * 60 + np.maximum(0, under + .012 - tips[:, 1]).sum() * 40 + abs(yaw - 36) * .012 + abs(tilt - 18) * .035 + abs(lean) * .01
                     if cost < best[0]: best = (cost, (h.basis.copy(), h.turn.copy(), h.origin.copy()), [t for t, _ in fingers], gaps, touch, (tilt, yaw, lean, off))
     h.basis, h.turn, h.origin = best[1]
     c, thumb = h.thumb((.02, .18, -1), lambda q: 60 * max(0, q[3, 0] + .010) + 30 * max(0, under + .010 - q[3, 1]), 12)
@@ -164,7 +167,9 @@ def right(glove, r):
 
 
 def one(job):
-    folder, name = job; table = json.load(open(HAND)); r = Rifle(folder, name); hl, l = left(fine(GLOVES, "L", table), r, RIFLES[name]); hr, rr, press = right(fine(GLOVES, "R", table), r)
+    folder, name, lefts = job; table = json.load(open(HAND)); r = Rifle(folder, name); hl, l = left(fine(GLOVES, "L", table), r.filled(), RIFLES[name])
+    if lefts: listed = lambda t: np.round([quaternion(m) for finger in t for m in finger], 4).tolist(); return name, {"L": listed(l)}, [None, (hl.basis.T.round(4).tolist(), hl.origin.round(4).tolist())]
+    hr, rr, press = right(fine(GLOVES, "R", table), r)
     listed = lambda t: np.round([quaternion(m) for finger in t for m in finger], 4).tolist()
     return name, {"L": listed(l), "R": listed(rr), "press": listed(press)}, [(h.basis.T.round(4).tolist(), h.origin.round(4).tolist()) for h in (hr, hl)]
 
@@ -174,7 +179,7 @@ if __name__ == "__main__":
     table = json.load(open(where if os.path.exists(where) else HAND)); v = lambda p: "new Vector3(" + ", ".join(f"{x:.4f}f" for x in p) + ")"
     from concurrent.futures import as_completed
     pool = ProcessPoolExecutor(3)
-    for job in as_completed([pool.submit(one, (folder, n)) for n in names]):
-        name, fingers, palms = job.result(); table[name] = fingers; table.setdefault("palms", {})[name] = palms; print(name); json.dump(table, open(where, "w"), separators=(",", ":"))
+    for job in as_completed([pool.submit(one, (folder, n, "--left" in sys.argv)) for n in names]):
+        name, fingers, palms = job.result(); table[name] = table.get(name, {}) | fingers; palms = [p or table["palms"][name][i] for i, p in enumerate(palms)]; table.setdefault("palms", {})[name] = palms; print(name); json.dump(table, open(where, "w"), separators=(",", ":"))
         for side, (b, o) in zip(("Right", "Left"), palms): print(f"            {side} = new Transform3D(new Basis({v(b[0])}, {v(b[1])}, {v(b[2])}).Orthonormalized(), {v(o)}),")
     json.dump(table, open(where, "w"), separators=(",", ":"))

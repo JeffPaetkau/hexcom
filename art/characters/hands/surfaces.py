@@ -99,6 +99,13 @@ class Rifle:
         far = self.tree.query(grid, distance_upper_bound=.03, workers=-1)[0]; far[~np.isfinite(far)] = .03
         self.field = np.where(self.solid.reshape(-1), far, -far).reshape(n)
 
+    def filled(self, ball=.008):
+        """The same without the slots and holes a finger does not go into."""
+        import copy
+        from scipy.ndimage import distance_transform_edt as edt
+        r = copy.copy(self); pad = int(np.ceil(ball / self.step)) + 2; s = np.pad(self.solid, pad); s |= edt(edt(~s) * self.step < ball) * self.step > ball; s = s[pad:-pad, pad:-pad, pad:-pad]
+        r.field = np.where(s, np.maximum(self.field, (edt(s) - .5) * self.step), np.maximum(-.03, (.5 - edt(~s)) * self.step)); return r
+
     def inside(self, axis, n):
         """Along the lines of one direction: how often it has been gone into, less how often out of."""
         u, w = [k for k in range(3) if k != axis]; cross = np.zeros(n, np.int16); g = (self.v - self.low) / self.step

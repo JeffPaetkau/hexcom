@@ -111,8 +111,8 @@ public sealed class PoseSolver
         // The hips come down until both boots can be reached; a leg is never stretched.
         Vector3 pelvis = body != null ? p.Pelvis.Lerp(body.Pelvis, real) : p.Pelvis;
         float downL = 0, downR = 0;
-        if (body == null && p.Loose <= 0) { Vector3 own = pelvis; downL = Kneels(ref pelvis, hip, ankleL, l, false, p.DownL); downR = Kneels(ref pelvis, hip, ankleR, r, true, p.DownR); _gives = _gave.MoveToward(pelvis - own, 0.03f * _swing); pelvis = own + _gives; }
-        else _gives = Vector3.Zero;
+        if (body == null && p.Loose <= 0) { Vector3 own = pelvis; downL = Kneels(ref pelvis, hip, ankleL, l, false, Lets(0, p.DownL)); downR = Kneels(ref pelvis, hip, ankleR, r, true, Lets(1, p.DownR)); _gives = _gave.MoveToward(pelvis - own, 0.03f * _swing); pelvis = own + _gives; }
+        else { _gives = Vector3.Zero; _lets[0] = _lets[1] = 0; }
         float meant = pelvis.Y;
         if (body == null || real < 0.5f)
         pelvis.Y = Mathf.Min(pelvis.Y, Mathf.Min(Reachable(pelvis, hip, ankleL.Origin, false), Reachable(pelvis, hip, ankleR.Origin, true)));
@@ -124,7 +124,7 @@ public sealed class PoseSolver
         Turns[Rig.Spine] = new Basis(hipQ.Slerp(chestQ, 0.45f));
         Turns[Rig.Chest] = chest;
         Place(Rig.Spine); Place(Rig.Chest); Place(Rig.Neck);
-        _sunk = new Vector3(0, -0.016f, -0.010f) * p.Tense; Joints[Rig.Neck] += chest * _sunk;
+        _sunk = new Vector3(0, -0.028f, -0.016f) * p.Tense; Joints[Rig.Neck] += chest * _sunk;
 
         Vector3 look = p.Head;
         look.Y = p.Chest.Y + Mathf.Clamp(look.Y - p.Chest.Y, -78, 78);
@@ -243,6 +243,10 @@ public sealed class PoseSolver
     private bool _free;
     /// <summary>How far a knee on the ground holds his hips from where they would be.</summary>
     private Vector3 _gives, _gave;
+    private readonly float[] _lets = new float[2], _letting = new float[2];
+
+    /// <summary>Nobody drops on to a knee: a third of a second at least.</summary>
+    private float Lets(int side, float down) => _lets[side] = Mathf.MoveToward(_letting[side], down, 0.28f * _swing);
 
     private (Transform3D At, float Goes, float Turns)? _held, _holds;
     private float _handles;
@@ -268,7 +272,7 @@ public sealed class PoseSolver
     /// <summary>The frame stands as it has been solved: the next goes on from it.</summary>
     public void Settle()
     {
-        _held = _holds; _gave = _gives;
+        _held = _holds; _gave = _gives; (_letting[0], _letting[1]) = (_lets[0], _lets[1]);
         for (int i = 0; i < 4; i++) (_bent[i], _lined[i]) = (_bend[i], _line[i]);
         for (int i = 0; i < 2; i++) { _palmed[i] = _palm[i]; _fisted[i] = _fist[i]; _twisted[i] = _twist[i]; _turned[i] = _turning[i]; }
     }
@@ -292,7 +296,7 @@ public sealed class PoseSolver
 
     private float _shrug, _hunch;
     /// <summary>His shoulders up towards his ears when it is serious, degrees; and how far his neck has gone down between them.</summary>
-    private const float Hunch = 9;
+    private const float Hunch = 12;
     private Vector3 _sunk, _sank;
 
     /// <summary>He no longer moves himself: the bones are set from outside, and this is his weapon and how open his hands are.</summary>
@@ -479,7 +483,7 @@ public sealed class PoseSolver
     private readonly Quaternion?[] _fist = new Quaternion?[2], _fisted = new Quaternion?[2];
 
     /// <summary>Further than this (degrees) a hand that holds something is not bent from its forearm if the elbow can help it, and how far the elbow goes for that.</summary>
-    private const float Easy = 50, Elbowed = 62;
+    private const float Easy = 56, Elbowed = 45;
 
     /// <summary>The elbow's way, turned about the line from shoulder to wrist no more than it takes for the wrist to be at ease: with the muzzle down it goes back and out.</summary>
     private static Vector3 Eased(Vector3 pole, Vector3 shoulder, Vector3 wrist, Vector3 fist, float l1, float l2, float much)
@@ -518,7 +522,8 @@ public sealed class PoseSolver
         Place(upper);
 
         Vector3 restPole = Rig.Rest[lower] - Rig.Rest[upper];
-        if (on > 0 && _exact <= 0) pole = Eased(pole, Joints[upper], wrist, (handTurn * (Rig.Rest[hand] - Rig.Rest[lower])).Normalized(), Rig.Offset(lower).Length(), Rig.Offset(hand).Length(), on);
+        // The left one is at ease as it is, and has a wall beside it.
+        if (right && on > 0 && _exact <= 0) pole = Eased(pole, Joints[upper], wrist, (handTurn * (Rig.Rest[hand] - Rig.Rest[lower])).Normalized(), Rig.Offset(lower).Length(), Rig.Offset(hand).Length(), on);
         TwoBones(right ? 3 : 2, upper, lower, hand, wrist, pole, restPole);
         if (_supple > 0)
         {
