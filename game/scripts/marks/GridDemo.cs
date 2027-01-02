@@ -15,7 +15,7 @@ namespace Hexcom.Game;
 /// <remarks>
 /// <code>bash run.sh 80 res://scenes/GridDemo.tscn --shot out --views yard,hall --size 3840x2160</code>
 /// The views are named in <see cref="Views"/>. <c>--clean</c> leaves the grid out, <c>--part 0.2,0.2,0.5,0.5</c> keeps a piece of the picture at its full size,
-/// <c>--slide 8</c> takes so many pictures while the camera drifts (<c>--drift</c> metres a frame), <c>--time</c> measures the card with and without, <c>--without zones,cover…</c> leaves parts out.
+/// <c>--slide 8</c> takes so many pictures while the camera drifts (<c>--drift</c> metres a frame), <c>--time</c> measures the card with and without, <c>--without zones,cover…</c> leaves parts out, <c>--far 15</c> is how far the camera stands, <c>--lines 1</c> how strong the thin lines are.
 /// </remarks>
 public partial class GridDemo : Node3D
 {
@@ -105,6 +105,7 @@ public partial class GridDemo : Node3D
         foreach (var one in _people) one.QueueFree();
         _people.Clear();
         var stage = Views[_name];
+        if (Value("--far") is { } far) stage = stage with { Distance = float.Parse(far, CultureInfo.InvariantCulture) };
         if (stage.Over)
         {
             var (from, to) = _field.Standable().Where(h => Hex.At(stage.X, stage.Z).DistanceTo(h) < 12).SelectMany(h => _field.StepsFrom(h).Where(s => s.Kind == StepKind.Vault).Select(s => (From: h, s.To)))
@@ -128,6 +129,7 @@ public partial class GridDemo : Node3D
         if (stage.Marked) Mark(focus);
         if (stage.Smoke is { } cloud) _effects.SetSmoke("s", Place(Free(cloud.X, cloud.Z)).At, 3f, 2.2f, (x, z) => new Vector2(x - (float)cloud.X, z - (float)cloud.Z).Length() < 3f, grown: true);
         else _effects.ClearAllSmoke();
+        if (Value("--lines") is { } lines) _marks.GridLines = float.Parse(lines, CultureInfo.InvariantCulture);
         _shown = Has("--clean") || stage.Marked ? new GridView() : Fill(stage);
         _marks.ShowGrid(_shown);
         GD.Print($"{_name}: {_shown.Reach?.Hexes.Count} hexes, {_shown.Path.Count} steps, {_shown.Cover.Count} sides, {_shown.Zones.Count} noticed");

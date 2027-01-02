@@ -48,7 +48,8 @@ the game away first is the next thing to mend. The same for sound with the eyes 
   hardly. A room without sun stays clear. None in the open: tried, it greys the yard and draws no shafts. It is the engine's volumetric fog, kept to the rooms (`RoomAir`): 0.3 ms at 4K, 0.6 to 1.0 with four views.
 - **Smoke, gas and dust are lit from one side**: bright towards the sun, a lamp or a flash, dark away from it, with a bright rim against the light. How much they hide does not hang on it.
 - What the player must know (marks on the ground, lines, names) is thin, sparing and plainly laid over the picture, never pretending to be part of it.
-- **The grid** is light on the ground: its thin lines make whatever lies there a little brighter, and in a dark room every mark is dim. A hex without lines is not free.
+- **The grid** is light on the ground: its thin lines make whatever lies there a little brighter, and in a dark room every mark is dim. A hex without lines is not free,
+  unless the option "Grid" has them off.
   Blue border: he can still fire from there; brass: he only gets there; both faint along a wall. Shields: solid is full cover, filled to the middle half, amber flanked.
   Yellow and red wash: he would be noticed. `GridView` holds all of it, `Marks.ShowGrid` draws it: 0.7 ms at 4K.
 - **The one outline**: of ours and of enemies in sight, where a thing hides them from the camera, thin and dim, and nothing of it in the open.

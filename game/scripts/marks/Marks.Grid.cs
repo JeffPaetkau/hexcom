@@ -47,6 +47,19 @@ public partial class Marks
 
     private static bool Same<T>(IReadOnlyList<T> a, IReadOnlyList<T> b) => ReferenceEquals(a, b) || a.Count == 0 && b.Count == 0;
 
+    /// <summary>How strong the thin lines round every hex are, 0 to 1. The borders, the wash and whatever else has to be known do not go by it.</summary>
+    public float GridLines
+    {
+        set
+        {
+            if (_lines == value) return;
+            _lines = value;
+            _hexes?.Set("lines", value);
+        }
+    }
+
+    private float _lines = 0.5f;
+
     private void PutUpGrid()
     {
         if (_gridding is not { IsCompleted: true } done) return;
@@ -55,6 +68,7 @@ public partial class Marks
         if (!done.IsCompletedSuccessfully || done.Result is not { } field) { _hexes?.Fade(); return; }
 
         _hexes ??= Add(new Projector("mark_grid", -2));
+        _hexes.Set("lines", _lines);
         _hexes.Set("hexes", ImageTexture.CreateFromImage(field.Hexes.Picture()));
         _hexes.Set("window", field.Window.Shape);
         _hexes.Set("inside", ImageTexture.CreateFromImage(field.Inside.Picture()));
