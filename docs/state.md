@@ -1,7 +1,15 @@
-# Where it stands (2 January 2027, 8:15 AM)
+# Where it stands (2 January 2027, 9:50 AM)
 
 **The game close to classic XCOM 2 is playable from briefing to debrief**: `play.cmd`. What it is: [design.md](design.md). Jeff has not seen it yet.
 The game before it (his own eyes, initiative, walking by hand) and this file as it was then are on tag `tonight-joined-14h`.
+
+**New in fifteen-f (2 January 2027, 9:50 AM, tag `tonight-joined-15f`)**
+- **Their radio overheard**: after the alarm or once the core is out, one line at the end of their turn with what was ordered (close this way out, follow them from there), if one of ours has a set or is near one, or within earshot. No places, no answers.
+  The ways out show the metres to walk and "they were sent here".
+- **Power cut first has its price**: all suspicious at once and warier for good, lamps, one goes to look at the core, relief after 5 rounds instead of 10. Won by the careful bot 30 % with it, 38 % without (80 raids each).
+- Every hit in an action shot is seen, head and shoulders, or there is no cut. Smoke does not show through walls. Cards: why one hit will not do, who hears him running by, gas behind a door. No "shoot?" while all four are hidden,
+  unless the man was set to overwatch or ambush.
+- 51 % of 200 raids won by the careful bot. Checked on master: `tools/check.sh` 21 of 21, no second tries. A whole raid (seed 733) drawn and looked at on the branch, not on master: that run was stopped for Jeff to play.
 
 **New in fifteen-e (2 January 2027, 8:15 AM, tag `tonight-joined-15e`)**: small mends. No black gap between jacket and trousers (new in 15d); the pane broken with the butt, its lower edge swept clear, then the climb; nobody
 raises his muzzle when he turns beside a wall unless it would hit; falls that do not end on knees and face; the briefing page holds 60 frames a second once loaded. Checked on master: `tools/check.sh` 19 of 19, no second tries;
@@ -35,7 +43,7 @@ a whole raid drawn, seed 21, won in round 22, two out and two down, no fault, it
   hand, cut and bot jobs; the two long jobs of the rules tests ran out of time twice on the overloaded computer, but no rules file differs from 15c, where they passed.
 
 **Known, for 15f**
-- Action shots in which nobody is to be seen: almost nothing but dust, or "Hit 14" over somebody behind a generator or on the watchtower. The camera builder is at it (`xcom-camera`).
+- In some action shots of a miss the man shot at is hidden or tiny; the rule covers only hits. 4K not measured again for 15f.
 - The first five seconds of the briefing are slow at 4K, about 24 frames a second. Beside a wall without cover somebody standing can still hold the rifle upright.
 - Raids by the careful bot can be long: 28 rounds (seed 12), 37 (seed 733); 21 on average.
 - Runs of frames of 34 ms in drawn raids, with the card at 5 to 9 ms: cause not known, to be measured on a quiet computer. Single frames up to 84 ms in play.
