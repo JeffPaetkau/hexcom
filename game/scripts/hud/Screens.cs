@@ -1020,10 +1020,10 @@ public partial class PauseScreen : HudScreen
             ("Click", "Choose him, aim, shoot, throw"),
             ("1  2  3", "The weapon’s ways to fire"),
             ("P  K", "Silenced pistol, knife"),
-            ("4  5", "Overwatch, ambush"),
-            ("6  7  N", "Grenade, smoke, gas; at a shut door in there, again: ordinary throw"),
+            ("4  5", "Overwatch (or V), ambush (or B)"),
+            ("6  7  N", "Grenade (or G), smoke (or T), gas; at a shut door in there, again: ordinary throw"),
             ("Shift", "Hold: throw it from another place"),
-            ("8  9  0", "Reload, crouch or stand up, call it in"),
+            ("8  9  0", "Reload (or R), crouch or stand up, call it in"),
             ("H", "Walk or run; crouching he sneaks"),
             ("X", "Door, core, switch, way out"),
             ("Space", "Do it"),
@@ -1052,10 +1052,6 @@ public partial class PauseScreen : HudScreen
             ("O", "Hold to look over to whom the card names; again for the next"),
             ("L", "What happened"),
         }),
-        ("The same by letter", new[]
-        {
-            ("V  B", "Overwatch, ambush"), ("G  T", "Grenade, smoke"), ("R", "Reload"),
-        }),
     };
 
     private void PaintControls(Vector2 at)
@@ -1065,9 +1061,8 @@ public partial class PauseScreen : HudScreen
         for (var g = 0; g < Controls.Length; g++)
         {
             var (group, lines) = Controls[g];
-            // The second column is as full as the page is high.
-            if (g is 2 or 4) { x = at.X + 420 * (g / 2); y = at.Y; }
-            Heading(new Vector2(x, y), group, g < 4 ? 380 : 300);
+            if (g == 2) { x = at.X + 420; y = at.Y; }
+            Heading(new Vector2(x, y), group, 380);
             y += 34;
             foreach (var (keys, does) in lines)
             {
