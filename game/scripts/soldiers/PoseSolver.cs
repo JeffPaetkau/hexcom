@@ -153,6 +153,7 @@ public sealed class PoseSolver
             gun = gun.InterpolateWith(back, p.Slung);
         }
 
+        if (_handles > 0) gun = Tamed(gun, new Transform3D(chest, shoulders), p);
         if (kick != Vector3.Zero)
         {
             // x back along the barrel, y muzzle up, z muzzle to the right
@@ -188,23 +189,46 @@ public sealed class PoseSolver
     /// <summary>How fast a knee or an elbow may swing round the line from hip to ankle or shoulder to wrist, radians a second. Without this it is on the other side from one frame to the next when that line passes the way it points.</summary>
     private const float FastestSwing = 11;
 
-    private readonly Vector3[] _bend = new Vector3[4], _bent = new Vector3[4];
+    private readonly Vector3[] _bend = new Vector3[4], _bent = new Vector3[4], _line = new Vector3[4], _lined = new Vector3[4];
     private readonly float[] _twist = new float[2], _twisted = new float[2];
     private float _swing = 10, _exact;
     private readonly Quaternion?[] _palm = new Quaternion?[2], _palmed = new Quaternion?[2];
 
     /// <summary>Before the frame is solved: the seconds since the last.</summary>
-    public void Pace(float seconds) => _swing = seconds * FastestSwing;
+    /// <param name="handles">The same for what he does with his hands, which goes as fast as the play.</param>
+    public void Pace(float seconds, float handles = 0) { _swing = seconds * FastestSwing; _handles = handles; }
+
+    private (Transform3D At, float Goes, float Turns)? _held, _holds;
+    private float _handles;
+
+    /// <summary>
+    /// His weapon has a weight: where it is goes on from where it was, and how fast it goes from how fast it went. Two ways of holding it that lie half a turn
+    /// apart let it swing round in one frame.
+    /// </summary>
+    private Transform3D Tamed(Transform3D gun, Transform3D chest, in Pose p)
+    {
+        Transform3D to = chest.AffineInverse() * gun;
+        if (p.Real > 0 || p.Slung > 0.01f || p.RightOn + p.LeftOn < 0.5f) { _holds = null; return gun; }
+        if (_held is not { } was || _handles < 1e-4f) { _holds = (to, 9, 99); return gun; }
+        Quaternion a = was.At.Basis.Orthonormalized().GetRotationQuaternion(), b = to.Basis.Orthonormalized().GetRotationQuaternion();
+        float far = was.At.Origin.DistanceTo(to.Origin), turn = a.AngleTo(b), dt = _handles;
+        float goes = Mathf.Min(far / dt, Mathf.Min(was.Goes + 45 * dt, 3.5f)), turns = Mathf.Min(turn / dt, Mathf.Min(was.Turns + 170 * dt, 12));
+        if (goes * dt < far || turns * dt < turn)
+            to = new Transform3D(new Basis(turn < 1e-4f ? b : a.Slerp(b, Mathf.Min(1, turns * dt / turn)).Normalized()), was.At.Origin.MoveToward(to.Origin, goes * dt));
+        _holds = (to, goes, turns);
+        return chest * to;
+    }
 
     /// <summary>The frame stands as it has been solved: the next goes on from it.</summary>
     public void Settle()
     {
-        for (int i = 0; i < 4; i++) _bent[i] = _bend[i];
+        _held = _holds;
+        for (int i = 0; i < 4; i++) (_bent[i], _lined[i]) = (_bend[i], _line[i]);
         for (int i = 0; i < 2; i++) { _palmed[i] = _palm[i]; _fisted[i] = _fist[i]; _twisted[i] = _twist[i]; _turned[i] = _turning[i]; }
     }
 
     /// <summary>He is somewhere else or somebody else: nothing to go on from.</summary>
-    public void Forget() { _fisted[0] = _fisted[1] = null; _palmed[0] = _palmed[1] = null; System.Array.Clear(_bent); System.Array.Clear(_turned); }
+    public void Forget() { _held = null; _fisted[0] = _fisted[1] = null; _palmed[0] = _palmed[1] = null; System.Array.Clear(_bent); System.Array.Clear(_turned); }
 
     private readonly (Quaternion Free, Quaternion Grip, bool On)[] _turning = new (Quaternion, Quaternion, bool)[2], _turned = new (Quaternion, Quaternion, bool)[2];
 
@@ -258,6 +282,9 @@ public sealed class PoseSolver
     private Vector3 Swung(int limb, Vector3 along, Vector3 bend)
     {
         Vector3 last = _bent[limb];
+        // It goes with the limb first: only looked at from where that points now, a hand brought in past the shoulder threw the elbow over.
+        if (last != Vector3.Zero && _lined[limb] != Vector3.Zero) last = Between(_lined[limb], along) * last;
+        _line[limb] = along;
         last -= along * last.Dot(along);
         if (last.LengthSquared() > 1e-4f)
         {

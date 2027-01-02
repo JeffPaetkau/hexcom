@@ -150,6 +150,11 @@ public partial class Soldier
                 _drivenDir = _drivenDir.LengthSquared() < 0.5f || !_gait.Active || _drivenDir.AngleTo(now) > 1.6f ? now
                     : _drivenDir.Rotated(Vector3.Up, _drivenDir.SignedAngleTo(now, Vector3.Up) * (1 - Mathf.Exp(-life / 0.05f))).Normalized();
             }
+            else if (!Led && !_gait.Active && Flat(way) > 5e-4f)
+            {
+                // Setting off, the first centimetre says which way; until he had gone two he took it for the way he went last, and began with a step backwards.
+                _drivenDir = (way with { Y = 0 }).Normalized();
+            }
             else if (!Led && Flat(way) > 0.02f)
             {
                 // By the angle: between two opposite ways there is no middle, and he would go on planning his steps for the way he came.
@@ -177,7 +182,7 @@ public partial class Soldier
             float further = ends ? Flat(goal - end) : 0;
             _gait.Ends = null;
             // Into cover he brakes straight to where he will be behind it, and is half down before he is there.
-            bool behind = ends && _cover != null && _behind + further < 1.5f;
+            bool behind = _nears = ends && _cover != null && _behind + further < 2.1f;
             if (behind) Holds(goal);
             _arrive = behind ? 1 - Mathf.SmoothStep(0.10f, 1.25f, _behind + further) : 0;
             if (ends)

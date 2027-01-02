@@ -16,13 +16,15 @@ public partial class Soldier
         public Vector3 Wall, Along;
         /// <summary>From his place: how far the face of it is, its top, and how far along it ends.</summary>
         public float Face, Top, End = 9;
+        /// <summary>How far it goes to his right and to his left as he faces it.</summary>
+        public float Right = 9, Left = 9;
         /// <summary>He has an end to look past.</summary>
         public bool Ends;
         public float Yaw;
         public int Way;
         /// <summary>1: the wall is on his left.</summary>
         public float Side;
-        /// <summary>He faces it, a hand on top.</summary>
+        /// <summary>He faces it.</summary>
         public bool Faces;
         public bool Low;
         public float Drop, Bend;
@@ -66,10 +68,12 @@ public partial class Soldier
 
     /// <summary>How far he is down into it already on his last steps, 0 to 1.</summary>
     private float _arrive, _keeps;
+    private bool _nears;
 
     internal float Comes => _arrive;
-    internal string PalmState => $"{_handOn:0.00} glance {_glances:0.00}";
-    internal string Pitches => $"{_feet[0].Pitch:0} {_feet[1].Pitch:0} out {_out:0.00}";
+    internal string Gives => $"off {_off:0.00} guard {_guard:0.00} highs {_highs:0.00}";
+    internal string Looking => $"glance {_glances:0.00}";
+    internal string Pitches => $"{_feet[0].Pitch:0} {_feet[1].Pitch:0} L {_feet[0].At.X:0.00},{_feet[0].At.Z:0.00} {_feet[0].Time:0.00} R {_feet[1].At.X:0.00},{_feet[1].At.Z:0.00} {_feet[1].Time:0.00} at {GlobalPosition.X:0.00},{GlobalPosition.Z:0.00} pulled {_solver.Pulled:0.00} out {_out:0.00}";
 
     private bool Arrives => _arrive > 0.72f && _hold != null;
 
@@ -87,6 +91,7 @@ public partial class Soldier
         if (_holdFor is { } was && was.Of == cover && was.Stance == now.Item3 && was.Down == _suppressed && was.At.DistanceTo(at) < 0.03f) return;
         _holdFor = now;
         _hold = PlanHold(at, cover, low);
+        if (_hold.Of.Kind != CoverKind.None) _beside = _hold;
         _keeps = 0;
         _stillFor = null;
     }
@@ -162,7 +167,7 @@ public partial class Soldier
 
         Corner corner = cover.Corner != Corner.None ? cover.Corner : rightEnd >= 9 && leftEnd >= 9 ? Corner.None : rightEnd <= leftEnd ? Corner.Right : Corner.Left;
         bool toRight = corner != Corner.None ? corner == Corner.Right : chance % 2 == 0;
-        hold.Side = toRight ? 1 : -1; hold.Along = toRight ? right : -right; hold.End = toRight ? rightEnd : leftEnd; hold.Ends = hold.End < 9;
+        hold.Side = toRight ? 1 : -1; hold.Along = toRight ? right : -right; hold.End = toRight ? rightEnd : leftEnd; hold.Ends = hold.End < 9; hold.Right = rightEnd; hold.Left = leftEnd;
         float along = Route.Heading(hold.Along);
         hold.Way = (int)(chance / 8 % 4);
         float quarter;
@@ -209,7 +214,6 @@ public partial class Soldier
             float most = -9, far = -9, top = hold.Top / size;
             for (int i = 0; i < Rig.Count; i++)
             {
-                if (i is Rig.HandL or Rig.FingersL or Rig.LowerArmL && hold.Faces) continue;
                 Part(_trial.Joints[i], Thick(i));
             }
 
@@ -301,13 +305,7 @@ public partial class Soldier
         // Too high to kneel: both knees bent, the hind one off the ground.
         float up = Mathf.Clamp(hold.Drop / 0.16f, 0, 1);
         if (up > 0) { p.KneeR = p.KneeR.Lerp(new(0.20f, 0, -1), up); p.KneeL = p.KneeL.Lerp(new(-0.20f, 0, -1), up); p.HeelL *= 1 - 0.55f * up; p.HeelR *= 1 - 0.55f * up; }
-        if (hold.Faces && hold.Way == 0)
-        {
-            // In his right hand, its butt under his arm and the muzzle up past the other shoulder; the left is on the wall.
-            p.Hold(new(0.165f, -0.285f, -0.165f), 30, 38, 0);
-            p.RightElbow = new(0.34f, -1, 0.35f);
-        }
-        else Carries(ref p, !hold.Faces && (hold.Of.Kind == CoverKind.Half || hold.Way == 2));
+        Carries(ref p, !hold.Faces && (hold.Of.Kind == CoverKind.Half || hold.Way == 2));
         return p;
 
         void Carries(ref Pose q, bool low)
@@ -319,19 +317,18 @@ public partial class Soldier
 
     // ---- what goes on there ------------------------------------------------------------------------------------------------
 
-    private float _glance, _glances, _glanceSpeed, _glanceNext = 2, _handOn;
+    private float _glance, _glances, _glanceSpeed, _glanceNext = 2;
     private float _behindIt;
-    private (Vector3 At, Vector3 Ahead)? _palmAt;
     /// <summary>What he was behind when he put his head out: with that he takes it in again.</summary>
     private Hold? _looksPast;
 
-    /// <summary>Laid over how he keeps himself: a look past the end or over the top now and then, and his palm where the wall really is.</summary>
+    /// <summary>Laid over how he keeps himself: a look past the end or over the top now and then.</summary>
     private void CoverLife(ref Pose p, float life)
     {
         bool now = Behind && _lean == null && _motion == null;
         _keeps = now ? _keeps + life : 0;
         _behindIt = Mathf.MoveToward(_behindIt, now ? 1 : 0, life / (now ? 0.35f : 0.18f));
-        if (_hold is not { } hold) { _glances = _glanceSpeed = _glance = 0; _handOn = Mathf.MoveToward(_handOn, 0, life / 0.22f); PalmOn(ref p); return; }
+        if (_hold is not { } hold) { _glances = _glanceSpeed = _glance = 0; return; }
         if ((_glanceNext -= life) <= 0)
         {
             // A look is short and the time between two is long, and both are never the same.
@@ -357,32 +354,6 @@ public partial class Soldier
         {
             p.Pelvis += new Vector3(0, 0.085f, -0.015f) * g; p.Chest.X -= 3 * g; p.Head.X += 2 * g;
         }
-
-        // His palm on top of it.
-        // One keeps it there, another only holds on to it while he looks over.
-        bool rests = now && hold.Faces && (hold.Way == 0 || hold.Way == 1 && _glance > 0) && !_suppressed && _shies < 0.1f && _ached > 1;
-        _handOn = Mathf.MoveToward(_handOn, rests ? 1 : 0, life / (rests ? 0.45f : 0.22f));
-        // It stays where he put it until it has left.
-        if (rests && _handOn < 0.2f || rests && _palmAt is null)
-        {
-            float off = -0.13f + 0.03f * Mathf.Sin(_seed * 5);
-            _palmAt = (hold.At + hold.Aside + hold.Wall * (hold.Face - hold.Aside.Dot(hold.Wall) + 0.07f) + hold.Wall.Cross(Vector3.Up) * off + Vector3.Up * (hold.Top + 0.020f), hold.Wall);
-        }
-
-        PalmOn(ref p);
-    }
-
-    private void PalmOn(ref Pose p)
-    {
-        if (_handOn <= 0 || _palmAt is not { } palm) { _palmAt = null; return; }
-        Vector3 place = GlobalTransform.AffineInverse() * palm.At, ahead = (GlobalBasis.Inverse() * palm.Ahead).Normalized();
-        Pose q = p;
-        Basis chest = Rig.Turn(p.Chest).Inverse();
-        q.Left(Vector3.Zero, chest * (ahead + Vector3.Right * 0.18f + Vector3.Down * 0.04f), chest * (Vector3.Down + ahead * 0.02f));
-        q.LeftPlace = place; q.LeftPlaced = 1; q.LeftOpen = 1; q.LeftElbow = new(-0.62f, -0.75f, 0.55f);
-        p = Pose.Lerp(p, q, Ease(_handOn));
-        // Straight from the weapon to the wall, and not by way of his chest.
-        p.LeftPlace = place; p.LeftPlaced = 1; p.LeftTurn = q.LeftTurn;
     }
 
     /// <summary>Where he is drawn and the way he is turned in it.</summary>
@@ -392,6 +363,70 @@ public partial class Soldier
         if (_hold is not { } hold || !Behind || _motion is not (null or Clip or WaitMotion)) return;
         WantsYaw = hold.Yaw;
     }
+
+    // ---- nothing of him in it ------------------------------------------------------------------------------------------------
+
+    /// <summary>What he is behind, or was just now: turning away from it and leaving it he is still beside it.</summary>
+    private Hold? _beside;
+    private float _off, _offSpeed;
+
+    /// <summary>With something at his shoulder he turns the way that keeps his front clear of it, and not before his weapon is in against him.</summary>
+    private (float Off, float Most) TurnsClear(float off, float most)
+    {
+        if (_beside is not { } wall || _gait.Active || Flat(GlobalPosition - wall.At) > 0.9f || Mathf.Abs(off) < 0.35f) return (off, most);
+        float to = Mathf.AngleDifference(Yaw, Route.Heading(wall.Wall));
+        // The wall lies between the way he faces and the way he will, and the other way round is open.
+        if (_target == null && !wall.Faces && Mathf.Abs(off) > 1.9f && to * off > 0 && Mathf.Abs(to) > 0.5f && Mathf.Abs(to) < Mathf.Abs(off) - 0.5f) off -= Mathf.Sign(off) * Mathf.Tau;
+        return (off, _target != null ? most : most * Mathf.Lerp(0.2f, 1, _guard));
+    }
+
+    /// <summary>
+    /// Whatever he does beside it, he is drawn so far off it that no part of him or of his weapon is in it: reckoned from where he is and from where he will be in a
+    /// moment, so that he has given way before he would have touched.
+    /// </summary>
+    private void KeepsOff(in Pose p, Vector3 aim, float dt)
+    {
+        if (_beside is { } gone && (Flat(GlobalPosition - gone.At) > 2.3f || _fallen != null || _motion?.Share != null)) _beside = null;
+        float need = 0;
+        if (_beside is { } wall && _fallen == null && !Seated)
+        {
+            bool still = Behind && _hold!.Of.Kind != CoverKind.None && !_gait.Active && _lean == null && _keeps > 1.2f && Mathf.Abs(_turnSpeed) < 0.01f && _shies < 0.01f && _ached > 1.5f && Mathf.Abs(_glances) < 0.01f && _motion == null;
+            if (!still)
+            {
+                Vector3 right = wall.Wall.Cross(Vector3.Up), here = GlobalPosition + wall.Wall * _off;
+                need = Into(_solver, here, Yaw);
+                if (Mathf.Abs(_turnSpeed) > 0.3f) need = Mathf.Max(need, Mathf.Max(Into(_solver, here, Yaw + _turnSpeed * 0.08f), Into(_solver, here, Yaw + _turnSpeed * 0.16f)));
+                if (_gait.Active) need = Mathf.Max(need, Into(_solver, here + _drivenDir * Mathf.Min(_going * 0.14f, _behind), Yaw + _turnSpeed * 0.1f));
+
+                float Into(PoseSolver s, Vector3 ground, float yaw)
+                {
+                    var at = new Transform3D(new Basis(Vector3.Up, yaw).Scaled(Scale), ground - wall.At);
+                    // Coming down behind it again he is lower in a moment.
+                    float most = 0, sinks = _lean != null && _target == null && wall.Of.Kind == CoverKind.Half ? 0.07f : 0;
+                    for (int i = 0; i < Rig.Count; i++) Part(at * s.Joints[i], Thick(i));
+                    for (int i = 0; i <= 6; i++) Part(at * (s.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f)), 0.045f);
+                    Part(at * s.Joints[Rig.LowerArmL].Lerp(s.Joints[Rig.HandL], 0.5f), 0.05f); Part(at * s.Joints[Rig.LowerArmR].Lerp(s.Joints[Rig.HandR], 0.5f), 0.05f);
+                    return most;
+
+                    void Part(Vector3 part, float thick)
+                    {
+                        float deep = part.Dot(wall.Wall) + thick * Scale.X - wall.Face, along = part.Dot(right);
+                        if (deep > most && part.Y - thick * 0.7f - sinks < wall.Top && along < wall.Right && along > -wall.Left && Deep(part + wall.At - new Vector3(0, sinks, 0)) > -thick) most = deep;
+                    }
+                }
+            }
+        }
+
+        need = Mathf.Min(need, 0.34f);
+        float stiff = need > _off ? 17 : 6;
+        _offSpeed += ((need - _off) * stiff * stiff - _offSpeed * 2 * stiff) * dt;
+        _off += _offSpeed * dt;
+        if (Mathf.Abs(_off) < 1e-4f && Mathf.Abs(_offSpeed) < 1e-3f) _off = _offSpeed = 0;
+        _offBy = _beside is { } b ? b.Wall * -_off : _offBy.MoveToward(Vector3.Zero, dt * 0.5f);
+        if (_beside == null) _off = _offSpeed = 0;
+    }
+
+    private Vector3 _offBy;
 
     // ---- out of it and back --------------------------------------------------------------------------------------------------
 
@@ -417,6 +452,8 @@ public partial class Soldier
             if (side < 0) for (float on = 0; on < 1.25f; on += 0.03f) if (Deep(Post + hold.Wall * (hold.Face + 0.05f) + way * on + Vector3.Up) < 0) { end = on; break; }
             if (end >= 9) continue;
             Vector3 eye = Post + way * (end + 0.20f) + hold.Wall * (hold.Face - 0.20f) + Vector3.Up * ((Stance == SoldierStance.Crouched ? 1.10f : 1.65f) * Scale.X);
+            // Aiming back past the edge he has to be further out, or his barrel lies against it.
+            for (int further = 0; further < 4 && Grazes(eye); further++) eye += way * 0.07f;
             float bad = side > 0 ? 0 : 0.5f + Mathf.Max(0, end - hold.End) * 0.5f;
             Vector3 line = (target - eye).Normalized();
             for (float on = 0.1f; on < 2.2f; on += 0.1f) if (Deep(eye + line * on) > -0.04f) { bad += 2; break; }
@@ -424,6 +461,13 @@ public partial class Soldier
         }
 
         return best;
+
+        bool Grazes(Vector3 eye)
+        {
+            Vector3 line = (target - eye).Normalized();
+            for (float on = 0; on < 1.1f; on += 0.08f) if (Deep(eye + line * on) > -0.09f) return true;
+            return false;
+        }
     }
 
     /// <summary>For checks.</summary>

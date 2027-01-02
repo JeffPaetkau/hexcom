@@ -140,7 +140,7 @@ public partial class Soldier
     private void PutAside()
     {
         float left = _lean == null ? 1 : 1 - Ease(Mathf.Clamp((_out - 0.42f) / 0.58f, 0, 1));
-        Vector3 now = (_aside + _squeeze) * left;
+        Vector3 now = (_aside + _squeeze) * left + _offBy;
         GlobalPosition += now - _asideIn;
         _asideIn = now;
     }
@@ -330,7 +330,7 @@ public partial class Soldier
         _shot -= dt;
         PullIn(ref p, dt);
         if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
-            || Behind && _keeps > 0.8f || (p.Aiming > 0.05f || _short > 0) && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForRoom(p))
+            || Behind && _keeps > 0.8f && _hold!.Of.Kind != CoverKind.None || (p.Aiming > 0.05f || _short > 0) && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForRoom(p))
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
             if (_guard <= 0 || _fallen != null) return;
@@ -342,7 +342,7 @@ public partial class Soldier
             if (!quiet || (_guardAgain -= dt) <= 0)
             {
                 _guardAgain = 0.15f;
-                _guarded = Mathf.Abs(Edge) > 0.35f && _target == null || InTheWay(p);
+                _guarded = Mathf.Abs(Edge) > 0.35f && _target == null || InTheWay(p) || Hemmed;
             }
 
             _guard = Mathf.MoveToward(_guard, _guarded ? 1 : 0, dt / (_guarded ? 0.16f : 0.35f));
@@ -359,9 +359,10 @@ public partial class Soldier
             _highAgain = 0.15f;
             Pose up = p;
             up.Aiming = 0; HoldUpright(ref up);
-            _high = Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
+            _high = Hemmed || Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
         }
 
+        if (_guard < 0.1f && Hemmed) _highs = 1;
         _highs = Mathf.MoveToward(_highs, _high ? 1 : 0, dt / 0.25f);
         if (_highs > 0) { Pose up = q; HoldUpright(ref up); q = Pose.Lerp(q, up, Ease(_highs)); }
         // The hand that has something else to do goes on with it.
@@ -374,6 +375,9 @@ public partial class Soldier
             p.RightElbow = p.RightElbow.Lerp(new(0, -1, -0.12f), down); p.LeftElbow = p.LeftElbow.Lerp(new(0, -1, -0.12f), down);
         }
     }
+
+    /// <summary>He turns, or comes to a stand, with something at his shoulder.</summary>
+    private bool Hemmed => _beside is { } wall && Flat(GlobalPosition - wall.At) < 2.2f && (Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) > 0.35f || _arrive > 0.04f || _gait.Active && _nears && Flat(GlobalPosition - wall.At) < 1.45f);
 
     private float _shot, _short, _highAgain, _highs;
     private bool _high;
@@ -514,7 +518,7 @@ public partial class Soldier
     /// <summary>What of him came to be in something after all, a knee or an elbow going past, moves him aside by so much. His boots stay where they are.</summary>
     private bool Squeeze()
     {
-        if (Behind || _close <= 0 || Barrier is not { } barrier || Away is not { } away || _lean != null || Seated || _target != null || _fallen != null || _motion?.Share != null) return false;
+        if (_beside != null || _close <= 0 || Barrier is not { } barrier || Away is not { } away || _lean != null || Seated || _target != null || _fallen != null || _motion?.Share != null) return false;
         Vector3 push = Vector3.Zero;
         foreach (int i in Squeezed) Out(_solver.Joints[i]);
         for (int i = 0; i <= 3; i++) Out(_solver.Gun * _weapon.Butt.Lerp(_weapon.Muzzle, i / 3f));
@@ -541,6 +545,6 @@ public partial class Soldier
 
     private void ForgetWalls()
     {
-        _rest = default; _restedFor.At = Vector3.Inf; _aside = _asideWanted = _asideIn = _squeeze = Vector3.Zero; _guard = 0; _fresh = true;
+        _rest = default; _restedFor.At = Vector3.Inf; _aside = _asideWanted = _asideIn = _squeeze = Vector3.Zero; _guard = 0; _fresh = true; _beside = null; _off = _offSpeed = 0; _offBy = Vector3.Zero;
     }
 }
