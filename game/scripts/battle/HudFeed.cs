@@ -396,12 +396,14 @@ public sealed partial class HudFeed
         perhaps.AddRange(somebody);
         // Who is named for the colour of the hex is not said to be perhaps looking besides.
         var named = here ? new HashSet<string>() : _survey.NoticedBy(hex).Select(n => Id(n.Guard)).ToHashSet();
+        var risks = here || move is not { Allowed: true } ? [] : Risks(me, move, hex, watchers);
+        named.UnionWith(risks.SelectMany(r => r.Who));
         return new HexView
         {
             At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? Metres(way) : 0, Left = here ? null : move?.ApAfter, StillFires = !here && move is { Allowed: true } after && StillFires(me, after.ApAfter), Banked = here ? null : move?.BankAfter,
             KnownEnemies = lines.Count, CoveredFrom = covered,
             Cover = lines.Count == 0 || least == Rules.Grounds.Cover.None ? CoverGrade.None : least == Rules.Grounds.Cover.Half ? CoverGrade.Low : CoverGrade.High,
-            SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = here || move is not { Allowed: true } ? Array.Empty<Danger>() : Risks(me, move, hex, watchers), Perhaps = perhaps.Where(p => !named.Contains(p.Id ?? "")).ToList(),
+            SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = risks, Perhaps = perhaps.Where(p => !named.Contains(p.Id ?? "")).ToList(),
             Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
             Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, me.Stance) : null,
             Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots.Where(s => How(s.Enemy) != Known.Stranger).ToList()),
@@ -477,9 +479,9 @@ public sealed partial class HudFeed
     /// <summary>
     /// Who may still fire, and nobody of ours can tell: he was out of sight while he spent his turn, or is no longer where he was. No figure goes with it, for it would be half a guess.
     /// </summary>
-    private Danger? MayAnswer(OrderPlan plan, Danger? but = null)
+    private Danger? MayAnswer(OrderPlan plan, IReadOnlyList<string>? but = null)
     {
-        var those = plan.Back.Where(b => b.May == FiresBack.Perhaps && (b.Near is not null || b.Chance >= 0.05) && but?.Who.Contains(Id(b.Enemy)) != true).OrderBy(b => How(b.Enemy) == Known.Stranger).DistinctBy(b => b.Enemy).ToList();
+        var those = plan.Back.Where(b => b.May == FiresBack.Perhaps && (b.Near is not null || b.Chance >= 0.05) && (plan.Move is not { Steps.Count: > 0 } way || _survey.EndsBefore(b, way)) && but?.Contains(Id(b.Enemy)) != true).OrderBy(b => How(b.Enemy) == Known.Stranger).DistinctBy(b => b.Enemy).ToList();
         if (those.Count == 0) return null;
         var known = How(those[0].Enemy) != Known.Stranger;
         var who = known ? Playback.Capital(_stage.Called(those[0].Enemy)) : "Somebody heard near him";
@@ -540,10 +542,10 @@ public sealed partial class HudFeed
         var risks = new List<Danger>();
         var all = move.Witnesses.Where(w => w.Sees && Certain(w) && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
         // One man is said once, by the worst he could do: the same of him in his own turn, or through the door, is no second danger.
-        var back = Back(move);
+        var back = Answers(move);
         if (back is not null) risks.Add(back);
-        if (back is not null && MayAnswer(move, back) is { } besides && Answers(move) is not null) risks.Add(besides);
         if (InSights(move, true) is { } danger && !(back is not null && danger.Who.All(back.Who.Contains))) risks.Add(danger);
+        if (MayAnswer(move, risks.SelectMany(r => r.Who).ToList()) is { } perhaps) { risks.Add(perhaps); back ??= perhaps; }
         risks.AddRange(AtTheDoor(move, risks.SelectMany(r => r.Who).ToHashSet()).Select(w => new Danger(w)));
         if (move.Door is not { Unseen: true } && _survey.EndsBlind(move)) risks.Add(Unlooked);
         // Why the hex is yellow or red, and by whom.

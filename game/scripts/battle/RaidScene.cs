@@ -222,6 +222,26 @@ public partial class RaidScene : Node3D
         if (!_started && _hud.PageOpen) _hud.OpenBriefing(Brief());
     }
 
+    /// <summary>Whether a way ends so that the card has a certain warning on it: for pictures, and for counting how often it is said.</summary>
+    private Func<Hex, OrderPlan, bool>? WarnsOf(string words)
+    {
+        bool Ahead(Hex hex, Func<Noticed, bool> which) => _survey.NoticedBy(hex).Any(n => n is { Notice: Rules.Battles.NoticeLevel.Nothing } && which(n));
+        bool Seen(Hex hex, Rules.Battles.NoticeLevel how) => _survey.NoticedBy(hex).Any(n => n is { ByEar: false, InView: true } && n.Notice == how);
+        return words switch
+        {
+            "fire on the way" => (_, p) => p.Back.Any(t => t.Chance > 0.05),
+            "may still fire" => (_, p) => p.Back.Any(t => t.May == FiresBack.Perhaps && (t.Near is not null || t.Chance >= 0.05) && _survey.EndsBefore(t, p.Move!)),
+            "turns this way next" => (hex, _) => Ahead(hex, n => n.Next),
+            "may turn round" => (hex, _) => Ahead(hex, n => n.Turned) && !Ahead(hex, n => n.Next),
+            "Nobody has looked" => (_, p) => p.Door is null && _survey.EndsBlind(p),
+            "An open door" => (_, p) => p.Door?.Lines.Any(t => t.Chance > 0.05) == true,
+            "Heard by" => (hex, _) => _survey.NoticedBy(hex).Where(n => n.Notice != Rules.Battles.NoticeLevel.Nothing).ToList() is { Count: > 0 } ears && ears.All(n => n.ByEar),
+            "grow suspicious" => (hex, _) => Seen(hex, Rules.Battles.NoticeLevel.Suspicious),
+            "would see him" => (hex, _) => Seen(hex, Rules.Battles.NoticeLevel.Alerted),
+            _ => null,
+        };
+    }
+
     /// <summary>Kept orders were played first: it begins in the middle.</summary>
     private bool _resumed;
 
@@ -1219,18 +1239,16 @@ public partial class RaidScene : Node3D
         _tips.Opens(_battle.Round, pressed, _feed.State.CanAct == 0 || _battle.Active.Ap < 30);
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
-        if (_asked is { When: "Heard by", Scenario: not null }) _survey.SetPace(Gait.Walk); // creeping, nobody hears him
+        if (_asked is { When: "Heard by" or "turns this way next", Scenario: not null }) _survey.SetPace(Gait.Walk); // creeping, nobody hears him
         // For a picture of a text that hangs on where one points: the first place it holds.
         if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
             && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)
             _intent.CursorAt = _footing.At(there.Hex);
-        if (_asked is { When: "fire on the way" or "Nobody has looked" or "An open door" or "Heard by" or "grow suspicious" or "would see him", Scenario: not null } && _survey.Reach is { } about
-            && about.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p
-                && (_asked.When[0] == 'f' ? p.Back.Any(t => t.Chance > 0.05) : _asked.When[0] == 'N' ? p.Door is null && _survey.EndsBlind(p)
-                    : _asked.When[0] == 'H' ? _survey.NoticedBy(r.Hex) is { Count: > 0 } ears && ears.All(n => n.ByEar) : _asked.When[0] is 'g' or 'w' ? _survey.NoticedBy(r.Hex).Any(n => !n.ByEar && n.InView && n.Notice == (_asked.When[0] == 'g' ? Rules.Battles.NoticeLevel.Suspicious : Rules.Battles.NoticeLevel.Alerted)) : p.Door?.Lines.Any(t => t.Chance > 0.05) == true)) is { Cost: > 0 } risky)
+        if (_asked is { When: { } sought, Scenario: not null } && WarnsOf(sought) is { } holds && _survey.Reach is { } about)
         {
-            _intent.CursorAt = _footing.At(risky.Hex);
-            GD.Print($"when: \"{_asked.When}\" holds at {risky.Hex}");
+            var all = about.All.Where(r => r.Cost > 0 && _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && holds(r.Hex, p)).ToList();
+            GD.Print($"when: \"{sought}\" holds at {all.Count} of {about.All.Count()} places");
+            if (all.Count > 0) _intent.CursorAt = _footing.At(all[0].Hex);
         }
         if (_asked is { When: "picked", Scenario: not null } && _survey.Reach is { } near
             && near.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true, Move.Shots: { Count: > 0 } shots } && shots[0].Refusal?.Contains("picked") == true) is { Cost: > 0 } blind)

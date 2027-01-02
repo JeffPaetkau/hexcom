@@ -175,6 +175,16 @@ public sealed class Survey
     /// <summary>Whether one of theirs still has his shot out of turn, as far as the squad can know.</summary>
     public FiresBack? MayFireBack(int enemy) => _view.MayFireBack(enemy);
 
+    /// <summary>
+    /// Whether a shot that is only perhaps there is worth a word on a move: when he would have a line to where it ends. Most ways out of a place somebody once looked at begin in his line,
+    /// and said of all of them it would be believed of none.
+    /// </summary>
+    public bool EndsBefore(ShotBack perhaps, MovePlan way)
+    {
+        var end = way.Steps[^1].Where.Hex;
+        return perhaps.Near is not null ? perhaps.At == end : Report(end, way.Gait == Gait.Crouched ? Stance.Crouching : Stance.Standing).Lines.Any(l => l.Enemy.Subject == perhaps.Enemy && l.OfMe > 0.02);
+    }
+
     /// <summary>Where a guard looks next, compass degrees, if ours have watched his beat for long enough to know.</summary>
     public double? LooksNext(int enemy) => _view.LooksNext(enemy);
 
