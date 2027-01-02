@@ -16,6 +16,9 @@ The game before it (his own eyes, initiative, walking by hand) and this file as 
 - Checked on master: `tools/check.sh` 19 of 19; a whole raid drawn, seed 12, won in round 15, no fault. 200 raids watched for anybody knowing what he cannot (`HEXCOM_NIGHTS=1-50`): none.
 - At 4K in a firefight 58 to 60 frames a second in 19 of 20 readings, card 10.2 to 12.5 ms on average; single frames of 117 and 57 ms, one of 92 ms around the first door.
 
+- **`tonight-joined-15c2`, 5 AM**: whoever came into or went out of sight under the pointer stood there as a white shell for a third of a second, most of all in an action shot; mended, drawing only. Checked on master: all 17
+  hand, cut and bot jobs; the two long jobs of the rules tests ran out of time twice on the overloaded computer, but no rules file differs from 15c, where they passed.
+
 **Known, for 15d**
 - A blast indoors: dust with straight edges, one cut with nothing but dust. The mast can stand before the camera. The pistol's tip runs under "End turn". The clock goes back 3 s between two shots of an ambush.
 - Three tests of the minds failed once on a joined state and never again; cause not known.
