@@ -481,11 +481,11 @@ public sealed partial class HudFeed
     }
 
     /// <summary>What opening a door lets in: a line for somebody known, or a room nobody has looked into.</summary>
-    private List<string> AtTheDoor(OrderPlan plan)
+    private List<string> AtTheDoor(OrderPlan plan, IReadOnlySet<string>? named = null)
     {
         var words = new List<string>();
         if (plan.Door is not { } door) return words;
-        var those = door.Lines.Where(t => t.Chance >= 0.05 && How(t.Enemy) != Known.Stranger).ToList();
+        var those = door.Lines.Where(t => t.Chance >= 0.05 && How(t.Enemy) != Known.Stranger && named?.Contains(Id(t.Enemy)) != true).ToList();
         if (those.Count > 0)
             words.Add($"An open door {(those.Any(t => t.InView) ? "gives" : "may give")} {_stage.Called(those[0].Enemy)}{(those.Count > 1 ? $" and {those.Count - 1} more" : "")} a shot at him, {those.Max(t => t.Chance) * 100:0}%");
         if (door.Unseen) words.Add(plan.Move is null ? Unlooked : "Nobody has looked behind the door yet");
@@ -514,9 +514,11 @@ public sealed partial class HudFeed
     {
         var risks = new List<Danger>();
         var all = move.Witnesses.Where(w => w.Sees && Certain(w) && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
-        if (Back(move) is { } back) risks.Add(back);
-        if (InSights(move, true) is { } danger) risks.Add(danger);
-        risks.AddRange(AtTheDoor(move).Select(w => new Danger(w)));
+        // One man is said once, by the worst he could do: the same of him in his own turn, or through the door, is no second danger.
+        var back = Back(move);
+        if (back is not null) risks.Add(back);
+        if (InSights(move, true) is { } danger && !(back is not null && danger.Who.All(back.Who.Contains))) risks.Add(danger);
+        risks.AddRange(AtTheDoor(move, risks.SelectMany(r => r.Who).ToHashSet()).Select(w => new Danger(w)));
         if (move.Door is not { Unseen: true } && _survey.EndsBlind(move)) risks.Add(Unlooked);
         // Why the hex is yellow or red, and by whom.
         var marked = _survey.NoticedBy(hex).Where(n => How(n.Guard) != Known.Stranger).ToList();
