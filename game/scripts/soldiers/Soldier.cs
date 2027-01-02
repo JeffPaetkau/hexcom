@@ -171,7 +171,7 @@ public partial class Soldier : Node3D
         _drivenAt = feet; _drivenYaw = -Mathf.DegToRad(bearingDegrees);
         _drivenMoving = metresPerSecond > 0.01f;
         _drivenPace = metresPerSecond * Speed;
-        Stance = crouched || HalfCover && (!_drivenMoving || _arrive > 0.6f) ? SoldierStance.Crouched : SoldierStance.Standing;
+        Stance = crouched || GetsDown && (!_drivenMoving || _arrive > 0.6f) ? SoldierStance.Crouched : SoldierStance.Standing;
         if (_drivenMoving && _target != null) _target = null;
     }
 
