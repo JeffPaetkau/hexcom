@@ -63,6 +63,8 @@ Each guard is in one of three states, shown over his head, and it is his own: **
 - As long as nobody is alerted the squad is **hidden**, and the hexes where a known guard would notice the chosen man are marked on the ground, red and yellow, for the
   pace he is set to. What is marked is what happens; a guard nobody has found yet marks nothing, and the screen says no more than that.
 - **Suspicious**: he stops, looks that way, then goes to see, tells the next man only if he finds something. Finds nothing for two turns: back to his post, and wary from then on (he notices at 1.5 times the distance).
+- **Who has lost a man does not calm down** [play-test, 2 January 2027]: after a man down, or shots at one of theirs, nobody goes back under suspicious for the rest of the raid. The officer sends two, then two more, and
+  has the alarm raised within about three rounds. Each post keeps its man.
 - **Alerted**: he has seen one of ours, was shot at, found a body, or was told. He acts on what he knows: where he saw, heard or was told somebody is, never on where they are.
 - Nobody is alerted because another is, but only by what reaches him: a shout (25 m), the radio, shots and blasts, the siren. That takes the caller his points and can be stopped.
   So a fight draws them in by ones and twos, as they hear of it and have walked there; some hold their posts.
@@ -94,6 +96,8 @@ What arrives is second hand: a rough place at a share of the caller's certainty.
 tick *t* and costs *k* lands at *t + k*, against wherever the mover is by then.
 
 - **Surprise**: a contact crossing into being noticed. Everyone has it. Half the bank, a beat late: fire, turn, crouch, call it in.
+- Who was not alerted yet fires no more than a snap shot out of turn, and if he was shot at he stares first. Every order says beforehand who could fire back, with the chance and what it would do
+  [play-test, 2 January 2027: four of five losses were shots back that nothing had warned of].
 - **Overwatch**: declared arc (60/120/180°), the whole bank, on time, with an aim bonus for a narrow arc.
 - **Ambush**: several soldiers hold for one signal and all fire before anyone answers.
 - Both carry on into the next turn at the same price if the soldier is given nothing else to do [ours].
@@ -238,7 +242,7 @@ alarm makes it harder and does not end it.
 - Before trouble: posts, patrols with pauses, turning heads, chatting. Never frozen, never clairvoyant.
 - Suspicious: stops, turns, looks. Searching: goes to look, usually in pairs, another covers. Alerted: cover, call it in.
   Engaged: fights by role: hold, suppress, flank, fall back when hurt.
-- After losing you: search outwards from the last place, then a wary guard, never relaxed again.
+- After losing you: search outwards from the last place, then a wary guard, never relaxed again; suspicious to the end if one of theirs is down.
 - Nobody goes on waiting beside a killing, fires through a mate, or takes a second shot from the open when it is not worth the risk.
 - Once the alarm is up, one of them covers the way the squad came in, if he saw it, was told, or found a sign of it.
 - The player should be able to tell why each one did what he did. After the raid "What they knew" tells it round by round.

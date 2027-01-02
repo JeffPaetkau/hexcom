@@ -149,11 +149,15 @@ of ours stands when our turn ends.
   `view.NoticeMarks(hexes, gait)` the worst for each hex: the marks on the ground. The battle asks the same question, so **what is marked is what happens**. `Plan(...).Witnesses` is the same
   for a whole order. Nothing is said of guards nobody has found.
 - **Suspicious**: he stops where he is, looks, and goes to see on his turn. He tells nobody until he has found something. Two of his turns with nothing found and he goes back, warier.
+  Where he can get no nearer he looks for one round and no more.
 - **Alerted**: he has seen one of ours, was shot at or hit, had a blast within 10 m, found a body, heard a shout from an alerted one within 25 m, or hears the siren. He sees as ours do
   from then on, and does not cool down.
 - **A call on the radio alerts nobody.** It makes whoever it reaches suspicious with a place, and so do shots heard from anywhere. Whoever is in charge (the officer, else the sergeant)
   sends one or two of the nearest who are free; the others stay at their posts, look that way and are wary. With each further call he may send more, and as his third order has the alarm
   raised, which takes its time and can be stopped. The siren alerts everybody.
+- **A man down** (`Soldier.Shaken`). Who knows that one of theirs is down, or has heard one of ours shoot, stays suspicious for the rest of the raid, however quiet it is. Whoever is in charge then waits
+  for no further call: he sends two, two more when he has heard nothing for two rounds, and from two rounds after the loss has the alarm raised by the nearest who is free; at once if there is nobody to
+  send. Who is sent goes from cover to cover from 45 m on, and the posts keep their man.
 - `view.Hidden`: nobody is alerted, as far as the squad can know.
 
 `AskRange(soldier, hex, stance)` and then `Ranges.Answer(question)`, on any thread, give the chance of a shot from there at a man standing in every hex of the site,
@@ -165,6 +169,11 @@ opens, or smoke it throws, is not reckoned with there.
 `CouldFire`, on a move, has those last known to be suspicious who would be alerted on the way and then have a shot at him: `OnTheWay` is the best of it from that step on, and
 `IfLooking` says that it is so only if the man has turned since he was last seen. An alerted one is among the `Threats`, with `OnTheWay` too. It never says that somebody is on
 overwatch, for the squad cannot know.
+`Back`, on a shot, the knife, a throw, a door, a lean and a move, has the known guards who could **fire at him for it before their own turn**, the worst first (`ShotBack`): `Chance` and `DownChance` with the
+health he has, `Damage` of one hit, `Mode`, `InView`, `IfLooking`, and for a move `At`, where on the way it is worst. In it are the alerted ones with a line, who may be waiting for him and may take aim, and
+those whom the order itself would alert: these have a snap shot at most, and stare for two seconds first if they were shot at. `view.MayFireBack(enemy)` is false once he has been seen to fire out of turn
+since his last turn, and null for somebody nobody has a place for. It is not said who is waiting or has the points, for the squad cannot know. It says all that `CouldFire` does, and more.
+`Witnesses` of a shot and of the knife name those who have the shooter plainly before them, and those who would see or hear the man fall, if it may well put him down.
 `Door`, on an order that opens one and on a move through one (the first on the way), has in `Lines` the known opponents who get a line to him only through
 it, with their chance, and in `Unseen` whether it leads indoors where nobody of the squad has looked in this round (2 m behind the door, through a
 window or another door too). Neither says a word about anybody the squad does not know of.
@@ -232,6 +241,9 @@ side by side.
 - The guards give no hand signals: what an alerted one sees the man beside him learns by a shout, and a shout is heard by ours too.
 - An alerted guard with no mate within 25 m does not walk up to where he thinks one of ours is: he goes to where he sees the place from behind something, and waits there.
 - The two turns without finding anything count from when he no longer gets nearer to the place.
+- A suspicious guard goes as far as 30 m from his post to see what it was, since he can notice somebody at 25; with a man down he who has a post goes no more than a few steps from it.
+- Whoever was not alerted when our order began answers it with a snap shot at most, whether he was shot at or has only now seen somebody.
+- A sentry who has looked the same way for a round or two has a look to one side, and the next time to the other, so that whoever waits for a chance beside him waits two rounds or three.
 - A figure seen going out of sight stays where it was lost, however far he would have gone since.
 - Whoever stares at one of ours is off his guard for as long as the plan says, whatever he then does, also if nothing comes of it.
 - An ambush is sprung in our own turn with the points each has left, in theirs with what he kept.
