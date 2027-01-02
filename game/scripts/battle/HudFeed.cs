@@ -381,9 +381,10 @@ public sealed partial class HudFeed
         if (_intent.Direct is { } direct)
         {
             var does = _survey.Plan(direct.Order);
+            var shoots = Back(does) ?? InSights(does);
             return new HexView { At = At(hex), Cost = does.Cost, Does = direct.Name, Thing = CornersOf(direct.Order),
                 Gain = direct.Order is UseOrder { PlaceId: { } spot } && _field.Site.Places.Any(p => p.Id == spot && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.Dark : null,
-                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (does.Silences ? new Danger[] { Silence } : ComesOut(does) is { } gasses ? new[] { gasses } : Array.Empty<Danger>()).Concat(new[] { Back(does), InSights(does) }.OfType<Danger>().Take(1)).Concat(AtTheDoor(does).Select(w => new Danger(w))).ToList() };
+                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (does.Silences ? new Danger[] { Silence } : ComesOut(does) is { } gasses ? new[] { gasses } : Array.Empty<Danger>()).Concat(new[] { shoots }.OfType<Danger>()).Concat(AtTheDoor(does, shoots?.Who.ToHashSet()).Select(w => new Danger(w))).ToList() };
         }
         var report = _survey.Report(hex, me.Stance);
         var lines = report.Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();
@@ -514,8 +515,9 @@ public sealed partial class HudFeed
     {
         if (plan.Door?.Gas is not { } gas || plan.Order is ThrowInOrder) return null;
         var others = gas.Others.Select(id => _stage.NameOf(id)).ToList();
-        return gas.ReachesHim ? new Danger($"Gas behind it: half his points gone{(others.Count > 0 ? $", and {string.Join(", ", others)} breathes it" : "")}", DangerLevel.Deadly)
-            : others.Count > 0 ? new Danger($"Gas behind it: {string.Join(", ", others)} would breathe it", DangerLevel.Deadly) : new Danger("Gas behind it: it comes out");
+        var mates = others.Count < 2 ? string.Concat(others) : $"{string.Join(", ", others.SkipLast(1))} and {others[^1]}";
+        return gas.ReachesHim ? new Danger($"Gas behind it: half his points gone{(others.Count > 0 ? $", and {mates} {(others.Count > 1 ? "breathe" : "breathes")} it" : "")}", DangerLevel.Deadly)
+            : others.Count > 0 ? new Danger($"Gas behind it: {mates} would breathe it", DangerLevel.Deadly) : new Danger("Gas behind it: it comes out");
     }
 
     /// <summary>What opening a door lets in: a line for somebody known, or a room nobody has looked into.</summary>

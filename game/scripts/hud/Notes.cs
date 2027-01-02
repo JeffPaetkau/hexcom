@@ -160,6 +160,9 @@ public partial class BannerPart : HudPart
 
     private const float Stay = 1.9f;
 
+    /// <summary>Where its words stand while they do: it often speaks of somebody right below it, whose tag has to be read with it.</summary>
+    internal Rect2 Said { get; private set; }
+
     public BannerPart() => Slide = Vector2.Zero;
 
     public override bool Solid => false;
@@ -207,6 +210,7 @@ public partial class BannerPart : HudPart
     protected override void Paint()
     {
         const float mid = 400f;
+        Said = default;
         if (_now is not { } banner) return;
         var colour = Of(banner.Kind);
         var alpha = Mathf.Clamp(_age / 0.12f, 0, 1) * (1f - Mathf.Clamp((_age - Stay + 0.25f) / 0.25f, 0, 1));
@@ -216,6 +220,7 @@ public partial class BannerPart : HudPart
         var title = HudStyle.Width(said, Title, size);
         var line = banner.Line is null ? 0 : HudStyle.Width(banner.Line, Body, 16);
         var wide = Mathf.Max(title, line);
+        Said = new Rect2(Home.Position + new Vector2(mid - wide / 2 - 8, 0), new Vector2(wide + 16, banner.Line is null ? size + 6 : size + 28));
         this.Shade(new Rect2(mid - wide / 2 - 70, -8, wide + 140, (banner.Line is null ? size : size + 24) + 18), 0.8f * alpha);
         this.Words(new Vector2(mid - title / 2f, 2), said, Title, size, colour.Fade(alpha));
         if (banner.Line is { } words) this.WordsMid(new Vector2(mid, size + 8), words, Body, 16, Ink.Fade(alpha));
