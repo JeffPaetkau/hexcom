@@ -309,7 +309,7 @@ public sealed partial class Field
             Add(new Box
             {
                 Kind = BoxKind.Prop, Id = p.Id, Order = _boxes.Count, Centre = p.Centre, Ux = ux, Uz = uz, HalfLength = p.Width / 2,
-                HalfThickness = p.Depth / 2, Foot = 0, Height = p.Height + level - low, Matter = p.Matter, Base = low,
+                HalfThickness = p.Depth / 2, Foot = 0, Height = p.Height + level - low, Matter = p.Matter, Base = low, Round = p.Round,
             });
         }
     }

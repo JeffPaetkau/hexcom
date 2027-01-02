@@ -65,6 +65,9 @@ internal static class CoverSizes
     /// <summary>How far along the way to a shooter the thing has to come between them for it to be any use against him.</summary>
     internal const double Before = 2;
 
+    /// <summary>A shooter nearer than this has to have the thing squarely between them: two who could touch each other past the corner of a crate are not covered by it.</summary>
+    internal const double Near = 2.5;
+
     /// <summary>Somebody within so many degrees of the corner between two sides stands between them, and the better one counts.</summary>
     internal const double Between = 10;
 }
@@ -121,13 +124,14 @@ public sealed partial class Field
         {
             var gives = Gives(box, feet);
             if (gives <= most) continue;
+            var crossed = 0;
             foreach (var beside in new[] { 0, -0.2, 0.2 })
             {
                 double x = feet.X - beside * uz, z = feet.Z + beside * ux;
-                if (!box.Crosses(x, z, x + reach * ux, z + reach * uz, 0, out _, out _)) continue;
-                most = gives;
-                break;
+                if (box.Crosses(x, z, x + reach * ux, z + reach * uz, 0, out _, out _)) crossed++;
             }
+
+            if (crossed >= (metres < CoverSizes.Near ? 3 : 1)) most = gives;
         }
 
         if (most == Cover.None) return Cover.None;
