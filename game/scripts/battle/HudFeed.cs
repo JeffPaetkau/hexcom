@@ -74,7 +74,6 @@ public sealed partial class HudFeed
         if (now == _shown && !force) return;
         _shown = now;
         State = Build(phase);
-        State = State with { Step = StepOf(State.Hover) };
         Lap?.Invoke("feed:build");
         using (Stalls.Of("hud.show")) _hud.Show(State);
         Lap?.Invoke("feed:show");
@@ -108,7 +107,6 @@ public sealed partial class HudFeed
             EndTurnKeepsWhat = me is null ? null : _survey.Plan(new EndTurnOrder()).Keeps is { } kept ? (kept.Ambush ? "ambush" : "overwatch") + (ReferenceEquals(me.Weapon, me.Sidearm) ? ", pistol," : "") : null,
             EndTurnDanger = open ? TooLate() : null,
             Blast = open && _intent is { Mode: Mode.Grenade, Selected: not ("smoke" or "gas") } ? Throwing() : null,
-            Lands = open ? Lands() : null,
             Smoke = open && _intent is { Mode: Mode.Grenade, Selected: "smoke" } ? Smoking() : null,
             Gas = open && _intent is { Mode: Mode.Grenade, Selected: "gas" } ? Gassing() : null,
             Knife = open ? Knifing() : null,
@@ -119,7 +117,6 @@ public sealed partial class HudFeed
             Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { } a && (a.Showing != Showing.Hidden || _cast.Eyes is not null && c.InView)).Select(TagOf).ToList(),
             Squad = _stage.Own.Where(o => !o.Left && o.Id != _cast.Eyes).Select(o => TagOf(o, sights)).ToList(),
             Markers = Markers(),
-            Quarters = Quarters(),
             Reaction = _intent.Offer is { } offer ? Asking(offer) : null,
             Mission = Mission(),
             Range = open ? RangeOf() : null,
@@ -127,14 +124,13 @@ public sealed partial class HudFeed
     }
 
     private OrderPlan? MovePlanned()
-        => _intent.Next is { } step ? _intent.Direct is null && _intent.HoverUnit is null ? step.Plan : null
-            : _intent.Direct is null && _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && reach.Contains(hex)
+        => _intent.Direct is null && _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && reach.Contains(hex)
             ? _survey.Plan(new MoveOrder(hex, _survey.Gait))
             : null;
 
     /// <summary>The way to a place he cannot get to this turn, or why there is none. Null where nobody can stand.</summary>
     private OrderPlan? FarPlanned()
-        => _intent.Next is null && _intent.Direct is null && _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && !reach.Contains(hex) && _survey.Report(hex, me.Stance).Standable
+        => _intent.Direct is null && _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && !reach.Contains(hex) && _survey.Report(hex, me.Stance).Standable
             ? _survey.Plan(new MoveOrder(hex, _survey.Gait))
             : null;
 
@@ -468,10 +464,10 @@ public sealed partial class HudFeed
             Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
             Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, me.Stance) : null,
             Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots.Where(s => How(s.Enemy) != Known.Stranger).ToList()),
-            WhyNot = _intent.Next?.Plan is { Far.Short: var few } ? Survey.Short(few) : far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
+            WhyNot = far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
             Way = far?.Far?.By is { } by ? $"The way goes {by}" : null,
-            Note = here ? null : _intent.Next?.Asks ?? (_intent.Next?.Plan.Far is null ? move?.Refusal : null) ?? move?.Warning,
-            Tires = here || move is not { Allowed: true, TiresBy: > 0 and var less } || _intent.Next is not null ? null : $"Long run: {less} AP fewer next turn",
+            Note = here ? null : move?.Refusal ?? move?.Warning,
+            Tires = here || move is not { Allowed: true, TiresBy: > 0 and var less } ? null : $"Long run: {less} AP fewer next turn",
             Gain = (here || move is { Allowed: true }) && _survey.WayOut(hex) is not null ? "Can leave from here" : null,
         };
     }
@@ -964,8 +960,7 @@ public sealed partial class HudFeed
     private void Moving(Soldier me)
     {
         using var part = Stalls.Of("feed.moving");
-        if (!_intent.Keyed) Reachable(me);
-        else if (_reachShown is not null) { _marks.HideReach(); _reachShown = null; }
+        Reachable(me);
         if (_intent.HoverUnit is null && FarPlanned() is { Far: { } far }) _marks.ShowFar(far.Steps.Select(s => s.Spot.ToVector()).ToList(), far.Turning is { } turn ? At(turn) : null);
         else _marks.HideFar();
 
@@ -992,19 +987,8 @@ public sealed partial class HudFeed
 
         var plan = MovePlanned();
         var useful = _intent.HoverDoor is not null || _intent.HoverPlace is not null;
-        // Walked by hand he goes to no hex, and none is shown.
-        if (_intent.Next is { Free: true } && _intent.Direct is null)
-        {
-            _marks.HideCursor();
-            _marks.HidePath();
-            _marks.HideGhost();
-            _marks.HideNoise();
-        }
-        else
-        {
-            _marks.ShowCursor(At(hex), _intent.Next is not null && State.Hover is { } card && (card.Risks.Any(k => k != Little) || card.SeenBy > 0) ? CursorKind.Attack : plan is { Allowed: true } ? CursorKind.Move : useful || hex == me.Hex ? CursorKind.Neutral : CursorKind.Refused);
+        _marks.ShowCursor(At(hex), plan is { Allowed: true } ? CursorKind.Move : useful || hex == me.Hex ? CursorKind.Neutral : CursorKind.Refused);
         WayTo(me, plan);
-        }
 
         var lines = _survey.Report(hex, me.Stance).Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();
         // Unbroken from whoever would see him there now; broken from one who would only if he looks that way, or still does.
@@ -1013,6 +997,10 @@ public sealed partial class HudFeed
             _marks.ShowSightLines(lines.Where(l => l.OfMe > 0.02 || l.OfHim > 0.02).Select(l => new SightLine(l.Eye.ToVector(), l.Body.ToVector(),
                 l.OfMe <= 0.02 ? SightKind.Blocked : l.Watching && How(l.Enemy) == Known.Firm ? SightKind.Clear : SightKind.Partly, MarkSide.Theirs)).ToList());
     }
+
+    /// <summary>From where it leaves his hand to where it comes down, or to what stops it.</summary>
+    private void ArcOf(OrderPlan plan, Vector3 rules, Vector3 to, float blast, float peak)
+        => _marks.ShowThrow(plan.Allowed && _survey.Active is { } me ? Playback.LetsGo(rules, to, me.Stance == Stance.Crouching) : rules, to, blast, plan.Allowed, peak, plan.Stopped?.At.ToVector(), true);
 
     private Vector3 Eye(Soldier me) => At(me) + Vector3.Up * (me.Stance == Stance.Crouching ? 1.1f : 1.65f);
 

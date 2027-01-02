@@ -19,10 +19,8 @@ public sealed class CameraWork
     /// <summary>The player's preference; a capture or a bot run keeps it on.</summary>
     public bool Follow { get; set; } = true;
 
-    /// <summary>The camera behind one of ours. While it holds the lens nothing here moves it.</summary>
-    public HeadCamera? Behind { get; set; }
-
-    private bool Free => Behind is not { Holding: true };
+    /// <summary>Something else has the lens, as in a shot seen from close by: nothing here moves it then.</summary>
+    private bool Free => _camera.Holder is not { Holding: true };
 
     /// <summary>Whether the battle should wait for the camera to arrive.</summary>
     public bool OnItsWay => Free && _camera.Gliding;

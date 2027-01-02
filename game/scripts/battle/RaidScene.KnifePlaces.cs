@@ -93,12 +93,9 @@ public partial class RaidScene
         // From behind his head and from beside, by turns.
         void Film()
         {
-            var behind = Array.IndexOf(_asked.KnifeOnly ?? Array.Empty<int>(), _place) % 2 == 0;
             if (_placed == 1)
             {
-                _head.Switch(behind, false);
-                if (behind) { _head.Follow(hand); _head.Settle(); }
-                for (var i = 0; i < 24 && !behind; i++)
+                for (var i = 0; i < 24; i++)
                 {
                     _filmYaw = ahead + 90 + (i % 2 == 0 ? 15 : -15) * (i / 2);
                     _camera.Set(new Vector2(prey.Feet.X, prey.Feet.Z), _filmYaw, 22f, 3.6f);
@@ -106,8 +103,7 @@ public partial class RaidScene
                     if (!Blocked(_camera.Lens.GlobalPosition, prey.Feet + Vector3.Up * 0.6f)) break;
                 }
             }
-            if (behind) _head.Follow(hand);
-            else _camera.Set(new Vector2(prey.Feet.X, prey.Feet.Z), _filmYaw, 22f, 3.6f);
+            _camera.Set(new Vector2(prey.Feet.X, prey.Feet.Z), _filmYaw, 22f, 3.6f);
         }
 
         void Sum()

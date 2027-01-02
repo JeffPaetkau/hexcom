@@ -87,6 +87,8 @@ public sealed partial class HudFeed
     }
 
     /// <summary>What there is to say of the door, when it goes in at one. Whom he does not know of he cannot be warned of, so it is said that nobody has looked.</summary>
+    private static string More(int all) => all > 1 ? $" and {all - 1} more" : "";
+
     private DoorThrow? AtDoor(OrderPlan plan)
     {
         if (plan.Order is not ThrowInOrder toss) return null;
