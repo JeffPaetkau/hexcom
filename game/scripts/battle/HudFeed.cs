@@ -381,9 +381,10 @@ public sealed partial class HudFeed
         if (_intent.Direct is { } direct)
         {
             var does = _survey.Plan(direct.Order);
+            var shoots = Back(does) ?? InSights(does);
             return new HexView { At = At(hex), Cost = does.Cost, Does = direct.Name, Thing = CornersOf(direct.Order),
                 Gain = direct.Order is UseOrder { PlaceId: { } spot } && _field.Site.Places.Any(p => p.Id == spot && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.Dark : null,
-                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (does.Silences ? new Danger[] { Silence } : ComesOut(does) is { } gasses ? new[] { gasses } : Array.Empty<Danger>()).Concat(new[] { Back(does), InSights(does) }.OfType<Danger>().Take(1)).Concat(AtTheDoor(does).Select(w => new Danger(w))).ToList() };
+                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (does.Silences ? new Danger[] { Silence } : ComesOut(does) is { } gasses ? new[] { gasses } : Array.Empty<Danger>()).Concat(new[] { shoots }.OfType<Danger>()).Concat(AtTheDoor(does, shoots?.Who.ToHashSet()).Select(w => new Danger(w))).ToList() };
         }
         var report = _survey.Report(hex, me.Stance);
         var lines = report.Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();
