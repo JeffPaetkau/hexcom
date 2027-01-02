@@ -36,7 +36,7 @@ void fragment() {
 	vec2 sun = vec2(dot(to_sun.xz, vec2(-ahead.y, ahead.x)), dot(to_sun.xz, ahead));
 	float d = deep(p);
 	float slope = deep(p + sun * 0.012) - deep(p - sun * 0.012);        // rises towards the sun: in its own shade
-	float shade = d * 0.34 - slope * 0.42;
+	float shade = d * 0.27 - slope * 0.38;
 	ALBEDO = vec3(0.0);
 	ALPHA = clamp(shade * what.x * near, -0.5, 0.7);
 }

@@ -74,8 +74,8 @@ void fragment() {
 	float lift = 0.0, cover = 0.0;      // light that brightens what lies there, and colour that lies over it
 
 	// The thin lines: the ground itself a little brighter, whatever it is, so they shout nowhere and are lost nowhere.
-	lift += thin * state * 1.1;
-	glow += vec3(0.9, 0.97, 1.0) * thin * state * mix(0.022, 0.030, day);
+	lift += thin * state * 1.6;
+	glow += vec3(0.9, 0.97, 1.0) * thin * state * mix(0.022, 0.045, day);
 
 	// Where he would be seen: a calm wash, a little stronger inwards of its edge.
 	float seen = smoothstep(-px, px, d.b), worse = smoothstep(-px, px, d.a);
