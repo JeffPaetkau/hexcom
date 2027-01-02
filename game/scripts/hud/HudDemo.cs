@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "blocked", "flanked", "mates", "refused", "head-none", "team", "spent", "end-asks", "yours", "theirs", "found", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -361,6 +361,7 @@ public partial class HudDemo : Node3D
         new() { Id = "smoke", Kind = ActionKind.Smoke, Name = "Smoke", Cost = 35, Badge = "1", Detail = "A cloud nobody sees through, for three rounds" },
         new() { Id = "overwatch", Kind = ActionKind.Overwatch, Name = "Overwatch", Cost = 10, Detail = "Watch an arc and fire at whoever crosses it; ends his turn" },
         new() { Id = "ambush", Kind = ActionKind.Ambush, Name = "Set ambush", Cost = 10, Detail = "Hold fire until you give the word, then all fire at once" },
+        new() { Id = "pace", Kind = ActionKind.Pace, Name = "Pace", Paces = new[] { "crouched", "walk", "run" }, Pace = "walk", Detail = "A run is heard far off" },
         new() { Id = "stand", Kind = ActionKind.Stand, Name = "Stand up", Cost = 8, Detail = "Faster on his feet, easier to see" },
         new() { Id = "reload", Kind = ActionKind.Reload, Name = "Reload", Cost = 25, Detail = "A full magazine, 12 rounds" },
         new() { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = 8, Refusal = "Nothing new to tell", Detail = "Tell the others where everybody he knows of is" },
@@ -485,7 +486,7 @@ public partial class HudDemo : Node3D
             case "theirs": _hud.Show(state); _hud.ClearFeedback(); state = Theirs(state); break;
             case "found": _hud.Show(state with { Hidden = true }); _hud.ClearFeedback(); state = Theirs(state) with { Turn = HudSide.Ours, Phase = HudPhase.Busy, Hidden = false, HiddenEndedBy = "Sentry 1 saw Reyes" }; break;
             case "hover":
-                state = state with { Hover = hover, Preview = new ApPreview(35, 28) };
+                state = Going(state, "run") with { Hover = hover, Preview = new ApPreview(35, 28) };
                 Point(new Vector3(1, 0, 1));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
@@ -534,6 +535,11 @@ public partial class HudDemo : Node3D
             case "shot-unseen":
                 _hud.StandIns = false;
                 _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "Reyes", null, "From the north-east", "Reyes is down", ExchangeResult.Down) { CameFrom = 45, TargetAt = _heads["reyes"] + Vector3.Down * 0.6f });
+                break;
+            case "full-row":
+                // All there is at once: the row gives way before it reaches the end of the turn.
+                state = Going(Quietly(state), "crouched") with { Hover = null };
+                state = state with { Actions = state.Actions.Append(new ActionView { Id = "core", Kind = ActionKind.TakeCore, Name = "Take the data core", Cost = 20, Detail = "It is heavy: 10 AP fewer every turn" }).ToArray() };
                 break;
             case "quiet-bar":
                 state = Quietly(state) with { Hover = null };
@@ -788,6 +794,8 @@ public partial class HudDemo : Node3D
             new("Tower watch turns towards the beam", LogKind.Theirs), new("Morgan reacts: snap shot misses", LogKind.Ours), new("Footsteps by the generator", LogKind.Warning),
         }) _hud.AddLog(line);
     }
+
+    private static HudState Going(HudState s, string pace) => s with { Actions = s.Actions.Select(a => a.Kind == ActionKind.Pace ? a with { Pace = pace } : a).ToArray() };
 
     private static HudState Theirs(HudState s) => s with { Turn = HudSide.Theirs, Phase = HudPhase.Others, Hover = null, Preview = null, Target = null, Selected = null };
 

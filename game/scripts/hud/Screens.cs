@@ -928,6 +928,7 @@ public partial class PauseScreen : HudScreen
             ("6  7  N", "Grenade, smoke, gas; at a shut door in there, again: ordinary throw"),
             ("Shift", "Hold: throw it from another place"),
             ("8  9  0", "Reload, stand or crouch, call it in"),
+            ("H", "Crouched, walk, run"),
             ("X", "Door, core, switch, way out"),
             ("Space", "Do it"),
             ("Esc", "Back out"),

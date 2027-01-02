@@ -8,7 +8,7 @@ namespace Hexcom.Game.Interface;
 // --hits: that every button is where it is drawn and as large as it looks. --keys: that each key, click and double click asks for what it should, and nothing else.
 public partial class HudDemo
 {
-    private static readonly string[] Pressable = { "orders", "flanked", "mates", "blocked", "ten", "team", "end-asks", "knife", "gas", "blast", "smoke", "reaction", "surprise", "quiet-bar", "briefing", "pause", "options", "debrief" };
+    private static readonly string[] Pressable = { "orders", "flanked", "mates", "blocked", "ten", "team", "end-asks", "knife", "gas", "blast", "smoke", "reaction", "surprise", "quiet-bar", "full-row", "briefing", "pause", "options", "debrief" };
 
     private int _bad, _good;
 
@@ -110,6 +110,7 @@ public partial class HudDemo
         await Said("Tab", "next 1", () => Press(Key.Tab));
         await Said("Shift and Tab", "next -1", () => Press(Key.Tab, true));
         await Said("4", "overwatch", () => Press(Key.Key4));
+        await Said("H", "pace", () => Press(Key.H));
         await Said("a greyed order", "", () => Press(Key.Key0));
         await Said("a click on a portrait", "choose voss", () => Click(_hud.PlaceOf("voss")));
         await Said("a double click on a portrait", "choose voss, choose voss, centre voss", () => { Click(_hud.PlaceOf("voss")); Click(_hud.PlaceOf("voss"), true); });

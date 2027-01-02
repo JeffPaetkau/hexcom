@@ -32,6 +32,7 @@ public partial class ActionBar : HudPart
         ActionKind.Gas => "N",
         ActionKind.Reload or ActionKind.Cool => "8",
         ActionKind.Stand or ActionKind.Crouch => "9",
+        ActionKind.Pace => "H",
         ActionKind.CallIn => "0",
         ActionKind.TakeCore or ActionKind.Use or ActionKind.Door or ActionKind.Leave => "X",
         _ => "",
@@ -43,13 +44,23 @@ public partial class ActionBar : HudPart
     /// <summary>In the order of the keys, whatever order they were given in.</summary>
     private List<ActionView> Ordered()
     {
-        static float Rank(ActionKind kind) => KeyOf(kind) switch { "" => -1, "P" => 3.3f, "K" => 3.6f, "N" => 7.5f, "0" => 10, "X" => 11, var k => k[0] - '0' };
+        static float Rank(ActionKind kind) => KeyOf(kind) switch { "" => -1, "P" => 3.3f, "K" => 3.6f, "N" => 7.5f, "H" => 8.5f, "0" => 10, "X" => 11, var k => k[0] - '0' };
         return State.Actions.OrderBy(a => Rank(a.Kind)).ToList();
     }
 
-    private static float WideOf(ActionView a) => Mathf.Max(Least, HudStyle.Width(NameOf(a), Strong, 15) + 14);
+    /// <summary>Everything at once in a long row: then each button gives up a little before the row runs into the end of the turn.</summary>
+    private float _tight;
 
-    private static string NameOf(ActionView a) => HudIcons.Short(a.Kind) + (a.Badge is { } badge ? " ×" + badge.TrimStart('x', '×') : "");
+    private float WideOf(ActionView a)
+    {
+        // His pace has one width whichever it is: a press of its key must not move the row.
+        var words = a.Kind == ActionKind.Pace && a.Paces.Count > 0 ? a.Paces.Max(p => HudStyle.Width(Title(p), Strong, 15)) : HudStyle.Width(NameOf(a), Strong, 15);
+        return Mathf.Max(Least - 8 * _tight, words + 14 - 4 * _tight);
+    }
+
+    private static string Title(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
+
+    private static string NameOf(ActionView a) => a is { Kind: ActionKind.Pace, Pace: { } pace } ? Title(pace) : HudIcons.Short(a.Kind) + (a.Badge is { } badge ? " ×" + badge.TrimStart('x', '×') : "");
 
     private float WidthOf()
     {
@@ -62,7 +73,10 @@ public partial class ActionBar : HudPart
 
     public override void Arrange(Vector2 screen)
     {
+        var room = screen.X - BattleHud.Edge - EndTurnButton.W - 14 - (TeamPart.Right(State) + 14);
+        _tight = 0;
         var width = WidthOf();
+        if (width > room) { _tight = 1; width = WidthOf(); }
         // Middle of the screen, unless it would stand on the squad or on the end of the turn.
         float left = TeamPart.Right(State) + 14, right = screen.X - BattleHud.Edge - EndTurnButton.W - 14 - width;
         var x = Mathf.Max(left, Mathf.Min((screen.X - width) / 2f, right));
@@ -109,15 +123,30 @@ public partial class ActionBar : HudPart
 
         // By the sign first: full when it can be done, warm when it is what he is about to do, and plainly out of it when it cannot.
         var ink = refused ? Faint.Fade(0.42f) : selected ? Amber : Ink;
-        this.Icon(HudIcons.Of(action.Kind), new Vector2(cell.GetCenter().X, cell.Position.Y + 19), 27, ink);
+        var rung = action.Kind == ActionKind.Pace ? Rung(action) : -1;
+        if (rung == 2 && !refused) ink = Amber;
+        this.Icon(rung < 0 ? HudIcons.Of(action.Kind) : rung == 0 ? "creep" : rung == 1 ? "walk" : "run", new Vector2(cell.GetCenter().X, cell.Position.Y + 19), 27, ink);
         var left = cell.Position + new Vector2(7, Sign);
         this.Words(left + new Vector2(0, 4), NameOf(action), Strong, 15, refused ? Faint.Fade(0.75f) : selected || hot ? Ink : Soft.Lerp(Ink, 0.4f));
         // Seen without pointing at it: what is dangerous must not wait to be asked.
         if (action.Danger is not null && !refused) this.Icon("warning", new Vector2(cell.End.X - 11, cell.Position.Y + 11), 12, Amber);
         this.Words(left + new Vector2(0, 22), KeyOf(action.Kind), Strong, 14, refused ? Faint.Fade(0.7f) : Soft);
+        // As many strokes as he is fast, where the others have their price.
+        if (rung >= 0)
+        {
+            for (var i = 0; i < 3; i++) DrawRect(new Rect2(cell.End.X - 29 + i * 8, left.Y + 35 - 4 - i * 3, 6, 4 + i * 3), i <= rung ? ink : new Color(1, 1, 1, 0.16f));
+            return;
+        }
         // A chance is always at somebody: without a target marked on the map it would say nothing.
         if (action.Chance is { } chance && !refused && State.Target is not null) this.WordsRight(new Vector2(cell.End.X - 7, left.Y + 20), Percent(chance), Strong, 15, OfChance(chance));
         else if (action.Cost is { } cost) this.WordsRight(new Vector2(cell.End.X - 7, left.Y + 21), $"{cost}", Body, 14, refused ? Faint.Fade(0.7f) : Soft);
+    }
+
+    /// <summary>Which of his paces he has: 0 the slowest, 2 the fastest, and that is the one that is heard.</summary>
+    internal static int Rung(ActionView a)
+    {
+        for (var i = 0; i < a.Paces.Count; i++) if (a.Paces[i] == a.Pace) return i == a.Paces.Count - 1 ? 2 : Math.Min(i, 1);
+        return 1;
     }
 
     /// <summary>Over the row: what the lit one is, what it costs and why it cannot be had.</summary>

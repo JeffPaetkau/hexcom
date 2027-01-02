@@ -159,12 +159,16 @@ public partial class HexTip : HudPart
         return lines;
     }
 
+    /// <summary>Said only when he would run there: it is what one forgets to have set.</summary>
+    private string? Running => _shown is { Cost: not null, Does: null } && State.Actions.FirstOrDefault(a => a.Kind == ActionKind.Pace) is { Pace: not null } pace && ActionBar.Rung(pace) == 2 ? "running" : null;
+
     private const string Cannot = "Cannot go there";
 
     private Vector2 Tall()
     {
         var lines = Lines();
         var width = _shown?.Does is { } does ? 80f + HudStyle.Width(does, Strong, 15) : _shown is { Cost: null } no ? 24f + HudStyle.Width(no.WhyNot ?? Cannot, Strong, 15) : 112f;
+        if (Running is { } running) width += 10 + HudStyle.Width(running, Strong, 15);
         foreach (var line in lines) width = Mathf.Max(width, line.Width);
         var height = 32f + lines.Count * 18 + (lines.Count > 0 ? 6 : 0);
         return new Vector2(width, height);
@@ -185,6 +189,7 @@ public partial class HexTip : HudPart
         {
             var wide = this.Words(new Vector2(12, 6), $"{cost}", Strong, 19, Ink);
             this.Words(new Vector2(15 + wide, 10), "AP", Body, 14, Soft);
+            if (Running is { } running) this.Words(new Vector2(15 + wide + HudStyle.Width("AP", Body, 14) + 10, 9), running, Strong, 15, Amber);
             if (h.Does is { } does) this.WordsRight(new Vector2(Home.Size.X - 12, 9), does, Strong, 15, Ink);
             // What is left is what the next thing is weighed by: plain while it is enough for a shot.
             else if (h.Left is { } left) this.WordsRight(new Vector2(Home.Size.X - 12, 9), $"{left} left", Strong, 15, h.StillFires ? Good : Amber);
