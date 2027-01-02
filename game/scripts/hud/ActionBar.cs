@@ -60,7 +60,7 @@ public partial class ActionBar : HudPart
 
     private static string Title(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
 
-    private static string NameOf(ActionView a) => a is { Kind: ActionKind.Pace, Pace: { } pace } ? Title(pace) : HudIcons.Short(a.Kind) + (a.Badge is { } badge ? " ×" + badge.TrimStart('x', '×') : "");
+    private static string NameOf(ActionView a) => a is { Kind: ActionKind.Pace, Pace: { } pace } ? Title(pace) : a.Word is { } word ? word : HudIcons.Short(a.Kind) + (a.Badge is { } badge ? " ×" + badge.TrimStart('x', '×') : "");
 
     private float WidthOf()
     {

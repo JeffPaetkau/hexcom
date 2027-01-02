@@ -247,6 +247,9 @@ public sealed record ActionView
     public IReadOnlyList<string> Paces { get; init; } = Array.Empty<string>();
     public string? Pace { get; init; }
 
+    /// <summary>The words under its sign where they are not the usual ones: "1 step short".</summary>
+    public string? Word { get; init; }
+
     /// <summary>A small count on the corner: grenades left, rounds used by a burst.</summary>
     public string? Badge { get; init; }
 }

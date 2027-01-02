@@ -634,8 +634,21 @@ public sealed partial class Intent : Node
     private ActionView? Handy(Soldier me)
         => InReach(me) ?? (_stage.Mission is { } m && m.Exits.Any(e => _survey.WayOutMatters(e, m, _stage.Round, new[] { me.Hex }) && _survey.Outside(e, _field.Stand(me.Hex).Plan) <= 15) && _survey.Plan(new LeaveOrder()) is { Allowed: false } no
             // Shown before it can be done, or nobody would know that it is done with a key, nor what is wanting.
-            ? new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = no.Cost > 0 ? no.Cost : null, Refusal = no.Refusal, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." }
+            ? StepShort(me, no.Cost) ?? new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = no.Cost > 0 ? no.Cost : null, Refusal = no.Refusal, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." }
             : null);
+
+    /// <summary>He stands right before the ground he could leave from. That is said on the button itself: from above it looks as if he were there.</summary>
+    private ActionView? StepShort(Soldier me, int leaving)
+    {
+        if (_survey.WayOut(me.Hex) is not null) return null;
+        var step = Enumerable.Range(0, 6).Select(me.Hex.Neighbour).Where(h => _survey.WayOut(h) is not null).Select(h => _survey.Plan(new MoveOrder(h, Pace)))
+            .Where(p => p.Allowed || p.Far is not null).Select(p => (int?)(p.Far is { } far ? far.Cost : p.Cost)).Min();
+        return step is not { } there ? null : new ActionView
+        {
+            Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Word = "1 step short", Cost = there + leaving,
+            Refusal = $"One step short: {there} AP to go there, {leaving} to leave{(there + leaving > me.Ap ? $"; he has {me.Ap}" : "")}",
+        };
+    }
 
     private const string ThroughGlass = "Break the window and climb through";
 
@@ -654,7 +667,7 @@ public sealed partial class Intent : Node
             return new ActionView
             {
                 Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = use.WorkLeft > 0 ? "Work at the core" : core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
-                Detail = use.WorkLeft is > 0 and var left ? $"It is not free yet: {left} points of work left after this, for him or another. What is done stays done." : core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
+                Detail = use.WorkLeft is > 0 and var left ? $"It is not free yet: {left} points of work left after this, for him or another. What is done stays done. {Laden}." : core ? $"{Laden}." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
             };
         }
 

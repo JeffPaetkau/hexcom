@@ -115,6 +115,27 @@ internal sealed class GridField
         };
     }
 
+    /// <summary>
+    /// A piece of ground by its hexes, with the same border as those of the grid: what lies within is these hexes and no part of another by more than that border slips.
+    /// </summary>
+    /// <param name="free">Where anybody can stand: a rock in the middle has no border of its own.</param>
+    public static SmokeShape Ground(HashSet<Hex> hexes, HashSet<Hex> free)
+    {
+        var low = new Vector2(float.MaxValue, float.MaxValue);
+        var high = -low;
+        foreach (var hex in hexes) { var (x, z) = hex.Centre; var at = new Vector2((float)x, (float)z); low = low.Min(at); high = high.Max(at); }
+        low -= Vector2.One * 1.5f; high += Vector2.One * 1.5f;
+        var large = Math.Max(high.X - low.X, high.Y - low.Y);
+        var side = Math.Clamp(Mathf.CeilToInt(large / 0.15f), 8, 420);
+        var texel = large / side;
+        var (inside, open) = (new Half[side * side * 4], new byte[side * side * 4]);
+        // Measured at the middle of a dot, as its picture is read.
+        Border(hexes, free, free, 0, low + Vector2.One * texel / 2f, texel, side, side, inside, open);
+        var far = new float[side * side];
+        for (var i = 0; i < far.Length; i++) far[i] = (float)inside[i * 4];
+        return new SmokeShape(far, side, new Rect2(low, Vector2.One * large));
+    }
+
     /// <param name="reach">Everything he reaches, whichever border it is.</param>
     private static void Border(HashSet<Hex> set, HashSet<Hex> free, HashSet<Hex> reach, int channel, Vector2 low, float texel, int width, int height, Half[] inside, byte[] open)
     {
