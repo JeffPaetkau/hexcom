@@ -239,6 +239,9 @@ public partial class SiteView : Node3D
         _camera = cameraPosition;
     }
 
+    /// <summary>Whether its roof is off, or on its way.</summary>
+    public bool Opened(string building) => _open.Contains(building);
+
     /// <summary>Open or shut a door, sliding over about half a second or at once. A speed of 2 is twice as fast.</summary>
     /// <param name="crack">Not open, but so far that one can look through between the leaves.</param>
     public void SetDoor(string id, bool open, bool animated = true, float speed = 1f, bool crack = false)

@@ -52,7 +52,7 @@ public sealed class CommandLine
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
         Trials = Has("--trials");
         FourTest = Has("--four");
-        HandTest = Has("--hand-test") || Has("--behind-test") || Has("--step-test") || Has("--four-test") || Has("--ride-test") || Has("--look-test") || Has("--keys-test") || Has("--free-test");
+        HandTest = Has("--hand-test") || Has("--camera-test") || Has("--behind-test") || Has("--step-test") || Has("--four-test") || Has("--ride-test") || Has("--look-test") || Has("--keys-test") || Has("--free-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");

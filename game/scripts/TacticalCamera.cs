@@ -26,7 +26,7 @@ public interface ILensHolder
 /// </remarks>
 public sealed partial class TacticalCamera : Node3D
 {
-    public const float Closest = 8f, Furthest = 45f, DefaultDistance = 24f;
+    public const float Closest = 8f, Furthest = 45f, DefaultDistance = 21f;
 
     /// <summary>Narrower than most: what is far off then is not so much smaller than what is near, and the grid reads the same all over the picture.</summary>
     public const float FieldOfView = 36f;
@@ -245,7 +245,7 @@ public sealed partial class TacticalCamera : Node3D
         for (var i = 2; i <= 10; i++)
         {
             var p = on + back * (i / 10f);
-            wants = Mathf.Max(wants, (HeightAt(p.X, p.Z) + 1.6f - p.Y) / (i / 10f));
+            wants = Mathf.Max(wants, (HeightAt(p.X, p.Z) + 0.25f + 0.13f * i - p.Y) / (i / 10f));
         }
         _lift.To = Mathf.Min(wants, 30f);
     }
