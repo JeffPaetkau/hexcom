@@ -52,7 +52,7 @@ public class BackTests
         var back = Assert.Single(battle.Plan(new FireOrder(1, "Standard")).Back);
         Assert.NotEqual("Snap", back.Mode.Name);
         Assert.True(back is { InView: true, IfLooking: false, Chance: > 0.2, Damage: > 0 });
-        Assert.True(battle.View(Side.Player).MayFireBack(1));
+        Assert.Equal(FiresBack.Yes, battle.View(Side.Player).MayFireBack(1));
         Assert.Null(battle.View(Side.Hostile).MayFireBack(0));
     }
 
@@ -77,7 +77,7 @@ public class BackTests
             QuietTests.Settle(battle, guards: ReactionAction.Fire);
             if (battle.Phase == Phase.Over || !battle.Everyone[0].InPlay) continue;
             Assert.Contains(battle.Log, e => e is ShotFired { Shooter: 1 });
-            Assert.False(battle.View(Side.Player).MayFireBack(1));
+            Assert.Equal(FiresBack.No, battle.View(Side.Player).MayFireBack(1));
             Assert.Empty(battle.Plan(new FireOrder(1, "Snap")).Back);
             return;
         }
@@ -104,7 +104,8 @@ public class BackTests
             var battle = QuietTests.On(Plans.Empty(60), null, QuietTests.Ours(0, 0, 90), QuietTests.Guard(9, 0, 90), QuietTests.Guard(29, 0, 270, name: "Mate"), QuietTests.Guard(40, 0, 90, name: "Away"));
             QuietTests.Study(battle);
             QuietTests.Study(battle, 2);
-            CombatTests.Turn(battle, 0);
+            // With a turn behind him he has enough saved to snap off a round.
+            CombatTests.Until(battle, 0);
             var shot = battle.Plan(new FireOrder(1, "Aimed", true));
             Assert.True(shot.Allowed, shot.Refusal);
             Assert.Contains(shot.Witnesses, w => w is { Enemy: 2, Sees: true, After: Rung.Alerted, IfLooking: false });

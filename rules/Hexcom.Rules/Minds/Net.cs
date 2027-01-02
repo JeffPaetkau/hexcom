@@ -137,7 +137,9 @@ internal sealed partial class Net
             {
                 foreach (var r in _reports.Values.Where(r => r.OnAir)) r.KnownBy.Add(id);
                 foreach (var l in _losses.Where(l => l.OnAir)) l.KnownBy.Add(id);
-                if (_coreOnAir) _coreGone.Add(id);
+                if (!_coreOnAir) continue;
+                _coreGone.Add(id);
+                _roadside.Add(id);
             }
         }
 
@@ -325,6 +327,11 @@ internal sealed partial class Net
             }
         }
 
+        SendToTheWaysOut(view, left.Values.Concat(roused).ToList(), (s, e) =>
+        {
+            roused.Remove(s);
+            Give(s, e);
+        });
         StandTo(view, roused);
         if (left.Count == 0) return;
 

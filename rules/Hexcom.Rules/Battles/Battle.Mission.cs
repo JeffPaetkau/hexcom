@@ -140,7 +140,7 @@ public sealed partial class Battle
             // It takes the price to start, and then whatever is left of his turn.
             if (AtTheStand is { } there) return No(order, there == s ? "He is at it: free at his next turn" : $"{there.Name} is at it");
             var start = s.Stats.Costs.Handle(Rules.Prices.TakeCore);
-            return Priced(s, order, Math.Max(start, s.Ap), Hearers(s, s.Where, Rules.Noise.Work)) with { FreeNextTurn = true, Warning = "Alarm: the stand is locked. Free at his next turn" };
+            return Priced(s, order, Math.Max(start, s.Ap), Hearers(s, s.Where, Rules.Noise.Work)) with { FreeNextTurn = true, Silences = Hums, Warning = "Alarm: the stand is locked. Free at his next turn" };
         }
 
         var all = (int)Math.Round(Rules.Prices.TakeCore);
@@ -149,7 +149,7 @@ public sealed partial class Battle
         var left = CoreWorkLeft - puts;
         return Priced(s, order, puts, Hearers(s, s.Where, Rules.Noise.Work)) with
         {
-            WorkLeft = left, Warning = left > 0 ? $"{left} of {all} points of work left after this{(Rules.Prices.CoreARound > 0 ? $", no more than {Rules.Prices.CoreARound:0} in a round" : "")}. What is done stays done" : null,
+            WorkLeft = left, Silences = left == 0 && Hums, Warning = left > 0 ? $"{left} of {all} points of work left after this{(Rules.Prices.CoreARound > 0 ? $", no more than {Rules.Prices.CoreARound:0} in a round" : "")}. What is done stays done" : null,
         };
     }
 
@@ -189,10 +189,39 @@ public sealed partial class Battle
 
     private void TakeCore(Soldier soldier)
     {
+        var hums = Hums;
         _core = CoreState.Carried;
         _coreAt = null;
         soldier.CarriesCore = true;
         Note(new CoreTaken(soldier.Id), Audience(soldier));
+        if (hums) FallSilent(soldier);
+    }
+
+    /// <summary>The relay is at work: the core is in its stand, and there is power.</summary>
+    private bool Hums => _core == CoreState.InPlace && !_powerCut;
+
+    /// <summary>Where those who stand guard had their posts when the night began.</summary>
+    private readonly Dictionary<int, Hex> _postedAt = new();
+
+    /// <summary>
+    /// Whoever is at his post, by a panel or in the building hears the hum stop and sees the lamps on the sets go out. That tells him that the core is out, and nothing of who has it or
+    /// where he is.
+    /// </summary>
+    private void FallSilent(Soldier by)
+    {
+        var home = _stand is { } stand ? Field.BuildingAt(stand) : null;
+        var near = Rules.Mission.SilenceNoticed;
+        var sets = Site.Places.Where(p => p.Kind is PlaceKind.Post or PlaceKind.Alarm or PlaceKind.Power).Select(p => p.At).ToList();
+        var notice = InPlay.Where(s => s.Side == Side.Hostile && !s.Coughs).Where(s => (home is not null && Field.BuildingAt(s.Hex) == home)
+            || _postedAt.TryGetValue(s.Id, out var post) && Metres(s.Where, post) <= near || sets.Any(at => at.DistanceTo(Field.Stand(s.Where).Plan) <= near)).ToList();
+        foreach (var s in notice)
+        {
+            LearnNews(s, Topic.CoreGone);
+            Rouse(s, Alertness.Alert);
+        }
+
+        Note(new RelaySilent(by.Id, Array.Empty<int>()), Sides.Player);
+        Note(new RelaySilent(null, notice.Select(s => s.Id).ToArray()), Sides.Hostile);
     }
 
     private void CutAlarm(Place panel, Soldier by)

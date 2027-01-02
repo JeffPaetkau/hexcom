@@ -81,7 +81,12 @@ public sealed partial class Battle
         var reached = Friends(caller).Where(f => Reaches(caller, f, call.Channel)).ToList();
         foreach (var friend in reached)
         {
-            if (call.Topic == Topic.CoreGone) LearnNews(friend, Topic.CoreGone);
+            if (call.Topic == Topic.CoreGone)
+            {
+                LearnNews(friend, Topic.CoreGone);
+                Rouse(friend, Alertness.Alert);
+            }
+
             if (call.Topic == Topic.ManDown) Shake(friend);
             if (call.Topic == Topic.Shooting) Rouse(friend, Alertness.Alert);
             else Word(caller, friend, call.Channel);
