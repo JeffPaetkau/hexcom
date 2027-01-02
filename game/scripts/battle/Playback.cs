@@ -224,6 +224,9 @@ public sealed partial class Playback : Node
     private double _spare = Longest, _gapTo = -1, _gapLeft;
 
     /// <summary>Begin everything the clock has reached, and move it on when nothing is going on.</summary>
+    /// <summary>What has waited for a magazine already.</summary>
+    private BattleEvent? _loaded;
+
     private void Begin()
     {
         while (_waiting.Count > 0)
@@ -246,6 +249,14 @@ public sealed partial class Playback : Node
             }
 
             var next = (BattleEvent)_waiting[0];
+            // Nobody fires or throws with his magazine in his hand.
+            if (!Instant && !ReferenceEquals(_loaded, next) && (next switch { ShotFired { Round: <= 1 } s => s.Shooter, GrenadeThrown g => g.Soldier, _ => (int?)null }) is { } hands && Drawn(hands) is { Figure.Reloads: true } loads)
+            {
+                _loaded = next;
+                HoldUntil(() => !loads.Figure.Reloads, 3.5 * Rate);
+                return;
+            }
+
             if (next.At > _clock && (_acts.Count > 0 || _begun.Count > 0 || !Reach(next.At))) return;
 
             if (_attended != next.Index && next switch { TurnBegan t => t.Soldier, Stepped s => s.Soldier, _ => (int?)null } is { } who && !_stage.IsOurs(who))

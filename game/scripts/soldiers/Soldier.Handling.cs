@@ -30,6 +30,11 @@ public partial class Soldier
     public string HandlesHow => (_motion as CoreLift)?.Off(this) ?? "";
 
     /// <summary>He is at one of these.</summary>
+    public Task HandToDoor(Func<Vector3> at, Vector3 into, Action? moves) => Do(new DoorHand(at, into, moves));
+
+    /// <summary>For checks: how far his palm was from the leaf when it began to move, metres; negative if it has not, null if he has no hand on a door.</summary>
+    public float? MissedDoor => (_motion as DoorHand)?.Missed;
+
     public bool Handles => _motion is PaneBlow or CoreLift || _queue.Any(m => m is PaneBlow or CoreLift);
 
     /// <summary>He has the core: on his back, and he walks heavier for it.</summary>

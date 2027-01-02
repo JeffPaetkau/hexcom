@@ -250,7 +250,25 @@ public partial class Soldier : Node3D
     private const float First = 0.12f;
     private float _firing;
 
-    public Task Reload() => Do(Actions.Reload(_weapon));
+    /// <param name="seconds">As long as the rules say that it takes.</param>
+    public Task Reload(float seconds = 2.5f)
+    {
+        Magazine? what = _body == null || _weapon.Energy ? null : Magazine.Of(_weapon, _body.Gun.Mesh);
+        string kind = Walks ? "walk" : Stance == SoldierStance.Crouched && what?.Middle.Z <= 0 ? "crouch" : "stand";
+        return Do(what != null && ReloadTake.Of(kind) is { } take ? new Reloading(take, _weapon, what, seconds, Walks) : Actions.Reload(_weapon, what));
+    }
+
+    /// <summary>The magazine, while it is not in his weapon.</summary>
+    internal MagazineChange Changes { get; } = new();
+
+    internal MeshInstance3D? GunShown => _body?.Gun;
+
+    private Transform3D LeftPalm => _solver.PalmOf(false);
+
+    internal MagazineLook MagazineAt() => Changes.Look(GlobalTransform * _solver.Gun, GlobalTransform * LeftPalm);
+
+    /// <summary>He is at his magazine.</summary>
+    public bool Reloads => Changes.Out || _motion is Reloading or Clip { Reloads: true } || System.Linq.Enumerable.Any(_queue, m => m is Reloading or Clip { Reloads: true });
 
     /// <summary>
     /// Throws something at a place. <see cref="SoldierCue.Released"/> is when it leaves the hand. Leaning out he throws from out there, and stays
@@ -760,6 +778,8 @@ public partial class Soldier : Node3D
         TurnAShoulder(ref p);
         Curb(ref p, dt);
         GuardWeapon(ref p, dt);
+        (_motion as DoorHand)?.Keeps(ref p);
+        (_motion as Reloading)?.Keeps(ref p);
         LeanPose(ref p);
         Pose calm = p;
         Springs(ref p, act, life);
@@ -805,6 +825,12 @@ public partial class Soldier : Node3D
         KeepsOff(p, aim, dt);
         _solver.Settle();
         (_motion as CoreLift)?.Places(this);
+        if (Changes.Out)
+        {
+            // Called off half way: nobody goes on without one.
+            if (_motion is not (Reloading or Clip { Reloads: true })) Changes.Seats();
+            else Changes.Places(_solver.Gun, LeftPalm, GlobalTransform, dt);
+        }
         _shown = p;
 
         if (finished == null) return;

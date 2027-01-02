@@ -30,7 +30,7 @@ public sealed partial class HandTest
         var (usual, round) = (Pitch, Mathf.RadToDeg(_camera.Own.Yaw));
 
         // By keys: as far as it goes either way, and gently.
-        foreach (var (action, key, end) in new[] { (Bindings.Flatter, Key.Pageup, 22f), (Bindings.Steeper, Key.Pagedown, 80f) })
+        foreach (var (action, key, end) in new[] { (Bindings.Flatter, Key.Pagedown, 22f), (Bindings.Steeper, Key.Pageup, 80f) })
         {
             GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
             var kept = GetViewport().IsInputHandled();

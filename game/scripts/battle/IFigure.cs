@@ -119,6 +119,9 @@ public interface IFigure
     /// <summary>The radio speaks in his ear. True if he puts a hand to it.</summary>
     bool Hears() => false;
 
+    /// <summary>The way he is drawn facing, degrees of the compass. Null for a stand-in, which has no cover to turn to.</summary>
+    float? Turned => null;
+
     /// <param name="at">Where on him it hit, if that is known.</param>
     /// <param name="blast">How near it burst, 0 to 1; 0 for a round.</param>
     void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0);
@@ -148,6 +151,13 @@ public interface IFigure
     /// <summary>He breaks a pane with the butt, there and that way through; <paramref name="breaks"/> as it goes. False if it cannot be shown.</summary>
     /// <param name="sill">How high the lower edge is, which he clears with the butt; <paramref name="sweeps"/> where, as he does.</param>
     bool BreaksPane(Vector3 pane, Vector3 into, float sill, Action breaks, Action<Vector3> sweeps) => false;
+
+    /// <summary>He is at his magazine.</summary>
+    bool Reloads => false;
+
+    /// <summary>He puts a hand on the leaf of a door, and it is there when <paramref name="moves"/> sets it off. False if it cannot be shown.</summary>
+    /// <param name="at">Where the hand is on it, as the leaf goes; <paramref name="into"/> straight through the door, away from him.</param>
+    bool OpensDoor(Func<Vector3> at, Vector3 into, Action moves) => false;
 
     /// <summary>He takes the core out of its stand and onto his back; <paramref name="off"/> as it comes free. False if it cannot be shown.</summary>
     bool LiftsCore(Vector3 core, Action off) => false;

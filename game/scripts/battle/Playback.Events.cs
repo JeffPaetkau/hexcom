@@ -1373,13 +1373,35 @@ public sealed partial class Playback
             _site.SetDoor(d.DoorId, d.Open, false, crack: d.Crack);
             return;
         }
+        // By hand: his is on it before it goes. Whoever comes through at a run has no time for that, and a door kicked in has no hand on it.
+        if (!Instant && !Hurrying && !d.Forced && d.By is { } at && Drawn(at) is { Down: false } man && !man.Figure.Handles && _site.LeafFor(d.DoorId, man.Feet, man.Crouched ? 0.95f : 1.10f) is { } leaf)
+        {
+            var touched = false;
+            man.Works = true;
+            man.Figure.Covers(null);
+            man.Wanted = Bearings.From(man.Feet, leaf.At(), man.Bearing);
+            if (man.Figure.OpensDoor(leaf.At, leaf.Into, () => touched = true))
+            {
+                HoldUntil(() => touched, 1.6 * Rate, () => Moves(d, null));
+                Later(1.5, () => man.Works = false);
+                return;
+            }
+
+            man.Works = false;
+        }
+
+        Moves(d, d.By);
+    }
+
+    private void Moves(DoorMoved d, int? hand)
+    {
         var quiet = d.Crack || !d.Open && _site.DoorCracked(d.DoorId);
         _site.SetDoor(d.DoorId, d.Open, true, Rate, d.Crack);
         if (_site.Site.Doors.FirstOrDefault(x => x.Id == d.DoorId) is not { } door) return;
         var middle = (door.A.ToVector() + door.B.ToVector()) / 2f;
         var at = new Vector3(middle.X, _site.GroundAt(middle.X, middle.Y) + 1f, middle.Y);
         Ear?.PlayAt(d.Open || d.Crack ? Cue.DoorOpen : Cue.DoorShut, at, d.Forced ? 6f : quiet ? Softly : 0f);
-        if (d.By is { } by && Drawn(by) is { } opener) opener.Figure.Do(Deed.Use, 0.5f);
+        if (hand is { } by && Drawn(by) is { } opener) opener.Figure.Do(Deed.Use, 0.5f);
         if (d.Forced) _hud.AddLog(new LogLine("A door is kicked in.", LogKind.Plain));
         // His eyes go to the gap while the leaves are still parting.
         if (!d.Crack) Hold(0.25);

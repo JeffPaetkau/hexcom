@@ -726,6 +726,8 @@ public partial class BattleHud : CanvasLayer
                 return;
         }
         if (State.Phase == HudPhase.Busy && key == Key.Backspace) { RaiseEndTurn(); Used(); }
+        // While one of ours still walks another can be asked for by Tab as well as by his own key.
+        if (State.Phase == HudPhase.Busy && key == Key.Tab) { RaiseNext(e.ShiftPressed ? -1 : 1); Used(); }
         if (State.Phase != HudPhase.Orders) return;
 
         switch (key)

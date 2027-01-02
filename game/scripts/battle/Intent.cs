@@ -439,7 +439,11 @@ public sealed partial class Intent : Node
 
     private void StepTarget(int by)
     {
-        if (!Open) return;
+        if (!Open)
+        {
+            StepSoldier(by);
+            return;
+        }
         if (Mode == Mode.Knife)
         {
             NextToKnife(by);
@@ -831,17 +835,34 @@ public sealed partial class Intent : Node
     /// <summary>It is the thing itself that is pointed at, and not the ground at its foot.</summary>
     private bool _onThing;
 
+    /// <summary>
+    /// The door pointed at. One that stands open is its frame and its leaves slid aside, and not the gap: through that one sees the floor behind, and it is the floor
+    /// that is meant. To shut it there is its button as well.
+    /// </summary>
+    /// <param name="limit">How far along the look a door still counts, which is a little past the ground under the cursor.</param>
     private string? DoorUnder(Vector3 origin, Vector3 direction, float limit)
     {
         string? found = null;
         foreach (var door in _site.Site.Doors)
         {
-            var away = Crosses(door.A, door.B, 0, door.Height, origin, direction);
+            var away = Mode == Mode.Move && _field.IsOpen(door.Id) ? Frame(door) : Crosses(door.A, door.B, 0, door.Height, origin, direction);
             if (away >= limit) continue;
             limit = away;
             found = door.Id;
         }
         return found;
+
+        float Frame(Rules.Sites.Door door)
+        {
+            const double post = 0.16, slid = 0.6, low = 1.35;
+            var wide = Math.Max(0.01, door.A.DistanceTo(door.B));
+            Rules.Sites.Point At(double along) => new(door.A.X + (door.B.X - door.A.X) * along / wide, door.A.Z + (door.B.Z - door.A.Z) * along / wide);
+            var posts = Math.Min(Crosses(At(-post), At(post), 0, door.Height, origin, direction), Crosses(At(wide - post), At(wide + post), 0, door.Height, origin, direction));
+            posts = Math.Min(posts, Crosses(door.A, door.B, door.Height - post, door.Height, origin, direction));
+            // The leaves stand in the line of the wall: only where they are met before the ground.
+            var leaves = Math.Min(Crosses(At(-slid), door.A, 0, low, origin, direction), Crosses(door.B, At(wide + slid), 0, low, origin, direction));
+            return leaves < limit - 0.5f ? Math.Min(posts, leaves) : posts;
+        }
     }
 
     /// <summary>How far along a look from the eye something upright between two points is met, or further than anything.</summary>

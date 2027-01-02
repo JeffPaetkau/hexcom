@@ -44,3 +44,6 @@ __pycache__/
 
 # Sounds cut from an old film library whose rights are not quite certain: written by tools/sound/film.py, played where they are, and missed by nobody where they are not
 game/assets/sound/local/
+
+# Movement made from Mixamo recordings, which may not be given away on its own (the repository is public): written by art/characters/motion/mixamo.py, and the game does without it
+game/assets/soldiers/motion/local/

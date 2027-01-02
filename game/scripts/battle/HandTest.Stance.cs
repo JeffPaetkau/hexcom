@@ -67,5 +67,51 @@ public sealed partial class HandTest
         Check("what the ground shows is what he has left at a sneak", _intent.Shown == _referee.View.Reach(Him(), Gait.Crouched).All.Count());
         await Changes();
         Check("up again he runs as before", Him().Stance == Stance.Standing && _intent.Pace == Gait.Run, $"{Him().Stance} {_intent.Pace}");
+
+        await ToTheLast();
+    }
+
+    /// <summary>He walks with the last of his points: the orders stay with him until he is there, and go on by themselves only then. Asked for meanwhile, another has them at once.</summary>
+    private async Task ToTheLast()
+    {
+        Soldier Him() => _referee.View.Active!;
+        var instant = _playback.Instant;
+        try
+        {
+            foreach (var asked in new[] { false, true })
+            {
+                for (var k = 0; k < 12 && Him().Ap > 42; k++)
+                {
+                    await Press(Key.Key9);
+                    for (var i = 0; i < 900 && !(_intent.Open && !_referee.Busy); i++) await Frames(1);
+                    await Frames(3);
+                }
+                if (Him().Stance == Stance.Crouching) await Press(Key.Key9);
+                for (var i = 0; i < 900 && !(_intent.Open && !_referee.Busy); i++) await Frames(1);
+                await Still();
+                var him = Him();
+                if (_referee.View.Reach(him, _intent.Pace).All.Where(r => him.Ap - r.Cost < 8 && Clear(r.Hex) && OnTheScreen(_intent.PlaceOf(r.Hex))).OrderByDescending(r => r.Cost).Select(r => (Hex?)r.Hex).FirstOrDefault() is not { } far)
+                { Check("somewhere to go with the last of his points", false, $"{him.Name} {him.Ap}"); return; }
+                // Without a screen nobody walks: this once he does.
+                _playback.Instant = false;
+                await Point(far);
+                await Right(_at);
+                float Off() => Flat(_cast.Of(him.Id)!.Feet - _intent.PlaceOf(him.Hex));
+                int? gone = null;
+                var (off, frames, left) = (0f, 0, him.Ap);
+                if (asked) { await Really(500); await Press(Key.Tab); }
+                for (; frames < 1500 && gone is null; frames++)
+                {
+                    await Frames(1);
+                    if (_intent.Chosen is { } now && now != him.Id) (gone, off) = (now, Off());
+                }
+                if (asked) Check("another asked for while he walks has the orders at once", gone is not null && off > 0.8f, $"{him.Name} {left} left, to {gone} after {frames} frames, {off:0.0} m before he was there");
+                else Check("the orders go on by themselves only once he has arrived", gone is not null && off < 0.3f && left < 8, $"{him.Name} {left} left, to {gone} after {frames} frames, {off:0.0} m before he was there");
+                for (var i = 0; i < 1500 && !(_playback.Idle && _intent.Open && !_referee.Busy); i++) await Frames(1);
+                _playback.Instant = instant;
+                await Frames(3);
+            }
+        }
+        finally { _playback.Instant = instant; }
     }
 }

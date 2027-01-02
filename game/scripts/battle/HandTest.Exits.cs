@@ -33,6 +33,14 @@ public sealed partial class HandTest
             return;
         }
 
+        // One that stands open already, if he is near it.
+        if (view.Active is { } near && view.Field.Site.Doors.Where(d => view.Field.IsOpen(d.Id)).OrderBy(d => near.Hex.Point().DistanceTo(d.A)).FirstOrDefault() is { } open && near.Hex.Point().DistanceTo(open.A) < 4)
+        {
+            await Point(Hex.At((open.A.X + open.B.X) / 2, (open.A.Z + open.B.Z) / 2));
+            await ThroughTheGap(open);
+            return;
+        }
+
         // One step before it, where somebody can get there now.
         if (view.Active is not { } me || view.Round == 1) return;
         var before = view.Reach(me, _intent.Pace).All.Where(r => r.Cost > 0 && view.ExitAt(r.Hex) is null && Enumerable.Range(0, 6).Any(i => view.ExitAt(r.Hex.Neighbour(i)) is not null)).OrderBy(r => r.Cost).Select(r => (Hex?)r.Hex).FirstOrDefault();
@@ -62,6 +70,35 @@ public sealed partial class HandTest
         await Right(_at);
         for (var i = 0; i < 1500 && !(_intent.Open && !_referee.Busy); i++) await Frames(1);
         Check("and he has gone there and opened it, or stopped before it", field.IsOpen(door.Id) || _referee.View.EventsFrom(0).OfType<StoppedBefore>().Any(), $"{_stage.OwnOf(me.Id)?.Hex} {plan.First!.At}");
+        if (_referee.View.Field.IsOpen(door.Id)) await ThroughTheGap(door);
+    }
+
+    /// <summary>A door that stands open: the floor seen through it is the floor, and only its frame is the door.</summary>
+    private async Task ThroughTheGap(Door door)
+    {
+        await Still();
+        if (_referee.View.Active is not { } me) return;
+        Vector2 a = door.A.ToVector(), b = door.B.ToVector();
+        var reach = _referee.View.Reach(me, _intent.Pace).All.Where(r => r.Cost > 0 && r.Hex != me.Hex).Select(r => r.Hex).ToHashSet();
+        int seen = 0, right = 0;
+        var wrong = "";
+        // All the way round, for from most sides there is no floor to be seen in the gap.
+        for (var turn = 0; turn < 8; turn++, _camera.Turn(1), await Still())
+        foreach (var hex in reach.Where(h => h.Point().DistanceTo(new((a.X + b.X) / 2, (a.Y + b.Y) / 2)) < 4).OrderBy(h => h.Point().DistanceTo(door.A)).ToList())
+        {
+            Vector3 eye = _camera.Lens.GlobalPosition, foot = _referee.View.Field.Stand(hex).ToVector();
+            if (!Clear(hex) || Geometry2D.SegmentIntersectsSegment(new(eye.X, eye.Z), new(foot.X, foot.Z), a, b) is not { VariantType: Variant.Type.Vector2 } met) continue;
+            var at = met.AsVector2();
+            var high = Mathf.Lerp(foot.Y, eye.Y, at.DistanceTo(new(foot.X, foot.Z)) / new Vector2(eye.X, eye.Z).DistanceTo(new(foot.X, foot.Z))) - foot.Y;
+            if (at.DistanceTo(a) < 0.25f || at.DistanceTo(b) < 0.25f || high > door.Height - 0.25f) continue;
+            await Move(OnScreen(hex));
+            seen++;
+            if (_intent.HoverDoor is null && _intent.Direct is null && _intent.Hover == hex) right++; else wrong += $"{hex}: {_intent.Hover} {_intent.HoverDoor}; ";
+        }
+        if (seen == 0) { GD.Print("hand: no floor to be seen through the open door from here"); return; }
+        Check($"through the open door it is the floor that is meant, {seen} times", right == seen, wrong);
+        await Move(_camera.Lens.UnprojectPosition(new Vector3(a.X, _referee.View.Field.Stand(me.Hex).ToVector().Y + 1.9f, a.Y)));
+        Check("and its frame is still the door", _intent.HoverDoor == door.Id, _intent.HoverDoor ?? "nothing");
     }
 
     /// <summary>The core is ours: pointed at, a hex of the way out says whether he gets out, and a right click asks what is meant.</summary>
