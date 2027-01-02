@@ -29,7 +29,7 @@ public sealed class Footing
     /// <summary>Where one of ours stands: on the spot he was walked to, or on his hex's own place.</summary>
     public Vector3 At(OwnState own) => own.Free is { } spot ? Sunk(spot.ToVector()) : At(own.Hex);
 
-    public Vector3 At(Rules.Battles.Soldier soldier) => soldier.Free is { } spot ? Sunk(spot.ToVector()) : At(soldier.Hex);
+    public Vector3 At(Rules.Battles.Soldier soldier) => At(soldier.Hex);
 
     /// <summary>On the ground as it is drawn, like the hexes' own places.</summary>
     public Vector3 Sunk(Vector3 spot)

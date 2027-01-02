@@ -60,9 +60,6 @@ public sealed record SoldierStats
 {
     public static readonly SoldierStats Default = new();
 
-    /// <summary>How early in a round he tends to act.</summary>
-    public int Initiative { get; init; } = 10;
-
     /// <summary>How well he looks and listens.</summary>
     public int Perception { get; init; } = 10;
 
@@ -167,9 +164,6 @@ public sealed class Soldier
         internal set => _where = value;
     }
 
-    /// <summary>Where his feet are if he was walked by hand to somewhere that is no hex's own place.</summary>
-    public Spot? Free => _where.Free;
-
     /// <summary>The place of his eyes while he leans out by order, or null: not of his feet, which stay where they are. See <see cref="LeanOrder"/>.</summary>
     public Spot? Lean
     {
@@ -243,17 +237,12 @@ public sealed class Soldier
 
     public bool CarriesCore { get; internal set; }
 
-    /// <summary>Whether he has had his turn this round.</summary>
+    /// <summary>A guard: he has had his turn this round. One of the squad: he waits with what he has left, by a <see cref="PassOrder"/> or to watch, until the turn ends or he is told
+    /// something else.</summary>
     public bool Acted { get; internal set; }
 
     /// <summary>He has run this turn, and keeps less of what he has left.</summary>
     public bool Ran { get; internal set; }
-
-    /// <summary>What his walks by hand have cost him this turn, before it is rounded to points.</summary>
-    internal double Walked { get; set; }
-
-    /// <summary>Degrees he may still turn for nothing while he is walked by hand.</summary>
-    internal double Swivel { get; set; }
 
     /// <summary>Metres he has run this turn: see <see cref="PaceRules.LongRun"/>.</summary>
     public double MetresRun { get; internal set; }

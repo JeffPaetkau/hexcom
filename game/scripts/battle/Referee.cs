@@ -34,7 +34,7 @@ public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, He
     public static OwnState Of(Soldier s) => new(s.Id, s.Name, s.Role, s.Weapon, s.Hex, (float)s.Facing, s.Stance, s.HitPoints, s.Stats.HitPoints, s.Ap, s.Bank,
         s.Loaded, s.Heat, s.Grenades, s.Smokes, s.Held, s.CarriesCore, s.Down, s.Left, s.Record, s.Title)
     {
-        Main = s.Main, MainLoaded = s.LoadedIn(s.Main), Sidearm = s.Sidearm, SidearmLoaded = s.Sidearm is { } second ? s.LoadedIn(second) : 0, SidearmMagazines = s.SidearmMagazines, Gases = s.Gases, Free = s.Free,
+        Main = s.Main, MainLoaded = s.LoadedIn(s.Main), Sidearm = s.Sidearm, SidearmLoaded = s.Sidearm is { } second ? s.LoadedIn(second) : 0, SidearmMagazines = s.SidearmMagazines, Gases = s.Gases, 
     };
 }
 
@@ -231,20 +231,20 @@ public sealed class Referee
         Order order;
         try
         {
-            order = ++_orders > MostOrdersInATurn ? new EndTurnOrder() : mind.Decide(Battle.View(active.Side), active);
+            order = ++_orders > MostOrdersInATurn ? MatchRunner.Through(Battle) : MatchRunner.Next(Battle, mind);
         }
         catch (Exception e)
         {
             Faults++;
             Note($"{active.Name}'s mind: {e}");
-            order = new EndTurnOrder();
+            order = MatchRunner.Through(Battle);
         }
 
         var plan = Battle.Commit(order);
         if (plan.Allowed) return;
 
         GD.Print($"{active.Name} refused {order}: {plan.Refusal}");
-        Battle.Commit(new EndTurnOrder());
+        Battle.Commit(MatchRunner.Through(Battle));
     }
 
     private void AnswerFor(IMind mind)
@@ -303,7 +303,7 @@ public sealed class Referee
     {
         var own = View.Own.ToList();
         return new Snapshot(View.Round, View.Clock, View.Active?.Id, own.Select(OwnState.Of).ToList(), View.Contacts.ToList(),
-            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), View.Strip.ToList(), View.Mission, View.Remembered.ToList(),
+            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), StripEntry.Of(View), View.Mission, View.Remembered.ToList(),
             View.Contacts.Where(c => c.InView).Select(c => HealthAt(c.Subject, null)).ToList()) { LookedAt = LookedAt() };
     }
 

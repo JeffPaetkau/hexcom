@@ -56,9 +56,6 @@ public sealed record PaceRules
 
 public sealed record TurnRules
 {
-    /// <summary>The luck in a round's order: up to this much on top of a soldier's initiative.</summary>
-    public int Luck { get; init; } = 6;
-
     /// <summary>The share of unspent points kept for acting out of turn.</summary>
     public double BankShare { get; init; } = 0.7;
 
@@ -67,12 +64,6 @@ public sealed record TurnRules
 
     /// <summary>What everybody has banked before the first round.</summary>
     public int OpeningBank { get; init; } = 35;
-
-    /// <summary>
-    /// The squad's turn order has everybody in it who is up, those it has not found as strangers, and whoever falls leaves it at once, seen or not.
-    /// The one place where the squad is told more than it knows.
-    /// </summary>
-    public bool EveryEnemyInOrder { get; init; } = true;
 
     public int Banked(int left)
     {

@@ -35,7 +35,7 @@ internal sealed partial class Screen
         var m = _v.Mission;
         Console.WriteLine($"== Round {_v.Round}  clock {Clock(_v.Clock)}  core {m.Core}{(m.CoreAt is { } c ? $" at {P(c)}" : "")}{(m.Carrier is { } who ? $" with {Name(who)}" : "")}"
             + $"{(m.AlarmRaised ? "  ALARM RAISED" : "")}{(m.PowerCut ? "  power cut" : "")}{(m.ReliefHere ? "  relief is here" : m.ReliefRound is { } due ? $"  relief in round {due}{(m.ReliefBy is { } road ? $" by {road.Name}" : "")}" : "")}{(m.Over ? $"  OVER: {m.Verdict}" : "")}");
-        Console.WriteLine("Turn: " + string.Join(" > ", _v.Strip.Select(s => (s.Active ? "*" : s.Acted ? "(" : "") + (s.Side == Side.Player ? s.Name : _t.LabelOf(s.Soldier)) + (s.Acted && !s.Active ? ")" : ""))));
+        Console.WriteLine("Turn: " + string.Join(" > ", _v.Own.Where(s => s.InPlay).Select(s => (s == _v.Active ? "*" : s.Acted ? "(" : "") + s.Name + (s.Acted && s != _v.Active ? ")" : ""))));
         foreach (var s in _v.Own)
         {
             if (!s.InPlay) { Console.WriteLine($"  {s.Name}: {(s.Left ? "out" : "DOWN")}"); continue; }
@@ -53,7 +53,7 @@ internal sealed partial class Screen
     {
         var m = _v.Mission;
         Console.WriteLine($"== R{_v.Round}{(m.Core == CoreState.InPlace ? "" : $" core {m.Core}")}{(m.AlarmRaised ? " ALARM" : "")}{(m.PowerCut ? " power cut" : "")}{(m.ReliefHere ? " relief here" : m.ReliefRound is { } due ? $" relief R{due}" : "")}{(m.Over ? $" OVER: {m.Verdict}" : "")}  "
-            + string.Join(" > ", _v.Strip.Select(s => (s.Active ? "*" : s.Acted ? "(" : "") + (s.Side == Side.Player ? s.Name : _t.LabelOf(s.Soldier)) + (s.Acted && !s.Active ? ")" : ""))));
+            + string.Join(" > ", _v.Own.Where(s => s.InPlay).Select(s => (s == _v.Active ? "*" : s.Acted ? "(" : "") + s.Name + (s.Acted && s != _v.Active ? ")" : ""))));
         foreach (var s in _v.Own)
         {
             var arm = s.Weapon.Magazine > 0 ? $"{s.Loaded}/{s.Weapon.Magazine}" : $"heat {s.Heat}";

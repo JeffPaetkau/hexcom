@@ -104,7 +104,7 @@ public sealed partial class Field
     }
 
     /// <summary>Where somebody's feet are.</summary>
-    public Spot Stand(Where at) => at.Free ?? Stand(at.Hex);
+    public Spot Stand(Where at) => Stand(at.Hex);
 
     public bool OnDeck(Hex hex)
     {

@@ -199,12 +199,12 @@ public sealed class ForecastTests
         var battle = new Battle(walls, guards
             ? new[]
             {
-                Rosters.Theirs(new(0, 0), 90, alertness: Alertness.Combat, initiative: 30), Rosters.Theirs(new(0, 7), 180, alertness: second, name: "Second", initiative: 20),
-                Rosters.Ours(new(metres, 0), 90, initiative: 1),
+                Rosters.Theirs(new(0, 0), 90, alertness: Alertness.Combat), Rosters.Theirs(new(0, 7), 180, alertness: second, name: "Second"),
+                Rosters.Ours(new(metres, 0), 90),
             }
             : new[]
             {
-                Rosters.Ours(new(0, 0), 90, initiative: 30), Rosters.Ours(new(0, 7), 180, alertness: second, name: "Second", initiative: 20), Rosters.Theirs(new(metres, 0), 90, initiative: 1),
+                Rosters.Ours(new(0, 0), 90), Rosters.Ours(new(0, 7), 180, alertness: second, name: "Second"), Rosters.Theirs(new(metres, 0), 90),
             }, 1);
         battle.Commit(new OverwatchOrder(90, 60));
         Assert.True(battle.Active is { Id: 1 });
@@ -255,8 +255,8 @@ public sealed class ForecastTests
         var walls = new[] { new Wall("a", new(8, -3), new(8, 3), 3), new Wall("b", new(8, 14), new(8, 20), 3) };
         var battle = new Battle(Plans.Empty(60, walls), new[]
         {
-            Rosters.Ours(new(5, 0), 90, initiative: 20), Rosters.Ours(new(5, -25), 90, alertness: Alertness.Combat, name: "Mate", initiative: 30),
-            Rosters.Theirs(new(35, 5), 270, alertness: Alertness.Alert, initiative: 1),
+            Rosters.Ours(new(5, 0), 90), Rosters.Ours(new(5, -25), 90, alertness: Alertness.Combat, name: "Mate"),
+            Rosters.Theirs(new(35, 5), 270, alertness: Alertness.Alert),
         }, 1);
         CombatTests.Until(battle, 0);
         Assert.True(battle.View(Side.Player).ContactOn(2) is { InView: true, Mind.Alertness: >= Alertness.Alert });
@@ -289,8 +289,8 @@ public sealed class ForecastTests
         var site = Plans.Empty(40, walls) with { Doors = new[] { new Door("d", new(5, -0.7), new(5, 0.7), Building: "b") }, Buildings = new[] { room } };
         var battle = new Battle(site, new[]
         {
-            Rosters.Ours(new(3.5, 0), 90, initiative: 20), Rosters.Ours(known ? new(11, 9) : new(-20, 9), 0, alertness: Alertness.Combat, name: "Mate", initiative: 30),
-            Rosters.Theirs(new(15, 0), 90, initiative: 1),
+            Rosters.Ours(new(3.5, 0), 90), Rosters.Ours(known ? new(11, 9) : new(-20, 9), 0, alertness: Alertness.Combat, name: "Mate"),
+            Rosters.Theirs(new(15, 0), 90),
         }, 1);
         CombatTests.Until(battle, 0);
         Assert.Equal(known, battle.View(Side.Player).ContactOn(2) is { InView: true });
@@ -316,8 +316,8 @@ public sealed class ForecastTests
     private static Battle PastAWall(Alertness ours = Alertness.Combat, bool second = false, Wall? another = null)
     {
         var walls = new[] { new Wall("w", new(4, 0.5), new(4, 30), 3) }.Concat(another is null ? Array.Empty<Wall>() : new[] { another }).ToArray();
-        var people = new List<RosterEntry> { Rosters.Ours(new(0, 8), 0, alertness: ours, initiative: 40), Rosters.Theirs(new(18, -3), 90, initiative: 2) };
-        if (second) people.Add(Rosters.Theirs(new(16, -9), 90, initiative: 1, name: "Other"));
+        var people = new List<RosterEntry> { Rosters.Ours(new(0, 8), 0, alertness: ours), Rosters.Theirs(new(18, -3), 90) };
+        if (second) people.Add(Rosters.Theirs(new(16, -9), 90, name: "Other"));
         return new Battle(Plans.Empty(40, walls), people, 1);
     }
 

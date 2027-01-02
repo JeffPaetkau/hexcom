@@ -89,7 +89,7 @@ public sealed partial class HandTest
         // Back over his front, and on along a line between two directions.
         await LookBy(-Bearings.Difference((float)me.Facing, _look.Heading!.Value) + 20, 10);
         await Frames(20);
-        for (var i = 0; i < 12 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null } or { Plan.Move.Metres: < 0.995 }; i++) { await Press(Key.E); await Told(); await Frames(20); }
+        for (var i = 0; i < 12 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
         var (heading, hex, marked) = (_look.Heading!.Value, me.Hex, _intent.Next?.To);
         Button(Key.W, true);
         float astray = 0;

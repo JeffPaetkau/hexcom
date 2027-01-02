@@ -15,13 +15,13 @@ public sealed class BeliefTests
     /// One of ours has seen a guard past the end of a wall, gone behind the wall and thrown a grenade over it. The guard has as many hit points as
     /// is asked, and that is all that tells one such battle from another.
     /// </summary>
-    private static Battle ThrownAt(Role role, int hitPoints, bool everybody = false)
+    private static Battle ThrownAt(Role role, int hitPoints)
     {
         var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, -25), new(6, 5), 2.5)), new[]
         {
             Rosters.Ours(new(0, 14), 135) with { Grenades = 2 },
-            Rosters.Theirs(new(12, 0), 90) with { Role = role, Stats = new SoldierStats { Initiative = 1, HitPoints = hitPoints } },
-        }, 3, RuleBook.Default with { Turns = new TurnRules { EveryEnemyInOrder = everybody } });
+            Rosters.Theirs(new(12, 0), 90) with { Role = role, Stats = new SoldierStats { HitPoints = hitPoints } },
+        }, 3);
         CombatTests.Until(battle, 0);
         Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
         Assert.True(battle.Commit(new MoveOrder(new Point(0, 4).Hex())).Allowed);
@@ -36,7 +36,7 @@ public sealed class BeliefTests
     {
         var view = battle.View(Side.Player);
         var blast = view.Plan(new ThrowOrder(new Point(12, 0).Hex())).Blast?.Victims.Select(v => $"{v.Soldier} {v.Chance:0.00} {v.ExpectedDamage:0.0} {v.StillThere:0.00}") ?? Array.Empty<string>();
-        return string.Join("; ", view.Strip.Select(e => $"{e.Soldier} {e.Name} {e.Acted}").Concat(blast).Concat(view.Contacts.Concat(view.Remembered).Select(c => c.ToString()))
+        return string.Join("; ", blast.Concat(view.Contacts.Concat(view.Remembered).Select(c => c.ToString()))
             .Append(view.Mission.Statistics.HostilesDown.ToString()).Append(view.Report(new Point(0, 12).Hex(), Stance.Standing).Danger.ToString("0.000")));
     }
 
@@ -50,45 +50,10 @@ public sealed class BeliefTests
         for (var round = 0; round < 8; round++)
         {
             Assert.Equal(Told(hurt), Told(dead));
-            Assert.Contains(dead.View(Side.Player).Strip, e => e.Side == Side.Hostile || round > 2);
             Assert.Equal(hurt.View(Side.Player).EventsFrom(0).Select(e => e.GetType().Name), dead.View(Side.Player).EventsFrom(0).Select(e => e.GetType().Name));
             CombatTests.Until(hurt, 0);
             CombatTests.Until(dead, 0);
         }
-    }
-
-    /// <summary>Jeff: a kill shows in the turn order at once, even if nobody saw it. It is the one thing told that the squad cannot know.</summary>
-    [Fact]
-    public void Only_the_turn_order_says_that_he_fell_unseen()
-    {
-        Battle dead = ThrownAt(Role.Sentry, 15, everybody: true), hurt = ThrownAt(Role.Sentry, 60, everybody: true);
-        SideView of = dead.View(Side.Player), other = hurt.View(Side.Player);
-        Assert.True(of.StripComplete && !dead.View(Side.Hostile).StripComplete);
-        var place = Assert.Single(other.Strip, e => e.Side == Side.Hostile);
-        Assert.Equal((1, "Theirs", false), (place.Soldier, place.Name, place.Unfound));
-        Assert.DoesNotContain(of.Strip, e => e.Side == Side.Hostile);
-        Assert.Equal(place.Key, Assert.Single(of.EventsFrom(0).OfType<LeftTheOrder>()).Key);
-        Assert.Equal(other.EventsFrom(0).Select(e => e.GetType().Name), of.EventsFrom(0).Where(e => e is not LeftTheOrder).Select(e => e.GetType().Name));
-        Assert.Equal(other.Contacts.Select(c => c.ToString()), of.Contacts.Select(c => c.ToString()));
-        Assert.Equal(0, of.Mission.Statistics.HostilesDown);
-    }
-
-    [Fact]
-    public void A_stranger_has_his_place_in_the_order_and_keeps_its_number_when_he_is_found()
-    {
-        var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, -5), new(6, 3), 3)), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(12, 0), 90), Rosters.Theirs(new(-50, -30), 90) }, 1);
-        CombatTests.Until(battle, 0);
-        var view = battle.View(Side.Player);
-        var strangers = view.Strip.Where(e => e.Side == Side.Hostile).ToList();
-        Assert.Equal(2, strangers.Count);
-        Assert.All(strangers, e => Assert.True(e is { Unfound: true, Name: null, Role: null } && e.Soldier < 0));
-
-        Assert.True(battle.Commit(new MoveOrder(battle.Field.Nearest(new(1, 9))!.Value)).Allowed);
-        battle.AnswerSuggested();
-        battle.Commit(new TurnOrder(50));
-        var found = Assert.Single(view.Strip, e => e.Side == Side.Hostile && !e.Unfound);
-        Assert.Equal((1, "Theirs"), (found.Soldier, found.Name));
-        Assert.Contains(strangers, e => e.Key == found.Key);
     }
 
     [Theory]
@@ -99,8 +64,8 @@ public sealed class BeliefTests
         // Somebody else of ours is within earshot of him, and has heard nothing of him so far. The guard has gone nine metres since he was last seen.
         var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, -25), new(6, 5), 2.5)), new[]
         {
-            Rosters.Ours(new(0, 14), 135, initiative: 40) with { Grenades = 2 }, Rosters.Ours(new(3, -10), 270, name: "Other"),
-            Rosters.Theirs(new(12, 0), 0) with { Stats = new SoldierStats { Initiative = 1, HitPoints = hitPoints } },
+            Rosters.Ours(new(0, 14), 135) with { Grenades = 2 }, Rosters.Ours(new(3, -10), 270, name: "Other"),
+            Rosters.Theirs(new(12, 0), 0) with { Stats = new SoldierStats { HitPoints = hitPoints } },
         }, 3);
         var view = battle.View(Side.Player);
         CombatTests.Until(battle, 0);
@@ -125,8 +90,8 @@ public sealed class BeliefTests
     {
         var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, -25), new(6, 5), 2.5)), new[]
         {
-            Rosters.Ours(new(0, 14), 135, initiative: 40), Rosters.Ours(new(3, -19), 270, name: "Other"),
-            Rosters.Theirs(new(12, 0), 0), Rosters.Theirs(new(12, -28), 0, initiative: -20, name: "Mate"),
+            Rosters.Ours(new(0, 14), 135), Rosters.Ours(new(3, -19), 270, name: "Other"),
+            Rosters.Theirs(new(12, 0), 0), Rosters.Theirs(new(12, -28), 0, name: "Mate"),
         }, 3);
         var view = battle.View(Side.Player);
         CombatTests.Until(battle, 0);
@@ -166,13 +131,11 @@ public sealed class BeliefTests
         var battle = ThrownAt(Role.Sentry, 15);
         CombatTests.Until(battle, 0);
         var view = battle.View(Side.Player);
-        Assert.Contains(view.Strip, e => e.Soldier == 1);
         Assert.Single(view.Plan(new ThrowOrder(new Point(12, 0).Hex())).Blast!.Victims);
 
         Assert.True(battle.Commit(new MoveOrder(new Point(0, 14).Hex())).Allowed);
         Assert.True(battle.Commit(new TurnOrder(135)).Allowed);
         Assert.Contains(view.EventsFrom(0), e => e is WentDown { Soldier: 1, FoundSo: true });
-        Assert.DoesNotContain(view.Strip, e => e.Soldier == 1);
         Assert.Empty(view.Contacts.Concat(view.Remembered));
         Assert.Equal(1, view.Mission.Statistics.HostilesDown);
     }

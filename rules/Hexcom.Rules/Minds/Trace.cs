@@ -44,6 +44,7 @@ public sealed class Trace
         DoorOrder d => $"door {d.DoorId}",
         LeaveOrder => "leaves",
         EndTurnOrder => "ends his turn",
+        PassOrder => "waits",
         _ => order.ToString() ?? "",
     };
 }

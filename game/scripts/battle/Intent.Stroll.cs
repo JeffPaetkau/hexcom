@@ -169,7 +169,7 @@ public sealed partial class Intent
     {
         if (!plan.Allowed) return plan.Refusal is "The door is shut" or "There is something to climb over" or "Something is in the way";
         if (plan.Move is not { Steps: [.., var last, var end] } move) return false;
-        if (move.Stops is "The door is shut" or "There is something to climb over" or "Something is in the way") return true;
+        _ = move;
         var by = end.Spot.ToVector() - last.Spot.ToVector();
         return Flat(by) > 0.005f && Math.Abs(Bearings.Difference((float)bearing, Bearings.From(last.Spot.ToVector(), end.Spot.ToVector()))) > 40;
     }
@@ -303,7 +303,7 @@ public sealed partial class Intent
             if (HeadOn(last, went.Bearing) && Time.GetTicksMsec() - _triedAt > Again)
             {
                 _triedAt = Time.GetTicksMsec();
-                if (Meant(Pushed) is { Asks: not null }) (_asksNext, StoppedBy, _walking) = (Pushed, last.Move?.Stops ?? "Something is in the way", false);
+                if (Meant(Pushed) is { Asks: not null }) (_asksNext, StoppedBy, _walking) = (Pushed, "Something is in the way", false);
             }
         }
         if (_walking && Keys is { } off && MayGoOn?.Invoke(id) != false)

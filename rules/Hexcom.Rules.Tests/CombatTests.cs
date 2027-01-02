@@ -23,7 +23,7 @@ public class CombatTests
             battle.Commit(new EndTurnOrder());
             Assert.True(battle.Round < 50);
         }
-        while (battle.Active!.Id != soldier);
+        while (battle.Active!.Id != soldier && !battle.Choose(soldier));
     }
 
     private static Battle Seen(double metres, Firearm? weapon = null, Alertness theirs = Alertness.Relaxed, double theyFace = 270, int seed = 1, params Wall[] walls)
@@ -106,8 +106,8 @@ public class CombatTests
     public void A_friend_who_would_take_the_round_for_the_glass_is_said_before_the_glass()
     {
         var pane = new Wall("pane", new Point(10, -5), new Point(10, 5), 3, Matter.Glass, 0.08);
-        var battle = new Battle(Plans.Empty(60, pane), new[] { Rosters.Ours(new(0, 0), initiative: 40), Rosters.Theirs(new(20.78, 0)), Rosters.Ours(new(5.2, 0), initiative: 1, name: "Mate") }, 1);
-        while (battle.Active!.Id != 0 || (!battle.Plan(new FireOrder(1)).Allowed && battle.Round < 4))
+        var battle = new Battle(Plans.Empty(60, pane), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(20.78, 0)), Rosters.Ours(new(5.2, 0), name: "Mate") }, 1);
+        while (battle.Active!.Id != 0 && !battle.Choose(0) || (!battle.Plan(new FireOrder(1)).Allowed && battle.Round < 4))
         {
             battle.Commit(new EndTurnOrder());
             battle.AnswerSuggested();
@@ -160,7 +160,7 @@ public class CombatTests
         // The hostile goes first and holds the lane; ours runs across it.
         var battle = new Battle(Plans.Empty(40), new[]
         {
-            Rosters.Ours(new(0, -8), initiative: 1), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat, initiative: 20),
+            Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat),
         }, 2);
         Assert.Equal(1, battle.Active!.Id);
         Assert.True(battle.Commit(new OverwatchOrder(270, 60)).Allowed);
@@ -186,7 +186,7 @@ public class CombatTests
         var wall = new Wall("w", new Point(3, 1), new Point(3, 20), 3);
         var battle = new Battle(Plans.Empty(40, wall), new[]
         {
-            Rosters.Ours(new(0, -6), initiative: 1), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat, initiative: 20),
+            Rosters.Ours(new(0, -6)), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat),
         }, 2);
         battle.Commit(new OverwatchOrder(270, 60));
         battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 8))!.Value));
@@ -233,12 +233,12 @@ public class CombatTests
     {
         var battle = new Battle(Plans.Empty(40), new[]
         {
-            Rosters.Ours(new(0, 0), 90, initiative: 40), Rosters.Ours(new(0, 6), 90, initiative: 30), Rosters.Ours(new(0, -6), 90, initiative: 20), Rosters.Theirs(new(18, 0), 90),
+            Rosters.Ours(new(0, 0), 90), Rosters.Ours(new(0, 6), 90), Rosters.Ours(new(0, -6), 90), Rosters.Theirs(new(18, 0), 90),
         }, 4);
         battle.Commit(new TurnOrder(91));
         battle.Commit(new EndTurnOrder());
-        while (battle.Active!.Side == Side.Player) Assert.True(battle.Commit(new ArmAmbushOrder(90)).Allowed);
-        while (battle.Active!.Id != 0)
+        while (!battle.AllThrough) Assert.True(battle.Commit(new ArmAmbushOrder(90)).Allowed);
+        while (battle.Active!.Id != 0 && !battle.Choose(0))
         {
             battle.Commit(new EndTurnOrder());
             Assert.True(battle.Round < 4);
@@ -261,7 +261,7 @@ public class CombatTests
     {
         var battle = new Battle(Plans.Empty(40), new[]
         {
-            Rosters.Ours(new(0, -8), initiative: 1), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat, initiative: 20),
+            Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat),
         }, 2);
         battle.Commit(new OverwatchOrder(270, 60));
         battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value, Gait.Run));
@@ -293,7 +293,7 @@ public class CombatTests
         var walls = new[] { new Wall("n", new Point(2, -0.75), new Point(12, -0.75), 3), new Wall("s", new Point(2, 0.75), new Point(12, 0.75), 3) };
         var battle = new Battle(Plans.Empty(40, walls), new[]
         {
-            Rosters.Ours(new(0, 0), 90, alertness: Alertness.Relaxed) with { Stats = new SoldierStats { Initiative = 20, Perception = 1 } }, Rosters.Theirs(new(8, 0), 90),
+            Rosters.Ours(new(0, 0), 90, alertness: Alertness.Relaxed) with { Stats = new SoldierStats { Perception = 1 } }, Rosters.Theirs(new(8, 0), 90),
         }, 4);
         var plan = battle.Commit(new MoveOrder(battle.Field.Nearest(new(11, 0))!.Value));
         Assert.True(plan.Allowed);
@@ -306,7 +306,7 @@ public class CombatTests
     public void A_lucky_hit_can_down_a_man_an_average_one_would_not_and_the_plan_says_so()
     {
         // 22 a hit, give or take 15%, at a man of 24: a little over a quarter of the hits are enough.
-        var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, 0), 90, Armoury.LongRifle), Rosters.Theirs(new(20, 0), 90) with { Stats = new SoldierStats { Initiative = 1, HitPoints = 24 } } }, 1);
+        var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, 0), 90, Armoury.LongRifle), Rosters.Theirs(new(20, 0), 90) with { Stats = new SoldierStats { HitPoints = 24 } } }, 1);
         Until(battle, 0);
         var shot = battle.Plan(new FireOrder(1)).Shot!;
         Assert.InRange(shot.DownChance / shot.Chance, 0.2, 0.35);
@@ -366,7 +366,7 @@ public class CombatTests
         {
             var battle = new Battle(Plans.Empty(40, walls), new[]
             {
-                Rosters.Ours(new(-4, 0), 90, initiative: 40), Rosters.Ours(new(7.5, 1.5), 90, name: "Friend", initiative: 20), Rosters.Theirs(new(17, 0), 90) with { Stats = new SoldierStats { Initiative = 1, HitPoints = 60 } },
+                Rosters.Ours(new(-4, 0), 90), Rosters.Ours(new(7.5, 1.5), 90, name: "Friend"), Rosters.Theirs(new(17, 0), 90) with { Stats = new SoldierStats { HitPoints = 60 } },
             }, seed);
             for (var i = 0; i < 6 && battle.View(Side.Player).ContactOn(2) is not { InView: true }; i++) battle.Commit(new TurnOrder(i % 2 == 0 ? 145 : 35));
             var plan = battle.Plan(new ThrowOrder(battle.Field.Nearest(new(16, 0))!.Value));
@@ -422,7 +422,7 @@ public class CombatTests
         foreach (var weapon in new[] { Armoury.Carbine, Armoury.Smg, Armoury.AutoRifle, Armoury.LongRifle, Armoury.GuardRifle, Armoury.GuardBeam, Armoury.Sidearm })
         foreach (var metres in new[] { 3, 8, 15, 25 })
         {
-            var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90, weapon), Rosters.Theirs(new(metres, 0), 90) with { Stats = new SoldierStats { Initiative = 1, HitPoints = 24 } } }, 1);
+            var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90, weapon), Rosters.Theirs(new(metres, 0), 90) with { Stats = new SoldierStats { HitPoints = 24 } } }, 1);
             Until(battle, 0);
             foreach (var mode in weapon.Modes)
             {
@@ -440,7 +440,7 @@ public class CombatTests
         foreach (var (at, purse, beat) in new[] { (new Point(12.5, -2), 50, 0), (new Point(-10, -5), 25, 5) })
         {
             var walls = new[] { new Wall("side", new Point(10, 1), new Point(10, 30), 3), new Wall("end", new Point(10, 1), new Point(14.2, 1), 3) };
-            var battle = new Battle(Plans.Empty(60, walls), new[] { Rosters.Ours(new(15, 9), 0, initiative: 1), Rosters.Theirs(at, at.X > 0 ? 170 : 110, alertness: Alertness.Combat, initiative: 40) }, 3);
+            var battle = new Battle(Plans.Empty(60, walls), new[] { Rosters.Ours(new(15, 9), 0), Rosters.Theirs(at, at.X > 0 ? 170 : 110, alertness: Alertness.Combat) }, 3);
             while (battle.Active!.Ap > 73) battle.Commit(new TurnOrder(Bearing.Wrap(battle.Active.Facing + 20)));
             battle.Commit(new TurnOrder(100));
             var bank = battle.Commit(new EndTurnOrder()).BankAfter;
@@ -507,7 +507,7 @@ public class CombatTests
         var walls = wall || at < 0 ? new[] { new Wall("w", new(6, -20), new(6, 20), 2.5), new Wall("v", new(-6, -20), new(-6, 20), 2.5) } : Array.Empty<Wall>();
         var battle = new Battle(Plans.Empty(60, walls), new[]
         {
-            Rosters.Ours(new(0, 0), 90, initiative: 20), Rosters.Theirs(new(at, 0), at > 0 ? 90 : 270, initiative: 1) with { Stats = new SoldierStats { Initiative = 1, HitPoints = 60 } },
+            Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(at, 0), at > 0 ? 90 : 270) with { Stats = new SoldierStats { HitPoints = 60 } },
         }, 1);
         Until(battle, 0);
         var seen = battle.View(Side.Player).ContactOn(1);
@@ -538,7 +538,7 @@ public class CombatTests
         var book = RuleBook.Default with { Turns = new TurnRules { BankShare = 1.5 }, Reactions = new ReactionRules { ShotsBetweenTurns = most } };
         var battle = new Battle(Plans.Empty(60), new[]
         {
-            Rosters.Theirs(new(0, 0), 90, alertness: Alertness.Combat, initiative: 60), Rosters.Ours(new(18, -3), 270, initiative: 40), Rosters.Ours(new(18, 3), 270, initiative: 20, name: "Other"),
+            Rosters.Theirs(new(0, 0), 90, alertness: Alertness.Combat), Rosters.Ours(new(18, -3), 270), Rosters.Ours(new(18, 3), 270, name: "Other"),
         }, 1, book);
         CombatTests.Until(battle, 0);
         battle.Commit(new OverwatchOrder(90, 120));
@@ -555,7 +555,7 @@ public class CombatTests
         if (most == 1) Assert.Single(battle.Log.OfType<ShotFired>().Where(s => s.Shooter == 0));
 
         // And with his own turn he may again.
-        while (battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Id != 0 && !battle.Choose(0)) battle.Commit(new EndTurnOrder());
         Assert.True(battle.Commit(new OverwatchOrder(90, 180)).Allowed);
         Assert.NotNull(battle.Everyone[0].Held);
     }

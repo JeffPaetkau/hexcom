@@ -30,7 +30,7 @@ public sealed partial class HudFeed
         return new StepView
         {
             At = next.Free && plan.Move is { } goes ? goes.Steps[^1].Spot.ToVector() : At(next.To), Cost = plan.Allowed ? plan.Cost : null,
-            Why = !plan.Allowed ? null : next.Free ? (plan.Move!.Metres > 0.95 ? "a metre" : $"for {plan.Move.Metres:0.0} m") + (Dear(plan) is { } dear ? ", " + dear : "") : Dear(plan), Heard = plan.Allowed && moves ? (float)_survey.HeardAt(_intent.Pace) : null,
+            Why = !plan.Allowed ? null : next.Free ? "a metre" + (Dear(plan) is { } dear ? ", " + dear : "") : Dear(plan), Heard = plan.Allowed && moves ? (float)_survey.HeardAt(_intent.Pace) : null,
             Danger = !plan.Allowed ? null : sure ?? card?.Perhaps.FirstOrDefault()?.Words ?? plan.Warning, Sure = sure is not null, Asks = next.Asks, Armed = next.Armed,
             Refusal = plan.Allowed ? null : card?.WhyNot ?? plan.Refusal ?? "No way there",
             Paces = Paces(), Pace = _intent.Pace.ToString(), Looks = _intent.Looks,

@@ -332,7 +332,6 @@ public sealed partial class Battle
         var rose = rung > track.ShownRung;
         var before = (track.ShownRung, track.ShownInView);
         (track.ShownRung, track.ShownInView, track.ShownPlace) = (rung, track.InView, track.Place);
-        if (rung >= Rung.Searching) _met.Add((observer.Side, track.Subject));
         Note(new ContactChanged(Contact(track), before.ShownRung, before.ShownInView), observer.Side.Flag());
 
         // A pointed finger costs nothing, but only his own eyes are worth pointing with.

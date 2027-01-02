@@ -90,7 +90,6 @@ public sealed partial class Battle
         var locked = field.IsLocked(id) && s.Side == Side.Player;
         if (to == DoorState.Crack) return PlanCrack(s, order, stands, locked);
         if (to == stands) return No(order, to == DoorState.Open ? "It stands open" : "It is shut");
-        if (stands == DoorState.Open && _everyone.Any(o => o.InPlay && o.Free is { } feet && Field.ToDoor(id, feet.Plan) < InTheDoorway)) return No(order, "Somebody stands in the doorway");
 
         var kick = locked && to == DoorState.Open;
         var opens = to == DoorState.Open;

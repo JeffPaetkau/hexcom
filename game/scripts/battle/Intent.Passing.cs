@@ -35,6 +35,6 @@ public sealed partial class Intent
         // Beside him, or as near to that as this metre goes: on which hand of him is he?
         var near = move.Steps.Skip(1).Select(s => _field.Stand(s.Where).ToVector()).MinBy(p => Mathf.Abs(On(p) - On(friend.Feet)));
         var off = Beside(near) - Beside(friend.Feet);
-        if (Mathf.Abs(off) > 0.1f && On(friend.Feet) - On(near) < 0.35f) (man.Meets, _tight) = ((friend.Id, off > 0), move.Room.Any(m => m.Soldier == friend.Id));
+        if (Mathf.Abs(off) > 0.1f && On(friend.Feet) - On(near) < 0.35f) (man.Meets, _tight) = ((friend.Id, off > 0), false);
     }
 }
