@@ -17,7 +17,7 @@ namespace Hexcom.Game;
 /// <remarks>
 /// <para>
 /// The ground, sky and sun come from <see cref="World"/>'s own builders and the same terrain seed,
-/// and the camera is the game's own <see cref="TacticalCamera"/> with the game's controls (WASD or
+/// and the camera is the game's own <see cref="OrbitCamera"/> with the game's controls (WASD or
 /// the arrows pan, Q and E turn, the wheel zooms, the middle button drags, the right button orbits,
 /// the screen edges pan, Shift hurries). Two differences, both about him: the camera follows him
 /// until you pan away, and Home or F, which recentre on the map's origin in the game, recentre on
@@ -99,7 +99,7 @@ public partial class MorganShowcase : Node3D
     private Node3D _morgan = null!;
     private AnimationPlayer? _player;
     private Camera3D _camera = null!;
-    private TacticalCamera _tactical = null!;
+    private OrbitCamera _tactical = null!;
 
     private float _speed = 1.3f;
     private float _scale = 1f;
@@ -206,7 +206,7 @@ public partial class MorganShowcase : Node3D
         InputMap.ActionEraseEvents(Bindings.Home);
         _camera = new Camera3D { Fov = 40f, Near = 0.05f, Far = 20000f };
         AddChild(_camera);
-        _tactical = new TacticalCamera { Terrain = _terrain, ControlsEnabled = _interactive, SubjectHeight = _standing is null ? null : 1.58f, Room = _standing is null || !Hangar ? null : HangarSet.Room };
+        _tactical = new OrbitCamera { Terrain = _terrain, ControlsEnabled = _interactive, SubjectHeight = _standing is null ? null : 1.58f, Room = _standing is null || !Hangar ? null : HangarSet.Room };
         AddChild(_tactical);
 
         Pose(0f, first: true);
@@ -577,10 +577,10 @@ public partial class MorganShowcase : Node3D
         var (look, pitch, distance) = key switch
         {
             1 => (f, 20f, 8f),
-            2 => (-f, TacticalCamera.LowestPitchDegrees, 6f),
+            2 => (-f, OrbitCamera.LowestPitchDegrees, 6f),
             3 => ((-f + side * 0.7f).Normalized(), 16f, 7f),
-            4 => (-f, TacticalCamera.LowestPitchDegrees, TacticalCamera.Closest),
-            _ => (f, TacticalCamera.DefaultPitchDegrees, TacticalCamera.DefaultDistance),
+            4 => (-f, OrbitCamera.LowestPitchDegrees, OrbitCamera.Closest),
+            _ => (f, OrbitCamera.DefaultPitchDegrees, OrbitCamera.DefaultDistance),
         };
         _follow = true;
         _tactical.Set(focus: _at + Spot, yawDegrees: Bearing(look), pitchDegrees: pitch, distance: distance);
@@ -655,7 +655,7 @@ public partial class MorganShowcase : Node3D
                 return;
             case "tactical":
                 _tactical.Set(focus: at, yawDegrees: Bearing(-_along),
-                    pitchDegrees: TacticalCamera.DefaultPitchDegrees, distance: TacticalCamera.DefaultDistance);
+                    pitchDegrees: OrbitCamera.DefaultPitchDegrees, distance: OrbitCamera.DefaultDistance);
                 _tactical.Settle();
                 return;
             default:

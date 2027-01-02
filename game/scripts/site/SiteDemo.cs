@@ -20,7 +20,7 @@ namespace Hexcom.Game;
 public partial class SiteDemo : Node3D
 {
     private SiteView _view = null!;
-    private TacticalCamera _camera = null!;
+    private OrbitCamera _camera = null!;
     private Camera3D? _free;
     private Node _host = null!;
     private readonly Queue<string[]> _batch = new();
@@ -75,7 +75,7 @@ public partial class SiteDemo : Node3D
             RenderingServer.ViewportSetMeasureRenderTime(_bench.GetViewportRid(), true);
         }
         host.AddChild(_view);
-        _camera = new TacticalCamera();
+        _camera = new OrbitCamera();
         host.AddChild(_camera);
         _camera.ControlsEnabled = !picture;
 
@@ -97,6 +97,7 @@ public partial class SiteDemo : Node3D
         if (Has("--trials")) StartTrials();
         if (OS.GetCmdlineUserArgs().Contains("--people")) People(host, site);
         if (OS.GetCmdlineUserArgs().Contains("--foes")) Foes(host, site);
+        if (Value2("--men") is { } men) Men(host, men);
     }
 
     /// <summary>The workshop: making the files the site is drawn from. Runs without a window (<c>--headless</c>).</summary>
@@ -130,6 +131,7 @@ public partial class SiteDemo : Node3D
             _host.AddChild(_free);
             _free.LookAtFromPosition(new Vector3(e[0], e[1], e[2]), new Vector3(a[0], a[1], a[2]), Vector3.Up);
             _free.Current = true;
+            if (Value("--focus-at") is { } sharp) { var at = Numbers(sharp); new Play.ShotFocus(at[0], at.Length > 1 ? at[1] : 1.2f, at.Length > 2 ? at[2] : 0.08f).Set(_free); }
         }
 
         if (Has("--above"))
@@ -156,6 +158,25 @@ public partial class SiteDemo : Node3D
         if (Value("--leaf") is { } leaf) _view.CutLeaf = Numbers(leaf)[0];
         _view.SetPower(!Has("--dark"));
         _view.Settle();
+        foreach (var one in (Value("--set") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)) Tries.Set(_view, one, _free);
+    }
+
+    private static string? Value2(string name) { var all = OS.GetCmdlineUserArgs(); var i = Array.IndexOf(all, name); return i >= 0 && i + 1 < all.Length ? all[i + 1] : null; }
+
+    /// <summary>Soldiers of both sides, to judge by how they stand off the ground: <c>--men "us,x,z,facing them,x,z,facing"</c>, by spaces.</summary>
+    private void Men(Node host, string list)
+    {
+        var n = 0;
+        foreach (var one in list.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var part = one.Split(',');
+            var at = Numbers(string.Join(',', part[1..4]));
+            var look = part[0] == "us" ? SoldierLook.Squad(new[] { SoldierRole.Leader, SoldierRole.Gunner, SoldierRole.Scout, SoldierRole.Marksman }[n % 4]) : SoldierLook.Enemy(new[] { SoldierRole.Sentry, SoldierRole.Patrolman, SoldierRole.Sergeant }[n % 3]);
+            var man = Soldier.Create(look with { Seed = n++ });
+            host.AddChild(man);
+            man.PlaceAt(new Vector3(at[0], _view.HeightAt(at[0], at[1]), at[1]), at[2]);
+            if (part.Length > 4) _ = man.SetStance(SoldierStance.Crouched);
+        }
     }
 
     /// <summary>Plain figures of the right size at the places, to judge scale and contrast by.</summary>
@@ -265,13 +286,22 @@ public partial class SiteDemo : Node3D
                 _gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(_bench.GetViewportRid()));
                 _cpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(_bench.GetViewportRid()));
             }
-            if (_frame < 260) return;
+            if (_frame < 210) return;
             _gpu.Sort();
             _cpu.Sort();
-            GD.Print($"3840x2160, {_bench!.Scaling3DMode} {_bench.Scaling3DScale:F2}: GPU median {_gpu[_gpu.Count / 2]:F2} ms, 90% {_gpu[_gpu.Count * 9 / 10]:F2} ms; CPU draw {_cpu[_cpu.Count / 2]:F2} ms; "
+            GD.Print($"{System.IO.Path.GetFileNameWithoutExtension(Value("--shot") ?? "")} 3840x2160, {_bench!.Scaling3DMode} {_bench.Scaling3DScale:F2}: GPU median {_gpu[_gpu.Count / 2]:F2} ms, 90% {_gpu[_gpu.Count * 9 / 10]:F2} ms; CPU draw {_cpu[_cpu.Count / 2]:F2} ms; "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000}k triangles, "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB video memory");
-            if (Value("--shot") is { } kept) _bench.GetTexture().GetImage().SavePng(kept);
+            if (Value("--shot") is { } kept && Has("--keep")) _bench.GetTexture().GetImage().SavePng(kept);
+            if (_batch.Count > 0)
+            {
+                _args = _batch.Dequeue();
+                _frame = 0;
+                _gpu.Clear();
+                _cpu.Clear();
+                Set();
+                return;
+            }
             GetTree().Quit();
             return;
         }

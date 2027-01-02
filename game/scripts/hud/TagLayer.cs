@@ -11,15 +11,14 @@ namespace Hexcom.Game.Interface;
 /// numbers that rise from a hit, and pointers at the edge for what matters and is out of the picture.
 /// </summary>
 /// <remarks>
-/// An enemy is one small diamond. How full it is says how near he is to knowing where we are, its colour how bad that is. Words come beside it only where there is room or reason: few enemies about, one of them pointed at,
-/// aimed at or newly changed, or Ctrl held. Tags that would lie on one another are moved apart and keep a thin line to
-/// their man, and they stay where they were put until that no longer works, so they do not hop about. Before a tag is moved
-/// far it gives up its words: a small tag at its own man says more than a full one above somebody else.
+/// An enemy has his name, his health in pips and one sign for what he knows: a small grey eye, a yellow question mark, a red exclamation mark. Tags that would lie on
+/// one another are moved apart, and they stay where they were put until that no longer works, so they do not hop about. Before a tag is moved far it gives up its
+/// words: a sign and the pips at their own man say more than a name above somebody else.
 /// </remarks>
 public partial class TagLayer : HudPart
 {
-    /// <summary>Half the height of an enemy's sign.</summary>
-    private const float R = 11f;
+    /// <summary>What a last place may be out by and still be called "here", metres.</summary>
+    private const float Vague = 1.8f;
 
     private sealed class Memory
     {
@@ -27,8 +26,7 @@ public partial class TagLayer : HudPart
         public Vector2 Off;
         public Vector2 Last;
         public bool Placed;
-        public Mind? Mind;
-        public Knowledge Knowledge;
+        public Awareness? State;
         public float Changed = 99;
         public int Unseen;
         public float Bare;
@@ -49,8 +47,6 @@ public partial class TagLayer : HudPart
     private readonly List<Pop_> _pops = new();
     private readonly List<Rect2> _taken = new();
 
-    /// <summary>His own head and shoulder, with the camera behind them.</summary>
-    private readonly List<Rect2> _helmet = new();
     private readonly List<Rect2> _furniture = new();
     private float _clock;
     private bool _settled;
@@ -237,7 +233,6 @@ public partial class TagLayer : HudPart
     }
 
     private Camera3D? _camera;
-    private bool _crowd;
 
     private Vector3 Head(string id, Vector3 fallback) => Hud.Locate?.Invoke(id) ?? fallback;
 
@@ -258,19 +253,13 @@ public partial class TagLayer : HudPart
         _furniture.Clear();
         _furniture.AddRange(Hud.Furniture());
         _taken.AddRange(_furniture);
-        _helmet.Clear();
-        _helmet.AddRange(Hud.Helmet(Home.Size));
-        _taken.AddRange(_helmet);
 
         Mover = null;
         PaintRings();
         PaintQuiet();
-        PaintMoments();
         PaintBeliefLines();
         PaintWatchers();
-        PaintSquadLines();
         PaintAim();
-        PaintMeasure();
         PaintLandings();
         PaintSquad();
         PaintEnemies();
@@ -310,7 +299,7 @@ public partial class TagLayer : HudPart
         memory.Seat = best;
         mirrored = best % 2 == 1;
         var goal = SeatOffset(best);
-        // With a cut of the camera, or a step round the helmet, it is another place and not a move.
+        // With a cut of the camera it is another place and not a move.
         var cut = memory.Placed && memory.Last.DistanceTo(anchor) > 60;
         memory.Last = anchor;
         memory.Off = memory.Placed && !_settled && !cut ? memory.Off.Lerp(goal, 1f - Mathf.Exp(-12f * (float)GetProcessDeltaTime())) : goal;
@@ -334,7 +323,6 @@ public partial class TagLayer : HudPart
     {
         if (!_memory.TryGetValue(id, out var memory)) _memory[id] = memory = new Memory();
         anchor = Clear(anchor, shape);
-        if (Slate) near += 36;
         for (var seat = 0; seat < Seats && memory.Bare <= 0; seat += oneWay ? 2 : 1)
         {
             if (SeatOffset(seat).Length() > near) continue;
@@ -361,16 +349,13 @@ public partial class TagLayer : HudPart
             if (!body.Intersects(panel)) continue;
             anchor.Y = panel.GetCenter().Y < Home.Size.Y / 2f ? panel.End.Y - shape.Position.Y + 2 : panel.Position.Y - shape.End.Y - 2;
         }
-        // Whoever stands behind the helmet in the picture has his words beside it, on the side where the room is.
-        foreach (var own in _helmet)
-            if (own.Grow(6).Intersects(new Rect2(anchor.X, anchor.Y + shape.Position.Y, 1, shape.Size.Y))) anchor.X = own.GetCenter().X < Home.Size.X / 2 ? own.End.X - shape.Position.X + 6 : own.Position.X + shape.Position.X - 6;
         return anchor;
     }
 
     private const int Seats = 22;
 
     /// <summary>The places tried, two to a height: words right, words left; then further up, a little to the side.</summary>
-    private static Vector2 SeatOffset(int seat) => Slate ? Beside(seat) : (seat / 2) switch
+    private static Vector2 SeatOffset(int seat) => (seat / 2) switch
     {
         0 => Vector2.Zero,
         1 => new Vector2(0, -22),
@@ -384,353 +369,6 @@ public partial class TagLayer : HudPart
         9 => new Vector2(46, 0),
         _ => new Vector2(0, 50),
     };
-
-    /// <summary>On the slate they stand to the side of him, whichever is freer, at the end of a hair line.</summary>
-    private static Vector2 Beside(int seat)
-    {
-        var off = (seat / 2) switch
-        {
-            0 => new Vector2(30, 6), 1 => new Vector2(30, -20), 2 => new Vector2(34, 34), 3 => new Vector2(36, -48), 4 => new Vector2(40, 62), 5 => new Vector2(44, -78),
-            6 => new Vector2(66, 6), 7 => new Vector2(66, -34), 8 => new Vector2(48, 92), 9 => new Vector2(52, -108), _ => new Vector2(96, -14),
-        };
-        return seat % 2 == 1 ? off with { X = -off.X } : off;
-    }
-
-    /// <summary>The hair line from somebody to his tag: slanting, then level into the side of it that faces him.</summary>
-    private void Tie(Vector2 to, Rect2 plate, Color colour)
-    {
-        var right = plate.GetCenter().X > to.X;
-        var side = right ? plate.Position.X : plate.End.X;
-        var near = new Vector2(side, plate.GetCenter().Y);
-        var bend = near + new Vector2(right ? -8 : 8, 0);
-        if (right ? bend.X > to.X : bend.X < to.X) { DrawLine(to, bend, colour.Fade(0.75f), 1.1f, true); DrawLine(bend, near, colour.Fade(0.75f), 1.1f, true); }
-        else DrawLine(to, new Vector2(Mathf.Clamp(to.X, plate.Position.X, plate.End.X), to.Y < plate.Position.Y ? plate.Position.Y : plate.End.Y), colour.Fade(0.75f), 1.1f, true);
-        DrawRect(new Rect2(right ? side : side - 1.4f, plate.Position.Y, 1.4f, plate.Size.Y), colour.Fade(0.85f));
-    }
-
-    private float Metres(Vector3 at) => (State.Squad.FirstOrDefault(s => s.Active) ?? State.Squad.FirstOrDefault()) is { } me ? SlateHand.Far(at, Head(me.Id, me.At)) : 0;
-
-    /// <summary>On the slate: the way to the one aimed at, measured along the ground between them.</summary>
-    private void PaintMeasure()
-    {
-        if (!Slate || State.Target is not { } t || State.Enemies.FirstOrDefault(e => e.Id == t.Id) is not { } enemy || State.Squad.FirstOrDefault(s => s.Active) is not { } me) return;
-        var (from, to) = (me.Feet ?? me.At + Vector3.Down * 1.8f, enemy.Feet ?? enemy.At + Vector3.Down * 1.8f);
-        var far = SlateHand.Far(from, to);
-        if (far < 2) return;
-        var side = ((to - from) with { Y = 0 }).Normalized().Cross(Vector3.Up) * 0.55f;
-        if (See(from, out var a) && See(to, out var b)) DrawLine(a, b, Amber.Fade(0.4f), 1.1f, true);
-        // Seen along the line they close up: then only as many as can be told apart, and none on the man himself.
-        var last = new Vector2(-1000, 0);
-        var man = See(Head(enemy.Id, enemy.At), out var top) && See(to, out var feet) ? new Rect2(top.X - 14, top.Y - 8, 28, Mathf.Max(feet.Y - top.Y, 16) + 14) : default;
-        for (var m = 1; m < far; m++)
-        {
-            var at = from.Lerp(to, m / far) + Vector3.Up * 0.05f;
-            var great = m % 5 == 0;
-            if (!See(at - side * (great ? 1 : 0.4f), out var p) || !See(at + side * (great ? 1 : 0.4f), out var q) || !OnScreen(p)) continue;
-            // Close behind a man's back the first metres would be a wall of strokes.
-            if (p.DistanceTo(q) > 90) continue;
-            var mid = (p + q) / 2;
-            if (man.HasPoint(mid) || mid.DistanceTo(last) < (great ? 3 : 6)) continue;
-            last = mid;
-            DrawLine(p, q, Amber.Fade(great ? 0.95f : 0.5f), great ? 1.5f : 1f, true);
-            if (!great || m > far - 3) continue;
-            var spot = q + (q - p) * 0.4f - new Vector2(HudStyle.Width($"{m}", Body, 14) / 2, 7);
-            if (!_taken.Any(t => t.Grow(8).HasPoint(spot))) this.WordsOver(spot, $"{m}", Body, 14, Amber);
-        }
-    }
-
-    // ---- Enemies
-
-    private void PaintEnemies()
-    {
-        var shown = new List<(EnemyTag Tag, Vector2 At, float Away)>();
-        foreach (var enemy in State.Enemies)
-        {
-            var head = Head(enemy.Id, enemy.At);
-            var seen = See(head, out var at);
-            var matters = State.Target?.Id == enemy.Id || enemy.Mind is >= Mind.Suspicious || State.Reaction?.MoverId == enemy.Id;
-            if (seen && OnScreen(at)) shown.Add((enemy, at, _camera!.GlobalPosition.DistanceTo(head)));
-            else if (matters) Pointer(head, enemy.Name, enemy.Mind is { } m ? Of(m) : Theirs, enemy.Id);
-        }
-
-        // The ones that matter most choose their seat first.
-        var few = shown.Count <= 5;
-        _crowd = shown.Count > 7;
-        foreach (var (enemy, at, _) in shown.OrderByDescending(e => Weight(e.Tag)).ThenBy(e => e.Away))
-            PaintEnemy(enemy, at, few);
-    }
-
-    private float Weight(EnemyTag e)
-        => (State.Target?.Id == e.Id ? 100 : 0) + (Hot == e.Id ? 60 : 0) + (State.Reaction?.MoverId == e.Id ? 80 : 0) + (int)(e.Mind ?? 0) * 5 + (int)e.Knowledge;
-
-    private void PaintEnemy(EnemyTag e, Vector2 head, bool few)
-    {
-        if (!_memory.TryGetValue(e.Id, out var memory)) _memory[e.Id] = memory = new Memory { Mind = e.Mind, Knowledge = e.Knowledge };
-        if (memory.Mind != e.Mind || memory.Knowledge != e.Knowledge)
-        {
-            (memory.Mind, memory.Knowledge) = (e.Mind, e.Knowledge);
-            memory.Changed = 0;
-        }
-
-        var target = State.Target?.Id == e.Id;
-        var focus = target || Hot == e.Id || Hud.More || State.Reaction?.MoverId == e.Id;
-        var fresh = memory.Changed < 4f;
-        // In a crowd only what is new, what is certain and what is about the soldier in hand keeps its words; the rest is its badge.
-        var ours = State.Soldier?.Id;
-        var onHim = ours is not null && e.Mind is >= Mind.Suspicious && (e.Noticed == ours || State.Squad.Any(s => s.Id == ours && s.By.Contains(e.Id)));
-        var loud = _crowd ? onHim || e.Mind == Mind.KnowsWhere : e.Mind is >= Mind.Suspicious;
-        var level = focus || few ? 2 : fresh || loud ? 1 : 0;
-        if (level > 0 && !focus && !(onHim && e.Mind == Mind.KnowsWhere) && !Room(e.Id, new Vector2(head.X, head.Y - 30), Size(level))) level = level == 2 && Fits(1) ? 1 : 0;
-        var watching = State.Phase == HudPhase.Orders && State.Target is null && State.Hover is { } hex && hex.Watchers.Contains(e.Id);
-        var strength = e.SeenByActive || focus ? 1f : 0.86f;
-
-        bool Fits(int at) { var anchor = new Vector2(head.X, head.Y - 30); var box = Clear(anchor, Size(at)); var spot = new Rect2(box + Size(at).Position, Size(at).Size); return !_taken.Any(t => spot.Intersects(t)); }
-        Rect2 Size(int at)
-        {
-            var (a, b) = Describe(e, at == 1);
-            var w = at == 1 ? HudStyle.Width(b != "" ? b : a, Strong, Second) : Mathf.Max(a == "" ? 0 : HudStyle.Width(a, Body, First), HudStyle.Width(b, Strong, Second));
-            var h = at == 2 && a != "" ? Two : One;
-            return new Rect2(-R - 4, -h / 2f, 2 * R + 8 + w + 8, h);
-        }
-
-        var (first, second) = Describe(e, level == 1);
-        var colour = e.Mind is { } mind ? Of(mind) : e.Knowledge == Knowledge.Shape ? Soft : Theirs;
-        if (level == 1) (first, second) = ("", second != "" ? second : first);
-
-        var words = level == 0 ? 0f : Mathf.Max(first == "" ? 0 : HudStyle.Width(first, Body, First), HudStyle.Width(second, Strong, Second));
-        var chance = target && State.Target is { Refusal: null } shot ? Percent(shot.Chance) : null;
-        var chanceWide = chance is null ? 0 : HudStyle.Width(chance, Strong, 21) + 12;
-        var tall = level == 2 && first != "" ? Two : One;
-        var shape = level == 0 ? new Rect2(-R - 3, -R - 3, 2 * R + 6, 2 * R + 6) : new Rect2(-R - 4, -tall / 2f, 2 * R + 8 + words + chanceWide + 8, tall);
-
-        var anchor = new Vector2(Mathf.Clamp(head.X, 24, Home.Size.X - 24), Mathf.Max(head.Y - 30, 24));
-        var at = Seat(e.Id, anchor, shape, out var mirrored).Round();
-
-        // The line down to his head. Longer when the tag had to move.
-        var foot = head + new Vector2(0, -4);
-        var from = at + new Vector2(0, R + 1);
-
-        if (level > 0)
-        {
-            var plate = new Rect2(at + shape.Position, shape.Size);
-            if (mirrored) plate.Position = new Vector2(at.X - shape.End.X, plate.Position.Y);
-            DrawRect(plate, new Color(Dark, focus ? 0.8f : 0.66f));
-            if (onHim && _crowd) DrawRect(new Rect2(plate.Position.X, plate.End.Y - 1, plate.Size.X, 1), colour.Fade(0.8f));
-            if (Slate || Mathf.Abs(Clear(anchor, shape).X - anchor.X) > 1) Tie(foot, plate, colour.Fade(strength));
-            else if (from.Y < foot.Y && plate.End.Y < foot.Y) DrawLine(new Vector2(at.X, plate.End.Y), foot, colour.Fade(0.5f * strength), 1f, true);
-            var x = mirrored ? at.X - R - 6 - words : at.X + R + 6;
-            if (level == 2 && first != "")
-            {
-                this.Words(new Vector2(x, plate.Position.Y + 2), first, Body, First, Soft.Fade(strength));
-                this.Words(new Vector2(x, plate.Position.Y + 17), second, Strong, Second, colour.Fade(strength));
-            }
-            else this.Words(new Vector2(x, at.Y - 7), second, Strong, Second, colour.Fade(strength));
-            if (chance is not null)
-                this.Words(new Vector2(mirrored ? plate.Position.X + 8 : x + words + 10, at.Y - 11), chance, Strong, 21, OfChance(State.Target!.Chance));
-            Left(new Vector2(plate.Position.X, plate.End.Y), plate.Size.X, e.Health, Theirs.Fade(strength));
-        }
-        else if (Slate || from.Y < foot.Y) DrawLine(Slate ? at + (foot - at).Normalized() * (R + 1) : from, foot, colour.Fade(0.5f * strength), 1f, true);
-
-        Badge(at, e, memory, colour, strength, target || Hot == e.Id);
-        if (level == 0) Left(at + new Vector2(-R - 2, R + 4), 2 * R + 4, e.Health, Theirs.Fade(strength));
-        if (watching) this.Outline(Diamond(at, R + 4), Amber, 1.4f);
-        var id = e.Id;
-        var zone = mirrored ? new Rect2(at + new Vector2(-shape.End.X, shape.Position.Y), shape.Size) : new Rect2(at + shape.Position, shape.Size);
-        Zone(zone, id, () => Hud.RaiseClick(id));
-        // His body answers as well as his tag.
-        Zone(new Rect2(head.X - 12, head.Y - 6, 24, 40), id, () => Hud.RaiseClick(id));
-    }
-
-    /// <summary>What is left of him, a hair under his sign: drawn for everybody in sight, whole or not, so that a man without one is a man not seen.</summary>
-    private void Left(Vector2 at, float wide, float? health, Color colour)
-    {
-        if (health is not { } share) return;
-        if (Slate)
-        {
-            // A stroke for each tenth, which can be counted.
-            var count = Mathf.Min(10, Mathf.FloorToInt(wide / 5));
-            this.Strokes(at + new Vector2(wide < 40 ? 0 : 5, -1), count, Mathf.CeilToInt(Mathf.Clamp(share, 0, 1) * count), colour, 5, 4, 3.2f);
-            return;
-        }
-        DrawRect(new Rect2(at, new Vector2(wide, 2)), new Color(Dark, 0.7f * colour.A));
-        DrawRect(new Rect2(at, new Vector2(wide * Mathf.Clamp(share, 0, 1), 2)), colour);
-    }
-
-    /// <summary>The sizes of the two lines of a tag, and how tall it is with one and with both.</summary>
-    private const int First = 14, Second = 15;
-    private const float One = 20f, Two = 35f;
-
-    private (string First, string Second) Describe(EnemyTag e, bool brief)
-    {
-        // How far off he is, for a set that measures it.
-        var name = Slate && e.Knowledge != Knowledge.Shape ? $"{e.Name}  {Metres(Head(e.Id, e.At)):0} m" : e.Name;
-        switch (e.Knowledge)
-        {
-            case Knowledge.Shape: return ("", "Someone");
-            case Knowledge.Hostile: return ("", name);
-            case Knowledge.Doing: return (name, e.Doing ?? "Hostile");
-        }
-        var first = e.Doing is { } doing ? $"{name}, {doing.ToLowerInvariant()}" : name;
-        var who = e.Noticed is { } id ? State.Squad.FirstOrDefault(s => s.Id == id)?.Name : null;
-        return (first, e.Mind switch
-        {
-            Mind.Unaware => "No idea you’re here",
-            Mind.Suspicious => "Suspicious",
-            Mind.Searching => "Searching",
-            Mind.Alerted => brief ? "Alert" : "Knows you’re about",
-            _ => brief ? (who is null ? "On to you" : $"On to {who}") : who is null ? "Knows where you are" : $"Knows where {who} is",
-        });
-    }
-
-    /// <summary>The sign itself. Broken where nothing is known but that somebody is there, empty where he is known for one of theirs and his mind is not, and otherwise full, with a sign for his mind.</summary>
-    private void Badge(Vector2 at, EnemyTag e, Memory memory, Color colour, float strength, bool lit)
-    {
-        if (e.Knowledge == Knowledge.Shape)
-        {
-            var shape = Diamond(at, R);
-            this.Fill(Diamond(at, R + 1.5f), new Color(Dark, 0.55f * strength));
-            for (var i = 0; i < 4; i++) this.Dashes(shape[i], shape[(i + 1) % 4], colour.Fade(strength), 1.2f, 2.6f, 2f);
-        }
-        else
-        {
-            if (e.Mind is { } knows) this.Hostile(at, R, HudIcons.Of(knows), colour.Fade(strength), lit);
-            else
-            {
-                // Known for one of theirs, and nothing of what he has in mind.
-                this.Fill(Diamond(at, R + 1.5f), new Color(Dark, 0.6f * strength));
-                this.Outline(Diamond(at, R - 1), colour.Fade(strength), lit ? 2.2f : 1.6f);
-            }
-        }
-        if (e.Overwatch) this.WordsMid(at + new Vector2(0, -R - 15), "overwatch", Strong, 12, Red.Fade(strength));
-        // A ring that leaves the sign when what he knows changes: the one bit of motion that asks to be looked at.
-        if (memory.Changed < 0.7f)
-        {
-            var t = memory.Changed / 0.7f;
-            this.Outline(Diamond(at, R + 16 * (1 - (1 - t) * (1 - t))), colour.Fade(1 - t), 1.2f);
-        }
-    }
-
-    // ---- Ours
-
-    private void PaintSquad()
-    {
-        // The man whose turn it is first: where they stand close together it is the others' tags that make way, for his and for him.
-        var plates = new List<Action>();
-        foreach (var s in State.Squad.OrderByDescending(s => s.Active).ThenByDescending(s => Hot == s.Id))
-        {
-            var head = Head(s.Id, s.At);
-            if (!See(head, out var on) || !OnScreen(on)) continue;
-            if (s.Down)
-            {
-                var spot = on + new Vector2(0, -14);
-                this.Cross(spot, 4, Red);
-                Under(new Rect2(spot.X + 9, spot.Y - 7, HudStyle.Width(s.Name, Strong, 14), 16), 1);
-                this.Words(spot + new Vector2(9, -7), s.Name, Strong, 14, Soft);
-                _taken.Add(new Rect2(spot + new Vector2(-6, -9), new Vector2(18 + HudStyle.Width(s.Name, Strong, 14), 18)));
-                continue;
-            }
-            var many = s.By.Count;
-            var hot = Hot == s.Id;
-            var called = s.Name;
-            // Held arcs and the core in words: one who has the core is found before anybody's name is read.
-            var also = s.CarryingCore ? "core" : s.AmbushSet || s.Overwatch ? (s.AmbushSet ? "ambush" : "overwatch") + (s.WithPistol ? ", pistol" : "") : s.ShotOut ? "reaction used" : "";
-            // Nothing is drawn for a man nobody can see. That is as it should be, and what should be needs no sign.
-            var sign = s.Notice == Notice.Hidden ? 0f : many > 1 ? 23f : 13f;
-            var mark = s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : s.Overwatch ? "overwatch" : s.ShotOut ? "hold" : "";
-            var wide = sign + HudStyle.Width(called, Strong, 15) + (also == "" ? 0 : 23 + HudStyle.Width(also, Body, 13));
-            var shape = new Rect2(-wide / 2f - 6, -10, wide + 12, 20);
-            var middle = Middle();
-            if (!s.Active && !hot && !Hud.More && !RoomPlain(s.Id, middle, shape))
-            {
-                // His initial and his sign, close above his own head.
-                called = s.Name[..1];
-                also = "";
-                wide = sign + HudStyle.Width(called, Strong, 15) + (mark == "" ? 0 : 19);
-                shape = new Rect2(-wide / 2f - 5, -9, wide + 10, 18);
-                middle = Middle();
-            }
-            Vector2 Middle() => new(Mathf.Clamp(on.X, 6 - shape.Position.X, Home.Size.X - 6 - shape.End.X), on.Y - 22);
-            Rect2 body = default;
-            if (s.Active)
-            {
-                var feet = See(head + Vector3.Down * 1.7f, out var foot) ? foot : on;
-                var half = Mathf.Max(12f, Mathf.Abs(feet.Y - on.Y) * 0.35f);
-                body = new Rect2(on.X - half, on.Y - 4, 2 * half, Mathf.Max(feet.Y - on.Y, 0) + 10);
-                _taken.Add(body);
-            }
-            var seat = SeatPlain(s.Id, middle, shape);
-            var left = Mathf.Round(seat.X - wide / 2f);
-            var colour = Of(s.Notice);
-
-            var plate = new Rect2(seat + shape.Position, shape.Size);
-            if (s.Active) Mover = plate.Merge(body).Grow(5);
-            if (Slate) Tie(on, plate, s.Notice >= Notice.Suspected ? colour : Ours);
-            else if (!s.Active && (plate.End.Y < on.Y - 4 || Mathf.Abs(seat.X - on.X) > 12))
-            {
-                // It ends in a dot on his own head: in a huddle that is what says whose it is. Every line lies under every tag.
-                DrawLine(new Vector2(Mathf.Clamp(on.X, plate.Position.X + 4, plate.End.X - 4), plate.End.Y), on, Ours.Fade(0.55f), 1f, true);
-                DrawCircle(on, 1.8f, Ours.Fade(0.85f));
-            }
-
-            plates.Add(() =>
-            {
-                DrawRect(plate, new Color(Dark, s.Active || hot ? 0.8f : 0.66f));
-                if (sign > 0) this.Seen(new Vector2(left + 4, seat.Y), 4, s.Notice);
-                if (many > 1) this.Words(new Vector2(left + 11, seat.Y - 7), $"{many}", Strong, 13, colour);
-                this.Words(new Vector2(left + sign, seat.Y - 9), called, Strong, 15, s.Active || hot ? Ink : Ours);
-                if (mark != "") this.Icon(mark, new Vector2(left + sign + HudStyle.Width(called, Strong, 15) + 12, seat.Y), 14, s.CarryingCore ? Gold : s.ShotOut ? Soft : Ink);
-                if (also != "") this.WordsRight(new Vector2(left + wide, seat.Y - 7), also, Body, 13, s.CarryingCore ? Gold : Soft);
-
-                // His health once it is less than it was: a full bar over everybody says nothing.
-                var share = s.HpMax > 0 ? (float)s.Hp / s.HpMax : 0;
-                if (Slate) this.Strokes(new Vector2(plate.Position.X + 6, plate.End.Y - 1), 10, Mathf.CeilToInt(10 * share), OfHealth(share) == Ink ? Ours : OfHealth(share), 4.6f, 4, 3f);
-                else if (share < 0.995f)
-                {
-                    DrawRect(new Rect2(plate.Position.X, plate.End.Y, plate.Size.X, 2), new Color(Dark, 0.7f));
-                    DrawRect(new Rect2(plate.Position.X, plate.End.Y, plate.Size.X * share, 2), OfHealth(share));
-                }
-                if (s.Active && !Slate) this.Fill(new[] { new Vector2(seat.X - 4, plate.End.Y + 3), new Vector2(seat.X + 4, plate.End.Y + 3), new Vector2(seat.X, plate.End.Y + 8) }, Ink);
-            });
-
-            var id = s.Id;
-            Zone(plate, id, () => Hud.RaiseClick(id));
-            Zone(new Rect2(on.X - 12, on.Y - 6, 24, 40), id, () => Hud.RaiseClick(id));
-        }
-        foreach (var plate in plates) plate();
-    }
-
-    /// <summary>A tag that is centred on its place, set beside it.</summary>
-    private static Rect2 OnEnd(Rect2 shape) => new(0, shape.Position.Y, shape.Size.X, shape.Size.Y + 3);
-
-    private bool RoomPlain(string id, Vector2 anchor, Rect2 shape) => Slate ? Room(id, anchor, OnEnd(shape)) : Room(id, anchor, shape, true);
-
-    private Vector2 SeatPlain(string id, Vector2 anchor, Rect2 shape)
-    {
-        if (Slate)
-        {
-            // Its near side is what stands off from him, on whichever side that is.
-            var at = Seat(id, anchor, OnEnd(shape), out var mirrored);
-            return (at + new Vector2(shape.Size.X / 2 * (mirrored ? -1 : 1), 0)).Round();
-        }
-        // Ours are drawn one way only, so only those seats are tried.
-        return Seat(id, anchor, shape, out _, true).Round();
-    }
-
-    /// <summary>From a soldier of ours pointed at, to each enemy who has noticed or may see him.</summary>
-    private void PaintSquadLines()
-    {
-        foreach (var s in State.Squad)
-        {
-            if (Hot != s.Id && !Hud.More) continue;
-            if (!See(Head(s.Id, s.At) + Vector3.Down * 0.4f, out var from)) continue;
-            foreach (var id in s.By)
-            {
-                var enemy = State.Enemies.FirstOrDefault(e => e.Id == id);
-                if (enemy is null || !See(Head(id, enemy.At) + Vector3.Down * 0.3f, out var to)) continue;
-                DrawLine(to, from, Of(s.Notice).Fade(0.55f), 1.1f, true);
-            }
-        }
-    }
 
     /// <summary>From the hex pointed at to each man who could see him there: "in sight of one" is no use without which one.</summary>
     private void PaintWatchers()
@@ -855,36 +493,6 @@ public partial class TagLayer : HudPart
         }
     }
 
-    /// <summary>
-    /// Over the figure of a man who is not in sight: his name and how old the news is, and nothing with a frame, so that it is never taken for a living
-    /// one. Where there is no room the age goes first; the name stays.
-    /// </summary>
-    private void PaintAbsent(MarkerView m)
-    {
-        if (!See(m.At + Vector3.Up * (m.Crouched ? 1.5f : 2.05f), out var on) || !OnScreen(on)) return;
-        var (first, second) = Tell(m);
-        var hot = Hot == m.Id || Hud.More;
-        var colour = Tint(m).Lerp(Ink, 0.4f).Fade(Mathf.Lerp(0.72f, 1f, Mathf.Clamp(m.Freshness, 0, 1)));
-        const float mark = 17;
-        float name = HudStyle.Width(first, Strong, 14), told = mark + HudStyle.Width(second, Body, 13), wide = Mathf.Max(name, told);
-        var full = new Rect2(-wide / 2f - 2, -30, wide + 4, 30);
-        var both = hot || (Slate ? RoomPlain("m:" + m.Id, on, full) : Room("m:" + m.Id, on, full));
-        var shape = both ? full : new Rect2(-name / 2f - 2, -16, name + 4, 16);
-        var at = SeatPlain("m:" + m.Id, on, shape);
-        if (Slate) Tie(on, shape with { Position = at + shape.Position }, colour.Fade(0.7f));
-        else if (at.DistanceTo(on) > 14) DrawLine(new Vector2(Mathf.Clamp(on.X, at.X - 8, at.X + 8), at.Y + 1), on, colour.Fade(0.4f), 1, true);
-        Under(shape with { Position = at + shape.Position }, 1);
-        this.Words(new Vector2(at.X - name / 2f, at.Y + shape.Position.Y), first, Strong, 14, colour);
-        if (both)
-        {
-            this.Icon(HudIcons.OfNews(m.News), new Vector2(at.X - told / 2f + 6.5f, at.Y - 8), 13, Soft.Fade(colour.A));
-            this.Words(new Vector2(at.X - told / 2f + mark, at.Y - 15), second, Body, 13, Soft.Fade(colour.A));
-        }
-        // Grey, and only where the line above says when that was.
-        if (both) Left(new Vector2(at.X + full.Position.X, at.Y), full.Size.X, m.Health, Faint.Fade(colour.A));
-        if (See(m.At, out var foot)) Zone(new Rect2(on.X - 10, on.Y, 20, Mathf.Max(12, foot.Y - on.Y)), m.Id, null);
-    }
-
     private static string OfPlace(MarkerKind kind) => kind switch { MarkerKind.Exit => "leave", MarkerKind.Relief => "relief", _ => "core" };
 
     /// <summary>A square with its sign for a place the mission knows, a cross for a place that is only believed.</summary>
@@ -902,21 +510,18 @@ public partial class TagLayer : HudPart
         }
     }
 
-    /// <summary>How far off, and by how much that may be wrong.</summary>
-    private string About(MarkerView m, string age) => !Slate ? age : $"{Metres(m.At):0} m ±{Mathf.Max(m.Radius, SlateHand.Vague):0}" + (age == "" ? "" : ", " + age);
-
     private (string, string) Tell(MarkerView m)
     {
-        var age = m.Age switch { <= 0 => "", 1 => "a round ago", _ => $"{m.Age} rounds ago" };
+        var age = m.Age switch { <= 0 => "", 1 => "a turn ago", _ => $"{m.Age} turns ago" };
         return m.Kind switch
         {
             // Not "here": he may be ten metres from it.
-            MarkerKind.LastSeen when SlateHand.Blurred(m) => (m.Label, $"{m.News} {(age == "" ? "near here" : age)}, ±{m.Radius:0} m"),
+            MarkerKind.LastSeen when m.Radius > Vague => (m.Label, $"{m.News} {(age == "" ? "near here" : age)}, ±{m.Radius:0} m"),
             MarkerKind.LastSeen => (m.Label, age != "" ? $"{m.News} {age}" : m.News == "seen" ? "last seen here" : m.News == "fired" ? "fired from here" : $"{m.News} here"),
             MarkerKind.ThinksHere => ($"{(m.Label == "" ? "He" : m.Label)} thinks", m.Right ? "you’re here, and is right" : "you’re here"),
-            MarkerKind.Sound => (m.Label == "" ? "Heard" : m.Label, About(m, age)),
-            MarkerKind.Movement => (m.Label == "" ? "Movement" : m.Label, About(m, age)),
-            _ => (m.Label, Slate ? $"{Metres(m.At):0} m" : ""),
+            MarkerKind.Sound => (m.Label == "" ? "Heard" : m.Label, age),
+            MarkerKind.Movement => (m.Label == "" ? "Movement" : m.Label, age),
+            _ => (m.Label, ""),
         };
     }
 
@@ -986,7 +591,7 @@ public partial class TagLayer : HudPart
     // ---- The edge, and what rises
 
     /// <summary>A little dark behind words on the ground: they read on concrete as on sand, and weigh less than a man's tag.</summary>
-    private void Under(Rect2 words, float alpha) => DrawRect(words.GrowIndividual(3, 1, 3, 1), new Color(Dark, (Slate ? 0.68f : 0.5f) * alpha));
+    private void Under(Rect2 words, float alpha) => DrawRect(words.GrowIndividual(3, 1, 3, 1), new Color(Dark, 0.5f * alpha));
 
     /// <summary>Where the way to a place that is not in the picture leaves the part of it that is free, and which way that is.</summary>
     private (Vector2 Spot, Vector2 Way) Edge(Vector3 at)
@@ -1004,8 +609,8 @@ public partial class TagLayer : HudPart
     private Vector2 Rim(Vector2 way)
     {
         var middle = Home.Size / 2f;
-        var top = Slate ? BattleHud.Ceiling + 8 : 88;
-        var room = new Rect2(26, top, Home.Size.X - 52, Home.Size.Y - top - (Slate ? SlateFoot.Tall + 44 : 112));
+        const float top = BattleHud.Ceiling + 8;
+        var room = new Rect2(26, top, Home.Size.X - 52, Home.Size.Y - top - BattleHud.Floor - 26);
         var reach = float.MaxValue;
         if (way.X > 0.001f) reach = Mathf.Min(reach, (room.End.X - middle.X) / way.X);
         if (way.X < -0.001f) reach = Mathf.Min(reach, (room.Position.X - middle.X) / way.X);
@@ -1018,9 +623,6 @@ public partial class TagLayer : HudPart
     {
         var middle = Home.Size / 2f;
         var (spot, way) = Edge(at);
-        // What lies behind him would stand on his own shoulder: it goes beside that, and the arrow still says which way.
-        foreach (var own in _helmet)
-            if (own.HasPoint(spot)) spot.X = own.GetCenter().X < middle.X ? own.End.X + 10 : own.Position.X - 10;
 
         // An arrow at the edge and the name inside of it. They step out of the way of tags together: a name by itself says nothing of where.
         var wide = HudStyle.Width(words, Strong, 13);

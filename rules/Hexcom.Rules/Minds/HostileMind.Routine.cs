@@ -207,41 +207,33 @@ public sealed partial class HostileMind
 
     // ---- something was not right ----
 
-    /// <summary>He stops, faces it and looks. A step or two if he cannot see the place; a word to whoever is beside him.</summary>
+    /// <summary>
+    /// He is suspicious: he stops, looks that way, and then goes to see, no further from his post than he may. He tells nobody before he has found something. Once he has
+    /// found nothing for two turns the rules have him give it up.
+    /// </summary>
     private Act LookAt(SideView view, Soldier me, Head head, List<Contact> contacts)
     {
         var (subject, place, _, _) = head.Trail!.Value;
-        var c = contacts.FirstOrDefault(x => x.Subject == subject);
-        var heard = c is { How: LearnedBy.Sound };
+        var heard = contacts.FirstOrDefault(x => x.Subject == subject) is { How: LearnedBy.Sound };
         var words = $"{(heard ? "checking a noise" : "looking at something")} {_marks.Of(place)}";
         var bearing = Towards(me, place);
-        if (Bearing.Apart(me.Facing, bearing) > 15 && Can(view, new TurnOrder(bearing))) return Face(view, me, bearing, Activity.Looking, words);
+        if (_lay.Metres(me.Hex, place) > 1.5 && Bearing.Apart(me.Facing, bearing) > 15 && Can(view, new TurnOrder(bearing))) return Face(view, me, bearing, Activity.Looking, words);
 
-        var mate = Company(view, me, head);
-        if (!head.WordToMate && mate is not null && c is { Certainty: >= 34 } && view.Round == head.MoodSince)
-        {
-            head.WordToMate = true;
-            var tell = new CallOrder(Channel.Shout, subject);
-            if (Can(view, tell)) return new Act(tell, Activity.Looking, $"asking {mate.Name} if he saw that");
-        }
-
-        var here = _lay.Exposure(me.Hex, Stance.Standing, place, Stance.Standing);
-        if (here < 0.25 && head.Moves == 0 && view.Round > head.MoodSince)
+        var leash = IsLastAtCore(view, me) ? 4 : head.Route.Count > 0 || head.Duty == Role.Trooper ? 999 : Model.GuardLeash;
+        var left = Model.LooksAp - (head.StartAp - me.Ap);
+        if (head.Moves < 2 && left > 12 && _lay.Metres(me.Hex, place) > 2
+            && _mover.Straight(view, me, place, left, Gait.Walk, h => _lay.Metres(h, head.Home) <= leash) is { } leg && Can(view, new MoveOrder(leg)))
         {
             head.Moves++;
-            var step = view.Reach(me, _mover.Pace, Math.Min(me.Ap, 30)).All
-                .Where(r => _lay.Metres(r.Hex, head.Home) <= 6 || head.Route.Count > 0)
-                .Select(r => (r.Hex, Sees: _lay.Exposure(r.Hex, Stance.Standing, place, Stance.Standing) + (_lay.HasCover(r.Hex) ? 0.15 : 0) - r.Cost * 0.006))
-                .OrderByDescending(x => x.Sees).FirstOrDefault();
-            if (step.Hex != me.Hex && step.Sees > here + 0.2) return new Act(new MoveOrder(step.Hex, _mover.Pace), Activity.Looking, words);
+            return new Act(new MoveOrder(leg), Activity.Looking, $"going to see {(heard ? "what he heard" : "what moved")} {_marks.Of(place)}");
         }
 
-        if (view.Round - head.MoodSince >= Model.LookRounds && (c is null || c.Certainty < Model.GoAndLookAt))
+        // He is there, and looks about him.
+        if (!head.Pottered && _lay.Metres(me.Hex, place) <= 2)
         {
-            head.Dismissed[subject] = (c?.Certainty ?? 0, place, view.Round);
-            head.Mood = Mood.Guarding;
-            head.MoodSince = view.Round;
-            return End(Activity.Guarding, "thinks it was nothing");
+            head.Pottered = true;
+            var round = Bearing.Wrap(me.Facing + (head.Luck.Next(2) == 0 ? 110 : -110));
+            if (Can(view, new TurnOrder(round))) return new Act(new TurnOrder(round), Activity.Looking, $"nothing {_marks.Of(place)}? looking round");
         }
 
         return End(Activity.Looking, words);

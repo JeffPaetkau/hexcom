@@ -51,7 +51,7 @@ public sealed partial class Battle
         var field = FieldOf(s.Side);
         var room = field.Suppose(doorId, false, () => GasFrom(field, at)).Covers.ToHashSet();
         var inside = _everyone.Where(o => o.Side == s.Side && o.InPlay && room.Contains(o.Hex)).Select(o => new InsidePlan(o.Id, true, 1, 0)).ToList();
-        foreach (var c in Contacts(s.Side).Where(c => c.Rung >= Rung.Searching).Concat(Remembered(s.Side)).DistinctBy(c => c.Subject))
+        foreach (var c in Contacts(s.Side).Where(c => c.Rung >= Rung.Searching).DistinctBy(c => c.Subject))
             if (room.Contains(c.Place)) inside.Add(new InsidePlan(c.Subject, c.InView, StillThere(c), c.RoundsOld));
         return inside;
     }
@@ -130,18 +130,17 @@ public sealed partial class Battle
                 else
                 {
                     MoveDoor(s, id, DoorState.Open, Clock);
-                    Watch(s, plan.OpenAt, moving: false);
-                    PickOut(s);
+                    Watch(s);
                 }
             });
 
         // While he swings his arm he is looked at as on a walk, every few steps' time.
         const int glance = 10;
-        for (var tick = plan.OpenAt + glance; tick < plan.ThrownAt; tick += glance) Then(tick, true, () => Watch(s, glance, moving: false));
+        for (var tick = plan.OpenAt + glance; tick < plan.ThrownAt; tick += glance) Then(tick, true, () => Watch(s));
 
         Then(plan.ThrownAt, true, () =>
         {
-            Watch(s, (plan.ThrownAt - plan.OpenAt - 1) % glance + 1, moving: false);
+            Watch(s);
 
             // He had thought it stood open. He finds it shut, and thinks again.
             if (!Field.IsOpen(id)) FindItShut();
@@ -149,7 +148,7 @@ public sealed partial class Battle
         });
         Then(plan.ShutAt, true, () =>
         {
-            Watch(s, plan.ShutAt - plan.ThrownAt, moving: false);
+            Watch(s);
             if (InDoorway(id, _ => true) is null) MoveDoor(s, id, DoorState.Shut, Clock);
         });
         Then(plan.ShutAt, false, () => GoesOff(s, toss.Kind, landed, Clock));

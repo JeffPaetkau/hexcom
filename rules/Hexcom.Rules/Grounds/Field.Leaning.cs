@@ -27,6 +27,9 @@ public static class Leaning
     /// <summary>How far above the top his eye goes.</summary>
     internal const double Above = 0.05;
 
+    /// <summary>How far to one side he leans from behind something round.</summary>
+    internal const double PastRound = 0.6;
+
     /// <summary>The room a head needs, from its middle.</summary>
     internal const double Head = 0.09;
 
@@ -58,7 +61,7 @@ public sealed partial class Field
     private Spot[] LeansAt(int index, Where hex, Stance stance)
     {
         if (hex.Head is { } head) return new[] { head };
-        if (_supposing || hex.Free is not null) return FindLeans(hex, stance);
+        if (_supposing) return FindLeans(hex, stance);
         var key = index * 2 + (stance == Stance.Crouching ? 1 : 0);
         return _leans[key] ??= FindLeans(hex, stance);
     }
@@ -79,6 +82,15 @@ public sealed partial class Field
 
             if (stance == Stance.Crouching && top - feet.Y <= Leaning.Highest) over = Math.Max(over, top + Leaning.Above);
             double dx = feet.X - box.Centre.X, dz = feet.Z - box.Centre.Z;
+            if (box.Round)
+            {
+                // Its side falls away from him, so straight to one hand or the other is past it.
+                var off = Math.Sqrt(dx * dx + dz * dz);
+                foreach (var hand in new[] { -1, 1 })
+                    if (off > 1e-6) Add(new Spot(feet.X - hand * dz / off * Leaning.PastRound, eye.Y, feet.Z + hand * dx / off * Leaning.PastRound));
+                continue;
+            }
+
             double along = dx * box.Ux + dz * box.Uz, across = dz * box.Ux - dx * box.Uz;
             bool beyond = Math.Abs(along) > box.HalfLength, clear = Math.Abs(across) > box.HalfThickness;
             foreach (var end in new[] { -1, 1 })
@@ -92,7 +104,11 @@ public sealed partial class Field
             {
                 if (Math.Sqrt((cornerAlong - along) * (cornerAlong - along) + (cornerAcross - across) * (cornerAcross - across)) > Leaning.Beside) return;
                 double a = cornerAlong + byAlong, b = cornerAcross + byAcross;
-                var spot = new Spot(box.Centre.X + a * box.Ux - b * box.Uz, eye.Y, box.Centre.Z + a * box.Uz + b * box.Ux);
+                Add(new Spot(box.Centre.X + a * box.Ux - b * box.Uz, eye.Y, box.Centre.Z + a * box.Uz + b * box.Ux));
+            }
+
+            void Add(Spot spot)
+            {
                 if (found?.Any(f => f.Plan.DistanceTo(spot.Plan) < 0.15) != true && HeadFits(eye, spot)) (found ??= new()).Add(spot);
             }
         }

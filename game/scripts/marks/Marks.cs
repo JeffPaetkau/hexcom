@@ -14,7 +14,7 @@ namespace Hexcom.Game.Fx;
 /// </summary>
 /// <remarks>
 /// Heights matter: give every place its ground height. Calling a Show again moves or changes the mark, so it can be called every frame
-/// the mouse moves; only <see cref="ShowReach"/> should wait for a real change. Do not alter the lists given to it afterwards. Everything eases in and out.
+/// the mouse moves; <see cref="ShowGrid"/> looks for itself what has changed. Everything eases in and out.
 /// </remarks>
 public partial class Marks : Node3D
 {
@@ -27,17 +27,14 @@ public partial class Marks : Node3D
     public static readonly Color Gold = new(0.90f, 0.78f, 0.52f);
     public static readonly Color Way = new(0.68f, 0.86f, 0.71f);
 
-    private enum Kind { Cursor, Active, Ripple, Noise, LastSeen, Movement, Heard, Believed, Zone, Blast, Stand }
+    private enum Kind { Ripple = 2, LastSeen = 4, Movement, Heard, Believed, Zone, Blast, Stand }
 
     private readonly List<Projector> _all = new();
     private readonly Dictionary<string, Projector> _cones = new(), _contacts = new();
     private readonly Dictionary<string, (Projector Ring, Projector Shaft)> _beacons = new();
     private readonly List<Projector> _ripples = new();
 
-    private Projector? _reach, _cursor, _active, _path, _noise, _blast, _stand, _figure, _sights, _throw;
-    private ReachStyle _style;
-    private float _reveal = 1f;
-    private Task<ReachField?>? _building;
+    private Projector? _blast, _stand, _figure, _sights, _throw;
 
     // Those overtaken by a newer one as well: they are still at work.
     private readonly List<Task> _running = new();
@@ -52,17 +49,6 @@ public partial class Marks : Node3D
         catch (AggregateException) { }
     }
 
-    // For pictures: --reach a, b or c after the -- wins over whatever the settings say.
-    private static readonly ReachStyle? Asked = Array.IndexOf(OS.GetCmdlineUserArgs(), "--reach") is var at and >= 0 && at + 1 < OS.GetCmdlineUserArgs().Length
-        ? OS.GetCmdlineUserArgs()[at + 1].ToLowerInvariant() switch { "a" => ReachStyle.Edge, "b" => ReachStyle.Contours, "c" => ReachStyle.Pool, _ => null }
-        : null;
-
-    /// <summary>How the reach is drawn. May be changed while it is shown.</summary>
-    public ReachStyle Style
-    {
-        get => _style;
-        set { _style = Asked ?? value; _reach?.Set("style", (int)_style); }
-    }
 
     /// <summary>Multiplies the light of every mark, for scenes much brighter or darker than dusk.</summary>
     public float Brightness { get; set; } = 1f;
@@ -76,75 +62,10 @@ public partial class Marks : Node3D
     /// <summary>Wait for the reach to be worked out instead of putting it up when ready. For pictures.</summary>
     public bool Immediate { get; set; }
 
-    /// <summary>Points between the fine lines of <see cref="ReachStyle.Contours"/>.</summary>
-    public float ContourInterval { get; set; } = 10f;
-
-    // ---- reach --------------------------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// Show how far the soldier at <paramref name="from"/> can go. The barriers are whatever cannot be walked through: walls, shut doors,
-    /// fences, and props as <see cref="Barrier.Box"/>. A hex left out of the cells is left out of the picture, even one alone in the middle.
-    /// </summary>
-    public void ShowReach(IReadOnlyList<ReachCell> cells, IReadOnlyList<Barrier> barriers, Vector3 from)
-    {
-        // Some tens of milliseconds of arithmetic, so it is done aside and put up a frame or two later.
-        _building = Task.Run(() => ReachField.Build(cells, barriers, from));
-        _running.RemoveAll(t => t.IsCompleted);
-        _running.Add(_building);
-        if (Immediate) { _building.Wait(); PutUpReach(); }
-    }
-
-    private void PutUpReach()
-    {
-        if (_building is not { IsCompleted: true } done) return;
-        _building = null;
-        if (done.IsFaulted) GD.PushError(done.Exception!.ToString());
-        if (!done.IsCompletedSuccessfully || done.Result is not { } field) { _reach?.Fade(); return; }
-
-        _reach ??= Add(new Projector("mark_reach", 0));
-        _reach.Set("fields", ImageTexture.CreateFromImage(field.Distances.Picture()));
-        _reach.Set("levels", ImageTexture.CreateFromImage(field.Heights.Picture()));
-        _reach.Set("area", Corner(field.Area));
-        _reach.Set("dearest", field.DearestCost);
-        _reach.Set("interval", ContourInterval);
-        _reach.Set("style", (int)_style);
-        Cover(_reach, field.Area, field.Lowest, field.Highest);
-        _reveal = 0f;
-        _reach.Set(Param.Reveal, 0f);
-        _reach.Show();
-    }
-
-    public void HideReach() { _building = null; _reach?.Fade(); }
-
     // ---- the soldier's own marks ---------------------------------------------------------------------------------------------
 
-    public void ShowCursor(Vector3 at, CursorKind kind = CursorKind.Neutral)
+    private static void Lay(Projector mark, Curve way)
     {
-        _cursor ??= Add(new Projector("mark_ground", 6));
-        _cursor.Rate = 20f;
-        var tint = kind switch { CursorKind.Move => Aimed, CursorKind.Attack => Theirs, CursorKind.Refused => new Color(0.62f, 0.62f, 0.66f), _ => Neutral };
-        Round(_cursor, Kind.Cursor, at, kind == CursorKind.Attack ? 0.56f : 0.44f, tint, 1.0f);
-    }
-
-    public void HideCursor() => _cursor?.Fade();
-
-    public void ShowActive(Vector3 at, MarkSide side = MarkSide.Ours)
-    {
-        _active ??= Add(new Projector("mark_ground", 5));
-        Round(_active, Kind.Active, at, 0.5f, Of(side), 1.0f);
-    }
-
-    public void HideActive() => _active?.Fade();
-
-    /// <summary>
-    /// Show the way from the first stop to the last. The stops may zigzag from hex to hex: the line is drawn as somebody would walk it, never
-    /// more than about 0.4 m from a stop. Each stop's band says what is left to bank there.
-    /// </summary>
-    public void ShowPath(IReadOnlyList<PathStop> stops)
-    {
-        if (stops.Count < 2) { HidePath(); return; }
-
-        var way = Curve.Through(stops);
         var low = new Vector2(float.MaxValue, float.MaxValue);
         var high = -low;
         float lowest = float.MaxValue, highest = float.MinValue;
@@ -163,43 +84,13 @@ public partial class Marks : Node3D
         var data = way.Rasterise(low, width, height, texel);
         var area = new Rect2(low - Vector2.One * texel / 2f, new Vector2(width, height) * texel);
 
-        _path ??= Add(new Projector("mark_path", 2));
-        _path.Rate = 16f;
-        _path.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(data.AsSpan()))));
-        _path.Set("area", Corner(area));
-        _path.Set("whole", way.Length);
-        _path.Set("snap_from", way.SnapFrom);
-        _path.Set("spent_from", way.SpentFrom);
-        Cover(_path, area, lowest, highest);
-        _path.Show();
+        mark.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(data.AsSpan()))));
+        mark.Set("area", Corner(area));
+        mark.Set("whole", way.Length);
+        mark.Set("spent_from", way.SpentFrom);
+        Cover(mark, area, lowest, highest);
+        mark.Show();
     }
-
-    public void HidePath() => _path?.Fade();
-
-    /// <summary>
-    /// A way too long for this turn: thin, broken and grey, with a small cross where it turns away from the straight line. It is there to be understood,
-    /// not to be ordered, and must never be taken for <see cref="ShowPath"/>.
-    /// </summary>
-    public void ShowFar(IReadOnlyList<Vector3> places, Vector3? turning)
-    {
-        if (places.Count < 2) { HideFar(); return; }
-        var ribbon = new Ribbon();
-        ribbon.Line(Curve.Through(places.Select(p => new PathStop(p, ReachBand.Aimed)).ToList()).Points.Select(p => p + Vector3.Up * 0.06f).ToList(), FarGrey, 1f, 0f);
-        if (turning is { } at)
-            foreach (var arm in new[] { new Vector3(0.3f, 0f, 0.3f), new Vector3(0.3f, 0f, -0.3f) }) ribbon.Line(at + Vector3.Up * 0.12f - arm, at + Vector3.Up * 0.12f + arm, FarGrey, 0f, 0f);
-        _far ??= Add(new Projector("mark_line", 1, new ArrayMesh()));
-        _far.Set("half_width", 0.02f);
-        _far.Set("slack", 0.25f);
-        _far.Set("behind", 0.3f);
-        _far.Mesh = ribbon.Build();
-        _far.GlobalTransform = Transform3D.Identity;
-        _far.Show();
-    }
-
-    public void HideFar() => _far?.Fade();
-
-    private static readonly Color FarGrey = new(0.80f, 0.82f, 0.82f, 0.45f);
-    private Projector? _far;
 
     /// <summary>Show where the soldier would stand and face. Compass degrees, 0 north, clockwise.</summary>
     public void ShowGhost(Vector3 at, float facingDegrees, bool crouched = false)
@@ -520,15 +411,6 @@ public partial class Marks : Node3D
         Round(ripple, Kind.Ripple, at, radius, Of(side), radius + 0.5f, 2.5f);
     }
 
-    /// <summary>How far a noise would carry, for as long as it is being thought about.</summary>
-    public void ShowNoise(Vector3 at, float radius)
-    {
-        _noise ??= Add(new Projector("mark_ground", 1));
-        Round(_noise, Kind.Noise, at, radius, new Color(0.88f, 0.80f, 0.62f), radius + 0.6f, 2.5f);
-    }
-
-    public void HideNoise() => _noise?.Fade();
-
     /// <summary>
     /// A sign for somebody not in sight. <paramref name="blur"/> is how far off it may be in metres; <paramref name="freshness"/> runs from 1,
     /// just now, to 0, stale, and empties the ring like a clock.
@@ -614,21 +496,18 @@ public partial class Marks : Node3D
 
     // ---- all of them ---------------------------------------------------------------------------------------------------------
 
-    /// <summary>Everything to do with planning a move, at once. Contacts, beacons and overwatch stay.</summary>
-    public void HidePlanning() { HideReach(); HideFar(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
-
     public void HideAll() { HideRange(); _drawing.Clear(); foreach (var mark in _all) mark.Fade(); }
 
     public override void _Ready()
     {
         // Read every shader now, so the first hover does not wait for one.
-        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost", "mark_absent", "mark_range" }) Projector.Load(name);
+        foreach (var name in new[] { "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost", "mark_absent", "mark_range", "mark_grid", "mark_hexes", "mark_unit", "mark_shield" }) Projector.Load(name);
     }
 
     public override void _Process(double delta)
     {
         using var part = Stalls.Of("marks");
-        using (Stalls.Of("marks.reach")) PutUpReach();
+        using (Stalls.Of("marks.grid")) PutUpGrid();
         using (Stalls.Of("marks.arcs")) PutUpCones();
         using (Stalls.Of("marks.range")) TakeRange();
         SlideRange((float)delta);
@@ -637,11 +516,6 @@ public partial class Marks : Node3D
         foreach (var (id, to) in _bound)
             if (_absent[id] is { Visible: true } figure && figure.GlobalPosition != to)
                 figure.GlobalPosition = figure.GlobalPosition.DistanceTo(to) < 0.02f ? to : figure.GlobalPosition.Lerp(to, 1f - Mathf.Exp(-9f * (float)delta));
-        if (_reveal < 1f && _reach is not null)
-        {
-            _reveal = Mathf.MoveToward(_reveal, 1f, (float)delta * 3.5f);
-            _reach.Set(Param.Reveal, _reveal);
-        }
     }
 
     private static readonly CylinderMesh Shaft = new() { TopRadius = 1f, BottomRadius = 1f, Height = 1f, CapTop = false, CapBottom = false, RadialSegments = 48, Rings = 1 };

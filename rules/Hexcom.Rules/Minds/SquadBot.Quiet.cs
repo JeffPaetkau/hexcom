@@ -52,7 +52,7 @@ public sealed partial class SquadBot
 
     /// <summary>Nobody else of theirs is known to be near enough to hear it, or to see the man go down.</summary>
     private bool Alone(SideView view, Hex from, Contact him)
-        => view.Contacts.Concat(view.Remembered).All(o => o.Subject == him.Subject || _lay!.Metres(o.Place, from) > 14 && _lay.Metres(o.Place, him.Place) > 6 && (_lay.Metres(o.Place, him.Place) > 35 || _lay.Exposure(o.Place, Stance.Standing, him.Place, him.Stance) < 0.2));
+        => view.Contacts.All(o => o.Subject == him.Subject || _lay!.Metres(o.Place, from) > 14 && _lay.Metres(o.Place, him.Place) > 6 && (_lay.Metres(o.Place, him.Place) > 35 || _lay.Exposure(o.Place, Stance.Standing, him.Place, him.Stance) < 0.2));
 
     /// <summary>A place this turn from which he has him with the knife, or with one aimed shot, and to which he gets without the man noticing.</summary>
     private Order? Near(SideView view, Soldier me, Contact him)
@@ -77,7 +77,7 @@ public sealed partial class SquadBot
     private (Order, string)? Gas(SideView view, Soldier me)
     {
         if (me.Gases == 0) return null;
-        foreach (var c in view.Contacts.Where(c => c.Rung >= Rung.Searching).Concat(view.Remembered).Where(c => view.Field.BuildingAt(c.Place) is not null && _lay!.Metres(c.Place, me.Hex) < 20))
+        foreach (var c in view.Contacts.Where(c => c.Rung >= Rung.Searching).Where(c => view.Field.BuildingAt(c.Place) is not null && _lay!.Metres(c.Place, me.Hex) < 20))
         {
             if (view.Gas.Any(g => g.Cloud.Covers.Contains(c.Place))) continue;
             var plan = view.Plan(new ThrowOrder(c.Place, GrenadeKind.Gas));

@@ -40,14 +40,14 @@ public class QuietMeasure
                 var middle = field.MiddleOf(door);
                 // Outside the door, on the far side of it from him.
                 var from = new Point(middle.X + (middle.X - hale.At.X) * 0.0 + Away(field, site, door, hale.At).X, middle.Z + Away(field, site, door, hale.At).Z);
-                roster[0] = roster[0] with { At = from, Facing = Bearing.Of(from, middle)!.Value, Stats = roster[0].Stats with { Initiative = 40 } };
+                roster[0] = roster[0] with { At = from, Facing = Bearing.Of(from, middle)!.Value };
                 var at = roster.IndexOf(hale);
                 roster[at] = hale with { Facing = Bearing.Of(hale.At, middle)!.Value };
                 // Just behind him, looking over his shoulder.
                 if (then == "mate")
                 {
                     var behind = new Point(from.X + (from.X - middle.X) * 1.2, from.Z + (from.Z - middle.Z) * 1.2);
-                    roster[1] = roster[1] with { At = behind, Facing = Bearing.Of(behind, middle)!.Value, Stats = roster[1].Stats with { Initiative = 39 } };
+                    roster[1] = roster[1] with { At = behind, Facing = Bearing.Of(behind, middle)!.Value };
                 }
                 roster.RemoveAll(r => r.Name == "Lt. Brandt" && door == "main-core-side");
                 var battle = new Battle(site, roster, seed, model.Rules(MindsPlay.Rules, "rear"));
@@ -70,7 +70,7 @@ public class QuietMeasure
                     else if (battle.Active == me && !opened && battle.Round == 2)
                     {
                         // Somebody who came in a hurry has not much left when the door is open.
-                        while (then == "hurried" && me.Ap > 55) battle.Commit(new TurnOrder((me.Facing + 180) % 360));
+                        if (then == "hurried") me.Ap = Math.Min(me.Ap, 55);
                         if (then == "hurried") battle.Commit(new TurnOrder(Bearing.Of(me.Hex.Point(), middle)!.Value));
                         opened = true;
                         opens = battle.Clock;

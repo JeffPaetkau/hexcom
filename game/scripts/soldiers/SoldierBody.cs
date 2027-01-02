@@ -24,6 +24,7 @@ internal sealed class SoldierBody
     public SoldierBody(Node3D owner, SoldierLook look, WeaponSpec weapon)
     {
         _look = look;
+        _owner = owner as Soldier;
         _skeleton = Rig.Build();
         owner.AddChild(_skeleton);
         Mesh? man = Fitting.Man(look.Outfit, Folder + "man_" + look.Outfit + ".res"), gun = Load("gun_" + weapon.Asset);
@@ -209,6 +210,7 @@ internal sealed class SoldierBody
             m.SetInstanceShaderParameter("edge_width", ghost || faint ? 1.0f : 1.6f);
         }
 
+        Overlay();
         _morgan?.ShowFine(mode == SoldierHighlight.None, 1 - _fade * _shown);
         _under.Visible = mode == SoldierHighlight.None && _fade * _shown > 0.5f;
         if (_core != null) _core.Visible = mode == SoldierHighlight.None;
@@ -225,11 +227,45 @@ internal sealed class SoldierBody
 
     public void Hover(Color? edge)
     {
+        _hovered = edge != null;
+        Overlay();
         foreach (MeshInstance3D m in Parts)
         {
-            m.MaterialOverlay = edge == null || Mode != SoldierHighlight.None ? null : Shader("rim");
             if (edge is { } c) { m.SetInstanceShaderParameter("edge", c with { A = 0.6f }); m.SetInstanceShaderParameter("edge_width", 1.2f); }
         }
+    }
+
+    private static readonly StringName StandsName = "stands";
+    private readonly Soldier? _owner;
+    private bool _hovered;
+    private Color? _through;
+
+    /// <summary>How he shows through what he is behind; null for not at all. Only while he is a solid man.</summary>
+    public void Through(Color? tint)
+    {
+        _through = tint;
+        Overlay();
+        foreach (MeshInstance3D m in Parts) if (tint is { } c) m.SetInstanceShaderParameter("through", c);
+    }
+
+    private void Overlay()
+    {
+        bool solid = Mode == SoldierHighlight.None;
+        Material? over = !solid ? null : _through != null ? Seen(_hovered) : _hovered ? Shader("rim") : null;
+        foreach (MeshInstance3D m in Parts) m.MaterialOverlay = over;
+    }
+
+    /// <summary>The shapes of all before the line round any, and both before what is marked on the ground.</summary>
+    private static ShaderMaterial Seen(bool hovered)
+    {
+        string key = $"through {hovered}";
+        if (Materials.TryGetValue(key, out Material? made)) return (ShaderMaterial)made;
+        ShaderMaterial Of(string file, int priority) => new() { Shader = GD.Load<Shader>($"{Folder}{file}.gdshader"), RenderPriority = priority };
+        ShaderMaterial shape = Of("through", 10), edge = Of("through_edge", 11);
+        shape.NextPass = edge;
+        if (hovered) edge.NextPass = Of("rim", 12);
+        Materials[key] = shape;
+        return shape;
     }
 
     /// <summary>The data core: a drab metal case the size of a lunch box, strapped low on his back, with one small lamp.</summary>
@@ -257,6 +293,12 @@ internal sealed class SoldierBody
     public void Advance(float dt)
     {
         _passed += dt;
+        if (_through != null && _owner != null)
+        {
+            Vector3 at = _owner.GlobalPosition;
+            var stands = new Vector4(at.X, at.Y, at.Z, Mathf.Max(0.5f, _owner.HeadTop.Y - at.Y));
+            foreach (MeshInstance3D m in Parts) m.SetInstanceShaderParameter(StandsName, stands);
+        }
         if (_fade == _fadeTo && _shown >= 1) return;
         _fade = Mathf.MoveToward(_fade, _fadeTo, _fadeRate * dt);
         _shown = Mathf.Min(1, _shown + _shownRate * dt);
@@ -293,6 +335,9 @@ internal sealed class SoldierBody
         for (int i = 0; i < Sheets.Length; i++) _figure.SetSurfaceOverrideMaterial(i, Solid(Sheets[i], _side, near));
     }
 
+    /// <summary><c>--rim 0</c> turns the light along his outline off, to see what it does.</summary>
+    private static readonly float Rim = OS.GetCmdlineUserArgs() is var a && System.Array.IndexOf(a, "--rim") is >= 0 and var i && i + 1 < a.Length ? a[i + 1].ToFloat() : 1f;
+
     private static Material Solid(string sheet, Faction side, bool near = false)
     {
         string key = $"{sheet} {side} {near}";
@@ -306,6 +351,9 @@ internal sealed class SoldierBody
         if (near) foreach (string fine in new[] { "weave", "crumple", "grain" }) m.SetShaderParameter(fine + "_", GD.Load<Texture2D>(Folder + fine + ".webp"));
         m.SetShaderParameter("slept_in", sheet == "kit" ? 0.45f : 1f);
         m.SetShaderParameter("tone", sheet == "kit" ? 0.72f : 1f);
+        // Ours are cloth and dust, with a broad warm edge; theirs hard shells, whose edge is thin and has the colour of the sky.
+        m.SetShaderParameter("rim", (side == Faction.Squad ? new Vector3(2.6f, 2.35f, 2.0f) : new Vector3(1.9f, 2.25f, 2.55f)) * Rim);
+        m.SetShaderParameter("rim_narrow", side == Faction.Squad ? 2.2f : 3.0f);
         return Materials[key] = m;
     }
 

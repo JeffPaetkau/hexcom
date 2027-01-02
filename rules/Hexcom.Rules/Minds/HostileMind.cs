@@ -155,7 +155,7 @@ public sealed partial class HostileMind : IMind
                         if (!_heads.TryGetValue(id, out var h) || view.Own.FirstOrDefault(s => s.Id == id) is not { } ears) continue;
                         var far = _lay.Metres(ears.Hex, n.Place) * (view.Field.BuildingAt(ears.Hex) == view.Field.BuildingAt(n.Place) ? 1 : 1.5);
                         if (!n.Friendly && _lay.Metres(ears.Hex, n.Place) < Model.NextDoor) h.CloseBy = (n.Place, view.Round);
-                        if (far <= Model.FarShot) near.Add(id);
+                        if (far <= Model.FarShot || h.Duty == Role.Officer) near.Add(id);
                         else if (h.Heard is not { } before || view.Round > before.Round)
                         {
                             // All a far-off man has is a direction, and he is some way out even in that.
@@ -264,7 +264,7 @@ public sealed partial class HostileMind : IMind
         if (_lay.Metres(head.WasAt, me.Hex) > 2.5) head.Busy = view.Round - 1;
         head.WasAt = me.Hex;
         head.Glance = view.Round % 3 == me.Id % 3 ? head.Luck.Next(-50, 50) : 0;
-        head.Called = head.Pottered = head.Closed = head.WordToMate = false;
+        head.Called = head.Pottered = head.Closed = false;
         head.Pending = null;
         head.Futile.Clear();
         Look(view, me, head);
@@ -295,6 +295,8 @@ public sealed partial class HostileMind : IMind
         if (!contacts.Any(c => c.InView && c.Rung >= Rung.Alerted) || me.Ap >= 65)
             if (News(view, me, head) is { } news) return news;
         if (head.Mood == Mood.Fighting) return Fight(view, me, head, contacts, threats, errand);
+        // What he has noticed himself goes before anything he was told, as long as he does not know what it is.
+        if (head.Mood == Mood.Suspicious && errand is null or { Job: not Job.Alarm }) return LookAt(view, me, head, contacts);
         if (errand is not null) return Run(view, me, head, contacts, threats, errand);
         if (head.Heard is { } h && view.Round - h.Round <= 2 && head.Mood is Mood.Routine or Mood.Guarding or Mood.Suspicious && head.Duty != Role.Officer) return FarOff(view, me, head, h.Place);
         if (head.Mood is Mood.Routine or Mood.Guarding && GoAndSee(view, me, head) is { } there) return there;
@@ -314,6 +316,7 @@ public sealed partial class HostileMind : IMind
     {
         if (errand is { Job: Job.Alarm } || errand is { Job: Job.GuardCore } && _net.Smoked(view, me) is not null) return Gait.Run;
         var fight = head.Mood == Mood.Fighting || (errand is not null && (view.Mission.AlarmRaised || me.Alertness == Alertness.Combat)) || contacts.Any(c => c.InView && c.Rung >= Rung.Alerted);
+        if (!fight && errand is { Job: Job.Search or Job.Cover, Trouble: { } at } && _lay.Metres(me.Hex, at) > Model.RunsUpTo) return Gait.Run;
         if (!fight) return Gait.Walk;
         return errand is { } e && (_lay.Walk(me.Hex, e.Where) ?? 99) < Model.WalksUnder ? Gait.Walk : Gait.Run;
     }
@@ -349,8 +352,17 @@ public sealed partial class HostileMind : IMind
             return;
         }
 
-        // Something more than what he already thought nothing of.
+        // Whoever thinks it was nothing goes about his business.
+        if (me.Alertness < Alertness.Alert)
+        {
+            head.Trail = null;
+            if (head.Mood != Mood.Routine || me.Alertness == Alertness.Wary) Be(Mood.Guarding);
+            return;
+        }
+
+        // Something more than what he already thought nothing of. What he was told and what shooting he heard is for whoever gives the orders, until he is alerted.
         var on2 = contacts.Where(c => !Forgotten(head, c, round) && c.RoundsOld <= Model.SearchRounds
+                && (me.Alertness == Alertness.Combat || c.How != LearnedBy.Told && !(c.How == LearnedBy.Sound && _net.HeardFightBy(me.Id, c.Place, c.Blur)))
                 // Shooting a long way off is a direction and not a man.
                 && !(c.How == LearnedBy.Sound && c.Certainty < 50 && _lay.Metres(c.Place, me.Hex) > 22 && head.Heard is not null)
                 // Somebody else's half-seen shape on the far side of the place is not his to stare at.
@@ -359,9 +371,7 @@ public sealed partial class HostileMind : IMind
         if (on2 is not null)
         {
             head.Trail = (on2.Subject, on2.Place, on2.Blur, round - on2.RoundsOld);
-            var sure = on2.Rung >= Rung.Searching || (head.Mood is Mood.Searching or Mood.Fighting && on2.Certainty >= 25)
-                       || (head.Mood == Mood.Suspicious && round - head.MoodSince >= Model.LookRounds && on2.Certainty >= Model.GoAndLookAt);
-            Be(sure ? Mood.Searching : Mood.Suspicious);
+            Be(me.Alertness == Alertness.Combat ? Mood.Searching : Mood.Suspicious);
             return;
         }
 
@@ -428,6 +438,9 @@ public sealed partial class HostileMind : IMind
         var want = stance ?? (threats.Count > 0 && _fighter.Danger(me.Hex, Stance.Crouching, threats) < _fighter.Danger(me.Hex, Stance.Standing, threats) - 0.7
             ? Stance.Crouching
             : threats.Count > 0 && _lay.HasCover(me.Hex) && !hold ? Stance.Crouching : me.Stance);
+        // Down behind a wall he watches the wall.
+        if (hold && want == Stance.Crouching && (double)me.HitPoints / me.Stats.HitPoints >= Model.FallBackAt && threats.Where(t => t.Fresh).OrderByDescending(t => t.Credence).Cast<Threat?>().FirstOrDefault() is { } there
+            && _lay.Exposure(me.Hex, Stance.Crouching, there.At, Stance.Standing) < 0.1 && _lay.Exposure(me.Hex, Stance.Standing, there.At, Stance.Standing) > 0.2) want = Stance.Standing;
         if (want != me.Stance && Can(view, new StanceOrder(want))) return new Act(new StanceOrder(want), activity, reason);
 
         // There is nothing to see in the middle of a cloud. Somebody will come out at one side of it.
@@ -457,6 +470,14 @@ public sealed partial class HostileMind : IMind
     /// <summary>Tells the side about the one he is surest of, if that is news.</summary>
     private Act? CallIn(SideView view, Soldier me, Head head, Contact c)
     {
+        // Whoever is near enough hears it from him first: it takes no time, and wakes them as no handset does.
+        if (head.ShoutedAt != view.Round && me.Alertness == Alertness.Combat && Mates(view, me).Any(m => m.Alertness < Alertness.Combat && _lay.Metres(m.Hex, me.Hex) <= RuleBook.Default.Talk.ShoutMetres))
+        {
+            head.ShoutedAt = view.Round;
+            var shout = new CallOrder(Channel.Shout);
+            if (Can(view, shout)) return new Act(shout, Activity.CallingIn, $"shouting: somebody {_marks.Of(c.Place)}");
+        }
+
         if (head.Called || !_net.Stale(c.Subject, c.Place, view.Round, me.Id)) return null;
         head.Called = true;
         var order = new CallOrder(Channel.Radio);

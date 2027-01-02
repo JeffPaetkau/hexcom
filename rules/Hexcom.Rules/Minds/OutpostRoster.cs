@@ -21,9 +21,9 @@ public enum Force
 public static class OutpostRoster
 {
     /// <summary>A trainee, on either side. Whoever changes this changes it for all of them, and that is the point of it.</summary>
-    public static readonly SoldierStats Trainee = new() { Initiative = 10, Perception = 10, Aim = 10, HitPoints = 26 };
+    public static readonly SoldierStats Trainee = new() { Perception = 10, Aim = 10, HitPoints = 26 };
 
-    public static readonly SoldierStats Guard = new() { Initiative = 9, Perception = 10, Aim = 2, HitPoints = 24 };
+    public static readonly SoldierStats Guard = new() { Perception = 10, Aim = 2, HitPoints = 24 };
 
     /// <summary>The raid as it is played: your four, up to ten of theirs, and up to three more who come when the alarm goes.</summary>
     /// <param name="night">Which night it is: where on its round the patrol happens to be.</param>
@@ -90,10 +90,10 @@ public static class OutpostRoster
             };
         }
 
-        yield return One("Morgan", Role.Leader, Armoury.Carbine, 0, 0, new SoldierStats { Initiative = 12, Perception = 11, Aim = 11, HitPoints = 32 }, 1);
-        yield return One("Reyes", Role.Scout, Armoury.Smg, 1.8, -1.2, new SoldierStats { Initiative = 15, Perception = 13, Aim = 10, HitPoints = 28, Loudness = 0.6, Costs = CostProfile.Scout }, 1);
-        yield return One("Okafor", Role.Gunner, Armoury.AutoRifle, -1.5, 1.8, new SoldierStats { Initiative = 9, Perception = 9, Aim = 11, HitPoints = 36, Loudness = 1.2, Costs = new CostProfile { Movement = 1.2 } }, 1);
-        yield return One("Lindqvist", Role.Marksman, Armoury.LongRifle, 0.6, 2.4, new SoldierStats { Initiative = 10, Perception = 12, Aim = 14, HitPoints = 28 });
+        yield return One("Morgan", Role.Leader, Armoury.Carbine, 0, 0, new SoldierStats { Perception = 11, Aim = 11, HitPoints = 32 }, 1);
+        yield return One("Reyes", Role.Scout, Armoury.Smg, 1.8, -1.2, new SoldierStats { Perception = 13, Aim = 10, HitPoints = 28, Loudness = 0.6, Costs = CostProfile.Scout }, 1);
+        yield return One("Okafor", Role.Gunner, Armoury.AutoRifle, -1.5, 1.8, new SoldierStats { Perception = 9, Aim = 11, HitPoints = 36, Loudness = 1.2, Costs = new CostProfile { Movement = 1.2 } }, 1);
+        yield return One("Lindqvist", Role.Marksman, Armoury.LongRifle, 0.6, 2.4, new SoldierStats { Perception = 12, Aim = 14, HitPoints = 28 });
     }
 
     /// <summary>
@@ -131,11 +131,11 @@ public static class OutpostRoster
         yield return At("post-door", "Jansa", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 13, Aim = 9, HitPoints = 26 }) with
             { At = new Point(1.5, -21.5), Facing = 20, Assignment = new Assignment() };
         yield return At("post-core", "Hale", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 14, Aim = 9, HitPoints = 28 });
-        yield return At("post-officer", "Lt. Brandt", Role.Officer, Armoury.Sidearm, Guard with { Initiative = 12, Perception = 13, Aim = 8, HitPoints = 26 });
+        yield return At("post-officer", "Lt. Brandt", Role.Officer, Armoury.Sidearm, Guard with { Perception = 13, Aim = 8, HitPoints = 26 });
         yield return At(beat, "Ilic", Role.Patrolman, Armoury.GuardRifle, Guard with { Perception = 13 }, route: "round", team: "patrol");
         yield return At(beat, "Marek", Role.Patrolman, Armoury.GuardBeam, Guard with { Perception = 13 }, route: "round", team: "patrol", dx: 1.6);
         yield return At("rest-table-a", "Tomas", Role.Trooper, Armoury.GuardRifle, Guard with { Perception = 13, Aim = 4, HitPoints = 24 }, "off-duty", grenades: 1);
-        yield return At("rest-table-b", "Brok", Role.Trooper, Heavy, Guard with { Initiative = 8, HitPoints = 29, Costs = new CostProfile { Movement = 1.2 } }, "off-duty") with { Smokes = 1 };
+        yield return At("rest-table-b", "Brok", Role.Trooper, Heavy, Guard with { HitPoints = 29, Costs = new CostProfile { Movement = 1.2 } }, "off-duty") with { Smokes = 1 };
     }
 
     public static IEnumerable<RosterEntry> Relief(Site site)

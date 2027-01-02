@@ -33,8 +33,8 @@ public partial class HudDemo : Node3D
 
     private static readonly string[] Moments =
     {
-        "all", "tires", "tired", "gas-door", "frag-door", "smoke-door", "door-refused", "fall-1", "fall-2", "fall-3", "fall-4", "fall-ours", "unknown-acts", "four", "four-down", "four-grow", "step", "step-seen", "step-asks", "step-none", "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "shot-past", "fired-far", "quiet-bar", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "orders", "hover", "hover-far", "aiming", "aiming-refused", "blocked", "flanked", "mates", "refused", "head-none", "team", "spent", "end-asks", "yours", "theirs", "found", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
+        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -53,7 +53,7 @@ public partial class HudDemo : Node3D
         _file = Value("--shot");
         _folder = Value("--all");
         _state = Value("--state") ?? "orders";
-        if (_file is not null || _folder is not null)
+        if (_file is not null || _folder is not null || Array.IndexOf(args, "--hits") >= 0)
         {
             var window = GetWindow();
             window.Mode = Window.ModeEnum.Windowed;
@@ -93,8 +93,10 @@ public partial class HudDemo : Node3D
             new OptionView("interface", "Interface", OptionKind.Slider, 0.6f),
             new OptionView("fullscreen", "Full screen", OptionKind.Toggle, 1),
         };
-        Listen();
+        if (Array.IndexOf(args, "--hits") < 0 && Array.IndexOf(args, "--keys") < 0) Listen();
         Enter(_state);
+        if (Array.IndexOf(args, "--hits") >= 0) { SetProcess(false); Hits(); }
+        if (Array.IndexOf(args, "--keys") >= 0) { SetProcess(false); Keys(); }
     }
 
     public override void _Process(double delta)
@@ -206,8 +208,6 @@ public partial class HudDemo : Node3D
         yield return Key_(Key.Escape);
         yield return Key_(Key.Escape);
         yield return Key_(Key.Backspace);
-        yield return ("a dangerous end of turn", () => Enter("danger"));
-        yield return Click("its amber band", () => _hud.PlaceOf("end") - new Vector2(0, 34));
         yield return ("reaction comes", () => Enter("reaction"));
         yield return Key_(Key.Space);
         yield return ("reaction comes", () => Enter("reaction"));
@@ -239,12 +239,12 @@ public partial class HudDemo : Node3D
         yield return ("a tip for a thing", () => _hud.ShowTip("Tip", "Do it.", id: "move"));
         yield return ("another thing done", () => { _hud.HideTip("end"); GD.Print($"tip showing {_hud.TipShowing}"); });
         yield return ("the thing done", () => { _hud.HideTip("move"); GD.Print($"tip showing {_hud.TipShowing}"); });
-        var shot = new Exchange("Ito", null, true, "Sentry", null, "Standard shot", "", ExchangeResult.Pending);
+        var shot = new Exchange("Morgan", null, true, "Sentry", null, "Standard shot", "", ExchangeResult.Pending);
         yield return ("an exchange, and a banner with it", () => { _hud.ShowExchange(shot); _hud.Announce(new Banner("CONTACT")); });
         yield return ("its result", () => _hud.UpdateExchange(shot with { Result = "Missed", Outcome = ExchangeResult.Miss }));
-        yield return ("another at once", () => _hud.ShowExchange(shot with { Shooter = "Voss" }));
+        yield return ("another at once", () => _hud.ShowExchange(shot with { Shooter = "Lindqvist" }));
         for (var i = 1; i <= 3; i++) yield return ($"pending, {i}", () => GD.Print($"showing {_hud.ExchangeDepth > 0}"));
-        yield return ("its result", () => { _hud.UpdateExchange(shot with { Shooter = "Voss", Result = "Killed", Outcome = ExchangeResult.Down }); _began = Time.GetTicksMsec(); });
+        yield return ("its result", () => { _hud.UpdateExchange(shot with { Shooter = "Lindqvist", Result = "Killed", Outcome = ExchangeResult.Down }); _began = Time.GetTicksMsec(); });
         for (var i = 0; i < 7; i++) yield return ("later", () => GD.Print($"after {(Time.GetTicksMsec() - _began) / 1000.0:0.0} s showing {_hud.ExchangeDepth > 0}"));
         yield return ("cleared", () => { _hud.ShowExchange(shot); _hud.ClearFeedback(); GD.Print($"showing {_hud.ExchangeDepth > 0}"); });
         void Up(MouseButton button, bool down) => Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = screen / 2, GlobalPosition = screen / 2 });
@@ -314,6 +314,9 @@ public partial class HudDemo : Node3D
         _hud.EndTurnPressed += () => { GD.Print("end turn"); Enter("others"); };
         _hud.NextTarget += way => GD.Print($"next target {way}");
         _hud.UnitClicked += id => GD.Print($"clicked {id}");
+        _hud.SoldierChosen += id => { GD.Print($"chosen {id}"); _hud.Show(_shown = With(_shown with { Chosen = id }, "", m => m)); };
+        _hud.SoldierCentred += id => GD.Print($"centred {id}");
+        _hud.TargetChosen += id => { GD.Print($"target {id}"); _hud.Show(_shown = _shown with { Selected = "standard", Target = Aim("standard") with { Id = id } }); };
         _hud.UnitHovered += id => GD.Print($"hovered {id}");
         _hud.ReactionAnswered += id => { GD.Print($"answered {id ?? "hold"}"); Enter("others"); };
         _hud.BriefingAccepted += () => { GD.Print("begin"); Enter("orders"); };
@@ -326,17 +329,23 @@ public partial class HudDemo : Node3D
 
     // ---- The moments
 
-    private static readonly SoldierView Reyes = new()
+    private static WeaponView Rifle(int rounds, int spare = 3) => new() { Name = "Service rifle", Rounds = rounds, Magazine = 12, Spare = spare };
+    private static readonly WeaponView Silenced8 = new() { Name = "Silenced pistol", Rounds = 8, Magazine = 8, Spare = 1 };
+
+    private static readonly MemberView[] Four =
     {
-        Id = "reyes", Name = "Reyes", Role = "Leader", Ap = 75, Hp = 58, HpMax = 70, Stance = HudStance.Crouching, Grenades = 1, Smokes = 1,
-        Weapon = new WeaponView { Name = "Pulse carbine", Family = WeaponFamily.Energy, Heat = 0.42f, ShotsUntilHot = 3 }, Notice = Notice.Suspected,
+        new() { Id = "reyes", Name = "Reyes", Role = "Leader", Hp = 22, HpMax = 26, Ap = 75, Seen = true, Crouching = true, Weapon = Rifle(9), Pistol = Silenced8, Grenades = 1, Smokes = 1, Gases = 1 },
+        new() { Id = "kade", Name = "Okafor", Role = "Scout", Hp = 26, HpMax = 26, Ap = 100, Weapon = Rifle(12), Pistol = Silenced8, Grenades = 1, Smokes = 1, Gases = 1 },
+        new() { Id = "ito", Name = "Morgan", Role = "Gunner", Hp = 26, HpMax = 26, Ap = 12, CanAct = false, Holds = Hold.Overwatch, Weapon = Rifle(12), Grenades = 1, Smokes = 1 },
+        new() { Id = "voss", Name = "Lindqvist", Role = "Marksman", Hp = 26, HpMax = 26, Ap = 60, Weapon = Rifle(12), Grenades = 1, Smokes = 1 },
     };
 
-    private static readonly SoldierView Voss = new()
+    /// <summary>One of the four otherwise than he is, over his head as well.</summary>
+    private static HudState With(HudState s, string id, Func<MemberView, MemberView> change)
     {
-        Id = "voss", Name = "Voss", Role = "Marksman", Ap = 100, Hp = 60, HpMax = 60, Stance = HudStance.Standing,
-        Weapon = new WeaponView { Name = "Longrifle", Family = WeaponFamily.Kinetic, Rounds = 6, Magazine = 8, Spare = 3 }, Notice = Notice.Hidden,
-    };
+        var team = s.Team.Select(m => m.Id == id ? change(m) : m).ToArray();
+        return s with { Team = team, Squad = team.Select(m => new SquadTag { Id = m.Id, At = default, Name = m.Name, Hp = m.Hp, HpMax = m.HpMax, Active = m.Id == s.Chosen, Down = m.Down, Overwatch = m.Holds == Hold.Overwatch, AmbushSet = m.Holds == Hold.Ambush, CarryingCore = m.Core }).ToArray() };
+    }
 
     private static readonly MissionView Raid = new()
     {
@@ -352,8 +361,9 @@ public partial class HudDemo : Node3D
         new() { Id = "smoke", Kind = ActionKind.Smoke, Name = "Smoke", Cost = 35, Badge = "1", Detail = "A cloud nobody sees through, for three rounds" },
         new() { Id = "overwatch", Kind = ActionKind.Overwatch, Name = "Overwatch", Cost = 10, Detail = "Watch an arc and fire at whoever crosses it; ends his turn" },
         new() { Id = "ambush", Kind = ActionKind.Ambush, Name = "Set ambush", Cost = 10, Detail = "Hold fire until you give the word, then all fire at once" },
+        new() { Id = "pace", Kind = ActionKind.Pace, Name = "Pace", Paces = new[] { "crouched", "walk", "run" }, Pace = "walk", Detail = "A run is heard far off" },
         new() { Id = "stand", Kind = ActionKind.Stand, Name = "Stand up", Cost = 8, Detail = "Faster on his feet, easier to see" },
-        new() { Id = "cool", Kind = ActionKind.Cool, Name = "Vent heat", Cost = 30, Detail = "Cools the cell all the way" },
+        new() { Id = "reload", Kind = ActionKind.Reload, Name = "Reload", Cost = 25, Detail = "A full magazine, 12 rounds" },
         new() { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = 8, Refusal = "Nothing new to tell", Detail = "Tell the others where everybody he knows of is" },
     };
 
@@ -361,8 +371,8 @@ public partial class HudDemo : Node3D
 
     private static HudState Quietly(HudState s) => s with
     {
-        Soldier = s.Soldier! with { Gases = 1, Pistol = new WeaponView { Name = "Silenced pistol", Rounds = 8, Magazine = 8, Spare = 1 } }, Hover = null,
-        Enemies = s.Enemies.Select(e => e.Id == "gate1" ? e with { Mind = Mind.Unaware, Sureness = 0, Noticed = null } : e).ToArray(),
+        Hover = null,
+        Enemies = s.Enemies.Select(e => e.Id == "gate1" ? e with { Awareness = Awareness.Unaware, Doing = null } : e).ToArray(),
         Actions = s.Actions.Concat(new ActionView[]
         {
             new() { Id = "pistol", Kind = ActionKind.Pistol, Name = "Silenced pistol", Paces = new[] { "aimed", "standard", "snap" }, Pace = "aimed", Cost = 50, Badge = "8", Detail = "One hit is enough for a man off his guard. Heard 14 m." },
@@ -389,35 +399,21 @@ public partial class HudDemo : Node3D
         return new KnifeSpot(at + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)), cost + (i - best) * 3, i is 1 or 2 or 3 or 0, i == best);
     }).ToArray();
 
-    private static readonly TurnSlot[] Order =
+    private HudState Base() => With(new()
     {
-        new() { Id = "reyes", Name = "Reyes", Role = "Leader", Acting = true },
-        new() { Id = "gate1", Name = "Sentry 1", Mark = "S1", Side = HudSide.Theirs, Mind = Mind.Suspicious },
-        new() { Id = "kade", Name = "Kade", Role = "Scout" },
-        new() { Id = "tower", Name = "Tower watch", Side = HudSide.Theirs, Mind = Mind.Unaware },
-        new() { Id = "ito", Name = "Ito", Role = "Gunner", Holding = true },
-        new() { Id = "shape", Name = "", Side = HudSide.Theirs, ShapeOnly = true, StartsRound = true },
-        new() { Id = "voss", Name = "Voss", Role = "Marksman" },
-        new() { Id = "gate2", Name = "Sentry 2", Mark = "S2", Side = HudSide.Theirs },
-    };
-
-    private HudState Base() => new()
-    {
-        Phase = HudPhase.Orders, Round = 3, Soldier = Reyes, Order = Order, EndTurnBanks = 52, Mission = Raid,
+        Phase = HudPhase.Orders, Turn = HudSide.Ours, Round = 3, Team = Four, Chosen = "reyes", CanAct = 3, Hidden = false, Mission = Raid,
         Actions = Bar(0.38f, 0.56f, 0.72f),
+        Heads = new HeadView[]
+        {
+            new() { Id = "gate1", Name = "Sentry 1", Chance = 0.56f, Awareness = Awareness.Suspicious },
+            new() { Id = "gate2", Name = "Sentry 2", Chance = 0.75f, Flanked = true, Awareness = Awareness.Unaware },
+            new() { Id = "tower", Name = "Tower watch", WhyNot = "No line to him", Awareness = Awareness.Unaware },
+        },
         Enemies = new EnemyTag[]
         {
-            new() { Id = "tower", At = default, Name = "Tower watch", Knowledge = Knowledge.Mind, Doing = "Looking out", Mind = Mind.Unaware, Sureness = 0f },
-            new() { Id = "gate1", At = default, Name = "Sentry", Knowledge = Knowledge.Mind, Doing = "Stopped", Mind = Mind.Suspicious, Sureness = 0.35f, Noticed = "reyes" },
-            new() { Id = "gate2", At = default, Name = "Sentry", Knowledge = Knowledge.Doing, Doing = "On guard", SeenByActive = false },
-            new() { Id = "shape", At = default, Knowledge = Knowledge.Shape, SeenByActive = false },
-        },
-        Squad = new SquadTag[]
-        {
-            new() { Id = "reyes", At = default, Name = "Reyes", Hp = 58, HpMax = 70, Active = true, Notice = Notice.Suspected, By = new[] { "gate1" } },
-            new() { Id = "kade", At = default, Name = "Kade", Hp = 60, HpMax = 60, Notice = Notice.Hidden },
-            new() { Id = "ito", At = default, Name = "Ito", Hp = 80, HpMax = 80, Notice = Notice.Hidden, Overwatch = true },
-            new() { Id = "voss", At = default, Name = "Voss", Hp = 60, HpMax = 60, Notice = Notice.Exposed, By = new[] { "tower" } },
+            new() { Id = "tower", At = default, Name = "Tower watch", Knowledge = Knowledge.Mind, Doing = "Looking out", Awareness = Awareness.Unaware, Hp = 26, HpMax = 26 },
+            new() { Id = "gate1", At = default, Name = "Sentry 1", Knowledge = Knowledge.Mind, Doing = "Going to look", Awareness = Awareness.Suspicious, Hp = 26, HpMax = 26 },
+            new() { Id = "gate2", At = default, Name = "Sentry 2", Knowledge = Knowledge.Mind, Doing = "On guard", Awareness = Awareness.Unaware, Hp = 12, HpMax = 26 },
         },
         Markers = new MarkerView[]
         {
@@ -425,49 +421,37 @@ public partial class HudDemo : Node3D
             new() { Id = "seen", Kind = MarkerKind.LastSeen, At = new Vector3(-12, 0, -6.5f), Label = "Patrolman", Age = 2, Freshness = 0.5f },
             new() { Id = "core", Kind = MarkerKind.Objective, At = new Vector3(4.5f, 0, -17), Label = "Data core" },
         },
-    };
+    }, "", m => m);
 
     private static TargetView Aim(string mode) => new()
     {
-        Id = "gate1", Name = "Sentry", Mode = mode switch { "snap" => "Snap shot", "standard" => "Standard shot", _ => "Aimed shot" },
+        Id = "gate1", Name = "Sentry 1", Mode = mode switch { "snap" => "Snap shot", "standard" => "Standard shot", _ => "Aimed shot" },
         Cost = mode switch { "snap" => 25, "standard" => 40, _ => 60 }, Chance = mode switch { "snap" => 0.38f, "standard" => 0.56f, _ => 0.72f },
         Reasons = new[]
         {
-            new ChanceReason("Range 17 m", 58), new ChanceReason("Low wall hides half of him", -21), new ChanceReason("Standing still", 10),
-            new ChanceReason("Aimed", 25),
+            new ChanceReason(mode switch { "snap" => "Snap at 17 m", "standard" => "Standard at 17 m", _ => "Aimed at 17 m" }, mode switch { "snap" => 58, "standard" => 76, _ => 92 }), new ChanceReason("Half cover", -20), new ChanceReason("Crouching in it", -10), new ChanceReason("Height", 10),
         },
-        DamageMin = 26, DamageMax = 34, Hp = 60, HpMax = 60, HitsToDrop = 2, HitsToDropAtWorst = 3,
-        GivesAway = new[] { new GivesAway(GiveawayKind.Light, "The beam points straight at you", true), new GivesAway(GiveawayKind.Quiet, "Hardly heard beyond 12 m", false) },
+        DamageMin = 12, DamageMax = 16, Hp = 26, HpMax = 26, HitsToDrop = 2, HitsToDropAtWorst = 3,
+        GivesAway = new[] { new GivesAway(GiveawayKind.Noise, "Heard by everyone", true) },
         Index = 1, Count = 3,
     };
 
     private HudState Ten()
     {
-        var minds = new[] { Mind.Unaware, Mind.Suspicious, Mind.Searching, Mind.KnowsWhere, Mind.Alerted };
         var names = new[] { "Sentry", "Sentry", "Rifleman", "Rifleman", "Officer", "Gunner", "Patrolman", "Patrolman", "Core guard", "Tower watch" };
         var doing = new[] { "On guard", "Taking cover", "Flanking", "Firing", "Calling it in", "Holding", "Coming to look", "Following", null, "Looking out" };
         var ids = new[] { "gate1", "gate2", "r1", "r2", "officer", "gunner", "p1", "p2", "shape", "tower" };
-        var mind = new Mind?[] { Mind.KnowsWhere, Mind.KnowsWhere, Mind.Searching, Mind.KnowsWhere, Mind.Alerted, null, Mind.Suspicious, Mind.Unaware, null, Mind.Unaware };
-        var sure = new[] { 1f, 1f, 0.6f, 1f, 0.8f, 0, 0.4f, 0.1f, 0, 0f };
+        var state = new[] { 2, 2, 2, 2, 2, 1, 1, 0, 0, 0 };
         var enemies = ids.Select((id, i) => new EnemyTag
         {
-            Id = id, At = default, Name = names[i], Doing = doing[i], Mind = mind[i], Sureness = sure[i], Noticed = mind[i] == Mind.KnowsWhere ? (i == 0 ? "reyes" : "ito") : null,
-            Knowledge = id == "shape" ? Knowledge.Shape : mind[i] is null ? Knowledge.Doing : Knowledge.Mind, SeenByActive = i % 3 != 2, Overwatch = i == 5, Health = i == 3 ? 0.45f : 1f,
+            Id = id, At = default, Name = names[i], Doing = doing[i], Awareness = (Awareness)state[i], Knowledge = Knowledge.Mind, Hp = i == 3 ? 11 : 26, HpMax = 26,
         }).ToArray();
-        return Base() with
+        return With(Base(), "kade", m => m with { Hp = 7, Seen = true }) with
         {
-            Round = 6, Enemies = enemies, Soldier = Reyes with { Notice = Notice.Noticed }, Mission = Raid with { AlarmRaised = true, ReliefIn = 3 },
-            Order = Order.Select(o => enemies.FirstOrDefault(e => e.Id == o.Id) is { } e ? o with { Mind = e.Mind } : o).Concat(new TurnSlot[] { new() { Id = "officer", Name = "Officer", Number = 2, Side = HudSide.Theirs, Mind = Mind.Alerted }, new() { Id = "r1", Name = "Rifleman 12", Mark = "R12", Side = HudSide.Theirs, Mind = Mind.Searching } }).ToArray(),
-            Squad = new SquadTag[]
-            {
-                new() { Id = "reyes", At = default, Name = "Reyes", Hp = 58, HpMax = 70, Active = true, Notice = Notice.Noticed, By = new[] { "gate1" } },
-                new() { Id = "kade", At = default, Name = "Kade", Hp = 21, HpMax = 60, Notice = Notice.Hidden },
-                new() { Id = "ito", At = default, Name = "Ito", Hp = 44, HpMax = 80, Notice = Notice.Noticed, Overwatch = true, By = new[] { "gate2", "r2" } },
-                new() { Id = "voss", At = default, Name = "Voss", Hp = 60, HpMax = 60, Notice = Notice.Suspected, By = new[] { "p1" } },
-            },
+            Round = 6, Enemies = enemies, Hidden = false, Mission = Raid with { AlarmRaised = true, ReliefIn = 3 },
+            Heads = enemies.Select((e, i) => new HeadView { Id = e.Id, Name = e.Name, Awareness = e.Awareness, Flanked = i == 3, Chance = i % 3 == 2 ? null : 0.35f + 0.06f * i, WhyNot = i % 3 == 2 ? "No line to him" : null }).ToArray(),
             Markers = new MarkerView[]
             {
-                new() { Id = "think", Kind = MarkerKind.ThinksHere, At = new Vector3(-9, 0, 3.5f), Label = "Rifleman", Whose = "r1", Radius = 1.5f },
                 new() { Id = "steps", Kind = MarkerKind.Sound, At = new Vector3(9, 0, -9), Radius = 2.6f, Label = "Footsteps", Age = 1, Freshness = 0.6f },
                 new() { Id = "seen", Kind = MarkerKind.LastSeen, At = new Vector3(-12, 0, -6.5f), Label = "Gunner", Age = 1, Freshness = 0.7f },
                 new() { Id = "core", Kind = MarkerKind.Objective, At = new Vector3(4.5f, 0, -17), Label = "Data core" },
@@ -480,32 +464,34 @@ public partial class HudDemo : Node3D
         _hud.StandIns = true;
         _bunched.Clear();
         _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false); _hud.ClearFeedback();
-        var capture = _file is not null || _folder is not null;
+        var capture = _file is not null || _folder is not null || Array.IndexOf(OS.GetCmdlineUserArgs(), "--hits") >= 0;
         if (capture) _hud.PointAt(new Vector2(-50, -50));
         _away = Vector3.Zero;
         foreach (var piece in _path) piece.QueueFree();
         _path.Clear();
-        Single();
         var state = Base();
-        var hover = new HexView { At = new Vector3(1, 0, 1), Cost = 35, Strides = 7, Banked = 28, KnownEnemies = 3, CoveredFrom = 2, Cover = CoverGrade.Low, SeenBy = 1, Watchers = new[] { "tower" } };
+        _after = null;
+        if (moment is "orders" or "hover" or "quiet-bar" or "knife" or "pistol" or "gas" or "head-none" or "hover-safe") state = state with { Hidden = true, Team = state.Team.Select(m => m with { Seen = false }).ToArray() };
+        var hover = new HexView { At = new Vector3(1, 0, 1), Cost = 35, Left = 40, StillFires = true, Watchers = new[] { "tower" }, Risks = new[] { "Tower watch would notice him there" } };
         switch (moment)
         {
-            case "all": state = state with { Order = Everybody, UnknownsMayAct = false }; break;
-            case "fall-1": state = Falls(state, "gate1", 0.12f); break;
-            case "fall-2": state = Falls(state, "gate1", 0.42f); break;
-            case "fall-3": state = Falls(state, "gate1", 0.72f); break;
-            case "fall-4": state = Falls(state, "gate1", 0.9f); break;
-            case "fall-ours": state = Falls(state, "kade", 0.7f); break;
-            case "unknown-acts": state = Four(state, "four") with { Order = Everybody.Skip(4).Concat(Everybody.Take(4)).Select((s, i) => i == 0 ? s with { Acting = true } : s with { Acting = false }).ToArray() }; break;
-            case "four" or "four-down" or "four-grow": state = Four(state, moment); break;
-            case "step" or "step-seen" or "step-asks" or "step-none": state = Steps(state, moment); break;
+            case "blocked": state = state with { Selected = "standard", Target = Aim("standard") with { Refusal = "No line to him: the gate house is in the way" } }; break;
+            case "flanked": state = state with { Selected = "standard", Preview = new ApPreview(40, 24), Target = Aim("standard") with { Id = "gate2", Name = "Sentry 2", Flanked = true, Chance = 0.75f, Hp = 12, HitsToDrop = 1, HitsToDropAtWorst = 1, Reasons = new[] { new ChanceReason("Standard at 11 m", 75) }, Index = 2 } }; break;
+            case "mates": state = state with { Selected = "standard", Preview = new ApPreview(40, 24), Target = Aim("standard") with { Mates = "May hit Morgan 35%", MatesGrave = true } }; break;
+            case "head-none": if (capture) _after = () => _hud.PointAt(_hud.PlaceOf("tower")); break;
+            case "team": state = With(With(With(state with { Chosen = "voss", CanAct = 1 }, "reyes", m => m with { Hp = 0, Down = true }), "kade", m => m with { Hp = 8, Ap = 20, Seen = true, Core = true }), "voss", m => m with { Holds = Hold.Ambush, WithPistol = true, Pistol = Silenced8, Note = "Long run: 20 AP fewer next turn" }); break;
+            case "spent": foreach (var one in new[] { "reyes", "kade", "voss" }) state = With(state, one, m => m with { Ap = 3, CanAct = false }); state = state with { CanAct = 0, Actions = Bar(0, 0, 0, "Not enough points") }; break;
+            case "end-asks": _after = () => _hud.RaiseEndTurn(); break;
+            case "yours": _hud.Show(Theirs(state)); _hud.ClearFeedback(); state = state with { Round = 4 }; break;
+            case "theirs": _hud.Show(state); _hud.ClearFeedback(); state = Theirs(state); break;
+            case "found": _hud.Show(state with { Hidden = true }); _hud.ClearFeedback(); state = Theirs(state) with { Turn = HudSide.Ours, Phase = HudPhase.Busy, Hidden = false, HiddenEndedBy = "Sentry 1 saw Reyes" }; break;
             case "hover":
-                state = state with { Hover = hover, Preview = new ApPreview(35, 28) };
+                state = Going(state, "run") with { Hover = hover, Preview = new ApPreview(35, 28) };
                 Point(new Vector3(1, 0, 1));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
             case "hover-far":
-                state = state with { Hover = hover with { Cost = 90, Strides = 18, Banked = 0, CoveredFrom = 0, SeenBy = 3, Watchers = new[] { "tower", "gate1", "gate2" }, Note = "Too far this turn" }, Preview = new ApPreview(90, 0) };
+                state = state with { Hover = hover with { Cost = 90, Left = null, Watchers = new[] { "tower", "gate1", "gate2" }, Note = "Too far this turn" }, Preview = new ApPreview(90, 0) };
                 Point(new Vector3(8, 0, -3));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(3, 0, 2.6f), new Vector3(8, 0, -3));
                 break;
@@ -521,15 +507,11 @@ public partial class HudDemo : Node3D
                 _away = new Vector3(0.6f, 0, 9.5f);
                 break;
             case "overwatch":
-                state = state with
-                {
-                    Soldier = Voss with { Overwatch = true, OverwatchArc = 60, Ap = 40 }, Selected = "overwatch", Order = Order.Skip(6).Concat(Order.Take(2)).ToArray(),
-                    Actions = Bar(0.2f, 0.4f, 0.65f, "No target in view"),
-                };
+                state = With(state with { Chosen = "voss", Selected = "overwatch", Preview = new ApPreview(10, 35) }, "voss", m => m with { Ap = 40 });
                 break;
             case "reaction": state = React(false); break;
             case "surprise": state = React(true); break;
-            case "others": state = state with { Phase = HudPhase.Others, Order = Order.Skip(1).Select((s, i) => s with { Acting = i == 0 }).ToArray() }; break;
+            case "others": state = Theirs(state) with { Hidden = true }; break;
             case "ten": state = Ten(); break;
             case "ten-more": state = Ten(); _hud.HoldMore(true); break;
             case "contact": _hud.Announce(new Banner("CONTACT", "Sentry by the gate house", BannerKind.Alert)); break;
@@ -538,21 +520,26 @@ public partial class HudDemo : Node3D
                 _hud.Announce(new Banner("ALARM RAISED", "Relief in three rounds", BannerKind.Grave));
                 break;
             case "shot-pending":
-                _hud.ShowExchange(new Exchange("Ito", null, true, "Sentry", null, "Standard shot", "", ExchangeResult.Pending));
+                _hud.ShowExchange(new Exchange("Morgan", null, true, "Sentry", null, "Standard shot", "", ExchangeResult.Pending));
                 break;
             case "shot-hit":
-                state = state with { Phase = HudPhase.Others, Order = Order.Skip(1).Select((s, i) => s with { Acting = i == 0 }).ToArray() };
+                state = Theirs(state);
                 _hud.ShowExchange(new Exchange("Trooper", null, false, "Reyes", null, "Overwatch, burst of 3", "1 of 3 hit, 13 damage", ExchangeResult.Hit) { ShooterAt = _heads["tower"] + Vector3.Down * 0.6f, TargetAt = _heads["reyes"] + Vector3.Down * 0.6f });
                 _hud.Pop(_heads["reyes"], "−13", PopKind.Damage);
                 break;
-            case "shot-miss": _hud.ShowExchange(new Exchange("Tower watch", null, false, "Kade", null, "Aimed shot", "Missed", ExchangeResult.Miss) { ShooterAt = new Vector3(60, 1, -30), TargetAt = _heads["kade"] + Vector3.Down * 0.6f }); break;
+            case "shot-miss": _hud.ShowExchange(new Exchange("Tower watch", null, false, "Okafor", null, "Aimed shot", "Missed", ExchangeResult.Miss) { ShooterAt = new Vector3(60, 1, -30), TargetAt = _heads["kade"] + Vector3.Down * 0.6f }); break;
             case "shot-down":
-                _hud.ShowExchange(new Exchange("Voss", null, true, "Sentry", null, "Reaction, snap shot", "Killed", ExchangeResult.Down));
+                _hud.ShowExchange(new Exchange("Lindqvist", null, true, "Sentry", null, "Reaction, snap shot", "Killed", ExchangeResult.Down));
                 _hud.Announce(new Banner("ALARM RAISED", "Relief in three rounds", BannerKind.Grave));
                 break;
             case "shot-unseen":
                 _hud.StandIns = false;
                 _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "Reyes", null, "From the north-east", "Reyes is down", ExchangeResult.Down) { CameFrom = 45, TargetAt = _heads["reyes"] + Vector3.Down * 0.6f });
+                break;
+            case "full-row":
+                // All there is at once: the row gives way before it reaches the end of the turn.
+                state = Going(Quietly(state), "crouched") with { Hover = null };
+                state = state with { Actions = state.Actions.Append(new ActionView { Id = "core", Kind = ActionKind.TakeCore, Name = "Take the data core", Cost = 20, Detail = "It is heavy: 10 AP fewer every turn" }).ToArray() };
                 break;
             case "quiet-bar":
                 state = Quietly(state) with { Hover = null };
@@ -596,7 +583,7 @@ public partial class HudDemo : Node3D
                 state = Quietly(state) with
                 {
                     Selected = "gas", Preview = new ApPreview(30, 45),
-                    Gas = new GasView { Cost = 30, Thin = true, GoneRound = 4, FallsShort = 0.18f, Heart = new Vector3(4.6f, 0, 5.4f), Inside = new GasRow[] { new("Ito", true, 0.95f, 0), new("Sentry", false, 0.4f, 0) }, Stir = new(Stir.None, "Nobody we know of would hear it") },
+                    Gas = new GasView { Cost = 30, Thin = true, GoneRound = 4, FallsShort = 0.18f, Heart = new Vector3(4.6f, 0, 5.4f), Inside = new GasRow[] { new("Morgan", true, 0.95f, 0), new("Sentry", false, 0.4f, 0) }, Stir = new(Stir.None, "Nobody we know of would hear it") },
                 };
                 break;
             case "gas-door":
@@ -605,7 +592,7 @@ public partial class HudDemo : Node3D
                     Selected = "gas", Preview = new ApPreview(42, 33),
                     Gas = new GasView
                     {
-                        Cost = 42, Closed = true, GoneRound = 7, Heart = new Vector3(2, 0, -8.5f), Inside = new GasRow[] { new("Ito", true, 0.4f, 0.31f), new("Sentry", false, 0.92f, 0.84f) },
+                        Cost = 42, Closed = true, GoneRound = 7, Heart = new Vector3(2, 0, -8.5f), Inside = new GasRow[] { new("Morgan", true, 0.4f, 0.31f), new("Sentry", false, 0.92f, 0.84f) },
                         Stir = new(Stir.Look, "Tower watch would hear it", "canister and coughing are heard 8 m"),
                         In = new DoorThrow { Heard = 8, Warning = "One of ours would breathe it", Danger = "Sentry could shoot through it", Unseen = true, Key = "N" },
                     },
@@ -617,11 +604,6 @@ public partial class HudDemo : Node3D
             case "smoke-door":
                 state = Quietly(state) with { Selected = "smoke", Preview = new ApPreview(42, 33), Smoke = new SmokeView { Cost = 42, ThinsRound = 5, GoneRound = 6, In = new DoorThrow { Heard = 8, Unseen = true, Key = "7" } } };
                 break;
-            case "tires":
-                state = Steps(state, "step") with { Soldier = Reyes with { TiresBy = 20, Ap = 28 } };
-                state = state with { Step = state.Step! with { Pace = "Run", Heard = 12, Cost = 6, Asks = "W again: long run, 20 AP fewer next turn" } };
-                break;
-            case "tired": state = Steps(state, "step") with { Soldier = Reyes with { TiredBy = 20, Ap = 80 } }; break;
             case "door-refused": state = Quietly(state) with { Selected = "gas", Gas = new GasView { Refusal = "Locked", In = new DoorThrow { Key = "N" } } }; break;
             case "gas-refused": state = Quietly(state) with { Selected = "gas", Gas = new GasView { Refusal = "Too far to throw by 6 m" } }; break;
             case "fired-far":
@@ -645,7 +627,7 @@ public partial class HudDemo : Node3D
                 {
                     Hover = hover with
                     {
-                        Risks = new[] { "Sentry 1 would notice on the way", "Too little left to react" }, Shot = new ShotFrom(0.72f, "sentry 2", "glass first"), Banked = 4,
+                        Left = 5, StillFires = false, Risks = new[] { "Sentry 1 would notice on the way" }, Shot = new ShotFrom(0.72f, "sentry 2", "flanked"),
                         Perhaps = new PerhapsSeen[] { new("Officer, if still there"), new("Patrolman 1, if he is looking this way") },
                     },
                     Preview = new ApPreview(70, 4),
@@ -654,21 +636,11 @@ public partial class HudDemo : Node3D
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
             case "hover-safe":
-                state = state with { Hover = hover with { SeenBy = 0, Watchers = Array.Empty<string>(), CoveredFrom = 3, Cover = CoverGrade.High, Shot = new ShotFrom(0, "", "No shot: the energy fence stops it") }, Preview = new ApPreview(35, 28) };
+                state = state with { Hover = hover with { Risks = Array.Empty<string>(), Watchers = Array.Empty<string>(), Shot = new ShotFrom(0, "", "No shot: the energy fence stops it") }, Preview = new ApPreview(35, 28) };
                 Point(new Vector3(1, 0, 1));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
-            case "danger":
-                state = state with
-                {
-                    Selected = "overwatch", EndTurnKeepsWhat = "ambush", EndTurnDanger = "Sentry 1 has you in his sights",
-                    Actions = state.Actions.Select(a => a.Kind is ActionKind.Overwatch or ActionKind.Grenade or ActionKind.Stand ? a with { Danger = "Sentry 1 has you in his sights" } : a).ToArray(),
-                    Mission = Raid with { AlarmRaised = true, ReliefIn = 4, ReliefFrom = "by the south road" },
-                    Markers = state.Markers.Append(new MarkerView { Id = "relief", Kind = MarkerKind.Relief, At = new Vector3(60, 0, 40), Label = "Relief" }).ToArray(),
-                };
-                break;
             case "aiming-blocked": state = state with { Selected = "standard", Target = Aim("standard") with { Chance = 0, WhyNot = "The energy fence stops it", Reasons = new[] { new ChanceReason("Range 17 m") } } }; break;
-            case "danger-aiming": state = state with { Selected = "standard", Target = Aim("standard"), EndTurnDanger = "The machine gunner in the barracks has you in his sights" }; break;
             case "blast-ago":
                 state = state with
                 {
@@ -677,7 +649,7 @@ public partial class HudDemo : Node3D
                 };
                 break;
             case "smoke-ago":
-                state = state with { Selected = "smoke", Smoke = new SmokeView { Cost = 35, Leaning = true, ThinsRound = 6, GoneRound = 7, Cuts = new SmokeCut[] { new("Reyes", "Tower watch", 0.8f, 0, true), new("Lindqvist", "Patrolman 2", 0.5f, 0, true, true) { SeenAgo = 2 }, new("Ito", "Sentry 2", 0.6f, 0.25f, false) { SeenAgo = 1 } } } };
+                state = state with { Selected = "smoke", Smoke = new SmokeView { Cost = 35, Leaning = true, ThinsRound = 6, GoneRound = 7, Cuts = new SmokeCut[] { new("Reyes", "Tower watch", 0.8f, 0, true), new("Lindqvist", "Patrolman 2", 0.5f, 0, true, true) { SeenAgo = 2 }, new("Morgan", "Sentry 2", 0.6f, 0.25f, false) { SeenAgo = 1 } } } };
                 break;
             case "few":
                 // No grenades and a bipod gun: the numbers keep their actions and the bar closes up.
@@ -687,9 +659,6 @@ public partial class HudDemo : Node3D
                         .Append(new ActionView { Id = "burst", Kind = ActionKind.Burst, Name = "Burst", Cost = 55, Badge = "x4" }).Append(new ActionView { Id = "reload", Kind = ActionKind.Reload, Name = "Reload", Cost = 30, Refusal = "The magazine is full" }).ToArray(),
                 };
                 if (capture) _hud.PointAt(new Vector2(_hud.Screen.X / 2f + 146, _hud.Screen.Y - 60));
-                break;
-            case "core-other":
-                state = state with { Squad = state.Squad.Select(q => q.Id == "ito" ? q with { CarryingCore = true } : q).ToArray() };
                 break;
             case "door":
                 state = state with
@@ -720,7 +689,7 @@ public partial class HudDemo : Node3D
                     Blast = new BlastView
                     {
                         Cost = 35, FallsShort = 0.18f, Warning = "One of ours is too close", GivesAway = new[] { new GivesAway(GiveawayKind.Noise, "Heard by everyone", true) },
-                        Caught = new BlastCatch[] { new("Sentry", false, 9, 22, 1f, 0.38f), new("Ito", true, 0, 14, 0.55f, 0.08f) },
+                        Caught = new BlastCatch[] { new("Sentry", false, 9, 22, 1f, 0.38f), new("Morgan", true, 0, 14, 0.55f, 0.08f) },
                     },
                 };
                 break;
@@ -731,7 +700,7 @@ public partial class HudDemo : Node3D
                     Smoke = new SmokeView
                     {
                         Cost = 35, ThinsRound = 6, GoneRound = 7, FallsShort = 0.22f, GivesAway = new[] { new GivesAway(GiveawayKind.Quiet, "Hardly heard beyond 12 m", false) },
-                        Cuts = new SmokeCut[] { new("Ito", "Sentry", 0.6f, 0.25f, false), new("Reyes", "Tower watch", 0.8f, 0, true), new("Reyes", "Sentry", 0.5f, 0, true), new("Voss", "Machine gunner", 0.5f, 0, true, true) },
+                        Cuts = new SmokeCut[] { new("Morgan", "Sentry", 0.6f, 0.25f, false), new("Reyes", "Tower watch", 0.8f, 0, true), new("Reyes", "Sentry", 0.5f, 0, true), new("Lindqvist", "Machine gunner", 0.5f, 0, true, true) },
                     },
                 };
                 break;
@@ -760,14 +729,14 @@ public partial class HudDemo : Node3D
                 break;
             case "log": Talk(); _hud.ToggleLog(); break;
             case "core":
-                state = state with { Squad = state.Squad.Select(q => q.Id == "reyes" ? q with { CarryingCore = true } : q).ToArray(), Soldier = Reyes with { CarryingCore = true, Hp = 16, Notice = Notice.Noticed, Ap = 20 }, Mission = Raid with { Objective = "Get out with the core", Next = null, AlarmRaised = true, ReliefIn = 1 } };
+                state = With(state, "reyes", m => m with { Core = true, Hp = 6, Ap = 20 }) with { Mission = Raid with { Objective = "Get the core out", Next = "Gate, fence gap or landing pad", AlarmRaised = true, ReliefIn = 2 } };
                 break;
             case "briefing": _hud.OpenBriefing(Brief()); break;
             case "briefing-alike":
                 _hud.OpenBriefing(Brief() with
                 {
                     Choices = new[] { Brief().Choices[0], SquadChoice.Ask(0) },
-                    Squad = new[] { "Reyes", "Kade", "Ito", "Voss" }.Select((n, i) => new SquadMember(n, "Trainee", "Service rifle") { Kit = SquadChoice.TraineeKit, Note = i == 0 ? "leading" : "" }).ToList(),
+                    Squad = new[] { "Reyes", "Okafor", "Morgan", "Lindqvist" }.Select((n, i) => new SquadMember(n, "Trainee", "Service rifle") { Kit = SquadChoice.TraineeKit, Note = i == 0 ? "leading" : "" }).ToList(),
                 });
                 break;
             case "briefing-pad": _hud.OpenBriefing(Brief() with { Way = "pad" }); break;
@@ -793,6 +762,8 @@ public partial class HudDemo : Node3D
         foreach (var (id, parts) in _figures)
             foreach (var part in parts) part.Visible = state.Enemies.Any(e => e.Id == id) || state.Squad.Any(s => s.Id == id);
         _hud.Show(_shown = state);
+        // The word across the screen only where it is what the picture is of.
+        if (capture && moment is not ("yours" or "theirs" or "found")) _hud.StillSweep();
     }
 
     private readonly List<Node3D> _path = new();
@@ -820,9 +791,15 @@ public partial class HudDemo : Node3D
         foreach (var line in new LogLine[]
         {
             new("Reyes fires, aimed: 72%", LogKind.Ours), new("Sentry hit for 31", LogKind.Ours), new("Sentry calls it in on the radio", LogKind.Theirs),
-            new("Tower watch turns towards the beam", LogKind.Theirs), new("Ito reacts: snap shot misses", LogKind.Ours), new("Footsteps by the generator", LogKind.Warning),
+            new("Tower watch turns towards the beam", LogKind.Theirs), new("Morgan reacts: snap shot misses", LogKind.Ours), new("Footsteps by the generator", LogKind.Warning),
         }) _hud.AddLog(line);
     }
+
+    private static HudState Going(HudState s, string pace) => s with { Actions = s.Actions.Select(a => a.Kind == ActionKind.Pace ? a with { Pace = pace } : a).ToArray() };
+
+    private static HudState Theirs(HudState s) => s with { Turn = HudSide.Theirs, Phase = HudPhase.Others, Hover = null, Preview = null, Target = null, Selected = null };
+
+    private Action? _after;
 
     private HudState React(bool surprise)
     {
@@ -830,10 +807,10 @@ public partial class HudDemo : Node3D
         var path = new[] { new Vector3(-4.2f, 0, -6.6f), new Vector3(-2.2f, 0, -5.4f), new Vector3(0.4f, 0, -4.4f) };
         return state with
         {
-            Phase = HudPhase.Reaction, Target = null, Order = Order.Skip(1).Select((s, i) => s with { Acting = i == 0 }).ToArray(),
+            Phase = HudPhase.Reaction, Turn = HudSide.Theirs, Target = null,
             Reaction = new ReactionView
             {
-                ReactorId = surprise ? "reyes" : "ito", ReactorName = surprise ? "Reyes" : "Ito", ReactorRole = surprise ? "Leader" : "Gunner", Bank = surprise ? 26 : 62,
+                ReactorId = surprise ? "reyes" : "ito", ReactorName = surprise ? "Reyes" : "Morgan", ReactorRole = surprise ? "Leader" : "Gunner", Bank = surprise ? 26 : 62,
                 Why = surprise ? "Surprise" : "Overwatch", MoverId = "gate1", MoverName = "Sentry", MoverDoing = "runs for the generator",
                 MoveTicks = 48, Spans = new[] { new MoveSpan(0, 22, Exposure.Open, "In the open"), new MoveSpan(22, 34, Exposure.Partly, "Low wall"), new MoveSpan(34, 48, Exposure.Hidden, "Behind the wall") },
                 Options = surprise
@@ -866,7 +843,7 @@ public partial class HudDemo : Node3D
             new("C", "Rear wall", "Over the top, by the generator", "rear", "The longest walk, and the shortest way to the core once over.", new Vector2[] { new(-42, -29), new(-20, -31), new(2, -30), new(2, -22), new(7, -15) }) { Grade = 2, GradeWord = "Between" },
             new("D", "Landing pad", "Open ground, nobody looks", "pad", "No fence at all, and nothing to hide behind for forty metres.", new Vector2[] { new(44, 12), new(36, -2), new(20, -8), new(13, -12), new(7, -15) }) { Grade = 1, GradeWord = "Easier" },
         },
-        Squad = new SquadMember[] { new("Reyes", "Leader", "Pulse carbine"), new("Kade", "Scout", "Compact SMG"), new("Ito", "Gunner", "Automatic rifle"), new("Voss", "Marksman", "Longrifle") },
+        Squad = new SquadMember[] { new("Reyes", "Leader", "Pulse carbine"), new("Okafor", "Scout", "Compact SMG"), new("Morgan", "Gunner", "Automatic rifle"), new("Lindqvist", "Marksman", "Longrifle") },
         Opposition = new[] { "Two sentries on the gate, one man in the tower", "A patrol of two along the fence", "Others inside; how many is not known" },
         Choices = new[]
         {
@@ -899,7 +876,7 @@ public partial class HudDemo : Node3D
     {
         Account = Night(), Outcome = Outcome.Won, Verdict = "Core taken", Summary = "In by the fence gap, out by the pad. The alarm went in round 6 and the relief came to an empty yard.",
         Statistics = new Statistic[] { new("Rounds", "9"), new("Enemies down", "6 of 11"), new("Rounds unseen", "5"), new("Hits", "14 of 23"), new("Alarm", "Round 6") },
-        Squad = new DebriefSoldier[] { new("Reyes", "Leader", true, 38, 70, 7, 4, 2), new("Kade", "Scout", true, 60, 60, 4, 3, 1), new("Ito", "Gunner", true, 21, 80, 9, 4, 1), new("Voss", "Marksman", true, 60, 60, 3, 3, 2) },
+        Squad = new DebriefSoldier[] { new("Reyes", "Leader", true, 38, 70, 7, 4, 2), new("Okafor", "Scout", true, 60, 60, 4, 3, 1), new("Morgan", "Gunner", true, 21, 80, 9, 4, 1), new("Lindqvist", "Marksman", true, 60, 60, 3, 3, 2) },
     };
 
     private static AccountRound[] Night()
@@ -923,7 +900,7 @@ public partial class HudDemo : Node3D
     {
         Outcome = Outcome.Lost, Verdict = "Nobody came back", Summary = "The gate held. Two went down in the open before the rest reached cover.",
         Statistics = new Statistic[] { new("Rounds", "7"), new("Enemies down", "3"), new("Rounds unseen", "1"), new("Hits", "8 of 21"), new("Alarm", "Round 2") },
-        Squad = new DebriefSoldier[] { new("Reyes", "Leader", false, 0, 70, 7, 2, 1), new("Kade", "Scout", false, 0, 60, 4, 1, 0), new("Ito", "Gunner", false, 0, 80, 9, 4, 2), new("Voss", "Marksman", false, 0, 60, 1, 1, 0) },
+        Squad = new DebriefSoldier[] { new("Reyes", "Leader", false, 0, 70, 7, 2, 1), new("Okafor", "Scout", false, 0, 60, 4, 1, 0), new("Morgan", "Gunner", false, 0, 80, 9, 4, 2), new("Lindqvist", "Marksman", false, 0, 60, 1, 1, 0) },
     };
 
     // ---- The backdrop: enough of a place at dusk for tags to have something to hang on and glass something to blur

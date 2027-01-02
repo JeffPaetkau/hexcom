@@ -21,7 +21,12 @@ the game away first is the next thing to mend. The same for sound with the eyes 
   a photograph of today needs a reason. Still no trim: no glowing strips, no hexagon emblems, no orange edges, no colour coding of props. A light is there
   because somebody needed to see by it: few of them, small, white or sodium.
 - **Colour comes from the light.** Muted, close together, most of the picture in the middle greys. No purple shadows, no cyan pools, no coloured fill.
-  One sun or one sky, and what bounces off the ground.
+  One sun or one sky, and what bounces off the ground. That is one map worked out while the site loads (`Bounce`): what lies in the sun throws its own colour on
+  what stands beside it. The engine's ways cost too much at 4K: SSIL 3.9 ms, SDFGI 3.2 to 4.6, VoxelGI 2.6 and it forgets that roofs open.
+- **From above, shadows tell the shapes.** The sun is a disc (0.7 degrees): sharp at the boots, soft at the head, half a millisecond. A man keeps an edge of light towards
+  sun and sky, warm and a little wider on ours, cold and thin on theirs; seen for itself it is too strong. The ground keeps its grain to 60 m. Roofs have big dark
+  shapes on them, and a room whose roof is off has the sky in it.
+- **Wind** blows one way everywhere (`Drift.Wind`): gusts lay the scrub over, a few thin veils of dust go by, a windsock hangs at the relay.
 - **Materials from scans or photographs** wherever we have one with a free licence; the repeat must not be seen from play height. Rough things are rough:
   most of the ground hardly shines.
 - **Edges and seams**: contact shadows, dirt where a wall meets the ground, broken outlines. Straight lines sag a little.
@@ -29,14 +34,21 @@ the game away first is the next thing to mend. The same for sound with the eyes 
   shins), a helmet that covers ears and jaw with a dark matt visor, some raised so that faces are seen, a slim pack along the spine with a short aerial, and
   a compact closed rifle. All of it scratched, dusty and held on by something. The two sides are two armies of the same age: told apart by helmet,
   outline and shade at 30 m, and by the HUD, never by bright paint.
-- **Camera** behaves like one: a real lens, slight softness, exposure that holds still, no outlines or glow on things in the world.
+- **Camera** behaves like one: a real lens, slight softness, exposure that holds still, no outlines or glow on things in the world. Depth of field only in action shots
+  (`ShotFocus`, 0.5 ms), never from above.
 - **A shot** is one frame of light and a flat wisp, and nothing stays in the air: few rounds burn, and those are a short streak for one to three frames. What it
   hits gives its own dust and chips that fall. Who shot at whom is for the HUD to say.
 - **Gas is not smoke** [Jeff]: shin-deep on the floor, creeping out from a small hissing can, faintly yellow-green, higher in corners and door frames. A man in it is seen.
 - **The air of a room** has a little dust in it: the sun falling in by a window or an open door is seen at first glance, the glow about a lamp
-  hardly. A room without sun stays clear. None in the open. It is the engine's volumetric fog, kept to the rooms (`RoomAir`): 0.3 ms at 4K, 0.6 to 1.0 with four views.
+  hardly. A room without sun stays clear. None in the open: tried, it greys the yard and draws no shafts. It is the engine's volumetric fog, kept to the rooms (`RoomAir`): 0.3 ms at 4K, 0.6 to 1.0 with four views.
 - **Smoke, gas and dust are lit from one side**: bright towards the sun, a lamp or a flash, dark away from it, with a bright rim against the light. How much they hide does not hang on it.
 - What the player must know (marks on the ground, lines, names) is thin, sparing and plainly laid over the picture, never pretending to be part of it.
+- **The grid** is light on the ground: its thin lines make whatever lies there a little brighter, and in a dark room every mark is dim. A hex without lines is not free.
+  Blue border: he can still fire from there; brass: he only gets there; both faint along a wall. Shields: solid is full cover, filled to the middle half, amber flanked.
+  Yellow and red wash: he would be noticed. `GridView` holds all of it, `Marks.ShowGrid` draws it: 0.7 ms at 4K.
+- **The one outline**: of ours and of enemies in sight, where a thing hides them from the camera, thin and dim, and nothing of it in the open.
+- **Marks stay**: the last 144 holes, 16 scorches, 600 footprints in soft ground, 320 chips under the walls. Nobody unseen leaves a print.
+- **A hit stands still** for 60 ms, one that ends somebody for 130 (`Effects.HitStop`), once for a burst.
 
 ## Sound
 

@@ -112,6 +112,8 @@ internal sealed partial class Net
         r.Round = Math.Max(r.Round, confirmed);
         r.By = caller;
         r.OnAir |= onAir;
+        // Somebody asking where they are is no news.
+        if (onAir && seen && caller != InCharge) _words++;
         r.KnownBy.Add(caller);
         Learn(caller, round);
         FirstSign(caller, place);
@@ -248,6 +250,7 @@ internal sealed partial class Net
     {
         _dirty = false;
         _settled = view.Round;
+        _alarmUp = view.Mission.AlarmRaised;
         _errands.Clear();
         var round = view.Round;
         var people = view.Own.Where(s => s.InPlay && Knows(s.Id)).ToList();
@@ -271,24 +274,19 @@ internal sealed partial class Net
 
         MindTheOfficer(view, people);
         var fronts = Fronts(live, round, Everybody);
-        foreach (var p in people)
-            if (view.Mission.AlarmRaised || p.Alertness == Alertness.Combat || KnowsCoreGone(p.Id) || live.Any(r => r.KnownBy.Contains(p.Id) && (r.Subject < 0 || r.Certainty >= 75))) _sure.Add(p.Id);
-        var unsure = people.Where(p => !_sure.Contains(p.Id)).ToList();
-        if (unsure.Count == people.Count)
-        {
-            // Somebody thinks he saw something. The nearest pair with nothing better to do goes to look; nobody turns out the barracks for it.
-            var near = people.Where(p => DutyOf(p.Id) is Role.Patrolman or Role.Trooper && _known[p.Id].Count > 0).GroupBy(TeamOf)
-                .Select(g => (Name: g.Key, Men: g.OrderBy(m => _lay.Walk(m.Hex, _known[m.Id][0].At) ?? 999).Take(2).ToList()))
-                .OrderBy(t => (_lay.Walk(t.Men[0].Hex, _known[t.Men[0].Id][0].At) ?? 999) + (DutyOf(t.Men[0].Id) == Role.Trooper ? 25 : 0)).Take(1).ToList();
-            if (near.Count > 0) Hunt(view, near, fronts.Take(1).ToList());
-            return;
-        }
+        if (fronts.Count == 0 && !view.Mission.AlarmRaised) _sent.Clear();
+        PickWhoGoes(view, people, fronts);
 
-        people = people.Except(unsure).ToList();
+        // Only whoever is alerted goes to war by himself. Until the siren goes the others do what they are told, or stand by their posts.
+        _sure.Clear();
+        foreach (var p in people.Where(p => view.Mission.AlarmRaised || p.Alertness == Alertness.Combat)) _sure.Add(p.Id);
+        var roused = people.Where(p => !_sure.Contains(p.Id)).ToList();
+
         if (fronts.Count == 0) (_troubleSince, _block) = (-1, null);
         else if (_troubleSince < 0) _troubleSince = round;
         _cutters.RemoveWhere(id => fronts.Count == 0 || _losses.Any(l => l.Soldier == id && l.OnAir));
 
+        people = people.Except(roused).ToList();
         var left = people.ToDictionary(p => p.Id);
         void Give(Soldier s, Errand e)
         {
@@ -307,23 +305,28 @@ internal sealed partial class Net
                 Give(keeper, CoreErrand(view, keeper, core));
         }
 
-        // The alarm: the nearest who can get to a panel without going through them, if it has not gone already.
+        // The alarm is for whoever is in charge to order. Only where nobody is does somebody think of it himself.
         if (!view.Mission.AlarmRaised && !view.Mission.PowerCut)
         {
-            var runner = (from s in left.Values
-                          where DutyOf(s.Id) is not Role.Watchman
-                          let told = live.Any(r => r.Seen && r.Certainty >= 75 && r.KnownBy.Contains(s.Id))
-                          // Somebody who only heard a bang looks up first and runs second.
-                          where s.Alertness == Alertness.Combat || told || (KnownSince(s.Id) < round && live.Any(r => r.Subject < 0 && r.KnownBy.Contains(s.Id)))
+            var runner = (from s in left.Values.Concat(roused)
+                          where DutyOf(s.Id) is not Role.Watchman && !(AtCore(HomeOf(s.Id)) && DutyOf(s.Id) is not Role.Officer)
+                          where _alarmFor.Contains(s.Id) || s.Id == InCharge && _alarmOrdered || _sure.Contains(s.Id) && OnHisOwn(s.Id, round)
                           from p in Panels
                           let walk = _lay.Walk(s.Hex, p.Hex)
                           where walk is not null && walk <= _model.AlarmRun && _known[s.Id].All(f => _lay.Metres(f.At, p.Hex) > 7)
-                          let busy = (view.ContactsOf(s.Id).Any(c => c.InView && c.Rung >= Rung.Alerted) ? 12 : 0) + (s.Acted ? 9 : 0)
+                          let busy = (view.ContactsOf(s.Id).Any(c => c.InView && c.Rung >= Rung.Alerted) ? 12 : 0) + (s.Acted ? 9 : 0) + (_sent.ContainsKey(s.Id) ? 15 : 0)
+                                     + (DutyOf(s.Id) is Role.Sentry ? 12 : 0) + (s.Id == InCharge ? 8 : 0)
                           orderby walk + busy
                           select (Soldier: s, Panel: p)).FirstOrDefault();
             if (runner.Soldier is not null)
+            {
+                roused.Remove(runner.Soldier);
                 Give(runner.Soldier, new Errand(Job.Alarm, runner.Panel.Hex, Nearest(_known[runner.Soldier.Id], runner.Panel.Hex), null, "going for the alarm"));
+            }
         }
+
+        StandTo(view, roused);
+        if (left.Count == 0) return;
 
         bool Spent(int id) => !KnowsCoreGone(id) && view.Own.Where(o => DutyOf(o.Id) is Role.Trooper or Role.Patrolman).All(o => KnowsDown(id, o.Id));
         // Whether, as far as he knows, somebody is still on one of the other far posts if he leaves his.
@@ -375,7 +378,7 @@ internal sealed partial class Net
             WatchTheWayOut(view, left.Values.Where(s => DutyOf(s.Id) is Role.Trooper or Role.Patrolman).ToList(), Give);
 
         // Nobody is telling these anything, and they know why or can guess it: each sees to himself.
-        var lost = left.Values.Where(s => _known[s.Id].Count > 0 && !KnowsCoreGone(s.Id) && OnHisOwn(s.Id, round)).ToList();
+        var lost = left.Values.Where(s => _known[s.Id].Count > 0 && !KnowsCoreGone(s.Id) && OnHisOwn(s.Id, round) && _lay.Metres(Theirs(s), s.Hex) <= _model.DigsInWithin).ToList();
         if (lost.Count > 0) DigIn(view, lost);
         foreach (var s in lost) left.Remove(s.Id);
         foreach (var id in _holes.Keys.Where(id => lost.All(s => s.Id != id)).ToList()) _holes.Remove(id);
@@ -398,6 +401,71 @@ internal sealed partial class Net
         _line = null;
         Watch(view, teams.Where(t => !fighting.Contains(t) && !chasing.Contains(t)).ToList());
     }
+
+    // ---- before the siren ----
+
+    /// <summary>Those who were sent to see, and with which order.</summary>
+    private readonly Dictionary<int, int> _sent = new();
+
+    /// <summary>Who has been told to raise the alarm if he is the nearest.</summary>
+    private readonly HashSet<int> _alarmFor = new();
+    private bool _alarmOrdered, _alarmUp;
+    private int _given;
+    private (int Round, int Caller, List<int> Reached, bool Counted)? _toSend;
+
+    /// <summary>
+    /// Whoever is in charge has said that somebody is to go and see: one or two of the nearest who are free, and with every order after that one or two more as long as there
+    /// are any. With a later one, or once the core is gone, he wants the alarm as well.
+    /// </summary>
+    private void PickWhoGoes(SideView view, List<Soldier> people, List<Front> fronts)
+    {
+        if (_toSend is not { } order) return;
+        _toSend = null;
+        var again = order.Counted;
+        if (!again) _given++;
+        if (_given >= _model.AlarmOnOrder || KnowsCoreGone(order.Caller))
+        {
+            _alarmOrdered = true;
+            _alarmFor.UnionWith(order.Reached);
+        }
+
+        if (fronts.Count == 0 || view.Mission.AlarmRaised) return;
+        var go = people.Where(p => order.Reached.Contains(p.Id) && p.Alertness < Alertness.Combat && !_sent.ContainsKey(p.Id) && DutyOf(p.Id) is Role.Trooper or Role.Patrolman && _known[p.Id].Count > 0)
+            .OrderBy(p => _lay.Walk(p.Hex, _known[p.Id][0].At) ?? 999).ThenBy(p => p.Id).Take(_model.SentAtOnce).ToList();
+
+        // Nobody who is free has made anything of it yet: whoever does first is the one to go.
+        if (go.Count == 0 && view.Round - order.Round < 2) _toSend = order with { Counted = true };
+        foreach (var p in go) _sent[p.Id] = _given;
+        if (go.Count > 0) _orders = $"sending {string.Join(" and ", go.Select(p => p.Name))} to see {_marks.Of(fronts[0].At)}";
+    }
+
+    /// <summary>
+    /// Those who have only heard it, or been told: whoever was sent goes to see, by twos if there are two. Everybody else stays where he belongs and watches that way.
+    /// </summary>
+    private void StandTo(SideView view, List<Soldier> roused)
+    {
+        var sent = roused.Where(s => _sent.ContainsKey(s.Id) && _known[s.Id].Count > 0).GroupBy(s => _sent[s.Id]).Select(g => (Name: $"sent {g.Key}", Men: g.OrderBy(s => s.Id).ToList())).ToList();
+        foreach (var team in sent) Hunt(view, new List<(string, List<Soldier>)> { team }, _known[team.Men[0].Id]);
+        foreach (var s in roused.Where(s => !_errands.ContainsKey(s.Id) && _known[s.Id].Count > 0))
+        {
+            var home = HomeOf(s.Id);
+            if (Core is { } core && AtCore(home) && DutyOf(s.Id) is not Role.Officer && !KnowsCoreGone(s.Id)) _errands[s.Id] = CoreErrand(view, s, core);
+            else if (s.Id == InCharge) _errands[s.Id] = new Errand(Job.Direct, s.Hex, Nearest(_known[s.Id], s.Hex), null, "directing");
+            else if (DutyOf(s.Id) is Role.Trooper or Role.Patrolman)
+            {
+                // He has no post: where the word reached him is where he stands.
+                if (!_stands.TryGetValue(s.Id, out var at) || _settled - at.Round > 2) at.Hex = s.Hex;
+                _stands[s.Id] = (at.Hex, _settled);
+                _errands[s.Id] = new Errand(Job.Guard, at.Hex, Nearest(_known[s.Id], s.Hex), null, "standing by");
+            }
+            else _errands[s.Id] = new Errand(Job.Hold, home, Nearest(_known[s.Id], home), null, $"holding his post {_marks.Of(home)}");
+        }
+    }
+
+    private readonly Dictionary<int, (Hex Hex, int Round)> _stands = new();
+
+    /// <summary>Word that has come in by radio, or that he has heard for himself, since whoever is in charge last gave orders.</summary>
+    private int _words, _wordsAnswered;
 
     /// <summary>What each knows of where the trouble is, and who has reason to think it is still going on.</summary>
     private readonly Dictionary<int, List<Front>> _known = new();
@@ -697,7 +765,7 @@ internal sealed partial class Net
         if (people.Any(p => p.Id == InCharge)) return;
         // Whoever saw him fall takes a while to see that it is up to him now. Whoever only wondered at the silence has had some of that already.
         bool Ready(Soldier p) => _lostSince.TryGetValue(p.Id, out var since) && view.Round - since >= (KnowsDown(p.Id, _officer) ? _model.Leaderless : (_model.Leaderless + 1) / 2);
-        var next = people.Where(p => DutyOf(p.Id) is not Role.Watchman && Ready(p)).OrderByDescending(p => p.Name.StartsWith("Sgt", StringComparison.Ordinal) ? 100 : p.Stats.Initiative).ThenBy(p => p.Id).FirstOrDefault();
+        var next = people.Where(p => DutyOf(p.Id) is not Role.Watchman && Ready(p)).OrderByDescending(p => p.Name.StartsWith("Sgt", StringComparison.Ordinal) ? 100 : p.Stats.Perception).ThenBy(p => p.Id).FirstOrDefault();
         if (next is null) return;
         InCharge = next.Id;
         _trace.Settle(view, $"{next.Name} takes over");
@@ -804,9 +872,9 @@ internal sealed partial class Net
                 continue;
             }
 
-            if (pair.Length == 1 && _sure.Contains(pair[0].Id) && !gone)
+            if (pair.Length == 1 && _sure.Contains(pair[0].Id) && !gone && pair[0].HitPoints * 2 < pair[0].Stats.HitPoints)
             {
-                // The last of them does not go beating the bushes alone. He finds cover with a view of the place and waits for help.
+                // Nobody goes beating the bushes alone with half his blood gone. He finds cover with a view of the place and waits for help.
                 _errands[pair[0].Id] = new Errand(Job.Cover, pair[0].Hex, front.At, null, $"on his own, watching {_marks.Of(front.At)}");
                 words.Add($"{pair[0].Name} watching, on his own");
                 continue;

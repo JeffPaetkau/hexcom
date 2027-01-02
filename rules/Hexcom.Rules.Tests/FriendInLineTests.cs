@@ -13,7 +13,7 @@ public class FriendInLineTests
     /// <summary>The shooter at the origin, his man 12 m north of him, and others in between. North and south the places are a metre apart exactly.</summary>
     private static Battle Range(int seed, Firearm? weapon, params RosterEntry[] between)
     {
-        var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, 0), 0, weapon, initiative: 40), Rosters.Theirs(new(0, -12), Away) }.Concat(between).ToArray(), seed);
+        var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, 0), 0, weapon), Rosters.Theirs(new(0, -12), Away) }.Concat(between).ToArray(), seed);
 
         // Until he has made out everybody there is.
         for (var i = 0; i < 30 && (battle.Active!.Id != 0 || battle.Everyone.Any(o => o.Side == Side.Hostile && !battle.View(Side.Player).ContactsOf(0).Any(c => c.Subject == o.Id && c.InView))); i++)
@@ -29,7 +29,7 @@ public class FriendInLineTests
 
     /// <summary>So far on, and so far to the side.</summary>
     private static RosterEntry Mate(double on, double side = 0, bool low = false)
-        => Rosters.Ours(new(side, -on), 0, initiative: 2, name: "Reyes") with { Stance = low ? Stance.Crouching : Stance.Standing };
+        => Rosters.Ours(new(side, -on), 0, name: "Reyes") with { Stance = low ? Stance.Crouching : Stance.Standing };
 
     private static ShotPlan Plan(Battle battle, string mode = "Standard")
     {
@@ -110,14 +110,14 @@ public class FriendInLineTests
             // He watches north; a guard walks across there, with a friend right before the watcher or well out of it.
             var battle = new Battle(Plans.Empty(40), new[]
             {
-                Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(1.73, -12), Away, initiative: 5),
-                Rosters.Ours(inTheWay ? new(0, -1) : new(0, 6), 0, initiative: 1, name: "Reyes"),
+                Rosters.Ours(new(0, 0), 0), Rosters.Theirs(new(1.73, -12), Away),
+                Rosters.Ours(inTheWay ? new(0, -1) : new(0, 6), 0, name: "Reyes"),
             }, 3);
 
             // It is no secret any more that they are here.
             Assert.True(battle.Commit(new ThrowOrder(battle.Field.Nearest(new(-12, 14))!.Value)).Allowed);
             Assert.True(battle.Commit(new OverwatchOrder(0, 60)).Allowed);
-            while (battle.Active!.Id != 1)
+            while (battle.Active!.Id != 1 && !battle.Choose(1))
             {
                 battle.Commit(new EndTurnOrder());
                 battle.AnswerSuggested();

@@ -12,7 +12,7 @@ public class FieldTests
 {
     /// <summary>One of ours at the north end of open ground or of a passage, a friend in the middle of the way and perhaps somebody fallen.</summary>
     private static Battle Way(params Wall[] walls)
-        => new(Plans.Empty(20, walls), new[] { Rosters.Ours(new(0, -4), 180, initiative: 40), Rosters.Ours(new(0, 0), 0, name: "Friend"), Rosters.Theirs(new(18, 18), 90) }, 1);
+        => new(Plans.Empty(20, walls), new[] { Rosters.Ours(new(0, -4), 180), Rosters.Ours(new(0, 0), 0, name: "Friend"), Rosters.Theirs(new(18, 18), 90) }, 1);
 
     private static readonly Wall[] Passage = { new("w", new(-0.75, -6), new(-0.75, 6), 3), new("e", new(0.5, -6), new(0.5, 6), 3) };
 

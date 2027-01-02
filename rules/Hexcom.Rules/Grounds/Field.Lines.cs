@@ -45,6 +45,9 @@ public readonly record struct Look(float Eyes, float Rounds, float Beams, bool G
     /// <summary>The same for the other, if his head put out is all of him that is to be got at.</summary>
     internal byte At { get; init; }
 
+    /// <summary>How much of what there would be to see the smoke takes, 0 to 1. It is out of the shares already.</summary>
+    internal float Haze { get; init; }
+
     /// <summary>He looks, or shoots, from a lean.</summary>
     public bool Leaning => By > 0;
 
@@ -166,25 +169,23 @@ public sealed partial class Field
 
     private int _supposed;
 
-    /// <summary>
-    /// The share of somebody that splinters from a burst get at, 0 to 1. Whatever stops a beam stops them too, but for a thin door that is shut: through it
-    /// they come weakened.
-    /// </summary>
-    internal double Splinters(Spot burst, Spot feet, Stance stance, double through)
+    /// <summary>Whether splinters from a burst get at anything of somebody. Whatever stops a beam stops them too, but for a thin door that is shut: through it they come weakened.</summary>
+    /// <param name="door">Only through such a door.</param>
+    internal bool Splinters(Spot burst, Spot feet, Stance stance, out bool door)
     {
-        double open = Trace(burst, feet, stance).Beams;
-        if (open >= 1) return open;
+        door = false;
+        if (Trace(burst, feet, stance).Beams > 0.02) return true;
         var thin = _openings.Values.Where(d => !d.Gone && d.Kind == BoxKind.Door && d.Matter == Matter.Light && d.Crosses(burst.X, burst.Z, feet.X, feet.Z, 0, out _, out _)).ToList();
-        if (thin.Count == 0) return open;
+        if (thin.Count == 0) return false;
 
-        foreach (var door in thin) door.Gone = true;
-        var beyond = through * Trace(burst, feet, stance).Beams;
-        foreach (var door in thin) door.Gone = false;
-        return Math.Max(open, beyond);
+        foreach (var shut in thin) shut.Gone = true;
+        door = Trace(burst, feet, stance).Beams > 0.02;
+        foreach (var shut in thin) shut.Gone = false;
+        return door;
     }
 
     private static Look Through(Look look, float clear)
-        => clear >= 1 ? look : look with { Eyes = look.Eyes * clear, Rounds = look.Rounds * clear, Beams = look.Beams * clear, Glass = look.Glass && clear > 0 };
+        => clear >= 1 ? look : look with { Eyes = look.Eyes * clear, Rounds = look.Rounds * clear, Beams = look.Beams * clear, Glass = look.Glass && clear > 0, Haze = 1 - clear };
 
     private static long KeyOf(int eye, Stance eyeStance, int body, Stance bodyStance)
         => ((long)eye << 33) | ((long)body << 2) | (long)(eyeStance == Stance.Crouching ? 2 : 0) | (bodyStance == Stance.Crouching ? 1L : 0);
