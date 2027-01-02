@@ -336,6 +336,7 @@ public partial class RaidScene : Node3D
             HoldsPointer = !_asked.Unattended,
         };
         AddChild(_camera);
+        _camera.Storeyed += by => { if (_started && !_over) Storey(by); };
         _head = new HeadCamera(_camera, _site) { Others = () => _cast.All.Where(a => !a.Down && a.Showing != Showing.Hidden).Select(a => (a, a.Figure is SoldierFigure f ? f.Trunk.Hips : a.Figure.Node.GlobalPosition)) };
         _camera.Holder = _head;
         _eye = new CameraWork(_camera) { Behind = _head };
@@ -482,7 +483,7 @@ public partial class RaidScene : Node3D
 
     private Vector2 Home()
     {
-        if (_stage?.OwnOf(_stage.Active ?? _stage.Viewer) is not { } own) return Vector2.Zero;
+        if (_stage?.OwnOf(_intent?.Chosen ?? _stage.Active ?? _stage.Viewer) is not { } own) return Vector2.Zero;
         return _footing.At(own) is var at ? new Vector2(at.X, at.Z) : Vector2.Zero;
     }
 
@@ -493,8 +494,8 @@ public partial class RaidScene : Node3D
         var home = Home();
         var core = _plan.Places.First(p => p.Kind == PlaceKind.Objective).At.ToVector();
         var toward = Bearings.From(new Vector3(home.X, 0, home.Y), new Vector3(core.X, 0, core.Y), 38f);
-        var ahead = opening ? (core - home).LimitLength(14f) : Vector2.Zero;
-        _camera.Set(_asked.Focus ?? home + ahead, _asked.Yaw ?? (opening ? toward : 20f), _asked.Pitch ?? (opening ? 43f : 48f), _asked.Zoom ?? 38f);
+        var ahead = opening ? (core - home).LimitLength(5f) : Vector2.Zero;
+        _camera.Set(_asked.Focus ?? home + ahead, _asked.Yaw ?? Mathf.Round((opening ? toward : 45f) / 45f) * 45f, _asked.Pitch, _asked.Zoom ?? TacticalCamera.DefaultDistance);
         _camera.Settle();
     }
 
@@ -884,7 +885,7 @@ public partial class RaidScene : Node3D
         _eye.Follow = _settings.Follow && _asked.Focus is null;
         // Without a screen the mouse is always in the corner, and would pan the camera away.
         _camera.EdgePanning = _settings.EdgePan && !_asked.Headless;
-        _head.Switch(_settings.Behind);
+        _head.Switch(_asked.Behind);
         _marks.Style = (ReachStyle)Mathf.Clamp(_settings.ReachStyle, 0, 2);
         _sound[Volume.Master] = _settings.Master;
         _sound[Volume.Effects] = _settings.Effects;
@@ -1091,7 +1092,7 @@ public partial class RaidScene : Node3D
             _eye.LookWithin(_hud.FreeArea, subject.Chest, reactor.Chest);
 
         Lap("frame");
-        Uncover();
+        Uncover(delta);
         Lap("uncover");
         Listen();
         Overhear(delta);
@@ -1281,51 +1282,6 @@ public partial class RaidScene : Node3D
         => $"round {_stage.Round} active {_stage.OwnOf(_stage.Active)?.Name ?? "-"} phase {PhaseNow()} mode {_intent.Mode} drawn {_cast.All.Count(a => a.Side == Side.Hostile && a.Showing != Showing.Hidden)} hostile"
             + string.Concat(_feed.State.Markers.Where(m => m.Kind is MarkerKind.LastSeen or MarkerKind.Sound or MarkerKind.Movement).Select(m => $"; {m.Label} {(m.Kind == MarkerKind.LastSeen ? m.News : m.Kind)} {m.Age} at {m.At.X:0},{m.At.Z:0}"))
             + string.Concat(_cast.All.Where(a => a.Side == Side.Hostile && a.Showing != Showing.Hidden).Select(a => $"; {_stage.NameOf(a.Id)} {a.Showing} at {a.Feet.X:0},{a.Feet.Z:0}"));
-
-    // ---- seeing in ----
-
-    private readonly HashSet<string> _openBuildings = new();
-
-    /// <summary>Lift the roof off wherever one of ours is, the cursor is, or something was just seen to happen.</summary>
-    private void Uncover()
-    {
-        using var part = Stalls.Of("raid.uncover");
-        _openBuildings.Clear();
-        foreach (var building in _plan.Buildings)
-        {
-            var open = _listenIn == building.Id || _playback.Shown.ContainsKey(building.Id) || (_intent.Cursor is { } c && Plan.Inside(building.Outline, new Rules.Sites.Point(c.X, c.Z)));
-            foreach (var actor in _cast.All)
-                open |= actor.Showing != Showing.Hidden && Plan.Inside(building.Outline, new Rules.Sites.Point(actor.Feet.X, actor.Feet.Z));
-            // Who sees with one of ours sees roofs and walls whole.
-            if (!_head.Holding && (open || Hides(building))) _openBuildings.Add(building.Id);
-        }
-        _site.Cutaway(_openBuildings, _camera.Lens.GlobalPosition);
-    }
-
-    /// <summary>Whether a building stands between the camera and somebody the player is dealing with now.</summary>
-    private bool Hides(Building building)
-    {
-        var eye = _camera.Lens.GlobalPosition;
-        foreach (var id in new[] { _stage.Active, _intent.Target, _intent.HoverUnit, _intent.Offer?.Subject, _intent.Offer?.Reactor })
-            if (id is { } i && _cast.Of(i) is { Showing: not Showing.Hidden } actor && Between(actor.Chest)) return true;
-        return _intent.Open && _intent.Mode == Mode.Move && _intent.Cursor is { } c && Between(c + Vector3.Up * 0.3f);
-
-        bool Between(Vector3 at)
-        {
-            var middle = building.Outline[0];
-            var top = _site.GroundAt((float)middle.X, (float)middle.Z) + (float)building.RoofHeight + 0.2f;
-            var way = eye - at;
-            // Only the stretch below the roof can be inside it.
-            if (way.Y <= 0.01f || at.Y >= top) return false;
-            var reach = Mathf.Min(1f, (top - at.Y) / way.Y);
-            for (var s = 0; s <= 16; s++)
-            {
-                var p = at + way * (reach * s / 16f);
-                if (Plan.Inside(building.Outline, new Rules.Sites.Point(p.X, p.Z))) return true;
-            }
-            return false;
-        }
-    }
 
     /// <summary>What the place sounds like when nothing happens.</summary>
     private void Hum()
