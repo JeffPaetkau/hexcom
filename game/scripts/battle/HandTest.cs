@@ -394,7 +394,7 @@ public sealed partial class HandTest : Node
             {
                 await Frames(40);
                 await Picture();
-                if (OS.GetCmdlineUserArgs().Contains("--keys-test")) await Weighed();
+                if (_weighed++ == 0) await Weighed();
                 await Press(Key.Space);
                 await Frames(3);
                 Check("space answers a reaction", _intent.Offer != offer);
@@ -412,6 +412,9 @@ public sealed partial class HandTest : Node
 
     /// <summary>What has to be tried has been, and only turns are played on.</summary>
     private bool _mayEnd;
+
+    /// <summary>How often he was asked; the first time the keys of the question are tried.</summary>
+    private int _weighed;
 
     private Exchange? _marked;
     private int _ticks, _winds;

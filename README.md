@@ -18,10 +18,10 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 
 | Control | Does |
 |---|---|
-| Left click on one of ours, Tab, Shift+Tab | choose him, the next, the one before; the camera goes to him |
+| Left click on one of ours or his picture, F1 to F4, Tab, Shift+Tab | choose him, the next, the one before; twice: the camera goes to him too |
 | Right click on the ground | send him there |
 | Right click on a door, the core, a panel or the generator switch beside him | use it |
-| Left click on an enemy | aim at him; Space or a second click fires, Tab is the next one |
+| Left click on an enemy or his head in the row | aim at him; Space or a second click fires, Tab is the next one |
 | Right click while aiming | back out of it |
 | 1 2 3, or the bar | the weapon's modes: snap, standard, aimed or burst |
 | 4, 5 | overwatch, ambush (also V, B) |
@@ -32,12 +32,11 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | 0 | call it in |
 | X | the thing in reach: door, core, panel, switch, way out |
 | Space | confirm, or take the suggested answer; held while things happen, hurries them (a walk becomes a run) |
-| Backspace | end the turn; while he is still walking, as soon as he is there |
+| Backspace, or End turn | end the turn for all four; while anybody can still do something it asks once more |
 | Ctrl | show everything that is known |
 | Z | how far he can shoot and see, from here or from the end of the move pointed at: a tap switches it, or hold it |
 | L | the log |
 | H | at which pace he goes: crouched, walking, running |
-| O, Shift+O | the next in the order of play, or the one before, as if pointed at |
 | Tab, during a question | the next answer, as if pointed at; Space gives it |
 | W A S D, arrows, screen edges | push the camera (Shift: faster) |
 | Q, E | turn it an eighth of a circle; held it goes on. The middle button held turns it freely |
@@ -66,7 +65,7 @@ bash run.sh 60 --scenario firefight --shot E:/somewhere/out.png      # one momen
 bash run.sh 280 --auto --seed 11 --shot-every 1 --shots E:/somewhere # a bot plays, a picture each second
 bash run.sh 110 headless --auto --seed 11                            # a whole match in seconds, no window
 bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms, and how long the loading took
-bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn (or headless, in about four minutes); with --scenario round: a grenade past a corner
+bash run.sh 400 headless --hand-test --skip-briefing --seed 11        # a turn and then a whole raid by made-up mouse and keys, each answer checked; --turn-only: the turn alone; with --scenario round or knife: a grenade past a corner, the knife
 bash run.sh 110 --camera-test --skip-briefing --seed 7 --shots E:/somewhere   # the camera by made-up keys, measured in every frame, and orders by the two buttons (also headless)
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
 bash tools/sound/test.sh shots/raid.wav                                 # a minute of a raid to listen to; --with-him: what one of ours hears
@@ -75,4 +74,4 @@ bash run.sh 40 --quit-test briefing                                  # leaves at
 
 Moments for `--scenario`: `start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second` (the last three with `--film-vaults`: pictures of him going over it; `--film-ducks`: of whoever ducks). `--film-shots` with `--scenario shot --fixed-fps 60`: shots and what they hit, frame by frame, into `--shots`. `--unseen-test` with `--scenario shot --fixed-fps 60 --headless`: whether anything drawn or heard of a shot leads back to somebody unseen. More flags: `--at-round N`,
 `--shot-when "Being watched?"` (the picture waits for a label), `--tip see` (a tip by its name, for a picture), `--read N` (with `--auto`: through the briefing, begun N seconds after it is ready), `--careful`, `--switch`,
-`--look slate` (the proposed screen of about 2060, playable; `visor`: the other one, a picture only; `now,slate`: a picture of each in one start), `--smoke-first` (bots that creep, cut the power, throw smoke), `--smoke x,z` (a cloud for a picture; with `--as-gas` gas, at the feet of whoever is up), `--skip-briefing`, `--way gap|gate|rear|pad`, `--again N` (try again N times), `--difficulty easy|normal|hard`, `--force trainees|specialists`, `--no-hud` (nothing but the place and the people), `--rigid` (kit that does not swing, cloth without new folds), `--msaa` (edges as they were before, to compare), `--reach a|b|c` (how the walking range is drawn), `--range` (as if Z had been pressed), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.
+`--smoke-first` (bots that creep, cut the power, throw smoke), `--smoke x,z` (a cloud for a picture; with `--as-gas` gas, at the feet of whoever is up), `--skip-briefing`, `--way gap|gate|rear|pad`, `--again N` (try again N times), `--difficulty easy|normal|hard`, `--force trainees|specialists`, `--no-hud` (nothing but the place and the people), `--rigid` (kit that does not swing, cloth without new folds), `--msaa` (edges as they were before, to compare), `--reach a|b|c` (how the walking range is drawn), `--range` (as if Z had been pressed), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.

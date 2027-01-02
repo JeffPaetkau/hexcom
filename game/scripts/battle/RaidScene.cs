@@ -395,9 +395,9 @@ public partial class RaidScene : Node3D
         }
         _cast.Settle(true);
         _playback.KnowThem();
-        if (_asked is { AsGas: true, Smoke: not null, AirTest: false } && _battle.Active is { } up)
+        if (_asked is { AsGas: true, Smoke: not null } && _battle.Active is { } up)
             _playback.SetSmoke(new[] { Puff(field, new Vector2((float)up.Hex.Centre.X, (float)up.Hex.Centre.Z) + new Vector2(Bearings.Ahead((float)up.Facing).X, Bearings.Ahead((float)up.Facing).Z) * 2.6f) }, true);
-        else _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds, _asked is { AsGas: true, AirTest: true });
+        else _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
         Frame();
         ApplySettings();
     }
@@ -1371,6 +1371,9 @@ public partial class RaidScene : Node3D
         if (@event is not InputEventKey { Echo: false } key || (_asked.Unattended && !_asked.HandTest)) return;
         if (key.Pressed) switch (key.Keycode)
         {
+            case Key.H when !key.CtrlPressed:
+                _intent.SetPace(_intent.Pace switch { Gait.Crouched => Gait.Walk, Gait.Walk => Gait.Run, _ => Gait.Crouched });
+                break;
             case Key.F11:
                 _settings.Windowed = !_settings.Windowed;
                 Resize();

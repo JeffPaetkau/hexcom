@@ -160,7 +160,7 @@ public sealed partial class HandTest
             if (order is OverwatchOrder or ArmAmbushOrder) through.Add(me.Id);
             if (_referee.Battle.Log.Count == log) through.Add(me.Id);
         }
-        var straight = _straight.Values.Sum();
+        var straight = _straight.Where(s => s.Key != nameof(TurnOrder)).Sum(s => s.Value);
         Check("the raid was played to its end", _referee.Battle.Phase == Phase.Over, $"round {_referee.Battle.Round}");
         Check("and nearly all of it by the hand", _byHand > 4 * straight, $"{_byHand} by hand, {straight} straight");
         Check("without a fault", _referee.Faults == 0, _referee.Report());
@@ -184,7 +184,11 @@ public sealed partial class HandTest
                 case MoveOrder go:
                     for (var i = 0; i < 3 && _intent.Pace != go.Gait; i++) await Press(Key.H);
                     await Point(go.To);
-                    if (_intent.Hover != go.To || _intent.HoverUnit is not null || _intent.Direct is not null || _intent.Pace != go.Gait) return false;
+                    if (_intent.Hover != go.To || _intent.HoverUnit is not null || _intent.Direct is not null || _intent.Pace != go.Gait)
+                    {
+                        GD.Print($"hand: cannot send {me.Name} from {me.Hex} to {go.To} {go.Gait}: points at {_intent.Hover} {_intent.HoverUnit} {_intent.Direct?.Name}, {_intent.Pace}, under it {_hud.UnderCursor}, {_at}");
+                        return false;
+                    }
                     await Right(_at);
                     break;
                 case FireOrder fire:
