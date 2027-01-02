@@ -303,7 +303,7 @@ public sealed class Referee
     {
         var own = View.Own.ToList();
         return new Snapshot(View.Round, View.Clock, View.Active?.Id, own.Select(OwnState.Of).ToList(), View.Contacts.ToList(),
-            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), StripEntry.Of(View), View.Mission, View.Remembered.ToList(),
+            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), StripEntry.Of(View), View.Mission, new List<Contact>(),
             View.Contacts.Where(c => c.InView).Select(c => HealthAt(c.Subject, null)).ToList()) { LookedAt = LookedAt() };
     }
 

@@ -35,7 +35,6 @@ public sealed class ForecastTests
         Assert.True(plan.Allowed, plan.Refusal);
         var shot = Assert.Single(plan.Move!.Shots);
         Assert.Equal((1, true, Stopper.None, 0, (string?)null), (shot.Enemy, shot.Affordable, shot.StoppedBy, shot.RoundsOld, shot.Refusal));
-        Assert.True(shot.TurnCost > 0);
 
         // Once there it is as was said.
         Assert.True(battle.Commit(plan.Order).Allowed);
@@ -214,40 +213,6 @@ public sealed class ForecastTests
         return battle;
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Whoever_walks_round_a_corner_and_faces_a_man_a_mate_has_in_view_makes_him_out_as_he_arrives(bool guards)
-    {
-        var battle = Pair(30, guards: guards);
-        var plan = battle.Plan(new MoveOrder(At(battle, 3, 1.5), Gait.Walk));
-        var shot = Assert.Single(plan.Move!.Shots);
-        Assert.Equal((null, 0, true), (shot.Refusal, shot.FindCost, shot.Affordable));
-        battle.Commit(plan.Order);
-        Assert.True(battle.Plan(new FireOrder(2, shot.Mode.Name)).Allowed);
-
-        // Walking away from the man he comes into the open with his back to him: he still has to turn and look, unless it is only to his side.
-        battle = Pair(30, guards: guards);
-        plan = battle.Plan(new MoveOrder(At(battle, -7, 4), Gait.Walk));
-        shot = Assert.Single(plan.Move!.Shots);
-        Assert.Equal(("He will not have picked him out yet", shot.TurnCost), (shot.Refusal, shot.FindCost));
-        battle.Commit(plan.Order);
-        Assert.Equal("He cannot see him", battle.Plan(new FireOrder(2, "Snap")).Refusal);
-        battle.Commit(new TurnOrder(90));
-        Assert.True(battle.Plan(new FireOrder(2, "Snap")).Allowed);
-    }
-
-    [Theory]
-    [InlineData(60, Alertness.Alert)]
-    [InlineData(30, Alertness.Relaxed)]
-    public void Far_off_or_half_asleep_he_has_to_find_the_man_for_himself(double metres, Alertness second)
-    {
-        var battle = Pair(metres, second, guards: true);
-        battle.Commit(new MoveOrder(At(battle, 3, 1.5), Gait.Walk));
-        battle.Commit(new TurnOrder(90));
-        Assert.Equal("He cannot see him", battle.Plan(new FireOrder(2, "Snap")).Refusal);
-    }
-
     [Fact]
     public void A_dash_across_the_open_past_an_alert_man_warns_of_the_shot_and_not_only_of_being_noticed()
     {
@@ -319,39 +284,6 @@ public sealed class ForecastTests
         var people = new List<RosterEntry> { Rosters.Ours(new(0, 8), 0, alertness: ours), Rosters.Theirs(new(18, -3), 90) };
         if (second) people.Add(Rosters.Theirs(new(16, -9), 90, name: "Other"));
         return new Battle(Plans.Empty(40, walls), people, 1);
-    }
-
-    [Fact]
-    public void Somebody_who_comes_upon_one_man_on_his_way_ends_the_move_facing_him_for_nothing()
-    {
-        var battle = PastAWall();
-        var plan = battle.Commit(new MoveOrder(At(battle, 0, -5), Gait.Walk));
-        battle.AnswerSuggested();
-        var (me, him) = (battle.Everyone[0], battle.Everyone[1]);
-        Assert.True(Bearing.Apart(me.Facing, Bearing.Of(me.Hex, him.Hex)!.Value) < 1);
-        Assert.True(battle.View(Side.Player).ContactsOf(0).Single() is { InView: true });
-        Assert.Equal(plan.ApAfter, me.Ap);
-        Assert.Equal(0, Assert.Single(battle.Log.OfType<Turned>()).Ticks);
-
-        // He may still be turned, as at any other time, and walking on he does not turn back to a man he has had in view all along.
-        Assert.True(battle.Plan(new TurnOrder(0)).Allowed);
-        battle.Commit(new MoveOrder(At(battle, 0, -7), Gait.Walk));
-        Assert.Single(battle.Log.OfType<Turned>());
-    }
-
-    [Theory]
-    [InlineData("two of them")]
-    [InlineData("no longer to be seen")]
-    [InlineData("relaxed")]
-    public void He_keeps_his_front_if_there_are_two_or_the_one_is_out_of_sight_again_or_he_is_off_his_guard(string why)
-    {
-        var battle = PastAWall(why == "relaxed" ? Alertness.Relaxed : Alertness.Combat, second: why == "two of them", why == "no longer to be seen" ? new Wall("x", new(4, -30), new(4, -3.5), 3) : null);
-        battle.Commit(new MoveOrder(At(battle, 0, -6), Gait.Walk));
-        battle.AnswerSuggested();
-        if (why == "no longer to be seen") Assert.Contains(battle.View(Side.Player).EventsFrom(0), e => e is ContactChanged { Contact: { InView: true, Subject: 1 } });
-        if (why == "two of them") Assert.Equal(2, battle.View(Side.Player).ContactsOf(0).Count(c => c.InView));
-        Assert.Empty(battle.Log.OfType<Turned>());
-        Assert.True(Bearing.Apart(battle.Everyone[0].Facing, 0) < 31);
     }
 
     [Fact]

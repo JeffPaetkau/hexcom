@@ -74,8 +74,8 @@ public sealed record MindModel
 
     // ---- suspicion and searching ----
 
-    /// <summary>Rounds he looks at a thing before he either goes over or forgets it.</summary>
-    public int LookRounds { get; init; } = 2;
+    /// <summary>Points a suspicious guard spends in a turn on going to see. The rest he keeps.</summary>
+    public int LooksAp { get; init; } = 70;
 
     /// <summary>Somebody this near is shot at if there is any shot at all.</summary>
     public double ArmsLength { get; init; } = 6;
@@ -91,9 +91,6 @@ public sealed record MindModel
     /// is his turn the shape has faded a little, and nobody should be left searching by himself without a word to anyone.
     /// </summary>
     public double WorthTelling { get; init; } = 38;
-
-    /// <summary>How sure he has to be before he will leave his post to look.</summary>
-    public double GoAndLookAt { get; init; } = 42;
 
     /// <summary>How far from his own post a guard will go to look into something.</summary>
     public double GuardLeash { get; init; } = 16;

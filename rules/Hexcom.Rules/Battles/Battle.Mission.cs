@@ -164,7 +164,7 @@ public sealed partial class Battle
     {
         _unlocking = s.Id;
         Note(new CoreUnlocking(s.Id), Audience(s));
-        Sound(s, s.Where, NoiseKind.Work, Rules.Noise.Work, Rules.Noise.SmallGain);
+        Sound(s, s.Where, NoiseKind.Work, Rules.Noise.Work);
     }
 
     /// <summary>His turn begins: the lock he has been working at lets go.</summary>
@@ -180,7 +180,7 @@ public sealed partial class Battle
         _loosened += done;
         _worked = (Round, done + (_worked.Round == Round ? _worked.Done : 0));
         Note(new CoreLoosened(s.Id, left), Audience(s));
-        Sound(s, s.Where, NoiseKind.Work, Rules.Noise.Work, Rules.Noise.SmallGain);
+        Sound(s, s.Where, NoiseKind.Work, Rules.Noise.Work);
         if (left == 0) TakeCore(s);
     }
 
@@ -208,7 +208,7 @@ public sealed partial class Battle
         _reliefRound = Round + Rules.Mission.ReliefAfter;
         var seen = InViewOf(Side.Player, by);
         Note(new AlarmRaised(seen ? panel.Id : null, seen ? by.Id : null, _reliefRound.Value, ReliefBy?.Name), Sides.Both);
-        foreach (var s in InPlay.Where(s => s.Side == Side.Hostile)) Rouse(s, Alertness.Alert);
+        foreach (var s in InPlay.Where(s => s.Side == Side.Hostile)) Rouse(s, Alertness.Combat);
         Tell(by, Channel.Siren, ContactsOf(by).Select(c => _tracks[by.Id, c.Subject]).ToList());
         var hears = InPlay.Where(s => s.Side == Side.Hostile && s != by).Select(s => s.Id).ToArray();
         if (hears.Length > 0) Note(new NoiseHeard(NoiseKind.Siren, by.Hex, 0, hears[0], hears, true), Sides.Hostile);
@@ -224,7 +224,7 @@ public sealed partial class Battle
         {
             s.Waiting = false;
             Settle(s, _reliefAt[s.Id]);
-            Rouse(s, Alertness.Alert);
+            Rouse(s, Alertness.Combat);
         }
 
         if (team.Count > 0) Note(new ReliefArrived(team.Select(s => s.Id).ToArray(), ReliefBy?.Name), Sides.Hostile);

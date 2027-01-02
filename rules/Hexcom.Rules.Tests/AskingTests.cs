@@ -31,17 +31,6 @@ public class AskingTests
     private static void WalkOut(Battle battle, double to) => Assert.True(battle.Commit(new MoveOrder(battle.Field.Nearest(new(15, to))!.Value, Gait.Run)).Allowed);
 
     [Fact]
-    public void A_passer_by_who_has_noticed_nobody_is_not_worth_stopping_for_and_he_turns_to_watch_by_himself()
-    {
-        var battle = Passing(new(-15, 0), 140, 20);
-        Assert.Equal(Phase.Order, battle.Phase);
-        Assert.DoesNotContain(battle.Log, e => e is WindowOpened);
-        Assert.Contains(battle.Log, e => e is Reacted { Soldier: 0, Action: ReactionAction.Turn });
-        Assert.True(Bearing.Apart(battle.Everyone[0].Facing, 90) < 20);
-        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
-    }
-
-    [Fact]
     public void With_nothing_banked_to_turn_with_he_stays_as_he_is_and_nobody_is_asked()
     {
         var battle = Passing(new(-15, 0), 140, 14);
@@ -55,7 +44,7 @@ public class AskingTests
         var battle = Passing(new(-5, 0), 140, 100);
         var offer = Assert.Single(battle.Window!.Offers);
         Assert.Contains(offer.Options, o => o.Shot?.Chance >= 0.15);
-        Assert.Equal(ReactionAction.Turn, offer.Suggested.Action);
+        Assert.Equal(ReactionAction.Hold, offer.Suggested.Action);
     }
 
     [Fact]
@@ -65,16 +54,6 @@ public class AskingTests
         var offer = Assert.Single(battle.Window!.Offers);
         Assert.DoesNotContain(offer.Options, o => o.Action == ReactionAction.Fire);
         Assert.Equal(ReactionAction.Crouch, offer.Suggested.Action);
-    }
-
-    [Fact]
-    public void The_first_man_he_meets_is_worth_a_call_if_nobody_else_knows_and_not_if_they_do()
-    {
-        var alone = Passing(new(-15, 0), 140, 28, Rosters.Ours(new(20, -40), 0, name: "Away"));
-        Assert.Contains(Assert.Single(alone.Window!.Offers).Options, o => o.Action == ReactionAction.Call);
-
-        var beside = Passing(new(-15, 0), 140, 28, Rosters.Ours(new(-15, 3), 90, name: "Beside"));
-        Assert.DoesNotContain(beside.Window?.Offers ?? Array.Empty<ReactionOffer>(), o => o.Reactor == 0);
     }
 
     [Fact]

@@ -720,7 +720,7 @@ public sealed partial class HudFeed
                 Kind = x.o.Action switch
                 {
                     ReactionAction.Knife => ActionKind.Knife, ReactionAction.Fire when x.o.Shot is { Weapon.Silenced: true } => ActionKind.Pistol,
-                    ReactionAction.Turn => ActionKind.Turn, ReactionAction.Crouch => ActionKind.Crouch, ReactionAction.Call => ActionKind.CallIn,
+                    ReactionAction.Crouch => ActionKind.Crouch, ReactionAction.Call => ActionKind.CallIn,
                     _ => x.o.Shot?.Mode.Name switch { "Snap" => ActionKind.SnapShot, "Aimed" => ActionKind.AimedShot, "Burst" => ActionKind.Burst, _ => ActionKind.StandardShot },
                 },
                 Outcome = OutcomeOf(x.o), Suggested = Equals(x.o, offer.Suggested),
@@ -734,7 +734,7 @@ public sealed partial class HudFeed
     {
         ReactionAction.Fire => o.Shot is not { } s ? "" : s.Unsuspecting && s.DownChance > 0.95 * s.Chance ? "Off his guard: a hit puts him down" : s.Exposure > 0.75 ? "Catches him in the open" : s.Exposure > 0.35 ? "He is partly covered by then"
             : s.Exposure > 0.02 ? "Little of him shows by then" : "He is out of sight by then",
-        ReactionAction.Turn => "Faces him, ready for his next move", ReactionAction.Crouch => "Harder to hit",
+        ReactionAction.Crouch => "Harder to hit",
         ReactionAction.Call => "The others learn where he is", ReactionAction.Knife => o.Knife is { Sure: true } ? "He has no idea" : "If it fails he cries out", _ => "",
     };
 
@@ -742,7 +742,7 @@ public sealed partial class HudFeed
     {
         ReactionAction.Knife => "The knife",
         ReactionAction.Fire => o.Shot is { } s ? s.Weapon.Silenced ? $"Pistol, {s.Mode.Name.ToLowerInvariant()}" : s.Mode.Rounds > 1 ? s.Mode.Name : $"{s.Mode.Name} shot" : "Fire",
-        ReactionAction.Turn => "Turn to face", ReactionAction.Crouch => "Get down", ReactionAction.Call => "Call it in", _ => "Hold",
+        ReactionAction.Crouch => "Get down", ReactionAction.Call => "Call it in", _ => "Hold",
     };
 
     // ---- the ground ----

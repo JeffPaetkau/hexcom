@@ -36,7 +36,7 @@ public sealed class BeliefTests
     {
         var view = battle.View(Side.Player);
         var blast = view.Plan(new ThrowOrder(new Point(12, 0).Hex())).Blast?.Victims.Select(v => $"{v.Soldier} {v.Chance:0.00} {v.ExpectedDamage:0.0} {v.StillThere:0.00}") ?? Array.Empty<string>();
-        return string.Join("; ", blast.Concat(view.Contacts.Concat(view.Remembered).Select(c => c.ToString()))
+        return string.Join("; ", blast.Concat(view.Contacts.Select(c => c.ToString()))
             .Append(view.Mission.Statistics.HostilesDown.ToString()).Append(view.Report(new Point(0, 12).Hex(), Stance.Standing).Danger.ToString("0.000")));
     }
 
@@ -136,7 +136,7 @@ public sealed class BeliefTests
         Assert.True(battle.Commit(new MoveOrder(new Point(0, 14).Hex())).Allowed);
         Assert.True(battle.Commit(new TurnOrder(135)).Allowed);
         Assert.Contains(view.EventsFrom(0), e => e is WentDown { Soldier: 1, FoundSo: true });
-        Assert.Empty(view.Contacts.Concat(view.Remembered));
+        Assert.Empty(view.Contacts);
         Assert.Equal(1, view.Mission.Statistics.HostilesDown);
     }
 }

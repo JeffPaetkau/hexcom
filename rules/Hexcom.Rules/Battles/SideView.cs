@@ -131,18 +131,12 @@ public sealed partial class SideView
 
     public Contact? ContactOn(int subject) => Contacts.FirstOrDefault(c => c.Subject == subject);
 
-    /// <summary>
-    /// Opponents who are no longer contacts, where they were last known to be, until somebody has seen that place empty: a faint mark, and
-    /// counted in what a plan and a <see cref="Report"/> warn of. Their rung is <see cref="Rung.Unaware"/>.
-    /// </summary>
-    public IReadOnlyList<Contact> Remembered => _battle.Remembered(Side);
-
     /// <summary>Whether any of ours has that place plainly before his eyes now, as far about it as a noise from there was blurred: then the noise tells nothing any more.</summary>
     public bool HasBeforeThem(Hex place, double blur) => _battle.HasBeforeHim(Side, place, blur);
 
     /// <summary>The hit points an opponent had left when any of ours last had him in view. Null for somebody never recognised.</summary>
     public int? HealthSeen(int subject)
-        => (ContactOn(subject) ?? Remembered.FirstOrDefault(c => c.Subject == subject)) is { Identified: true } ? _battle.HealthSeen(_battle.Everyone[subject]) : null;
+        => ContactOn(subject) is { Identified: true } ? _battle.HealthSeen(_battle.Everyone[subject]) : null;
 
     /// <summary>Whether one of ours may still fire out of turn before his own turn comes, if he has the points: see <see cref="ReactionRules.ShotsBetweenTurns"/>.</summary>
     public bool MayFireOutOfTurn(Soldier soldier) => !_battle.ShotOut(Ours(soldier.Id));
@@ -178,24 +172,23 @@ public sealed partial class SideView
     public Place? ExitAt(Hex hex) => _battle.ExitAt(hex);
 
     /// <summary>What a hex offers against the known opponents and those remembered, or only against those one of ours knows of himself.</summary>
-    /// <param name="facing">Which way he would look. If not said, at each of them in turn: he leans out for it, and that much of him shows.</param>
-    public HexReport Report(Where hex, Stance stance, int? asKnownTo = null, double? facing = null)
+    public HexReport Report(Where hex, Stance stance, int? asKnownTo = null)
     {
         var lines = new List<Exposure>();
         var spot = Field.Stand(hex);
-        foreach (var contact in asKnownTo is { } who ? ContactsOf(who) : Contacts.Concat(Remembered))
+        foreach (var contact in asKnownTo is { } who ? ContactsOf(who) : Contacts)
         {
-            var leans = facing is not { } way || Bearing.Of(hex, contact.Place) is not { } to || Rules.Noticing.Attention(Bearing.Apart(way, to)) >= 1;
+            const bool leans = true;
             var theirs = Field.LookAt(contact.Place, contact.Stance, hex, stance, Battle.WouldLean(contact), leans);
-            var ours = Field.LookAt(hex, stance, contact.Place, contact.Stance, leans, _battle.Leans(contact, hex));
+            var ours = Field.LookAt(hex, stance, contact.Place, contact.Stance, leans, Battle.Leans(contact));
             var weapon = contact.Identified ? _battle.Everyone[contact.Subject].Main : UsualWeapon;
             var metres = Field.Stand(contact.Place).DistanceTo(spot);
             var toRounds = theirs.For(weapon.Family);
-            var watching = !contact.MayHaveTurned && contact.Heading is { } h && (Bearing.Of(contact.Place, hex) is not { } b || Bearing.Apart(h, b) <= Rules.Noticing.FrontArc / 2 + 0.01);
+            var watching = contact.Leans || !contact.MayHaveTurned && contact.Heading is { } h && (Bearing.Of(contact.Place, hex) is not { } b || Bearing.Apart(h, b) <= Rules.Noticing.FrontArc / 2 + 0.01);
             lines.Add(new Exposure(contact, metres, theirs.Eyes, toRounds, ours.Eyes, watching,
                 _battle.HisShot(contact, hex, stance, moving: false, theirs).Chance,
                 Field.EyeOf(contact.Place, contact.Stance, theirs), Field.HeadOf(hex, stance, theirs) ?? Body.Chest(spot, stance), theirs.StoppedBy(weapon.Family))
-                { MayWatch = contact.MayHaveTurned, Leaning = theirs.Leaning, ShowsLeaning = theirs.AtLeaning, SeenLeaning = ours.Leaning, Behind = Field.CoverAgainst(hex.Hex, Field.Stand(contact.Place).Plan, out var side), BehindSide = side });
+                { MayWatch = !watching && contact.MayHaveTurned, Leaning = theirs.Leaning, ShowsLeaning = theirs.AtLeaning, SeenLeaning = ours.Leaning, Behind = Field.CoverAgainst(hex.Hex, Field.Stand(contact.Place).Plan, out var side), BehindSide = side });
         }
 
         return new HexReport(hex.Hex, spot, stance, Field.CanStand(hex.Hex), Field.BuildingAt(hex.Hex)?.Id, lines.Count == 0 ? 0 : lines.Max(l => l.OfMe), lines.Sum(l => l.HitChance), lines);
@@ -209,7 +202,7 @@ public sealed partial class SideView
     /// <param name="sidearm">With the second weapon, or not with it; null for the one in his hands. A mode belongs to one of them.</param>
     public ShotPlan? ShotFrom(Soldier soldier, Where hex, Stance stance, int target, FireMode mode, bool? sidearm = null)
         => ContactsOf(soldier.Id).FirstOrDefault(c => c.Subject == target) is { } c
-            ? _battle.Shot(Field, soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode, targetLeans: _battle.Leans(c, hex), with: Battle.Chosen(soldier, sidearm), off: _battle.OffHisGuard(c, soldier, 0))
+            ? _battle.Shot(Field, soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode, targetLeans: Battle.Leans(c), with: Battle.Chosen(soldier, sidearm), off: _battle.OffHisGuard(c, soldier, 0))
             : null;
 
     /// <summary>
