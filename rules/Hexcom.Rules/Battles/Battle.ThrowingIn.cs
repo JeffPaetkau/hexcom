@@ -18,7 +18,7 @@ public sealed partial class Battle
         if (Site.Doors.FirstOrDefault(d => d.Id == id) is not { } door) return No(toss, "No such door");
         var field = FieldOf(s.Side);
         var feet = Field.Stand(s.Where).Plan;
-        if (Field.ToDoor(id, feet) > Rules.Mission.Reach) return No(toss, "Too far away");
+        if (!Touches(s, id, s.Hex)) return No(toss, "Too far away");
         if (field.IsLocked(id) && s.Side == Side.Player) return No(toss, "Locked");
         if (Field.ToDoor(id, feet) < InTheDoorway) return No(toss, "He stands in the doorway himself");
         if (InDoorway(id, o => o.Side == s.Side || (o.InPlay ? InViewOf(s.Side, o) : KnownFallen(s.Side, o))) is { } blocks)

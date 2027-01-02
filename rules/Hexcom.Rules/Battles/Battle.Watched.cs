@@ -44,6 +44,7 @@ public sealed partial class Battle
             Turned x => (x.Soldier, x.Ticks),
             StanceChanged x => (x.Soldier, x.Ticks),
             WeaponReadied x => (x.Soldier, x.Ticks),
+            Stared x => (x.Soldier, x.Ticks),
             GrenadeThrown x => (x.Soldier, x.Ticks),
             ShotFired { Round: 1 } x => (x.Shooter, guard.Weapon.Modes.FirstOrDefault(m => m.Name == x.Mode)?.Ap ?? 0),
             _ => (-1, 0),

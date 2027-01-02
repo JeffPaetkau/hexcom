@@ -197,7 +197,7 @@ public sealed partial class SideView
             lines.Add(new Exposure(contact, metres, theirs.Eyes, toRounds, ours.Eyes, watching,
                 _battle.HisShot(contact, hex, stance, goes: null, theirs).Chance,
                 Field.EyeOf(contact.Place, contact.Stance, theirs), Field.HeadOf(hex, stance, theirs) ?? Body.Chest(spot, stance), theirs.StoppedBy(weapon.Family))
-                { MayWatch = !watching && contact.MayHaveTurned, Leaning = theirs.Leaning, ShowsLeaning = theirs.AtLeaning, SeenLeaning = ours.Leaning, Behind = Field.CoverAgainst(hex.Hex, Field.Stand(contact.Place).Plan, out var side), BehindSide = side });
+                { MayWatch = !watching && contact.MayHaveTurned, Leaning = theirs.Leaning, ShowsLeaning = theirs.AtLeaning, SeenLeaning = ours.Leaning, Behind = Battle.CoverOf(Field, contact.Place, hex, theirs, Battle.OffGuard.No, out var side), BehindSide = side });
         }
 
         return new HexReport(hex.Hex, spot, stance, Field.CanStand(hex.Hex), Field.BuildingAt(hex.Hex)?.Id, lines.Count == 0 ? 0 : lines.Max(l => l.OfMe), lines.Sum(l => l.HitChance), lines);

@@ -34,6 +34,7 @@ public sealed class Survey
     {
         _view = view;
         Standable = view.Field.Standable().ToHashSet();
+        _toLeave = view.Own.ToDictionary(s => s.Id, s => s.Stats.Costs.Handle(view.Rules.Prices.Leave));
         foreach (var hex in Standable) if (view.ExitAt(hex) is { } exit) _exits[hex] = exit;
         _outs = _exits.GroupBy(e => e.Value.Id).ToDictionary(e => e.Key, e => e.Select(o => view.Field.Stand(o.Key).Plan).ToList());
     }
@@ -51,8 +52,22 @@ public sealed class Survey
     public void Prepare()
     {
         _ahead = true;
+        _aheadBy = System.Environment.CurrentManagedThreadId;
         try { Foresee(); }
-        finally { _ahead = false; }
+        finally { (_ahead, _aheadBy) = (false, 0); }
+    }
+
+    /// <summary>Whether the referee is at work: then the battle and all this belong to his thread.</summary>
+    public Func<bool>? Taken { get; set; }
+
+    private volatile int _aheadBy;
+    private readonly HashSet<string> _outOfTurn = new();
+
+    /// <summary>Asked from the picture while the referee works, it can find the tables half written and falls over once in many raids. So it is said every time, and the checks fail by it.</summary>
+    private void InTurn(string what)
+    {
+        if (Taken?.Invoke() != true || _aheadBy == System.Environment.CurrentManagedThreadId || !_outOfTurn.Add(what)) return;
+        Godot.GD.PushError($"{what} was asked while the referee was at work: {System.Environment.StackTrace.Split('\n').Skip(3).Take(4).Aggregate("", (all, line) => all + line.Trim() + " ")}");
     }
 
     /// <summary>He walks on by a key held down, and another step will follow: only what that needs is worked out ahead. Set from the picture's thread.</summary>
@@ -233,7 +248,7 @@ public sealed class Survey
     {
         if (Active is not { } me) return Array.Empty<Wall>();
         var feet = _view.Field.Stand(me.Hex).Plan;
-        return _view.Field.Site.Walls.Where(w => w.Matter == Matter.Glass && !_view.Field.IsBroken(w.Id) && _view.Field.ToDoor(w.Id, feet) <= 1.5 && Plan(new WindowOrder(w.Id, Gait)).Move is not null)
+        return _view.Field.Site.Walls.Where(w => w.Matter == Matter.Glass && !_view.Field.IsBroken(w.Id) && _view.Field.ToTouch(w.Id, me.Hex) <= _view.Rules.Mission.Reach && Plan(new WindowOrder(w.Id, Gait)).Move is not null)
             .OrderBy(w => _view.Field.ToDoor(w.Id, feet)).ToList();
     }
 
@@ -245,16 +260,30 @@ public sealed class Survey
 
     public double ThrowReach => _view.Rules.Grenades.Reach;
 
+    /// <summary>
+    /// What leaving costs one of ours once he is there. Worked out once for the whole raid and not asked as a plan: the words on the screen want it at any moment, and while the next orders are
+    /// being prepared on another thread the plans are not to be touched.
+    /// </summary>
+    public int ToLeave(int soldier) => _toLeave[soldier];
+
+    private readonly IReadOnlyDictionary<int, int> _toLeave;
+
+    /// <summary>Going to where he can do that, and doing it: one order, at the pace he goes at. Null where it is not to be had, or not this turn.</summary>
+    public OrderPlan? GoesTo(Order then, Hex? at = null) => !Foreshows && Plan(new GoToOrder(then, Going, at)) is { Allowed: true, First: not null } plan ? plan : null;
+
     /// <summary>The shut doors he can reach from where he stands, the nearest first.</summary>
     public IReadOnlyList<Door> ShutDoors()
     {
         if (Active is not { } me) return Array.Empty<Door>();
         var feet = _view.Field.Stand(me.Hex).Plan;
-        return _view.Field.Site.Doors.Where(d => !_view.Field.IsOpen(d.Id) && _view.Field.ToDoor(d.Id, feet) <= _view.Rules.Mission.Reach).OrderBy(d => _view.Field.ToDoor(d.Id, feet)).ToList();
+        return _view.Field.Site.Doors.Where(d => !_view.Field.IsOpen(d.Id) && _view.Field.ToTouch(d.Id, me.Hex) <= _view.Rules.Mission.Reach).OrderBy(d => _view.Field.ToDoor(d.Id, feet)).ToList();
     }
 
     public OrderPlan Plan(Order order)
-        => _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Told(Timed(order.GetType().Name, () => _view.Plan(order)));
+    {
+        InTurn(order.GetType().Name);
+        return _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Told(Timed(order.GetType().Name, () => _view.Plan(order)));
+    }
 
     // ---- the quiet ways
 
@@ -319,6 +348,7 @@ public sealed class Survey
 
     private T Timed<T>(string what, Func<T> ask)
     {
+        InTurn(what);
         using var part = Stalls.Of("survey." + what);
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         var answer = ask();

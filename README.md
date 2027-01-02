@@ -20,7 +20,8 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 |---|---|
 | Left click on one of ours or his picture, F1 to F4, Tab, Shift+Tab | choose him, the next, the one before; twice: the camera goes to him too |
 | Right click on the ground | send him there |
-| Right click on a door, the core, a panel or the generator switch beside him | use it |
+| Right click on a shut door, the core, a panel or the generator switch | use it; if it is further off he goes there first, for one price |
+| Right click on a hex of a way out, once the core is yours | asks: go and leave, or only go there |
 | Left click on an enemy or his head in the row | aim at him; Space or a second click fires, Tab is the next one |
 | Right click while aiming | back out of it |
 | 1 2 3, or the bar | the weapon's modes: snap, standard, aimed or burst |
@@ -46,7 +47,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Wheel | nearer and further, from 8 to 45 metres: the nearer, the flatter it looks |
 | Home, or a double click on the ground | back to whoever is chosen, and to the usual tilt |
 | C, F, or the wheel with Ctrl | all roofs off, and on again: then a house opens where one of ours or the pointer is in it, or somebody behind it |
-| Space, Escape or a click during an action shot | back to the camera from above at once. Two shots in five, every kill of ours, grenades among people and whoever is first seen are cut to; *Action shots* in the options switches it off |
+| Space, Escape or a click during an action shot | back to the camera from above at once. Two shots in five, every kill of ours and grenades among people are cut to; to whoever is first seen it flies, by the one who sees him, and back, and any key ends that; *Action shots* in the options switches it off |
 | F11 | window or fullscreen |
 | Escape | back out, or the menu: options, controls, restart, quit, credits |
 
@@ -83,5 +84,5 @@ bash run.sh 40 --quit-test briefing                                  # leaves at
 ```
 
 Moments for `--scenario`: `start contact shot pressed aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors lifting gassed overheard tower core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second` (the last three with `--film-vaults`: pictures of him going over it; `--film-ducks`: of whoever ducks). `--film-shots` with `--scenario shot --seed 1 --fixed-fps 60`: every effect from two to six metres, in the sun and indoors, frame by frame into `--shots`, and what it cost the card; `--only muzzle,blast` for some of them. `--unseen-test` with `--scenario shot --fixed-fps 60 --headless`: whether anything drawn or heard of a shot leads back to somebody unseen. More flags: `--at-round N`,
-`--shot-when "Being watched?"` (the picture waits for a label), `--tip see` (a tip by its name, for a picture), `--read N` (with `--auto`: through the briefing, begun N seconds after it is ready), `--careful`, `--switch`,
+`--shot-when "Being watched?"` (the picture waits for a label), `--tip see` (a tip by its name, for a picture), `--raid-log FOLDER` (the raid in words, as every raid somebody plays is told in `user://raids`, the newest ten), `--read N` (with `--auto`: through the briefing, begun N seconds after it is ready), `--careful`, `--switch`,
 `--smoke-first` (bots that creep, cut the power, throw smoke), `--smoke x,z` (a cloud for a picture; with `--as-gas` gas, at the feet of whoever is up), `--skip-briefing`, `--way gap|gate|rear|pad`, `--again N` (try again N times), `--difficulty easy|normal|hard`, `--force trainees|specialists`, `--air late|night` (two other hours, to look at; or any setting of sun and air: `Tries.cs`), `--no-hud` (nothing but the place and the people), `--rigid` (kit that does not swing, cloth without new folds), `--msaa` (edges as they were before, to compare), `--range` (as if Z had been pressed), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.

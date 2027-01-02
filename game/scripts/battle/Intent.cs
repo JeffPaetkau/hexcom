@@ -252,6 +252,7 @@ public sealed partial class Intent : Node
         if (!Open && Offer is null) return;
         Open = false;
         Offer = null;
+        Offered = null;
         Mode = Mode.Move;
         Selected = null;
         Target = null;
@@ -343,7 +344,7 @@ public sealed partial class Intent : Node
 
     public void Choose(string id)
     {
-        if (!Open || Me is not { } me) return;
+        if (!Open || Me is not { } me || MeantBy(id)) return;
         if (Actions.FirstOrDefault(a => a.Id == id) is not { } action) return;
         if (id == "pace") { if (action.Refusal is { } fixedTo) Refuse(fixedTo); else SetPace(Pace == Gait.Run ? Gait.Walk : Gait.Run); return; }
         // A shot that cannot be taken still opens the panel, which says why, so long as there is somebody to aim at.
@@ -499,6 +500,7 @@ public sealed partial class Intent : Node
 
     public void Cancel()
     {
+        if (Offered is not null) { Offered = null; Version++; return; }
         if (!Open || Mode == Mode.Move) return;
         SetMode(Mode.Move, null);
         Relist();
@@ -672,7 +674,7 @@ public sealed partial class Intent : Node
         }
 
         var from = _field.Stand(me.Hex).Plan;
-        foreach (var door in _site.Site.Doors.Where(d => _field.ToDoor(d.Id, from) < 1.8).OrderBy(d => _field.ToDoor(d.Id, from)))
+        foreach (var door in _site.Site.Doors.Where(d => _field.ToTouch(d.Id, me.Hex) <= _referee.View.Rules.Mission.Reach).OrderBy(d => _field.ToDoor(d.Id, from)))
         {
             var plan = _survey.Plan(new DoorOrder(door.Id));
             if (!plan.Allowed) continue;
@@ -707,7 +709,7 @@ public sealed partial class Intent : Node
     /// <summary>The camera goes by the rules' grid of heights, which cuts the edge of a bank; the ground as it is drawn is looked for close to what that says.</summary>
     private Vector3 Exactly(Vector3 origin, Vector3 way, Vector3 rough)
     {
-        float Above(float at) { var p = origin + way * at; return p.Y - _site.GroundAt(p.X, p.Z); }
+        float Above(float at) { var p = origin + way * at; return p.Y - _site.FloorOrGround(p.X, p.Z); }
         var about = origin.DistanceTo(rough);
         for (float at = Math.Max(0, about - 1f), last = at; at < about + 1f; last = at, at += 0.1f)
         {
@@ -730,6 +732,8 @@ public sealed partial class Intent : Node
         if (_hud.Glancing && Open) return;
         Foreshow();
         var before = (Hover, HoverUnit, HoverDoor, HoverPane, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn);
+        // The way stays shown while he is asked about it.
+        if (Offered is not null) return;
         Hover = null;
         HoverUnit = null;
         HoverDoor = null;
@@ -755,7 +759,7 @@ public sealed partial class Intent : Node
                 HoverDoor = DoorUnder(origin, direction, origin.DistanceTo(at) + 0.5f);
                 Settle(at);
                 // The thing itself, and not only the ground at its foot: only what he can use from where he stands, for the rest is in the way of the ground.
-                HoverPlace ??= PlaceUnder(origin, direction);
+                _onThing = PlaceUnder(origin, direction) is { } thing && (HoverPlace = thing) is not null;
                 if (Open && Mode == Mode.Move && HoverDoor is null) HoverPane = _survey.Panes().FirstOrDefault(p => Crosses(p.A, p.B, p.Foot, p.Top, origin, direction) < origin.DistanceTo(at) + 0.5f)?.Id;
             }
         }
@@ -822,7 +826,10 @@ public sealed partial class Intent : Node
     private Rules.Sites.Place? PlaceUnder(Vector3 origin, Vector3 direction)
         => !Open || _referee.Busy || Mode != Mode.Move ? null : _site.Site.Places
             .Where(p => p.Kind is PlaceKind.Objective or PlaceKind.Alarm or PlaceKind.Power && Crate.OfPlace(_site.Site, p.Id, _footing.At)?.Met(origin, direction) is not null)
-            .FirstOrDefault(p => _survey.Plan(new UseOrder(p.Id)).Allowed);
+            .FirstOrDefault(p => _survey.Plan(new UseOrder(p.Id)).Allowed || _survey.GoesTo(new UseOrder(p.Id)) is not null);
+
+    /// <summary>It is the thing itself that is pointed at, and not the ground at its foot.</summary>
+    private bool _onThing;
 
     private string? DoorUnder(Vector3 origin, Vector3 direction, float limit)
     {
@@ -914,6 +921,10 @@ public sealed partial class Intent : Node
             if (HoverPlace is { } place && _survey.Plan(new UseOrder(place.Id)).Allowed) return (new UseOrder(place.Id), Actions.FirstOrDefault(a => a.Id == "use")?.Name ?? "Use it");
             if (HoverDoor is { } door && Actions.FirstOrDefault(a => a.Id == $"door:{door}") is { } handy && _survey.Plan(new DoorOrder(door)).Allowed) return (new DoorOrder(door), handy.Name);
             if (HoverPane is { } pane && _survey.Plan(new WindowOrder(pane, Pace)) is { Allowed: true } through) return (through.Order, ThroughGlass);
+            // Further off: he goes there first. Only for what is pointed at itself, for the ground beside it is there to walk on, and not to shut a door he means to go through.
+            if (HoverPlace is { } thing && _onThing && _survey.GoesTo(new UseOrder(thing.Id)) is { } fetch)
+                return (fetch.Order, thing.Kind switch { PlaceKind.Objective => "Go, take the core", PlaceKind.Power => "Go, cut the power", _ => "Go, cut the alarm" });
+            if (HoverDoor is { } there && !_field.IsOpen(there) && _survey.GoesTo(new DoorOrder(there)) is { } opens) return (opens.Order, _field.IsLocked(there) ? "Go, kick door in" : "Go, open door");
             return null;
         }
     }

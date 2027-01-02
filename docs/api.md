@@ -319,9 +319,9 @@ side by side.
 - `Role` says what somebody is there to do and is what the minds and the figures go by. It says nothing about his body or his weapon, so among trainees
   our four keep theirs, but `Title` ("Trainee") is what a player should read.
 - An opponent whose weapon nobody has made out is taken to carry what most of his side carry: `SideView.UsualWeapon`.
-- **Cover** is by the side of the hex: `Field.CoverOf(hex)[side]` is `None Half Full`, side 0 to 5 in the order of `Hex.Directions` (from `Corner(i)` to `Corner(i + 1)`), for the
+- **Cover** is by the side of the hex: `Field.CoverOf(hex)[side]` is `None Quarter Half ThreeQuarters Full`, 0 to 4 quarters of him hidden (`cover.Name()` in words), side 0 to 5 in the order of `Hex.Directions` (from `Corner(i)` to `Corner(i + 1)`), for the
   shields. It is kept until a door, a pane or the power changes, which `Field.Version` counts. `Field.CoverAgainst(hex, from, out side)` is what counts against a shooter there: the
-  side towards him, the better of two within 10 degrees of the corner between them, and nothing if he looks along the wall or has come round it, though the shield stands there.
+  same reckoning the very way he lies, so the two agree over the middle of a side; `side` is the one towards him, or -1. `Tall(side)`: too high to look over, which the quarters do not say. Doorways count as open, and `BeforeDoor`, `Door(side)` say that he would stand right before one.
 - **Chance to hit** is a sum of whole points: `ShotPlan.Terms` has them (`Kind`, `Label`, `Points`), the weapon's first, and they add up to `Chance`. `Behind` and `BehindSide` say what he has
   against this shot, `Flanked` that he has nothing (also in `ShotAfter` and `SideView.Exposure`). Whoever suspects nothing has no cover and is not called flanked. How much of him shows is no
   part of it: `Exposure` above 0 means only that there is a line. A move, a reaction, a forecast, the range overlay and the guards all take the same sum (`Battle.Chance.cs`, numbers in `ShootingRules`).
@@ -420,10 +420,23 @@ side by side.
   near a handset (that of a fallen guard counts), or is within earshot of whoever gives the orders by voice. `OrderSaid`: `Close` a way out (`ExitId`, `People`), `Follow` from a landmark, `GoTo` a landmark;
   `Close` first. It is what was said and nothing more: no place of anybody, no answer, no word of who arrived. Of a second order only what is new is said. Whoever leads settles who goes where before he
   speaks, so what is heard is what is ordered; if it is cut short, nobody hears it and nobody goes.
-- `view.WaysOut(soldier)`: every way out by walking distance, the nearest first. `Manned`: one of them was seen or heard within 12 m of its last 30 m in the last four rounds and is not known to be down; false
+- `view.WaysOut(soldier)`: every way out by walking distance, the nearest first, with what it costs him walking (`Cost`). `Manned`: one of them was seen or heard within 12 m of its last 30 m in the last four rounds and is not known to be down; false
   says nothing. `OrderedClosed`: the round in which the squad heard it ordered closed. Which one to take is for the player.
 - **Who has no idea of us does not fire.** `MayFireBack` is No for a guard who was not alerted when he was last read, as long as there is no alarm. He is in `Back` only if the order gives him away, and then
   with `IfHeNotices`: what there is to name is the notice (`Witnesses`). Whoever a grenade would hurt, or burst within 10 m of, is in `Back` with a snap shot.
 - **The dark.** With the power off every guard is suspicious at once and the warier for good (`MissionRules.InTheDark`), they carry lamps (within 15 m before him a guard sees one who crouches as one who
   stands, `NoticeRules.LampMetres`), one of them goes to look to the core and calls it in if the stand is empty, and the relief comes 5 rounds later.
 - Nobody gets up and down again and again for a shot he does not get: once from each place.
+- **Who sees one of ours in his own turn acts in that turn** (Jeff, 2 January 2027: "If he had AP when he saw me he should have done something intellegent with it. Either get behind cover or shoot me").
+  A guard's walk stops when one of ours comes into his own view, also if he is alerted already, and he plans again with the points he has left. Before he ends his turn, or holds his arc, in plain sight
+  (within 25 m, no half cover or better) he shoots if it is worth it, and within 6 m it nearly always is; else he gets down or out of the line, and shuts the door on them if he has his hand on it; else he
+  calls. Before this a guard had a 30 % chance to freeze at the first sight of anybody: the 45 points he did not use went into his bank, and he fired with them in our turn. That number is gone.
+- **The stare in his own turn.** A guard who expected nobody pays the two seconds out of his own points (`Stared`), and uses what is left at once. If he has not that much left he has nothing in the bank either.
+- **`RaidLog`** (Minds): a raid in words for a file, with the points each guard had left, whom he saw and what he had in mind when he ended his turn. It knows everything and is never for the screen.
+- **At arm's length.** Doors, windows, panels, the switch and the core are used from within `MissionRules.Reach`, 1.1 m from the middle of him to the nearest edge, and not through anything solid
+  (`Field.ToTouch`). At 1.0 five of the eleven doors could not be opened from beside the frame on one side; at 1.1 it is three: the front door of the command block from inside (1.15 m), the north door of the
+  barracks from outside (1.18 m), and the west door of the command block from inside, where the corridor is no wider than the door. There he stands before it.
+- **`GoToOrder(Then, Gait)`**: go to where he can do it from, and do it. One price: `First.Cost` is the way, the rest is the thing itself. He takes the place that costs the fewest points to get to, beside the frame
+  if two cost the same, and never goes through the door he is sent to. If somebody new comes into sight on the way, or he is hit, he does not do it (`StoppedBefore`) and keeps the points for it. If he can
+  do it from where he stands, he does.
+  With `LeaveOrder` it is "go and leave": to the hex pointed at (`To`), or without one to the nearest he can leave from. Whoever carries the core cannot be sent running.

@@ -51,8 +51,8 @@ the game away first is the next thing to mend. The same for sound with the eyes 
 - **The grid** is light on the ground: its thin lines make whatever lies there a little brighter, and in a dark room every mark is dim. A hex without lines is not free,
   unless the option "Grid" has them off.
   Blue border: he can still fire from there; brass: he only gets there; both faint along a wall. Shields stand along their edge
-  and never turn to the viewer; a bar on the ground says the same edge when one is seen edge-on, and is all the neighbouring hexes have. Solid is full cover, filled to the middle half, amber flanked.
-  Yellow and red wash: he would be noticed. `GridView` holds all of it, `Marks.ShowGrid` draws it: 0.7 ms at 4K.
+  and never turn to the viewer; a bar on the ground says the same edge when one is seen edge-on, and is all the neighbouring hexes have. Both are filled by the quarters that side hides of him; solid is full cover, amber flanked.
+  Yellow and red wash: he would be noticed. Green tiles in a way out: from there he still gets away this turn; where a guard would see him they are only a frame, round the wash. `GridView` holds all of it, `Marks.ShowGrid` draws it: 0.7 ms at 4K.
 - **The one outline**: of ours and of enemies in sight, where a thing hides them from the camera, thin and dim, and nothing of it in the open.
 - **Marks stay**: the last 144 holes, 16 scorches, 600 footprints in soft ground, 320 chips under the walls. Nobody unseen leaves a print.
 - **A hit stands still** for 60 ms, one that ends somebody for 130 (`Effects.HitStop`), once for a burst.

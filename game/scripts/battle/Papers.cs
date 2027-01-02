@@ -22,7 +22,7 @@ public static class Papers
             SquadChoice.Ask(rosters[difficulty].Any(r => r.Title is not null) ? 0 : 1),
             new OptionView("difficulty", "Garrison", OptionKind.Choice, difficulty, new[] { "Easy", "Normal", "Hard" })
             {
-                Details = rosters.Zip(new[] { "Slow to settle on anything.", "They make mistakes, but not many twice.", "They waste no time and seldom choose badly." }, (r, how) => $"{Strength(r)} {how}").ToArray(),
+                Details = rosters.Zip(new[] { "They shoot worse than you do, and give up sooner.", "They make mistakes, but not many twice.", "They waste no time and seldom choose badly." }, (r, how) => $"{Strength(r)} {how}").ToArray(),
             },
         },
         Kind = "Raid",

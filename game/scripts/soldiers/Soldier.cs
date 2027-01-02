@@ -38,7 +38,7 @@ public partial class Soldier : Node3D
     private Motion? _motion;
     private FallMotion? _fallen;
 
-    private Pose _slow, _pose, _shown;
+    private Pose _slow, _pose, _shown, _will;
     private bool _started;
     private float _crouch, _walking, _seed;
     private SoldierPace _pace = SoldierPace.Walk;
@@ -263,11 +263,42 @@ public partial class Soldier : Node3D
         if (!Leaning) Do(new FaceMotion(s => s.YawTo(target)), lower: true);
         bool kneels = Stance == SoldierStance.Crouched;
         bool over = kneels && BehindSomethingLow(target);
-        return Do(new Throwing(!over && Flat(target - GlobalPosition) < TossUnder ? ThrowKind.Toss : kneels ? ThrowKind.Knee : ThrowKind.Long, target, Fx.Lob.Leaves(GlobalPosition + Vector3.Up * 1.6f, target, peak).Length(), kneels, over, shell ?? new Color(0.12f, 0.14f, 0.13f)));
+        float far = Flat(target - GlobalPosition);
+        return Do(new Throwing(!over && far < TossUnder ? ThrowKind.Toss : kneels || far < StepsFrom || Tight(target) ? ThrowKind.Half : ThrowKind.Long, target, Fx.Lob.Leaves(GlobalPosition + Vector3.Up * 1.6f, target, peak).Length(), kneels, over, RoomAbout(target), shell ?? new Color(0.12f, 0.14f, 0.13f)));
     }
 
     /// <summary>Nearer than this he throws underhand.</summary>
     private const float TossUnder = 8;
+
+    /// <summary>From here on he takes a step into it.</summary>
+    private const float StepsFrom = 13;
+
+    /// <summary>How far it is to what stands at his right, at his left and behind him when he faces a place, a metre at most.</summary>
+    private Vector3 RoomAbout(Vector3 target)
+    {
+        if (Barrier is not { } barrier) return Vector3.One;
+        Vector3 way = ((target - GlobalPosition) with { Y = 0 }).Normalized(), right = way.Cross(Vector3.Up);
+        float low = Stance == SoldierStance.Crouched ? 0.85f : 1.15f;
+        return new(Far(right), Far(-right), Far(-way));
+
+        float Far(Vector3 to)
+        {
+            for (float off = 0.25f; off < 1; off += 0.05f)
+                for (float up = low; up < low + 0.7f; up += 0.3f)
+                    if (barrier(GlobalPosition + to * off + Vector3.Up * up) > -0.04f) return off;
+            return 1;
+        }
+    }
+
+    /// <summary>No room for a step and an arm right back behind him.</summary>
+    private bool Tight(Vector3 target)
+    {
+        if (Barrier is not { } barrier) return false;
+        Vector3 way = ((target - GlobalPosition) with { Y = 0 }).Normalized(), right = way.Cross(Vector3.Up);
+        foreach (Vector3 off in new[] { way * 0.75f + Vector3.Up * 0.6f, way * 0.75f + Vector3.Up * 1.5f, right * 0.65f + Vector3.Up * 1.4f, right * 0.45f - way * 0.65f + Vector3.Up * 1.5f, -way * 0.55f + Vector3.Up * 0.8f })
+            if (barrier(GlobalPosition + off) > -0.05f) return true;
+        return false;
+    }
 
     /// <summary>There is something between him and the place that he kneels behind and can throw over.</summary>
     private bool BehindSomethingLow(Vector3 target)
@@ -717,7 +748,7 @@ public partial class Soldier : Node3D
 
         float k = 1 - Mathf.Exp(-(_target != null ? dt : act) / (_target != null ? 0.075f : 0.095f));
         Pose want = Wanted();
-        _slow = Pose.Lerp(_slow, want, k);
+        _slow = Pose.Lerp(_slow, want, k); _will = want;
         _pose = Pose.Lerp(_pose, _slow, k);
         Pose p = _pose;
 
@@ -767,6 +798,7 @@ public partial class Soldier : Node3D
         // Nobody has his weight on a knee whose boot is in the air.
         if (_feet[0].Moving) p.DownL = 0;
         if (_feet[1].Moving) p.DownR = 0;
+        _solver.Lifts = Lift == null || _close <= 0 && !Seated || _fallen != null ? null : _lifted ??= Lifted;
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         _sags = _motion?.Share == null ? Mathf.Min(0.2f, _sags + _solver.Pulled) : 0;
         if (Squeeze()) _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
@@ -810,7 +842,16 @@ public partial class Soldier : Node3D
         for (int i = 0; i <= 6; i++) yield return ("Weapon", ToGlobal(_solver.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f)));
     }
 
-    /// <summary>For the demo's checks: where a boot that bears on the ground is really drawn, in the world; null while it is in the air.</summary>
+    /// <summary>For checks: the underside of each boot that bears on the ground, below the joint of the toes, as it is drawn.</summary>
+    internal IEnumerable<Vector3> Soles()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            int toes = i == 0 ? Rig.ToesL : Rig.ToesR;
+            if (_gait.Active ? !_gait.InAir(i) : !_feet[i].Moving) yield return ToGlobal(_solver.Joints[toes] + _solver.Turns[toes] * new Vector3(0, -Rig.Rest[toes].Y, 0));
+        }
+    }
+
     internal float BootYaw(int side) => _feet[side].Yaw;
 
     internal float Pulled => _solver.Pulled;

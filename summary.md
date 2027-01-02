@@ -3,7 +3,7 @@
 Turn-based sci-fi squad tactics, desktop, Godot 4.7.2 .NET for the picture and an engine-free C# rules library.
 
 **Current goal (Jeff, 2027-01-01): one solid raid that feels close to classic XCOM 2**, with enemies that behave like people.
-A free camera above a visible hex grid, our turn and then theirs, half and full cover, AP kept, enemies shared by the squad, a
+A free camera above a visible hex grid, our turn and then theirs, cover in quarters, AP kept, enemies shared by the squad, a
 photorealistic picture, action shots. The game before (his own eyes, initiative, walking by hand) is on tag `tonight-joined-14h`. No campaign yet.
 
 | Read | For |

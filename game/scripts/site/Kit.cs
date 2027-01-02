@@ -71,6 +71,9 @@ internal sealed class Kit
     public bool Empty => _i.Count == 0 && _di.Count == 0;
     public int Triangles => _i.Count / 3 + _di.Count / 3;
 
+    /// <summary>Where somebody wants to know what a thing is made of: every box, drum and plinth, in the axes of its frame.</summary>
+    public List<(Transform3D Frame, Vector3 Middle, Vector3 Size)>? Solid { get; init; }
+
     /// <summary>Work in a part's own axes until the matching <see cref="Pop"/>.</summary>
     public void Push(Transform3D local)
     {
@@ -153,6 +156,7 @@ internal sealed class Kit
     /// <summary>A box about its middle, bevelled on every edge.</summary>
     public void Box(Vector3 middle, Vector3 size, Finish f, float bevel = 0.03f, bool bottom = true)
     {
+        Solid?.Add((Frame, middle, size));
         var h = size / 2f;
         bevel = Mathf.Min(bevel, Mathf.Min(h.X, Mathf.Min(h.Y, h.Z)) * 0.8f);
         if (bevel < 0.002f) bevel = 0f;
@@ -207,6 +211,7 @@ internal sealed class Kit
     /// <summary>A block narrower at the top than the foot: a plinth, a hood, a turret.</summary>
     public void Taper(Vector3 foot, Vector2 below, Vector2 above, float height, Finish f, float bevel = 0.03f, Vector2 lean = default)
     {
+        Solid?.Add((Frame, foot + Vector3.Up * height / 2, new(Mathf.Min(below.X, above.X), height, Mathf.Min(below.Y, above.Y))));
         Vector3 Low(float x, float z) => foot + new Vector3(x * below.X / 2, 0, z * below.Y / 2);
         Vector3 High(float x, float z, float inset) => foot + new Vector3(lean.X + x * (above.X / 2 - inset), height, lean.Y + z * (above.Y / 2 - inset));
         Vector3 Shoulder(float x, float z)
@@ -323,7 +328,10 @@ internal sealed class Kit
 
     /// <summary>A drum on end with softened rims.</summary>
     public void Drum(Vector3 foot, float radius, float height, Finish f, int sides = 16, float bevel = 0.03f)
-        => Lathe(new Vector2[] { new(radius - bevel, 0), new(radius, bevel), new(radius, height - bevel), new(radius - bevel, height), new(0, height) }, f, sides, foot);
+    {
+        Solid?.Add((Frame, foot + Vector3.Up * height / 2, new(radius * 2, height, radius * 2)));
+        Lathe(new Vector2[] { new(radius - bevel, 0), new(radius, bevel), new(radius, height - bevel), new(radius - bevel, height), new(0, height) }, f, sides, foot);
+    }
 
     /// <summary>A round bar between two points.</summary>
     public void Bar(Vector3 a, Vector3 b, float radius, Finish f, int sides = 8, bool caps = true)

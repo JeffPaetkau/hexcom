@@ -56,6 +56,7 @@ public sealed class CommandLine
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places") || Has("--acts");
         Trials = Has("--trials");
         Lead = Text("--lead");
+        RaidLog = Text("--raid-log");
         HandTest = Lead is not null || Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--stance-test") || Has("--exit-test") || Has("--cut-test") && !Auto;
         CutWatch = Has("--cut-test") && Auto;
         WallWatch = Has("--wall-watch");
@@ -211,6 +212,9 @@ public sealed class CommandLine
 
     /// <summary>A raid is played from outside, by words in this folder; the orders are kept there and played again at the next start.</summary>
     public string? Lead { get; }
+
+    /// <summary>The folder a raid is told in that nobody plays; one somebody plays has user://raids.</summary>
+    public string? RaidLog { get; }
 
     /// <summary>Play part of a turn with made-up mouse and key events and say what came of each.</summary>
     public bool HandTest { get; }

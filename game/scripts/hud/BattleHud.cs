@@ -185,6 +185,7 @@ public partial class BattleHud : CanvasLayer
     private readonly GasPanel _gas = new();
     private readonly ReactionPanel _reaction = new();
     private readonly HexTip _tip = new();
+    private readonly ChoicePart _choice = new();
     private readonly TurnSweep _sweep = new();
     private readonly BannerPart _banner = new();
     private readonly ExchangePart _exchange = new();
@@ -204,7 +205,7 @@ public partial class BattleHud : CanvasLayer
         Layer = 10;
         HudPart.ForgetPortraits();
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _mission, _time, _log, _team, _heads, _bar, _end, _target, _blast, _smoke, _knife, _gas, _reaction, _range, _tips, _exchange, _banner, _sweep, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _mission, _time, _log, _team, _heads, _bar, _end, _target, _blast, _smoke, _knife, _gas, _reaction, _range, _tips, _exchange, _banner, _sweep, _tip, _choice, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -435,7 +436,7 @@ public partial class BattleHud : CanvasLayer
     {
         if (State.Turn != HudSide.Ours || State.Phase is not (HudPhase.Orders or HudPhase.Busy) || _sinceTurn <= 0.3) return;
         if (State.Phase == HudPhase.Busy && (_ended == State.Round || _asked != State.Round || _wished is not null)) return;
-        if (State.CanAct > 0 && _sure <= 0) { _sure = SureFor; _end.Dirty(); return; }
+        if ((State.CanAct > 0 || State.CanLeave is not null) && _sure <= 0) { _sure = SureFor; _end.Dirty(); return; }
         if (State.Phase == HudPhase.Orders) { EndNow(); return; }
         (_sure, _wished) = (0, (State.Round, State.Enemies.Select(e => e.Id).ToHashSet()));
         _end.Dirty();
@@ -647,7 +648,7 @@ public partial class BattleHud : CanvasLayer
         if (button.Pressed) { _rightAt = button.Position; return; }
         var click = _rightAt is { } from && from.DistanceTo(button.Position) < 6f;
         _rightAt = null;
-        if (click && State.Phase == HudPhase.Orders && Backable) Cancelled?.Invoke();
+        if (click && State.Phase == HudPhase.Orders && State.Choice is null && Backable) Cancelled?.Invoke();
         // Never marked as used: the camera has to see the button come up again.
     }
 
@@ -656,7 +657,7 @@ public partial class BattleHud : CanvasLayer
     {
         get
         {
-            if (State.Target is not null) return true;
+            if (State.Target is not null || State.Choice is not null) return true;
             if (State.Selected is not { } id) return false;
             foreach (var action in State.Actions) if (action.Id == id) return action.Kind != ActionKind.Move;
             return true;

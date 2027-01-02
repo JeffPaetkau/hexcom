@@ -79,8 +79,18 @@ public sealed partial class Playback
                     || target is not null && ((!hits || kills) && action.CloseOn(target, shooter.Chest, kills) || hits && action.CloseOnHit(target, shooter.Chest)))) return false;
                 Note($"{(close ? "close wanted, " : "")}{(s.Leaning ? "leaning, " : "")}{action.Told}; {(kills ? "kill" : "shot")} of {(ours ? "ours" : "theirs")} at {shooter.Chest.DistanceTo(at):0} m");
                 _hud.CutTo(Tell(s, new List<ShotFired> { s }, false));
-                // Long enough to read who fires at whom.
-                Hold(0.35);
+                // Long enough to read who fires at whom. Whoever has ducked meanwhile behind what he stands at is gone to, for a hit belongs to somebody who is seen.
+                Hold(0.35, () =>
+                {
+                    if (!hits || target is not { } struck || !action.Loses(struck)) return;
+                    // Two pictures in a fifth of a second would be a flicker: each is there long enough to be read.
+                    HoldUntil(() => action.Since > 0.5f || !action.Holding, 2 * Rate, () =>
+                    {
+                        if (!action.Loses(struck) || !action.CloseOnHit(struck, shooter.Chest)) return;
+                        Note($"{action.Told}; he has ducked, so to him");
+                        Hold(0.3 * Rate);
+                    });
+                });
                 return true;
             case Knifed k when Drawn(k.By) is { } hand && Drawn(k.Soldier) is { Down: false } other:
                 if (!action.Beside(hand, other)) { Note($"no cut: {action.Told}; {(k.Down ? "knife" : "knife that fails")}"); return false; }
@@ -141,23 +151,64 @@ public sealed partial class Playback
     /// <summary>Somebody new in sight while it is quiet is cut to, one for a group; and then nobody need glide there first.</summary>
     private bool WillMeet(ContactChanged c) => Action is not null && !Hurrying && !Instant && !_stage.Fighting && _clock - _bannered > 60 && _stage.ArrivedOf(c.Observer) is not null;
 
-    /// <summary>He has come into view and stands there: his face, and not his back, or past the shoulder of whoever saw him.</summary>
-    private void Meet(int subject, int observer)
+    /// <summary>Who has come into view and is still to be gone to: all those of one moment together.</summary>
+    private readonly List<(int Subject, int Observer)> _meeting = new();
+
+    private Sighting? _sighting;
+
+    /// <summary>The line between two, which is made when it is first needed.</summary>
+    private Sighting Join
     {
-        if (Action is not { } action || Hurrying || Drawn(subject) is not { Down: false } met) return;
+        get
+        {
+            if (_sighting is null) AddChild(_sighting = new Sighting());
+            return _sighting;
+        }
+    }
+
+    /// <summary>Another new one of theirs comes into view before anything else happens.</summary>
+    private bool MoreToMeet()
+        => _waiting.TakeWhile(w => w is not (Snapshot or Stepped or TurnBegan or ShotFired or Reacted)).OfType<ContactChanged>().Any(c => _stage.IsOurs(c.Observer) && Cast.Drawn(c.Contact) && !_announced.Contains(c.Subject));
+
+    /// <summary>
+    /// The nearest of them is flown to, by whoever saw him, and the others are marked. Of him his face if he half looks this way, but always from the side he is seen from: a
+    /// lens that had gone round him would leave nobody knowing where he stands.
+    /// </summary>
+    private void Meet()
+    {
+        var all = _meeting.Select(m => (Man: Drawn(m.Subject), Finder: _cast.Of(m.Observer), m.Observer)).Where(m => m.Man is { Down: false }).OrderBy(m => m.Finder?.Feet.DistanceTo(m.Man!.Feet) ?? 99).ToList();
+        _meeting.Clear();
+        if (Action is not { } action || Hurrying || all.Count == 0) return;
+        var (met, finder) = (all[0].Man!, all[0].Finder is { Down: false } one ? one : null);
+        var others = all.Skip(1).Select(m => m.Man!.Feet).ToList();
         action.Told = "";
         _ofBurst = false;
-        var finder = _cast.Of(observer);
-        var face = action.CloseOn(met, met.Chest + Bearings.Ahead(met.Bearing) * 3f);
-        if (face || finder is { Down: false } && action.OverShoulder(finder, met.Chest, null, met))
+        var from = finder?.Feet ?? met.Feet + Bearings.Ahead(met.Bearing);
+        var side = Bearings.From(met.Feet, from);
+        var found = action.CloseOn(met, met.Chest + Bearings.Ahead(side + Mathf.Clamp(Bearings.Difference(side, met.Bearing), -50f, 50f)) * 3f)
+            || finder is not null && action.OverShoulder(finder, met.Chest, null, met);
+        action.FlyTo(met, finder, others);
+        Join.Of(met, finder, others, alone: false);
+        if (finder is not null) _hud.Sights(_stage.ArrivedOf(all[0].Observer)?.Name ?? "Somebody", NameOf(met.Id), Mathf.RoundToInt(from.DistanceTo(met.Feet)), Whereabouts(from, met.Feet));
+        Note($"{(found ? "" : "no place for a picture of him, ")}{action.Told}; {NameOf(met.Id)}{(met.Feet.Y - _site.GroundAt(met.Feet.X, met.Feet.Z) > 1.5f ? " up there" : "")} first seen at {from.DistanceTo(met.Feet):0} m with {others.Count} more");
+    }
+
+    /// <summary>By a house if he is at one, and else which way from him who sees him.</summary>
+    private string Whereabouts(Vector3 from, Vector3 at)
+    {
+        var plan = new Rules.Sites.Point(at.X, at.Z);
+        foreach (var building in _site.Site.Buildings)
         {
-            Note($"{action.Told}; first seen at {finder?.Feet.DistanceTo(met.Feet):0} m, {(face ? "his face" : "over the shoulder")}");
-            action.Done(1.6f);
-            return;
+            var name = building.Id switch { "main" => "the command block", "shed" => "the generator hut", _ => "the " + building.Name.ToLowerInvariant() };
+            if (Rules.Sites.Plan.Inside(building.Outline, plan)) return "in " + name;
+            for (var i = 0; i < building.Outline.Count; i++)
+            {
+                Rules.Sites.Point a = building.Outline[i], b = building.Outline[(i + 1) % building.Outline.Count];
+                var near = Geometry2D.GetClosestPointToSegment(new Vector2(at.X, at.Z), new Vector2((float)a.X, (float)a.Z), new Vector2((float)b.X, (float)b.Z));
+                if (near.DistanceTo(new Vector2(at.X, at.Z)) < 4f) return "at " + name;
+            }
         }
-        Note($"no cut: {action.Told}; first seen");
-        _eye.Look(met.Feet);
-        Hold(0.8 * Rate);
+        return Bearings.Words(Bearings.From(from, at));
     }
 
     /// <summary>A shot has done what it does: the picture stays for a moment; where somebody falls, until he is down and hardly longer.</summary>
@@ -171,14 +222,21 @@ public sealed partial class Playback
     private void SeesItBurst(Vector3 from, Vector3 to)
     {
         if (Action is not { } action || Hurrying || Instant || _waiting.Count == 0) return;
-        // Those it hurts first, and of them those it kills; if it hurts nobody, whoever had it fall beside him.
+        // Those it hurts first, and of them those it kills; if it hurts nobody, whoever had it fall beside him, and not behind a wall.
         var comes = _waiting.TakeWhile(w => w is not Snapshot).ToList();
-        var near = _cast.All.Where(a => !a.Down && Seen(a.Id) && a.Feet.DistanceTo(to) < 6f)
-            .OrderBy(a => comes.Any(c => c is WentDown { FoundSo: false } d && d.Soldier == a.Id) ? 0 : comes.Any(c => c is Hurt h && h.Soldier == a.Id) ? 1 : 2).ThenBy(a => a.Feet.DistanceTo(to)).ToList();
-        if (near.Count == 0 || comes.OfType<GrenadeBurst>().FirstOrDefault() is not { } bang) return;
+        var ranked = _cast.All.Where(a => !a.Down && Seen(a.Id) && a.Feet.DistanceTo(to) < 6f)
+            .Select(a => (Man: a, Rank: comes.Any(c => c is WentDown { FoundSo: false } d && d.Soldier == a.Id) ? 0 : comes.Any(c => c is Hurt h && h.Soldier == a.Id) ? 1 : 2))
+            .Where(a => a.Rank < 2 || action.Reaches(to, a.Man)).OrderBy(a => a.Rank).ThenBy(a => a.Man.Feet.DistanceTo(to)).ToList();
+        var (near, harmed) = (ranked.Select(a => a.Man).ToList(), ranked.Count(a => a.Rank < 2));
+        if (comes.OfType<GrenadeBurst>().FirstOrDefault() is not { } bang) return;
+        if (near.Count == 0)
+        {
+            Note($"no cut: grenade at {to:0.0} that reaches nobody in sight");
+            return;
+        }
         action.Told = "";
         _ofBurst = true;
-        var any = action.Burst(to, from, near.Take(3).ToList(), _effects.HazeToCome(to, (float)bang.Radius));
-        Note(any ? $"{action.Told}; grenade among {near.Count}, of {action.Of!.Id}{(action.Opens is { } home ? $", {home} open" : "")}" : $"no cut: {action.Told}; grenade among {near.Count}");
+        var any = action.Burst(to, from, near.Take(3).ToList(), harmed, _effects.HazeToCome(to, (float)bang.Radius));
+        Note(any ? $"{action.Told}; grenade among {near.Count}, {harmed} hurt, of {action.Of!.Id}{(action.Opens is { } home ? $", {home} open" : "")}" : $"no cut: {action.Told}; grenade among {near.Count}, {harmed} hurt");
     }
 }

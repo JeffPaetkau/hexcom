@@ -10,7 +10,7 @@ namespace Hexcom.Game.Play;
 /// time. It stands still but for a slow drift, and cuts back. Where no place is found from which it can be seen without a wall, a hill or a back before the
 /// lens, there is no cut.
 /// </summary>
-public sealed class ActionCamera : ILensHolder
+public sealed partial class ActionCamera : ILensHolder
 {
     /// <summary>So near to anything solid the lens never comes, and so near to anybody, metres.</summary>
     private const float OffWalls = 0.22f, OffPeople = 0.55f;
@@ -49,13 +49,14 @@ public sealed class ActionCamera : ILensHolder
     public ActionCamera(Solids solids, Func<float, float, float> ground, Func<IEnumerable<Actor>> people, Func<Vector3, Vector3, float> haze, Func<Vector3, Vector3, string?, string?> drawn)
         => (_solids, _ground, _people, _haze, _drawn) = (solids, ground, people, haze, drawn);
 
-    public bool Holding => _shot is not null;
+    public bool Holding => _shot is not null || _flight is not null;
 
     /// <summary>It was cut to another place in this frame: what fades elsewhere is to be there at once.</summary>
     public ulong CutOn { get; private set; }
 
     /// <summary>What is sharp in this picture, and how deep; null for all of it.</summary>
-    public ShotFocus? Focus { get; private set; }
+    public ShotFocus? Focus => Softly(_focus);
+    private ShotFocus? _focus;
 
     /// <summary>The house whose roof is off in this picture; every other is shut.</summary>
     public string? Opens { get; private set; }
@@ -65,7 +66,7 @@ public sealed class ActionCamera : ILensHolder
 
     /// <summary>For tests: how many cuts there were, and how many found no place.</summary>
     public int Cuts { get; private set; }
-    public float Since => _since;
+    public float Since => _flight is null ? _since : _flown;
     public int Blocked { get; private set; }
 
     /// <summary>What was in the way where no place was found last, and how often.</summary>
@@ -86,11 +87,13 @@ public sealed class ActionCamera : ILensHolder
     public void CutBack()
     {
         if (Holding) (CutOn, After) = (Engine.GetProcessFrames(), _over is { } at ? _since - at : null);
-        (_shot, Focus, Opens, Of) = (null, null, null, null);
+        Ends();
     }
 
     public LensPose? Carry(float delta, LensPose free)
     {
+        _free = free;
+        if (_flight is not null) return Fly(delta, free);
         if (_shot is not { } shot) return null;
         _since += delta;
         if (_until is { } over && ((_patience -= delta) <= 0 || over())) (_until, _waits, _over) = (null, false, _since);
@@ -99,12 +102,29 @@ public sealed class ActionCamera : ILensHolder
         // Nobody has him in sight any more: then it is a picture of nobody.
         if (_bursts && Of is { Showing: Showing.Hidden }) { CutBack(); return null; }
         if (InDust(shot.To.At, delta, ends)) ends = false;
+        ends |= Gone(shot.From.At, delta);
         if (_since > AtMost || ends) { CutBack(); return null; }
+        return Drift(shot, delta);
+    }
+
+    private LensPose Drift((LensPose From, LensPose To) shot, float delta)
+    {
         // Two seconds take it half the way, and it never stops: a picture that stands quite still looks as if the game did.
         var t = 1f - Mathf.Exp(-_since * 0.35f);
         var at = shot.From.At.Lerp(shot.To.At, t);
         MakeWay(at, delta);
-        return shot.From with { At = at + _gone, Yaw = Mathf.LerpAngle(shot.From.Yaw, shot.To.Yaw, t), Pitch = Mathf.Lerp(shot.From.Pitch, shot.To.Pitch, t) };
+        return Aside(shot.From with { At = at + _gone, Yaw = Mathf.LerpAngle(shot.From.Yaw, shot.To.Yaw, t), Pitch = Mathf.Lerp(shot.From.Pitch, shot.To.Pitch, t) }, delta);
+    }
+
+    private float _away;
+
+    /// <summary>It is over, and he has drawn back behind something: of nobody the picture need not stay.</summary>
+    private bool Gone(Vector3 at, float delta)
+    {
+        if (_since <= delta) _away = 0;
+        if (_bursts || _waits || Of is not { } of) return false;
+        _away = _drawn(at, of.Chest, Opens) is not null && _drawn(at, HeadOf(of), Opens) is not null ? _away + delta : 0;
+        return _away > 0.25f;
     }
 
     /// <summary>Whoever a burst hit is seen before the picture goes, and for a moment; but it stays no more than a second longer for that.</summary>
@@ -225,8 +245,9 @@ public sealed class ActionCamera : ILensHolder
     /// is in the room. If nobody can be seen so, from above, and a house has its roof off for it.
     /// </summary>
     /// <param name="hurt">Whom it may be of, those it matters most for first.</param>
+    /// <param name="harmed">How many of them it does something to. Of the others there is a picture only with the burst itself in it: without, it would be of a man who stands there.</param>
     /// <param name="dust">How much of what is at the other end will be lost in the dust of it. It is half a second in the air and a good second hangs there: whoever is not seen through that is not seen for the better part.</param>
-    public bool Burst(Vector3 place, Vector3 thrown, IReadOnlyList<Actor> hurt, Func<Vector3, Vector3, float> dust)
+    public bool Burst(Vector3 place, Vector3 thrown, IReadOnlyList<Actor> hurt, int harmed, Func<Vector3, Vector3, float> dust)
     {
         var before = Blocked;
         foreach (var man in hurt)
@@ -237,7 +258,7 @@ public sealed class ActionCamera : ILensHolder
                      let way = away.Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Chest + way * back + Vector3.Up * 0.3f
                      where Seen(man, at)
-                     select (at, man.Chest + aside, 46f, at - way * 0.4f), PointsOf(man), null, man, true)) { (Blocked, _bursts) = (before, true); return true; }
+                     select (at, man.Chest + aside, 46f, at - way * 0.4f), Wanted(man), null, man, true)) { (Blocked, _bursts) = (before, true); return true; }
         }
         foreach (var man in hurt)
         {
@@ -246,14 +267,27 @@ public sealed class ActionCamera : ILensHolder
                      let way = Level(thrown - place).Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Feet + way * off + Vector3.Up * high
                      where Seen(man, at)
-                     select (at, man.Chest.Lerp(place, 0.3f), 42f, at - way * 0.3f), PointsOf(man), null, man, true, null, home)) { (Blocked, _bursts) = (before, true); return true; }
+                     select (at, man.Chest.Lerp(place, Hurts(man) ? 0.3f : 0.5f), 42f, at - way * 0.3f), Wanted(man), null, man, true, null, home)) { (Blocked, _bursts) = (before, true); return true; }
         }
         Blocked = before + 1;
         return false;
 
         bool Seen(Actor man, Vector3 at) => dust(at, man.Chest) < 0.45f || dust(at, HeadOf(man)) < 0.45f || No("its own dust");
 
-        static (Vector3, float)[] PointsOf(Actor man) => new[] { (man.Chest, 0.35f), (HeadOf(man), 0.3f) };
+        bool Hurts(Actor man) => hurt.Take(harmed).Contains(man);
+
+        (Vector3, float)[] Wanted(Actor man)
+        {
+            var his = new[] { (man.Chest, 0.35f), (HeadOf(man), 0.3f) };
+            return Hurts(man) ? his : his.Append((place + Vector3.Up * 0.5f, 0.8f)).ToArray();
+        }
+    }
+
+    /// <summary>Whether what bursts there reaches him past walls and whatever else stands between, his head at least.</summary>
+    public bool Reaches(Vector3 place, Actor man)
+    {
+        var from = place + Vector3.Up * 0.6f;
+        return new[] { man.Chest, HeadOf(man) }.Any(at => at.DistanceTo(from) is var far && (far < 0.3f || _solids.First(from, from.DirectionTo(at), far) is null));
     }
 
     /// <summary>Two close together, one of whom does something to the other: low, and from the side, so that it is seen what. He is laid down, and is still in the picture there.</summary>
@@ -306,7 +340,7 @@ public sealed class ActionCamera : ILensHolder
         if (found is { } best)
         {
             _shot = (Pose(best.At, best.Look, best.Wide), Pose(best.To, best.Look, best.Wide));
-            Focus = sharp is { } man ? ShotFocus.On(best.At, man, Mathf.Max(1.6f, best.At.DistanceTo(man) * 0.2f)) : null;
+            _focus = sharp is { } man ? ShotFocus.On(best.At, man, Mathf.Max(1.6f, best.At.DistanceTo(man) * 0.2f)) : null;
             (_until, _over, Opens, Of) = (null, null, opens, of);
             (_since, _left, _waits, CutOn) = (0, 0, true, Engine.GetProcessFrames());
             (_by, _gone, _fresh, _bursts, _stays, _clear) = (null, Vector3.Zero, true, false, 0, 0);

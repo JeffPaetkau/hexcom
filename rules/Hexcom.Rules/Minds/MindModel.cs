@@ -11,11 +11,11 @@ public sealed record MindModel
     /// <summary>Beatable by a careful player, hard on one who runs in.</summary>
     public static readonly MindModel Normal = new();
 
-    /// <summary>Slower to act, quicker to lose the thread, fewer of them (worse shots, if specialists), and each team fights its own fight.</summary>
+    /// <summary>Quicker to lose the thread, fewer of them, worse shots, and each team fights its own fight.</summary>
     public static readonly MindModel Easy = new()
     {
         Mistake = 4.5, HesitateChance = 0.5, KitRounds = 3, FlankShare = 0, SearchRounds = 4, PoorShot = 0.24, Marksmanship = -3, CutOffAfter = 6, Leaderless = 6, TrapRounds = 1,
-        ReliefAfter = 11, Men = 8, Kits = 0,
+        ReliefAfter = 11, Men = 8, Kits = 0, TraineeAim = -7,
     };
 
     /// <summary>Fewer mistakes, more of them (better shots, if specialists), and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
@@ -27,9 +27,12 @@ public sealed record MindModel
     /// <summary>Points of Aim these people have over what the roster gives them, among specialists. The roster applies it: see <see cref="OutpostRoster.Build"/>.</summary>
     public int Marksmanship { get; init; } = 3;
 
+    /// <summary>The same among trainees, where it is 0 but for Easy: there they shoot worse than ours, points of the chance to hit.</summary>
+    public int TraineeAim { get; init; }
+
     /// <summary>
     /// How many of them there are among trainees, the relief counted, out of thirteen. Trainees on the two sides are equals, so a raid against them is
-    /// easier or harder by numbers and by kit and never by the people: <see cref="OutpostRoster.Build"/> leaves <see cref="Marksmanship"/> alone for them.
+    /// harder by numbers and by kit and never by the people, and <see cref="Marksmanship"/> is not for them. Only on Easy they shoot worse: <see cref="TraineeAim"/>.
     /// </summary>
     public int Men { get; init; } = 10;
 
@@ -42,9 +45,12 @@ public sealed record MindModel
     /// <summary>Rounds more than that for a squad which comes by the gate. The relief comes up the same road, and would be at its back.</summary>
     public int GateGrace { get; init; } = 4;
 
+    /// <summary>How long somebody who had no idea of anybody stares before he does anything, ticks: the player's chance at a door. In his own turn he pays it out of his points.</summary>
+    public int Stares { get; init; } = 20;
+
     /// <summary>The rules for a raid against these people by one of the ways in. Whoever sets up a battle passes his own through here.</summary>
     public RuleBook Rules(RuleBook rules, string? way)
-        => rules with { Mission = rules.Mission with { ReliefAfter = (ReliefAfter ?? rules.Mission.ReliefAfter) + (way == "gate" ? GateGrace : 0) } };
+        => rules with { Mission = rules.Mission with { ReliefAfter = (ReliefAfter ?? rules.Mission.ReliefAfter) + (way == "gate" ? GateGrace : 0) }, Quiet = rules.Quiet with { Stares = Stares } };
 
     /// <summary>Rounds of a fight in which none of a team has seen anybody before they send one of them to look.</summary>
     public int StareRounds { get; init; } = 2;
@@ -248,9 +254,6 @@ public sealed record MindModel
     /// <summary>How far out his judgement of a place or an action can be, in hit points either way.</summary>
     public double Mistake { get; init; } = 2.8;
 
-    /// <summary>The chance that the first moment of a fight costs him most of a turn.</summary>
+    /// <summary>The chance that somebody who had no idea of anybody does nothing but stare when one of them comes before him out of his turn.</summary>
     public double HesitateChance { get; init; } = 0.3;
-
-    /// <summary>What he has lost of that turn, points.</summary>
-    public int HesitateAp { get; init; } = 45;
 }

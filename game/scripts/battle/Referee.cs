@@ -132,7 +132,7 @@ public sealed partial class Referee
         Run(() =>
         {
             var from = Battle.Log.Count;
-            if (Battle.Commit(order) is { Allowed: true, Shot: { } shot }) _odds.Enqueue((from, shot.Shooter, shot.Target, (float)shot.Chance));
+            if (Commit(order) is { Allowed: true, Shot: { } shot }) _odds.Enqueue((from, shot.Shooter, shot.Target, (float)shot.Chance));
         });
     }
 
@@ -158,7 +158,7 @@ public sealed partial class Referee
         Run(() =>
         {
             if (option.Shot is { } shot) _odds.Enqueue((Battle.Log.Count, reactor, shot.Target, (float)shot.Chance));
-            Battle.Answer(reactor, option);
+            Respond(reactor, option);
         });
     }
 
@@ -166,11 +166,13 @@ public sealed partial class Referee
     public void Wind(IMind squad, Func<Battle, bool> enough, int roundLimit)
     {
         var guard = 0;
+        _winding = true;
         while (Battle.Phase != Phase.Over && !enough(Battle) && Battle.Round <= roundLimit && guard++ < 20000)
         {
             if (Battle.Phase == Phase.Reaction) AnswerFor(Battle.Window!.Asked == Side.Player ? squad : _hostile);
             else OrderFor(Battle.Active!.Side == Side.Player ? squad : _hostile);
         }
+        _winding = false;
         _seen = Battle.Log.Count;
     }
 
@@ -245,11 +247,11 @@ public sealed partial class Referee
             order = MatchRunner.Through(Battle);
         }
 
-        var plan = Battle.Commit(order);
+        var plan = Commit(order);
         if (plan.Allowed) return;
 
         GD.Print($"{active.Name} refused {order}: {plan.Refusal}");
-        Battle.Commit(MatchRunner.Through(Battle));
+        Commit(MatchRunner.Through(Battle));
     }
 
     private void AnswerFor(IMind mind)
@@ -269,7 +271,7 @@ public sealed partial class Referee
                 Note($"a mind's reaction: {e}");
                 answer = offer.Suggested;
             }
-            Battle.Answer(offer.Reactor, answer);
+            Respond(offer.Reactor, answer);
         }
     }
 

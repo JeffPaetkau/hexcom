@@ -7,7 +7,7 @@ namespace Hexcom.Game.Soldiers;
 public partial class SoldierDemo
 {
     /// <summary>
-    /// <c>--falls --throws FOLDER [--only long,toss,knee,wall,kneetoss] [--tell 1]</c>: a grenade thrown, from where the player's lens is behind his shoulder and
+    /// <c>--falls --throws FOLDER [--only long,half,beside,toss,knee,wall,kneetoss] [--tell 1]</c>: a grenade thrown, from where the player's lens is behind his shoulder and
     /// from the side, thirty pictures a second; and in words how fast the hand goes, how far wrist and elbow are bent, and how near arm and lens come to each other.
     /// </summary>
     private async System.Threading.Tasks.Task Throws()
@@ -17,7 +17,7 @@ public partial class SoldierDemo
         bool drawn = _view != null && DisplayServer.GetName() != "headless", tell = _args.ContainsKey("tell");
         foreach ((string what, float far, bool low) in new[]
         {
-            ("long", 18f, false), ("toss", 5f, false), ("knee", 16f, true), ("wall", 16f, true), ("kneetoss", 5f, true),
+            ("long", 18f, false), ("half", 11f, false), ("beside", 18f, false), ("toss", 5f, false), ("knee", 16f, true), ("wall", 16f, true), ("kneetoss", 5f, true),
         })
         {
             if (only != "" && !only.Split(',').Contains(what)) continue;
@@ -34,6 +34,14 @@ public partial class SoldierDemo
                     Vector3 off = (at - box.GetCenter()).Abs() - box.Size / 2;
                     return Mathf.Max(-0.6f, -(off.Max(Vector3.Zero).Length() + Mathf.Min(0, Mathf.Max(off.X, Mathf.Max(off.Y, off.Z)))));
                 };
+            }
+
+            if (what == "beside")
+            {
+                // A wall at his right, as near as one stands who keeps to it.
+                var box = new Aabb(new Vector3(0.5f, 0, -3), new Vector3(0.3f, 2.6f, 6));
+                _stage.AddChild(wall = new MeshInstance3D { Mesh = new BoxMesh { Size = box.Size }, Position = box.GetCenter(), Visible = false });
+                s.Barrier = at => Mathf.Clamp(at.Y > 2.6f ? -0.6f : Mathf.Min(at.X - 0.5f, 0.8f - at.X), -0.6f, 0.15f);
             }
 
             if (low) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }

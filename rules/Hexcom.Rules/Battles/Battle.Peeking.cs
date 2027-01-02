@@ -65,7 +65,7 @@ public sealed partial class Battle
         var lean = new LeanOrder(side);
         if (Active is not { } s || s.PeeksAt is not null) return lean;
         var feet = Field.Stand(s.Where).Plan;
-        var door = Site.Doors.Where(d => !FieldOf(s.Side).IsOpen(d.Id) && Field.ToDoor(d.Id, feet) <= Rules.Mission.Reach && Bearing.Apart(Field.Into(d.Id, feet), s.Facing) <= 60)
+        var door = Site.Doors.Where(d => !FieldOf(s.Side).IsOpen(d.Id) && Touches(s, d.Id, s.Hex) && Bearing.Apart(Field.Into(d.Id, feet), s.Facing) <= 60)
             .OrderBy(d => Field.ToDoor(d.Id, feet)).FirstOrDefault();
         if (door is null) return lean;
         var through = new DoorOrder(door.Id, DoorState.Crack);

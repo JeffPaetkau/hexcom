@@ -110,6 +110,7 @@ public partial class SoldierDemo
     {
         string only = _args.GetValueOrDefault("only", "still"), folder = _args["cover"];
         if (only == "sweep") { Sweep(); return; }
+        if (only == "tables") { await Tables(); return; }
         bool drawn = _view != null && DisplayServer.GetName() != "headless";
         Yard yard = Place();
         foreach (Block b in yard.Blocks)

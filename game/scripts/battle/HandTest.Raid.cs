@@ -242,6 +242,7 @@ public sealed partial class HandTest
                         return false;
                     }
                     await Right(_at);
+                    if (_intent.Offered is { Count: 2 }) await Click(_at + new Vector2(40, 30));
                     break;
                 case FireOrder fire:
                     await Press(fire.Sidearm == true ? Key.P : fire.Mode switch { "Snap" => Key.Key1, "Standard" => Key.Key2, _ => Key.Key3 });

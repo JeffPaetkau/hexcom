@@ -14,13 +14,15 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
     private int _cut = -1, _frames, _seen, _empty, _pointed, _hit, _hitSeen;
     private readonly HashSet<(int, int)> _daubed = new();
     private readonly Dictionary<string, int> _hindered = new();
-    private string _of = "", _met = "";
+    private string _of = "", _met = "", _unseen = "";
 
     public void Look(Camera3D lens)
     {
         Daubed();
         if (action.Cuts != _cut || !action.Holding) Tell();
         // In the frame it is cut in the lens still stands where it did.
+        if (!action.Meeting) Told();
+        if (action.Flies) { Flies(lens); return; }
         if (!action.Holding || action.Since == 0 || action.Of is not { } man) return;
         if (_frames == 0) (_cut, _of) = (action.Cuts, $"of {man.Id}{(action.Opens is { } home ? $", {home} open" : "")}");
         _frames++;
@@ -63,9 +65,12 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
         var below = head.Lerp(one.Feet + Vector3.Up * 0.1f, Mathf.Clamp(0.3f / Mathf.Max(0.3f, head.Y - one.Feet.Y), 0, 0.5f));
         var right = lens.GlobalBasis.X * 0.17f;
         var met = _met;
-        var seen = new[] { head, below - right, below + right }.Count(at => Hinders(lens, at, one, 0.55f) is null);
+        var why = new[] { head, below - right, below + right }.Select(at => { _met = ""; return Hinders(lens, at, one, 0.55f) is { } what ? _met == "" ? what : _met : null; }).ToList();
         _met = met;
-        return seen >= 2;
+        if (why.Count(w => w is null) >= 2) return true;
+        // For whoever asks why: how low he is by then, and what is before which of the three.
+        _unseen = $"head {head.Y - one.Feet.Y:0.0} over his feet at {one.Feet:0.0}, lens {lens.GlobalPosition:0.0}: {string.Join(" / ", why.Select(w => w ?? "clear"))}";
+        return false;
     }
 
     /// <summary>The pointer stands on each in turn, as it may in any frame: nobody may be white for it in a cut, or while he comes or goes.</summary>
@@ -81,9 +86,55 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
         }
     }
 
+    /// <summary>On the way: through nothing that is drawn, and from above with both of them in the picture.</summary>
+    private void Flies(Camera3D lens)
+    {
+        var at = lens.GlobalPosition;
+        if (_way > 0 && at.DistanceTo(_was) is > 0.001f and var far)
+        {
+            _fastest = Mathf.Max(_fastest, far);
+            if (Crosses(_was, at) is { } what) { _through++; Passed($"through {what} at {at:0.0} {(action.Comes ? "going there" : "coming back")} after {action.Flown:0.00} s"); }
+        }
+        (_was, _way) = (at, _way + 1);
+        if (action.Pair is not { } pair) return;
+        _pair++;
+        var hides = Hinders(lens, pair.Met.Chest, pair.Met) ?? (pair.Finder is { } finder ? Hinders(lens, finder.Chest, finder) : null);
+        if (hides is null) _pairSeen++; else Passed($"{hides} before one of them");
+    }
+
+    private string? Crosses(Vector3 from, Vector3 to)
+    {
+        foreach (var (node, faces, box) in _drawn ??= Drawn())
+        {
+            if (!GodotObject.IsInstanceValid(node) || !node.IsVisibleInTree()) continue;
+            var into = node.GlobalTransform.AffineInverse();
+            Vector3 a = into * from, b = into * to;
+            if (box.Grow(0.01f).IntersectsSegment(a, b) && faces.IntersectSegment(a, b) is { Count: > 0 } met && !CutAway(node, met["position"].AsVector3())) return node.Name;
+        }
+        return null;
+    }
+
+    /// <summary>A wall is cut down and a roof faded by their shaders: their triangles are still there.</summary>
+    private static bool CutAway(MeshInstance3D node, Vector3 at)
+        => node.GetInstanceShaderParameter("cut_at") is { VariantType: Variant.Type.Float } cut && at.Y > cut.AsSingle() || node.GetInstanceShaderParameter("fade") is { VariantType: Variant.Type.Float } fade && fade.AsSingle() > 0.5f;
+
+    private void Passed(string what) => _passed[what] = _passed.GetValueOrDefault(what) + 1;
+
+    private readonly Dictionary<string, int> _passed = new();
+    private Vector3 _was;
+    private int _way, _through, _pair, _pairSeen;
+    private float _fastest;
+
+    private void Told()
+    {
+        if (_way > 0) GD.Print($"watched flight: {action.Flown:0.00} s, through something in {_through} of {_way} frames, both seen in {_pairSeen} of {_pair}, at most {_fastest:0.0} m a frame, higher by{action.Ways}" + string.Concat(_passed.Select(h => $", {h.Value} {h.Key}")));
+        (_way, _through, _pair, _pairSeen, _fastest) = (0, 0, 0, 0, 0);
+        _passed.Clear();
+    }
+
     private void Tell()
     {
-        if (_frames > 0) GD.Print($"watched cut {_cut} {_of}: {_seen} of {_frames} frames, {_empty} with nobody{(_hit > 0 ? $", hit seen {_hitSeen} of {_hit}" : "")}" + string.Concat(_hindered.OrderByDescending(h => h.Value).Take(4).Select(h => $", {h.Value} {h.Key}")) + (_met == "" ? "" : $"; first {_met}"));
+        if (_frames > 0) GD.Print($"watched cut {_cut} {_of}: {_seen} of {_frames} frames, {_empty} with nobody{(_hit > 0 ? $", hit seen {_hitSeen} of {_hit}{(_hitSeen < _hit ? $" ({_unseen})" : "")}" : "")}" + string.Concat(_hindered.OrderByDescending(h => h.Value).Take(4).Select(h => $", {h.Value} {h.Key}")) + (_met == "" ? "" : $"; first {_met}"));
         if (_frames > 0 && _pointed == 0) GD.Print("DAUBED unknown: there were no soldiers to look at");
         _met = "";
         (_frames, _seen, _empty, _hit, _hitSeen) = (0, 0, 0, 0, 0);
@@ -104,7 +155,7 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
             var into = node.GlobalTransform.AffineInverse();
             Vector3 a = into * from, b = into * end;
             if (!box.Grow(0.01f).IntersectsSegment(a, b)) continue;
-            if (faces.IntersectSegment(a, b) is not { Count: > 0 } met) continue;
+            if (faces.IntersectSegment(a, b) is not { Count: > 0 } met || action.Flies && CutAway(node, met["position"].AsVector3())) continue;
             if (_met == "") _met = $"{node.Name} {(node.GlobalTransform * met["position"].AsVector3()).DistanceTo(from):0.0} of {from.DistanceTo(at):0.0} m before the lens, at {node.GlobalTransform * met["position"].AsVector3():0.0}";
             return $"{node.Name}";
         }

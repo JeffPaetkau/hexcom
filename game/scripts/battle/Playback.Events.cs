@@ -40,6 +40,21 @@ public sealed partial class Playback
 
     private Actor? Drawn(int id) => Seen(id) ? _cast.Of(id) : null;
 
+    private static string Seconds(int ticks) => Math.Max(1, (int)Math.Round(ticks / 10.0)) switch { 1 => "one second", 2 => "two seconds", 3 => "three seconds", var n => $"{n} seconds" };
+
+    /// <summary>Whether what he keeps his rifle on is a door close by.</summary>
+    private bool OnADoor(Vector3 feet, HeldArc arc)
+    {
+        const float close = 6f;
+        foreach (var door in _site.Site.Doors)
+        {
+            var middle = (door.A.ToVector() + door.B.ToVector()) / 2f;
+            var off = middle - new Vector2(feet.X, feet.Z);
+            if (off.Length() < close && Bearing.Of(new Point(feet.X, feet.Z), new Point(middle.X, middle.Y)) is { } way && Bearing.Apart(way, arc.Bearing) <= 20) return true;
+        }
+        return false;
+    }
+
     /// <summary>Open the building something was seen to happen in for a moment.</summary>
     private void Reveal(Vector3 at)
     {
@@ -240,11 +255,20 @@ public sealed partial class Playback
                 break;
 
             case Stared s when Drawn(s.Soldier) is { } startled:
-                _hud.Pop(startled.Figure.HeadTop, "Stares", PopKind.Note);
+                _hud.Pop(startled.Figure.HeadTop, "Startled", PopKind.Note);
                 Ear?.PlayAt(Cue.Gasp, startled.Chest + Vector3.Up * 0.4f);
                 Ear?.Still(s.Ticks / 10f / Mathf.Max(ClockRate, 0.5f) + 0.6f);
-                _hud.AddLog(new LogLine($"{Capital(NameOf(s.Soldier))} has just seen {NameOf(s.Whom)} and stares.", LogKind.Theirs));
+                _hud.AddLog(new LogLine($"{Capital(NameOf(s.Soldier))} has just seen {NameOf(s.Whom)} and is startled: {Seconds(s.Ticks)}.", LogKind.Theirs));
                 Hold(0.4);
+                break;
+
+            case ArcHeld a when !_stage.IsOurs(a.Soldier) && Drawn(a.Soldier) is { } waiting:
+                _hud.Pop(waiting.Figure.HeadTop, OnADoor(waiting.Feet, a.Arc) ? "Holds the door" : "Holds his fire, waiting", PopKind.Note);
+                break;
+
+            case StoppedBefore b when _stage.OwnOf(b.Soldier) is { } stopped && Drawn(b.Soldier) is { } halted:
+                _hud.Pop(halted.Figure.HeadTop, b.Saw is { } seen ? $"Stops: {NameOf(seen)}" : "Stops", PopKind.Note);
+                _hud.AddLog(new LogLine($"{stopped.Name} is there and has not {b.Then switch { DoorOrder => "touched the door", LeaveOrder => "left", UseOrder => "put his hand to it", _ => "done it" }}{(b.Saw is { } who ? $": {NameOf(who)} is in sight" : "")}.", LogKind.Warning));
                 break;
 
             case RadioTalk t:
@@ -712,7 +736,7 @@ public sealed partial class Playback
     private Landing LandingOf(Vector3 from, Vector3 end, Struck struck, string? id, int? soldier)
     {
         var landing = new Landing(end, SurfaceOf(struck, id, soldier)) { Lost = struck == Struck.Nothing };
-        if (struck == Struck.Ground) return landing with { Surface = Under(end), Normal = Vector3.Up };
+        if (struck == Struck.Ground) return landing with { At = end with { Y = Mathf.Max(end.Y, _site.FloorOrGround(end.X, end.Z)) }, Surface = Under(end), Normal = Vector3.Up };
         if (struck == Struck.Wall && id is not null && Square(id, from) is { } square) landing = landing with { Normal = square };
         if (struck != Struck.Wall || landing.Surface is Surface.Glass or Surface.Field || id is null || _site.Skin(id, end, from) is not { } skin) return landing;
         return landing with { Surface = skin.Sheet ? Surface.Metal : Surface.Concrete, Paint = skin.Paint };
@@ -1298,8 +1322,16 @@ public sealed partial class Playback
 
             // Long enough to find him, whatever the speed of play: the camera goes back to the walk straight after.
             // Seen with him who has just put his head out he is before the player's eyes already, and to draw back must not have to wait.
-            if (meets) Hold(0.1, () => Meet(c.Subject, c.Observer));
-            else Hold(worth && _cast.Of(c.Observer) is not { Out: not null } ? 0.8 * Rate : 0.1);
+            if (meets || _meeting.Count > 0)
+            {
+                _meeting.Add((c.Subject, c.Observer));
+                if (!MoreToMeet()) Hold(0.1, Meet);
+                Thinks(contact);
+                return;
+            }
+            // Without a picture of it the two are joined where the player looks anyway.
+            if (worth && Action is null && !Instant && _cast.Of(c.Subject) is { } met) Join.Of(met, _cast.Of(c.Observer), System.Array.Empty<Vector3>(), alone: true);
+            Hold(worth && _cast.Of(c.Observer) is not { Out: not null } ? 0.8 * Rate : 0.1);
         }
 
         Thinks(contact);

@@ -118,8 +118,8 @@ public partial class EndTurnButton : HudPart
         if (due) DrawRect(new Rect2(1, H - 3, W - 2, 2), Ours);
         this.Words(new Vector2(14, 13), Hud.EndAsks ? "End it?" : "End turn", Strong, 24, Hud.EndAsks ? Amber : Ink);
         this.Key(new Vector2(W - 12 - HudStyle.KeyWidth("Bksp"), 16), "Bksp", Soft);
-        var said = Hud.EndWished ? "as soon as he is done" : Hud.EndAsks ? "Press again to end it" : State.CanAct switch { 0 => "Nobody can act any more", 1 => "1 can still act", var n => $"{n} can still act" };
-        this.Words(new Vector2(14, 45), said, Body, 15, Hud.EndAsks ? Amber : Soft);
+        var said = Hud.EndWished ? "as soon as he is done" : Hud.EndAsks ? State.CanLeave is { } who ? $"{who} can still leave" : "Press again to end it" : State.CanAct switch { 0 => "Nobody can act any more", 1 => "1 can still act", var n => $"{n} can still act" };
+        this.Words(new Vector2(14, 45), Fit(said, Body, 15, W - 24), Body, 15, Hud.EndAsks ? Amber : Soft);
         Zone(new Rect2(0, 0, W, H), "end", () => Hud.RaiseEndTurn());
     }
 }

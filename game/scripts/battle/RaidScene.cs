@@ -250,6 +250,11 @@ public partial class RaidScene : Node3D
 
     private HostileMind Opponent() => new(_seed, Model);
 
+    /// <summary>A raid somebody plays is told in a file under user://raids; one that plays by itself only if it is asked to.</summary>
+    private RaidFile? ToldIn()
+        => (_asked.RaidLog ?? (_asked.Unattended ? null : ProjectSettings.GlobalizePath("user://raids"))) is { } folder
+            ? new RaidFile(folder, $"seed {_seed}, way {Way}, difficulty {_settings.Difficulty} (0 easy, 1 normal, 2 hard), {Force}") : null;
+
     /// <summary>The battle itself, wound on to a scenario's moment if one was asked for: a seed that never gets there is passed over for the next.</summary>
     private void MakeBattle()
     {
@@ -264,7 +269,7 @@ public partial class RaidScene : Node3D
         for (var attempt = 0; ; attempt++)
         {
             _battle = new Battle(_plan, _roster, _seed, Book, start: _asked.Place is null ? Way : null);
-            _referee = new Referee(_battle, Opponent()) { Keeps = _asked.Lead is { } led ? System.IO.Path.Combine(led, "orders.txt") : null };
+            _referee = new Referee(_battle, Opponent()) { Keeps = _asked.Lead is { } led ? System.IO.Path.Combine(led, "orders.txt") : null, Told = ToldIn() };
             if (reached is null)
             {
                 _referee.Ready(Opponent());
@@ -364,7 +369,7 @@ public partial class RaidScene : Node3D
         var field = _referee.View.Field;
         _footing = new Footing(field, _site);
         _stage = new Stage();
-        _survey = new Survey(_referee.View);
+        _survey = new Survey(_referee.View) { Taken = () => _referee.Busy };
         _referee.Prepare = _survey.Prepare;
         var wardrobe = _wardrobe = new Wardrobe(_roster);
         var solids = _solids = new Solids(_site);
@@ -408,7 +413,7 @@ public partial class RaidScene : Node3D
             _ordered = true;
             _eye.Forget();
             if (_asked.Pitch is null) _camera.LookDown();
-            if (order is MoveOrder) _tips.Done("move");
+            if (order is MoveOrder or GoToOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
         };
         _intent.Answered += () => _tips.Done("reaction");
@@ -1125,7 +1130,7 @@ public partial class RaidScene : Node3D
         }
         _hud.InCut = elsewhere && !_asked.NoHud;
         if (!_asked.NoHud && _hud.Visible == elsewhere) (_hud.Visible, _marks.Visible) = (!elsewhere, !elsewhere);
-        if (elsewhere && _asked.Action && !_asked.Measure && _action!.Since >= (_asked.FilmCuts ? 0.03f + 0.15f * _actionShown : 0.25f + 0.55f * _actionShown) && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
+        if (elsewhere && _asked.Action && !_asked.Measure && _action!.Since >= (_action.Meeting ? 0.1f * _actionShown : _asked.FilmCuts ? 0.03f + 0.15f * _actionShown : 0.25f + 0.55f * _actionShown) && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
         else if (!elsewhere) _actionShown = 0;
         if (_asked.FilmCuts && !_asked.Headless && _action is { Cuts: > 0 } shown)
         {
@@ -1152,7 +1157,7 @@ public partial class RaidScene : Node3D
         if (_asked.Acts is { } acts) FilmActs(acts);
         if (_asked.FourFall) FourFall(delta);
         if (_asked.Stage) StageFalls();
-        if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());
+        if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true), at => _site.GroundAt(at.X, at.Z))).Look(_cast, Engine.GetProcessFrames());
         if (_asked.WallWatch)
         {
             (_pairWatch ??= new PairWatch()).Look(_cast, Engine.GetProcessFrames());

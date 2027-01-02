@@ -84,7 +84,7 @@ public sealed class Settings
     {
         new("speed", "Battle speed", OptionKind.Choice, Nearest(Speed), new[] { "Real time", "1.5x", "2x", "3x", "4x" }, "How brisk pauses, turns and waits are. Nobody walks faster than people do. Hold Space while things happen to hurry them."),
         new("follow", "Camera follows the action", OptionKind.Toggle, Follow ? 1f : 0f, null, "Glide to what happens off the screen. Your own hand on the camera always comes first."),
-        new("action", "Action shots", OptionKind.Toggle, ActionShots ? 1f : 0f, null, "The picture is cut to some shots, to kills, grenades and whoever is seen for the first time. Space or Escape cuts back."),
+        new("action", "Action shots", OptionKind.Toggle, ActionShots ? 1f : 0f, null, "The picture is cut to some shots, to kills and grenades, and flies to whoever is seen for the first time. Space or Escape goes back."),
         new("grid", "Grid", OptionKind.Choice, Grid, new[] { "Off", "Faint", "Normal", "Strong" }, "The thin lines round every hex. Borders, cover and warnings stay."),
         new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
         new("tips", "Tips for a new player", OptionKind.Toggle, Tips ? 1f : 0f, null, "Each is shown once. Turn this off and on again to see them again."),

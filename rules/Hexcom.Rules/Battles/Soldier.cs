@@ -289,6 +289,9 @@ public sealed class Soldier
     /// <summary>He expected nobody when this turn began, and has had no better reason since to than a noise.</summary>
     internal bool Unready { get; set; }
 
+    /// <summary>Whom he has come upon in his own turn without expecting anybody: he is to stare at him before he does anything else, also if he is shot at meanwhile.</summary>
+    internal int? Startled { get; set; }
+
     public override string ToString() => $"{Name} at {Hex}";
 }
 

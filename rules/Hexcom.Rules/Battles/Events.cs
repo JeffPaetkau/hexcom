@@ -338,6 +338,10 @@ public sealed record CoreTaken(int By) : BattleEvent;
 /// <param name="Noticed">Those of the garrison who notice at once. The squad is not told who they are, only that it will be noticed.</param>
 public sealed record RelaySilent(int? By, IReadOnlyList<int> Noticed) : BattleEvent;
 
+/// <summary>He has got to where he was sent, and has not done what he was to do there: somebody new is in sight, he was hit, or it is not as he thought. For his own side.</summary>
+/// <param name="Saw">Who has come into sight, if that is why.</param>
+public sealed record StoppedBefore(int Soldier, Order Then, int? Saw) : BattleEvent;
+
 /// <summary>What an order of theirs is about.</summary>
 public enum Said
 {

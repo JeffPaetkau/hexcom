@@ -73,7 +73,14 @@ public sealed partial class HostileMind : IMind
             return ready.Order;
         }
 
+        // Stopped on his way by somebody he had not seen: that was not the move he meant to make.
+        if (head.Bound is { } bound && bound != me.Hex) head.Moves = Math.Max(0, head.Moves - 1);
+        head.Bound = null;
+
         var act = ++head.Orders > 12 ? new Act(new EndTurnOrder(), me.Activity, me.Reason) : Next(view, me, head);
+        if (act.Order is EndTurnOrder or OverwatchOrder or StanceOrder { Stance: Stance.Crouching } && head.Orders <= 20 && NotLikeThis(view, me, head) is { } better) act = better;
+        if (act is { Order: MoveOrder into, Activity: not Activity.CallingIn } && RunsOntoThem(view, me, into)) act = ShortOfThem(view, me, head, act, into);
+        if (act.Order is MoveOrder goes) head.Bound = goes.To;
         if ((head.Said != (act.Activity, act.Reason) && act.Reason.Length > 0) || me.LooksNext != act.Looks)
         {
             head.Said = (act.Activity, act.Reason);
@@ -195,16 +202,13 @@ public sealed partial class HostileMind : IMind
                     _net.Smoke();
                     break;
                 case WentDown d:
-                    if (_heads.TryGetValue(d.Soldier, out var fallen))
+                    if (_heads.ContainsKey(d.Soldier))
                     {
                         var place = view.Own.First(o => o.Id == d.Soldier).Hex;
                         var saw = view.Own.Where(s => s.InPlay && view.SawFall(s.Id, d.Soldier)).Select(s => s.Id).ToHashSet();
                         if (saw.Count > 0) _net.Stir();
                         _net.Fell(d.Soldier, place, view.Round, saw);
                         foreach (var id in saw.Where(id => _lay.Metres(view.Own.First(s => s.Id == id).Hex, place) < Model.NextDoor)) _heads[id].CloseBy = (place, view.Round);
-                        // The ones who see their officer drop are as shaken as by the first shot.
-                        if (fallen.Duty == Role.Officer)
-                            foreach (var id in saw.Where(id => _lay.Metres(view.Own.First(s => s.Id == id).Hex, place) < 25)) _heads[id].HadHisFright = false;
                     }
                     else
                     {
@@ -263,7 +267,8 @@ public sealed partial class HostileMind : IMind
     private void NewTurn(SideView view, Soldier me, Head head)
     {
         head.Round = view.Round;
-        head.Orders = head.Moves = head.Frozen = 0;
+        head.Orders = head.Moves = 0;
+        head.Bound = null;
         head.StartAp = me.Ap;
         if (_lay.Metres(head.WasAt, me.Hex) > 2.5) head.Busy = view.Round - 1;
         head.WasAt = me.Hex;

@@ -25,7 +25,7 @@ public partial class SoldierDemo
             {
                 Vector2 off = new Vector2(at.X, at.Z) - b.Middle;
                 float depth = Math.Min(b.Along - Math.Abs(off.Dot(b.Way)), b.Across - Math.Abs(off.Cross(b.Way)));
-                deepest = Math.Max(deepest, Math.Min(depth, Math.Min(b.High - at.Y, at.Y - b.Low + 0.3f)));
+                deepest = Math.Max(deepest, Math.Min(depth, Math.Min(b.High - at.Y, at.Y - b.Low + (b.Low > 1.3f ? 0 : 0.3f))));
             }
 
             return deepest;

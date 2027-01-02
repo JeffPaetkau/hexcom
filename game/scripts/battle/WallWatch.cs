@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -5,7 +6,7 @@ using Godot;
 namespace Hexcom.Game.Play;
 
 /// <summary>For <c>--wall-watch</c>: every frame, whether anybody in the picture is drawn with a part of his body inside something solid.</summary>
-internal sealed class WallWatch(Solids solids)
+internal sealed class WallWatch(Solids solids, Func<Vector3, float> land)
 {
     private static readonly HashSet<string> Core = new() { "Pelvis", "Chest", "Neck", "Head", "Eye" };
     private readonly Dictionary<(string, string), (int Frames, float Deepest, string Where)> _found = new();
@@ -20,6 +21,13 @@ internal sealed class WallWatch(Solids solids)
             if (a.Down || a.Showing == Showing.Hidden || a.Figure is not SoldierFigure figure) continue;
             _frames++;
             var walks = frame - a.MovedOn <= 1;
+            foreach (var sole in figure.Soles())
+            {
+                var (ground, floor) = (land(sole), solids.Ground(sole));
+                var place = $"{(walks ? "walking" : "standing")} {(floor > ground + 1f ? "on a deck" : floor > ground + 0.032f ? "by a door" : floor > ground + 0.030f ? "on a floor" : floor > ground + 0.001f ? "going up to a sill" : "out of doors")}";
+                if (!_soles.TryGetValue(place, out var all)) _soles[place] = all = new();
+                all.Add(sole.Y - floor);
+            }
             // Whoever climbs through a window does it where the pane was.
             var over = frame - figure.CrossedOn <= 1;
             if (walks) _moving++;
@@ -34,6 +42,7 @@ internal sealed class WallWatch(Solids solids)
         }
     }
 
+    private readonly Dictionary<string, List<float>> _soles = new();
     private readonly HashSet<Actor> _lies = new();
     private readonly List<(float Head, string Said)> _heads = new();
 
@@ -56,6 +65,11 @@ internal sealed class WallWatch(Solids solids)
     {
         GD.Print($"fallen: {_heads.Count} lie, {_heads.Count(h => h.Head > 0.03f)} with the head more than 3 cm in something");
         foreach (var h in _heads.OrderByDescending(h => h.Head)) GD.Print($"  fallen {h.Said}");
+        foreach (var (place, all) in _soles.OrderBy(s => s.Key))
+        {
+            all.Sort();
+            GD.Print($"soles {place}: {all[all.Count / 20] * 100:0.0} / {all[all.Count / 2] * 100:0.0} / {all[all.Count * 19 / 20] * 100:0.0} cm over what is drawn there (twentieth, middle, all but a twentieth), {all.Count} of them");
+        }
         GD.Print($"wall watch: {_frames} figure-frames, {_moving} on the move");
         foreach (var ((part, what), f) in _found.OrderByDescending(f => f.Value.Frames)) GD.Print($"  {part,-7} {f.Frames,5}  {f.Deepest:0.00} m  {what}: {f.Where}");
     }
