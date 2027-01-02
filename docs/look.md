@@ -68,7 +68,7 @@ the game away first is the next thing to mend. The same for sound with the eyes 
 ## Movement
 
 - From motion capture wherever there is a clip. Weight shifts before a step, starts and stops take time, no two people move in time with each other.
-- Nobody is drawn going faster than people go, whatever the battle speed: 3.2 m/s at the most, 1.8 crouched, 1.6 for a guard who suspects nothing,
+- Nobody is drawn going faster than people go, whatever the battle speed: 3.2 m/s at the most, 1.8 sneaking, 1.6 for a guard who suspects nothing,
   3.5 for one who knows; with Space held up to 6. The clock waits for them, so ticks may last longer on the screen (`Playback.ClockRate`).
 - Feet stay where they are put. Nothing goes through anything.
 - Trained people move economically: weapon low, head turning before the body, short rushes from cover to cover. Getting hit is sudden and ugly, not theatrical.

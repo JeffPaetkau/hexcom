@@ -124,6 +124,12 @@ public sealed partial class HandTest : Node
                 goto Done;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--stance-test"))
+            {
+                await Stances();
+                goto Done;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--camera-test"))
             {
                 await ByCamera();
