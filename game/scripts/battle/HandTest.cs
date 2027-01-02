@@ -254,8 +254,21 @@ public sealed partial class HandTest : Node
         if (OS.GetCmdlineUserArgs().Contains("--pistol-watch")) { await PistolWatch(); return; }
         if (!OS.GetCmdlineUserArgs().Contains("knife") && battle.Plan(new FireOrder(_intent.Targets().FirstOrDefault(-1), "Aimed", true)) is { Allowed: true, Shot.Unsuspecting: true })
         {
+            var stood = _camera.Stand;
             await Press(Key.P);
             await Frames(10);
+            await Still();
+            bool In(Vector3 at) => new Rect2(Vector2.Zero, _hud.Screen).HasPoint(_camera.Lens.UnprojectPosition(at)) && !_hud.Covers(_camera.Lens.UnprojectPosition(at));
+            var (own, his) = (_cast.Of(me.Id)!.Chest, _cast.Of(_intent.Target ?? -1)?.Chest ?? default);
+            Check("aiming has both in the picture, the other higher up", In(own) && In(his) && _camera.Lens.UnprojectPosition(his).Y < _camera.Lens.UnprojectPosition(own).Y, $"{_camera.Lens.UnprojectPosition(own)}, {_camera.Lens.UnprojectPosition(his)}");
+            await Press(Key.Escape);
+            await Frames(10);
+            await Still();
+            var back = _camera.Stand;
+            Check("Esc takes the camera back to where it was", back.Focus.DistanceTo(stood.Focus) < 0.2f && Mathf.Abs(Mathf.AngleDifference(back.Yaw, stood.Yaw)) < 0.01f && Mathf.Abs(back.Distance - stood.Distance) < 0.2f, $"{stood} then {back}");
+            await Press(Key.P);
+            await Frames(10);
+            await Still();
             var plan = battle.Plan(new FireOrder(_intent.Target ?? -1, "Aimed", true));
             Check("P takes the pistol, aimed, and says what the rules say", _hud.State.Target is { Heard: > 0 } t && t.Cost == plan.Cost && Math.Abs(t.Chance - plan.Shot!.Chance) < 0.001 && t.Drops is not null == plan.Shot.Unsuspecting, $"{_hud.State.Target}");
             await Picture();
