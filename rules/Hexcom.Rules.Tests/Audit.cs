@@ -88,9 +88,18 @@ public sealed class Audit
         foreach (var s in _battle.Everyone.Where(s => s.InPlay)) Holds(s, fresh, what);
         for (var i = Math.Max(1, _read); i < _battle.Log.Count; i++) That(_battle.Log[i].At >= _battle.Log[i - 1].At, what, $"out of order: {_battle.Log[i]}\n   straight after {_battle.Log[i - 1]}");
 
+        // Who is down does nothing more.
+        foreach (var e in fresh)
+            if (Doer(e) is { } doer && _fell.TryGetValue(doer, out var fell)) That(e.At <= fell, what, $"{_battle.Everyone[doer]} went down at {fell}, and then {e}");
+
         _read = _battle.Log.Count;
         Remember();
     }
+
+    private static int? Doer(BattleEvent e) => e switch
+    {
+        DoorMoved x => x.By, ShotFired x => x.Shooter, Stepped x => x.Soldier, GrenadeThrown x => x.Soldier, StanceChanged x => x.Soldier, AlarmRaised x => x.By, WordPassed x => x.Caller, Reacted x => x.Soldier, _ => null,
+    };
 
     private static void That(bool so, string what, string complaint)
     {
