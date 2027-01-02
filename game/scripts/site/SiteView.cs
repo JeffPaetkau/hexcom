@@ -125,7 +125,8 @@ public partial class SiteView : Node3D
         {
             var home = site.Buildings.FirstOrDefault(b => Plan.Inside(b.Outline, prop.Centre));
             var on = home is null ? HeightAt((float)prop.Centre.X, (float)prop.Centre.Z) : 0.03f;
-            Parts.Draw(home is null ? yard : _buildings.Rooms[home.Id], prop, on);
+            if (prop.Height >= Hides && prop.Look != "core") AddThing(prop, on, home is not null);
+            else Parts.Draw(home is null ? yard : _buildings.Rooms[home.Id], prop, on);
         }
         Stalls.Note("props");
         AlarmPanels(yard);
@@ -344,6 +345,7 @@ public partial class SiteView : Node3D
 
     private void Advance(float delta)
     {
+        Thin(delta);
         foreach (var door in _doors.Values)
         {
             if (door.Open == door.OpenTo) continue;

@@ -90,6 +90,7 @@ public partial class RaidScene : Node3D
         _hud.QuitPressed += Quit;
         _hud.WayChosen += Move;
         _hud.Paused += open => _menu = open;
+        _hud.Glanced += Glance;
         _hud.Options = _settings.Pages();
         _hud.OptionChanged += (id, value) =>
         {
@@ -601,6 +602,7 @@ public partial class RaidScene : Node3D
             await Turn();
             if (Gone) return;
         }
+        var thing = _site.RehearseThrough(at);
         // Twelve frames, and longer for what other threads have still to hand over: it has to be drawn once here, or it is made ready in the middle of the fight.
         for (int i = 0, more = 180; i < 12 || (more > 0 && _marks is { Working: true }); i++, more--)
         {
@@ -610,6 +612,7 @@ public partial class RaidScene : Node3D
             if (i >= 11 && more > 0 && _marks.Working) i = 9;
         }
         foreach (var figure in strangers) figure.Node.QueueFree();
+        thing?.QueueFree();
         if (ground is not null) Unrehearse();
         if (rehearsing && !_started) _feed.Rehearsed();
 
