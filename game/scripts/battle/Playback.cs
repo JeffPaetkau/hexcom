@@ -91,7 +91,7 @@ public sealed partial class Playback : Node
     /// <summary>Nobody of theirs is in view and none of them knows of the squad: a walk through the dark, which should not take long to watch.</summary>
     public bool Quiet => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting && _knewUs.Values.All(r => r == Rung.Unaware) && !_stage.Contacts.Any(Cast.Drawn);
 
-    public bool Idle => _waiting.Count == 0 && _acts.Count == 0 && _begun.Count == 0 && _referee.Drained;
+    public bool Idle => Action is not { Holding: true } && _waiting.Count == 0 && _acts.Count == 0 && _begun.Count == 0 && _referee.Drained;
 
     /// <summary>The buildings something seen just happened in, with the seconds left to keep them open to view.</summary>
     public Dictionary<string, float> Shown { get; } = new();
@@ -229,6 +229,7 @@ public sealed partial class Playback : Node
             var next = (BattleEvent)_waiting[0];
             if (next.At > _clock && (_acts.Count > 0 || _begun.Count > 0 || !Reach(next.At))) return;
 
+            if (_attended != next.Index && Elsewhere(next)) return;
             if (_attended != next.Index)
             {
                 _attended = next.Index;

@@ -212,6 +212,21 @@ public sealed partial class Cast : Node3D
 
     private int? _eyes;
 
+    /// <summary>A picture from near by is shown: whoever is in it is there, and no outline.</summary>
+    public bool Filmed
+    {
+        get => _isFilmed;
+        set
+        {
+            if (_isFilmed == value) return;
+            _isFilmed = value;
+            Look(true);
+            _stage.Touch();
+        }
+    }
+
+    private bool _isFilmed;
+
     private Showing How(Actor actor)
     {
         if (_stage.OwnOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
@@ -223,7 +238,7 @@ public sealed partial class Cast : Node3D
         if (!known) return Showing.Hidden;
 
         // On the enemy's turn the player sees whatever any of ours sees; on ours it matters who.
-        if (_stage.Active is not { } active) return Showing.Solid;
+        if (Filmed || _stage.Active is not { } active) return Showing.Solid;
         return _stage.ContactOf(active, actor.Id) is { InView: true } ? Showing.Solid : Showing.Outline;
     }
 
