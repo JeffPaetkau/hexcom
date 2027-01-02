@@ -26,7 +26,7 @@ public sealed partial class Battle
     /// The best few shots at known opponents he would have from the end of a way, with the points he would have left. Those he could really take
     /// come first, and of those the ones at somebody who is certainly there.
     /// </summary>
-    private IReadOnlyList<ShotAfter> ShotsAfter(Soldier s, IReadOnlyList<PathStep> steps, MoveOrder move, Stance stance)
+    private IReadOnlyList<ShotAfter> ShotsAfter(Soldier s, IReadOnlyList<PathStep> steps, MoveOrder move, Stance stance, IReadOnlyList<Witness> witnesses)
     {
         var field = FieldOf(s.Side);
         var (hex, points) = (steps[^1].Where, s.Ap - steps[^1].Tick);
@@ -39,7 +39,17 @@ public sealed partial class Battle
             var modes = s.Weapon.Modes.Where(m => s.Stats.Costs.Shot(m.Ap) <= points).ToList();
             var affordable = modes.Count > 0;
             if (!affordable) modes.Add(s.Weapon.Modes.MinBy(m => m.Ap)!);
-            var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m, targetLeans: Leans(contact), winded: move.Gait == Gait.Run || s.Winded)).MaxBy(p => p.ExpectedDamage)!;
+
+            // Who suspects nothing has no cover, unless he will have made something of the one who comes before he is there.
+            var made = witnesses.FirstOrDefault(w => w.Enemy == contact.Subject);
+            OffGuard Off(FireMode mode) => OffHisGuard(contact, s, s.Stats.Costs.Shot(mode.Ap)) switch
+            {
+                OffGuard.No => OffGuard.No,
+                _ when made is { After: >= Rung.Alerted } => OffGuard.No,
+                _ when made is not null => OffGuard.Unready,
+                var off => off,
+            };
+            var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m, targetLeans: Leans(contact), off: Off(m), winded: move.Gait == Gait.Run || s.Winded)).MaxBy(p => p.ExpectedDamage)!;
             var refusal = ShotRefusal(best) ?? WeaponRefusal(s, best.Mode);
             shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, best.StoppedBy, contact.RoundsOld, refusal, s.Side == Side.Player ? SeenNow(contact) : contact.InView) { Leaning = best.LeansTo is not null, Behind = best.Behind, Flanked = best.Flanked }, best.ExpectedDamage));
         }

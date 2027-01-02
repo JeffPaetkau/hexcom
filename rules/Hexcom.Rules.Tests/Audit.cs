@@ -284,7 +284,7 @@ public sealed class Audit
                                   || fresh.OfType<ContactChanged>().Any(e => e.Subject == c.Subject && e.Observer != s.Id && e.Contact.Place == c.Place)
                                   || fresh.OfType<WordPassed>().Any(e => e.About == c.Subject && e.Place == c.Place),
                 LearnedBy.Body => _battle.Everyone.Any(f => f.Side == s.Side && f.Down && Away(f.Hex, c.Place) < 1.5),
-                LearnedBy.Sign => c.Blur > 0 && !c.Identified || _battle.Site.Doors.Any(d => Middle(d.Id).DistanceTo(_battle.Field.Stand(c.Place).Plan) < 2) || _battle.Mission.PowerCut
+                LearnedBy.Sign => c.Blur > 0 || _battle.Site.Doors.Any(d => Middle(d.Id).DistanceTo(_battle.Field.Stand(c.Place).Plan) < 2) || _battle.Mission.PowerCut
                                   || _battle.Site.Walls.Any(w => w.Matter == Matter.Glass && Middle(w.Id).DistanceTo(_battle.Field.Stand(c.Place).Plan) < 2),
                 _ => false,
             };

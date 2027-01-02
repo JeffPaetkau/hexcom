@@ -153,8 +153,9 @@ public sealed partial class Battle
     {
         var (stance, stanceAfter) = (StanceCost(s, move.Gait), StanceOf(move.Gait));
         var spotted = new List<Spotted>();
-        var shots = ShotsAfter(s, steps, move, stanceAfter);
-        var plan = Priced(s, order, steps[^1].Tick, WitnessesOf(s, steps, move.Gait, spotted), s.Ap, runs: move.Gait == Gait.Run);
+        var witnesses = WitnessesOf(s, steps, move.Gait, spotted);
+        var shots = ShotsAfter(s, steps, move, stanceAfter, witnesses);
+        var plan = Priced(s, order, steps[^1].Tick, witnesses, s.Ap, runs: move.Gait == Gait.Run);
         return plan with
         {
             CouldFire = FiredAtBy(s, steps, stanceAfter, spotted),
