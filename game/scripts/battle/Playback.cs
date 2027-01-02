@@ -228,6 +228,7 @@ public sealed partial class Playback : Node
             foreach (var act in _begun) if (act.Holds) return;
             if (_waiting[0] is Snapshot snapshot)
             {
+                if (Elsewhere(snapshot)) return;
                 // A snapshot sets everybody where the rules have them, so what is still moving must arrive first.
                 if (_acts.Count > 0 || _begun.Count > 0 || !Reach(snapshot.Clock)) return;
                 _waiting.RemoveAt(0);

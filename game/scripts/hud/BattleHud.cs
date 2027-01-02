@@ -47,6 +47,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>The cursor came on to a tag or a portrait, or left it (null), so the figure can be lit.</summary>
     public event Action<string?>? UnitHovered;
 
+    /// <summary>The name of an enemy on a card is pointed at, by his id, or null again: the camera goes there and back.</summary>
+    public event Action<string?>? Glanced;
+
     /// <summary>The answer to a reaction by <see cref="ReactionOption.Id"/>; null is "hold fire".</summary>
     public event Action<string?>? ReactionAnswered;
 
@@ -433,6 +436,7 @@ public partial class BattleHud : CanvasLayer
     internal string? OwnHot => _tags.Hot;
     internal string? Pointed => _tags.Hot;
     internal void RaiseCancel() { if (State.Phase == HudPhase.Orders) Cancelled?.Invoke(); }
+    internal void RaiseGlance(string? id) => Glanced?.Invoke(id);
     internal void RaiseNext(int way) => NextTarget?.Invoke(way);
     internal void RaiseClick(string id) => UnitClicked?.Invoke(id);
 

@@ -79,7 +79,7 @@ public sealed partial class Playback
             case WentDown d when _cast.Of(d.Soldier) is { } lost:
                 _eye.Look(lost.Feet);
                 break;
-            case ContactChanged c when Cast.Drawn(c.Contact) && !_announced.Contains(c.Subject) && Worth(c):
+            case ContactChanged c when Cast.Drawn(c.Contact) && !_announced.Contains(c.Subject) && Worth(c) && !WillMeet(c):
                 _eye.Look(At(c.Contact.Place));
                 break;
             default:
@@ -839,7 +839,7 @@ public sealed partial class Playback
             _reaction = null;
             if (!hit && Drawn(first.Aimed) is { } missed) _hud.Pop(missed.Figure.HeadTop, "Miss", PopKind.Miss);
             if (!hit) _hud.AddLog(new LogLine($"{Capital(NameOf(first.Shooter))} fires at {NameOf(first.Aimed)}{(Drawn(first.Aimed) is null ? "" : " and misses")}.", ours ? LogKind.Ours : LogKind.Theirs));
-            SawIt(rounds.Select(r => r.StruckSoldier).OfType<int>().Any(i => Fate(i).Down || _cast.Of(i) is { Down: true }));
+            SawIt(rounds.Select(r => r.StruckSoldier).OfType<int>().Distinct().Where(i => Fate(i).Down || _cast.Of(i) is { Down: true }).Select(Drawn).OfType<Actor>().ToList());
             Hold(hit ? 0.1 : 0.35);
             if (shooter is not null) LowerLater(first.Leaning ? 0.7 : 1.6, shooter);
         });
@@ -1175,14 +1175,15 @@ public sealed partial class Playback
             var line = observer is null ? null : $"{Capital(NameOf(c.Subject))}, {At(observer).DistanceTo(at):0} m {Bearings.Words(Bearings.From(At(observer), at))}";
             Reveal(at);
             // One banner for a group: the rest of them are in the log.
-            var worth = Worth(c);
+            var (worth, meets) = (Worth(c), WillMeet(c));
             if (worth && _clock - _bannered > 60) _hud.Announce(new Banner("CONTACT", line, BannerKind.Alert));
             _bannered = _clock;
             _hud.AddLog(new LogLine($"{observer?.Name ?? "Somebody"} sees {NameOf(c.Subject)}.", LogKind.Ours));
 
             // Long enough to find him, whatever the speed of play: the camera goes back to the walk straight after.
             // Seen with him who has just put his head out he is before the player's eyes already, and to draw back must not have to wait.
-            Hold(worth && _cast.Of(c.Observer) is not { Out: not null } ? 0.8 * Rate : 0.1);
+            if (meets) Hold(0.1, () => Meet(c.Subject, c.Observer));
+            else Hold(worth && _cast.Of(c.Observer) is not { Out: not null } ? 0.8 * Rate : 0.1);
         }
 
         Thinks(contact);

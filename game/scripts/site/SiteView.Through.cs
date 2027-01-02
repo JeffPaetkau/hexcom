@@ -1,0 +1,113 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Hexcom.Rules.Sites;
+using Hexcom.Game.SiteParts;
+
+namespace Hexcom.Game;
+
+// What stands about tall enough to hide somebody has a mesh of its own, and can be seen through: its foot stays, the rest is hardly there.
+public partial class SiteView
+{
+    /// <summary>A man on his knees is seen over what is lower.</summary>
+    private const double Hides = 1.25;
+
+    private sealed class Thing
+    {
+        public required Prop Prop;
+        public required float Ground;
+        public required MeshInstance3D Whole;
+        public MeshInstance3D? Shadow, Ghost;
+        public float Thin, ThinTo;
+    }
+
+    private readonly Dictionary<string, Thing> _things = new();
+
+    /// <summary>The things that can be seen through, and the ground each stands on.</summary>
+    public IEnumerable<(Prop Prop, float Ground)> Hiding => _things.Values.Select(t => (t.Prop, t.Ground));
+
+    private void AddThing(Prop prop, float ground, bool inside)
+    {
+        var kit = new Kit();
+        Parts.Draw(kit, prop, ground);
+        if (kit.Node($"thing_{prop.Id}", inside ? _paints.Inside : _paints.Outside, inside ? _paints.DecalsInside : _paints.Decals, inside ? IndoorLayer : OutdoorLayer) is not { } whole) return;
+        AddChild(whole);
+        _things[prop.Id] = new Thing { Prop = prop, Ground = ground, Whole = whole };
+    }
+
+    /// <summary>Every frame: which things are to be seen through.</summary>
+    public void SeeThrough(IReadOnlySet<string> things)
+    {
+        foreach (var (id, thing) in _things) thing.ThinTo = things.Contains(id) ? 1 : 0;
+    }
+
+    /// <summary>Whether it is seen through, or on its way there.</summary>
+    public bool Through(string thing) => _things.TryGetValue(thing, out var t) && t.ThinTo > 0;
+
+    /// <summary>One of them seen through, somewhere else: so that it has been drawn before it is wanted.</summary>
+    public Node3D? RehearseThrough(Vector3 at)
+    {
+        if (_things.Values.MinBy(t => t.Prop.Width * t.Prop.Depth) is not { } thing) return null;
+        var node = new Node3D();
+        foreach (var part in new[] { Like(thing, "copy"), Like(thing, "copy") })
+        {
+            part.Visible = true;
+            node.AddChild(part);
+            Wear(part, node.GetChildCount() == 1 ? _paints.Foot(part.Layers == IndoorLayer) : _paints.Ghost(part.Layers == IndoorLayer));
+            part.SetInstanceShaderParameter("above", node.GetChildCount() == 1 ? 10000f : -10000f);
+            part.SetInstanceShaderParameter("thin", 1f);
+        }
+        node.Position = at - new Vector3((float)thing.Prop.Centre.X, thing.Ground, (float)thing.Prop.Centre.Z);
+        AddChild(node);
+        return node;
+    }
+
+    private void Thin(float delta)
+    {
+        foreach (var thing in _things.Values)
+        {
+            if (thing.Thin == thing.ThinTo) continue;
+            var was = thing.Thin;
+            thing.Thin = AtOnce ? thing.ThinTo : Mathf.MoveToward(thing.Thin, thing.ThinTo, delta * 5f);
+            if (thing.Ghost is null)
+            {
+                // It throws its whole shadow still, or the light of the place would change with the camera.
+                AddChild(thing.Shadow = Like(thing, "shadow"));
+                thing.Shadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
+                AddChild(thing.Ghost = Like(thing, "ghost"));
+                Wear(thing.Ghost, _paints.Ghost(thing.Whole.Layers == IndoorLayer));
+                thing.Ghost.SetInstanceShaderParameter("fade", 1f);
+                // At most a third of it, or a low thing would be all foot.
+                var above = thing.Ground + Mathf.Min(0.4f, (float)thing.Prop.Height * 0.3f);
+                thing.Ghost.SetInstanceShaderParameter("above", above);
+                thing.Whole.SetInstanceShaderParameter("above", above);
+            }
+            if (was == 0)
+            {
+                Wear(thing.Whole, _paints.Foot(thing.Whole.Layers == IndoorLayer));
+                thing.Whole.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+            if (thing.Thin == 0)
+            {
+                Wear(thing.Whole, null);
+                thing.Whole.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+            }
+            thing.Shadow!.Visible = thing.Ghost.Visible = thing.Thin > 0;
+            thing.Ghost.SetInstanceShaderParameter("thin", thing.Thin);
+            thing.Whole.SetInstanceShaderParameter("fade", thing.Thin);
+        }
+    }
+
+    private static MeshInstance3D Like(Thing thing, string what) => new()
+    {
+        Name = $"{thing.Whole.Name}_{what}", Mesh = thing.Whole.Mesh, Layers = thing.Whole.Layers, Visible = false,
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+    };
+
+    /// <summary>In place of what it is made of; what is painted on it keeps its own.</summary>
+    private void Wear(MeshInstance3D node, Material? material)
+    {
+        for (var i = 0; i < node.Mesh.GetSurfaceCount(); i++)
+            if (node.Mesh.SurfaceGetMaterial(i) != _paints.Decals && node.Mesh.SurfaceGetMaterial(i) != _paints.DecalsInside) node.SetSurfaceOverrideMaterial(i, material);
+    }
+}
