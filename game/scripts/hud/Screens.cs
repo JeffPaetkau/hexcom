@@ -1040,9 +1040,11 @@ public partial class PauseScreen : HudScreen
         ("Looking", new[]
         {
             ("W A S D", "Move the view, as at the screen's edge"),
-            ("Q  E", "Turn it; or hold the middle button"),
+            ("Q  E", "Turn it"),
+            ("PgUp PgDn", "Tilt it: flatter, steeper"),
+            ("Alt", "Hold, and the mouse turns and tilts it; or the middle button"),
             ("Wheel", "Nearer, further"),
-            ("Home", "Back to the soldier"),
+            ("Home", "Back to him, and the usual tilt"),
             ("C  F", "Roofs off, roofs on"),
             ("Space", "Hold to hurry what others do"),
             ("Ctrl", "Hold to show everything known"),
@@ -1063,8 +1065,9 @@ public partial class PauseScreen : HudScreen
         for (var g = 0; g < Controls.Length; g++)
         {
             var (group, lines) = Controls[g];
-            if (g == 2) { x = at.X + 420; y = at.Y; }
-            Heading(new Vector2(x, y), group, 380);
+            // The second column is as full as the page is high.
+            if (g is 2 or 4) { x = at.X + 420 * (g / 2); y = at.Y; }
+            Heading(new Vector2(x, y), group, g < 4 ? 380 : 300);
             y += 34;
             foreach (var (keys, does) in lines)
             {

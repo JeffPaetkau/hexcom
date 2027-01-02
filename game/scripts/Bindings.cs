@@ -18,6 +18,9 @@ public static class Bindings
     public const string Home = "camera_home";
     public const string Higher = "camera_higher";
     public const string Lower = "camera_lower";
+    public const string Flatter = "camera_flatter";
+    public const string Steeper = "camera_steeper";
+    public const string Freely = "camera_freely";
 
     /// <summary>Register every action that is not already in the input map.</summary>
     public static void Ensure()
@@ -32,6 +35,9 @@ public static class Bindings
         Add(Home, Key.Home);
         Add(Higher, Key.F);
         Add(Lower, Key.C);
+        Add(Flatter, Key.Pageup);
+        Add(Steeper, Key.Pagedown);
+        Add(Freely, Key.Alt);
     }
 
     private static void Add(string action, params Key[] keys)

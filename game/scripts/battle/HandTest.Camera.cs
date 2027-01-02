@@ -140,6 +140,8 @@ public sealed partial class HandTest
         var on = Mathf.PosMod(Mathf.RadToDeg(_camera.Own.Yaw) + 1f, 45f) - 1f;
         Check("held, the middle button turns it freely, and E goes on to the next eighth", free is > 1 and < 44 && Math.Abs(on) < 0.3f, $"{free:0.0}, then {on:0.0}");
 
+        await Tilting(screen, me);
+
         // Left chooses and never sends him; right sends him.
         Hex Aside() => _intent.Hover ?? default;
         var spots = (from x in new[] { 0.35f, 0.42f, 0.58f, 0.65f, 0.5f } from y in new[] { 0.35f, 0.6f, 0.5f } select new Vector2(x, y) * screen).ToList();
