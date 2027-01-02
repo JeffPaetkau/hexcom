@@ -512,6 +512,12 @@ public sealed record MissionRules
     /// </summary>
     public bool StandLocks { get; init; }
 
+    /// <summary>
+    /// How near one of them must be to his post, to a place with a panel or to the switch, in metres, to notice that the relay has fallen silent. Everybody in the building the core is in
+    /// does too. The others have to be told.
+    /// </summary>
+    public double SilenceNoticed { get; init; } = 4;
+
     /// <summary>How near he must be to a thing to use it.</summary>
     public double Reach { get; init; } = 1.7;
 }

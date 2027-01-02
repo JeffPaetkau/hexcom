@@ -209,6 +209,12 @@ public sealed record MindModel
     /// <summary>Rounds of trouble after which a post that has seen none of it sends its man to cut them off.</summary>
     public int CutOffAfter { get; init; } = 3;
 
+    /// <summary>How many of them go after whoever has the core by the way he most likely took, once they know that it is gone. The others go to the ways out.</summary>
+    public int OnTheTrail { get; init; } = 2;
+
+    /// <summary>How far from where he took them to be somebody must have been seen before whoever leads sends his people anew, metres.</summary>
+    public double ChaseTurnsAfter { get; init; } = 20;
+
     /// <summary>Metres of way under which nobody runs even in a fight, but for the alarm and the core: he gets there with breath and points for a shot.</summary>
     public double WalksUnder { get; init; } = 15;
 

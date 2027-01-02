@@ -178,6 +178,7 @@ public sealed partial class Battle
         soldier.Ran = false;
         _shotsOut.Remove(soldier.Id);
         _seenToFireBack.Remove(soldier.Id);
+        HisTurnBegins(soldier);
         soldier.Heat = Math.Max(0, soldier.Heat - soldier.Weapon.CoolsPerTurn);
         DropArc(soldier);
         if (Overcome(soldier)) return;
@@ -224,6 +225,7 @@ public sealed partial class Battle
         LookRound(soldier);
         Report(soldier);
         soldier.Bank = soldier.Coughs ? 0 : Kept(soldier.Ap);
+        HisTurnEnds(soldier);
         soldier.Ran = false;
         CatchHisBreath(soldier);
         soldier.Ap = 0;
