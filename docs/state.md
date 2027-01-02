@@ -1,23 +1,22 @@
-# Where it stands (1 January 2027, 10:40 PM)
+# Where it stands (2 January 2027, 0:30 AM)
 
 **The game close to classic XCOM 2 is playable from briefing to debrief**: `play.cmd`. What it is: [design.md](design.md). Jeff has not seen it yet.
 The game before it (his own eyes, initiative, walking by hand) and this file as it was then are on tag `tonight-joined-14h`.
 
-**Version fifteen (tag `tonight-joined-15`)**
+**Version fifteen-b (2 January 2027, 0:30 AM, tag `tonight-joined-15b`)**
 - Our turn and theirs, free switching, 100 AP each; whoever one sees all see; half and full cover with shields; guards unaware, suspicious or alerted, each for himself; the squad begins hidden.
 - Camera from above (Q E, middle mouse, W A S D, wheel; C and F roofs). Left click chooses, right click goes. Grid, blue and yellow border, red and yellow ground where he would be noticed.
-- Action shots (every kill of ours, two shots in five), an option switches them off. Soldiers take cover, step out to shoot and go back.
+- Action shots (every kill of ours, two shots in five) with who fires, the chance and what came of it; an option switches them off. Soldiers take cover, step out to shoot and go back.
 - Sharp sun shadows, light thrown back by the ground, an edge of light on soldiers, new roofs.
-- Checked: `tools/check.sh` 16 of 16 on the branch, 14 of 16 on master with the computer busy (444 rules tests, 7 hand tests, 3 raids by mouse, 3 by the bot); a drawn raid with seed 21 in two pieces.
-  The two: *camera*, a house opens and shuts again for 0.03 s when the pointer goes to and fro over it, in 2 of 4 runs, not mended; *briefing*, all steps passed but the engine reported a texture made twice
-  at the start, once in 4 runs, only ever seen without a picture, cause not known.
-- At 4K in a firefight 60 frames a second in 18 of 20 readings; card 14.3 ms on average, 16.7 at worst.
+- Checked on master: `tools/check.sh` 16 of 16; drawn: a whole raid with seed 12 (won, no fault), the action-shot test 14 of 14. At 4K in a firefight no frame over 38 ms after the loading.
 
-**Known**
-- A man in cover at a shut door may stick through it with back and pack; rifles up to 15 cm into slanting walls (being mended on `xcom-soldiers`).
-- During an action shot nothing says hit or miss (being added on `xcom-hud`).
-- Two single hitches of 141 and 66 ms in a firefight at 4K, cause not found.
-- Nobody has listened to it.
+**Known, from two raids played by hand on fifteen (both won, five of ours down); all being mended for 15c**
+- Guards shoot out of turn and no card says so: four of the five casualties. Somebody only suspicious answers with an aimed shot.
+- Chances that are not true: an ambush on somebody who stops early (100 %, hit the rock); a first shot through glass (86 %, can only break it).
+- The station is too passive: after a man down most posts calm down again, the siren came in round 17. A suspicious guard may stand still for five rounds.
+- No warning at a doorway nobody has looked into. "Nobody we know of would notice" with a guard in plain view.
+- Running saves 3 points in 39 and costs the next turn's aim. Orders have to wait while one of ours walks. Containers hide the chosen man.
+- Sandbags and bare rooms look cheap in action shots (Site builder). Nobody has listened to the sound.
 
 **The new game, measured on 1 January 2027** (branch `xcom-rules`: team turns, shared sight, three states of a guard, cover. 200 raids by the careful bot, trainees, Normal; a figure for
 all of them is good to 7 points, one for a single way in to 14)
