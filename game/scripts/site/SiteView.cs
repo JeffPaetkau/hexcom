@@ -319,6 +319,21 @@ public partial class SiteView : Node3D
     public void SetCoreTaken(bool taken) => _core.Visible = !taken;
 
     /// <summary>Where it stands; null once it has been taken, or where there is none.</summary>
+    /// <summary>It as a thing by itself, its middle at the origin: in somebody's hands or on his back.</summary>
+    public Node3D? CoreThing()
+    {
+        if (_coreCell is null) return null;
+        var (held, cell) = (new Node3D { Name = "core" }, (Node3D)_coreCell.Duplicate());
+        held.AddChild(cell);
+        cell.Position = Vector3.Down * CoreMiddle;
+        return held;
+    }
+
+    private Node3D? _coreCell;
+
+    /// <summary>How high above its foot the middle of the core is.</summary>
+    public const float CoreMiddle = 0.29f * CoreSize, CoreSize = 0.62f;
+
     public Vector3? CoreAt => _core.Visible && _core.GetChildCount() > 0 ? _core.GlobalPosition : null;
 
     /// <summary>The lamps dip and flicker, and come back.</summary>
@@ -908,7 +923,9 @@ public partial class SiteView : Node3D
         node.Position = new Vector3((float)cradle.Centre.X, 0.72f, (float)cradle.Centre.Z);
         var kit = new Kit();
         Parts.Core(kit);
-        node.AddChild(kit.Node("core_cell", _paints.Inside, _paints.DecalsInside, IndoorLayer)!);
+        node.AddChild(_coreCell = kit.Node("core_cell", _paints.Inside, _paints.DecalsInside, IndoorLayer)!);
+        // No bigger than a man can carry on his back: it is the same one he walks off with.
+        _coreCell!.Scale = Vector3.One * CoreSize;
         node.AddChild(new OmniLight3D { Position = Vector3.Up * 0.35f, LightColor = new Color(0.80f, 0.93f, 1f), LightEnergy = 0.8f, OmniRange = 2.6f, LightCullMask = MovingLayer | IndoorLayer });
         return node;
     }

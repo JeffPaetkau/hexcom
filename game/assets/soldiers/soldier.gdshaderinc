@@ -73,6 +73,16 @@ void fragment() {
 #endif
 	vec3 cloth = mix(webbing, texture(print_, UV2 + cut).rgb * tone, printed) * washed;
 	cloth *= (0.83 + 0.38 * w.b) * (1.0 + 0.55 * (w.a - 0.5)) * (1.0 + folds * (0.26 * (k.b - 0.5) * slept_in + 0.42 * (k.a - 0.5)));
+	// Glass one sees into and lamps (gear.GLASS): what the sheet shows there lies a centimetre behind the face of it, and the sky and the room are mirrored before it.
+	float glass = smoothstep(0.018, 0.030, c.a) * (1.0 - smoothstep(0.050, 0.060, c.a)), lamp = glass * smoothstep(0.55, 0.75, o.g);
+	glass *= 1.0 - smoothstep(0.40, 0.55, o.g);
+#ifdef CLOSE_UP
+	if (glass > 0.5) {
+		vec3 to = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), max(dot(VIEW, NORMAL), 0.35));
+		vec4 behind = texture(base, UV - vec2(to.x, -to.y) / to.z * vec2(0.0042, 0.0034));
+		c.rgb = behind.a > 0.018 && behind.a < 0.06 ? behind.rgb : c.rgb * 0.4;
+	}
+#endif
 	float head = smoothstep(0.11, 0.125, c.a) * (1.0 - dyed), bare = smoothstep(0.06, 0.10, c.a) * (1.0 - dyed) * (1.0 - head), flesh = max(head, bare);
 	vec3 his = c.rgb * mix(vec3(1.0), skin, bare);
 	his = mix(his, vec3(dot(his, vec3(0.30, 0.55, 0.15))), 0.26 * flesh);     // skin in this light is duller than the pictures it was made from: orange is a doll's
@@ -95,6 +105,8 @@ void fragment() {
 	ROUGHNESS = clamp(mix(mix(own, 0.96, dyed), 0.95, d), 0.2, 1.0);
 	METALLIC = o.b * (1.0 - d);
 	SPECULAR = mix(mix(0.5, 0.22, flesh), 0.12, dyed);
+	if (glass > 0.5) { ROUGHNESS = clamp(o.g + 0.25 * d, 0.06, 1.0); SPECULAR = 0.75; METALLIC = 0.0; }
+	EMISSION += lamp * c.rgb * 1.6;
 	NORMAL_MAP = texture(relief, UV).rgb;
 #ifdef CLOSE_UP
 	vec2 slope = mix(mix((g.rg - 0.5) * 0.45, (g.ba - 0.5) * 0.55, flesh), (w.rg - 0.5) * 0.85 + (k.rg - 0.5) * 0.26 * folds * slept_in * mix(0.35, 1.0, printed), dyed) * vec2(-1.0, 1.0);
