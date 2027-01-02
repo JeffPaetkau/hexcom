@@ -187,7 +187,8 @@ public partial class RaidScene : Node3D
 
         Stalls.Note("may begin");
         _built = true;
-        _hud.SceneIsUp();
+        // Until everything has been drawn once the page keeps its picture: the marks of the rehearsal, and somebody in red, would be seen through it.
+        if (!_warming) _hud.SceneIsUp();
         if (!briefed || _wanted) Start();
         if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
@@ -650,6 +651,7 @@ public partial class RaidScene : Node3D
         if (ground is not null) Unrehearse();
         if (rehearsing && !_started) _feed.Rehearsed();
         _hud.Rehearsing = false;
+        _hud.SceneIsUp();
 
         // By now they have been drawn, and a fight may have begun above.
         void Unrehearse()
