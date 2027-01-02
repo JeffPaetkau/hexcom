@@ -818,7 +818,7 @@ public sealed partial class Playback
         {
             // Whoever is not drawn is not marked either; the round went where everybody saw it go.
             ShooterAt = Drawn(first.Shooter)?.Chest, TargetAt = Drawn(target)?.Chest ?? first.End.ToVector(),
-            TargetSeen = Drawn(target) is not null, Mode = ours ? mode : null, Chance = ours ? _referee.OddsOf(first) : null, Damage = lost, HpBefore = had?.Item1, HpMax = had?.Item2,
+            TargetHead = Drawn(target)?.Figure.HeadTop, Mode = ours ? mode : null, Chance = ours ? _referee.OddsOf(first) : null, Damage = lost, HpBefore = had?.Item1, HpMax = had?.Item2,
         };
     }
 

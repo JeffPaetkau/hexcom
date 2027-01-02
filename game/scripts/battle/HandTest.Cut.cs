@@ -47,8 +47,10 @@ public sealed partial class HandTest
                 Check("what came of it is said, and it is so", told == (shot.StruckSoldier is null ? "Miss" : fell ? "Killed" : $"Hit {hit?.Damage}"), $"\"{told}\", {shot.StruckSoldier}, {hit}");
                 Check("and left alone it ends by itself", Time.GetTicksMsec() - began < 5000, $"{(Time.GetTicksMsec() - began) / 1000.0:0.0} s");
             }
+            // A shot of theirs in answer may have a cut of its own, and that says what it is of.
+            for (var i = 0; i < 600 && action.Holding; i++) await Frames(1);
             await Frames(2);
-            Check("nothing of it stays", _hud.Cut.Line == "" && _hud.Cut.Result == "");
+            Check("nothing of it stays", _hud.Cut.Line == "" && _hud.Cut.Result == "", $"\"{_hud.Cut.Line}\", \"{_hud.Cut.Result}\", holding {action.Holding}, {action.Cuts - cuts} cuts, {_playback.LastPlayed}");
             await Told();
             Check("then the interface is there, and his turn goes on", _hud.Visible && _intent.Open && _referee.Battle.Log.OfType<ShotFired>().Count() > log, $"{_intent.Mode}");
             Check("and the camera is as it was turned", Mathf.Abs(Mathf.AngleDifference(yaw, _camera.Own.Yaw)) < 0.02f && _camera.Lens.GlobalPosition.DistanceTo(_camera.Own.At) < 0.05f, $"{yaw:0.00} {_camera.Own.Yaw:0.00}, {Flat(new Vector3(focus.X - _camera.Focus.X, 0, focus.Z - _camera.Focus.Z)):0.0} m on");
