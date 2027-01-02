@@ -229,6 +229,8 @@ alarm makes it harder and does not end it.
   The squad overhears on the radio what is ordered, and never where anybody is or whether he got there.
 - A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 5
   rounds, because the station no longer answers; everybody is suspicious at once, they carry lamps, and one goes to look to the core [ours, trial].
+  Measured with one at the switch who throws it in round 1, by all four ways. Begun in the core room, 60 raids each: won 97 % with the power cut against 82 % without before, 85 against 78 now. Whole
+  raids, 80 each: 45 % with it before, 30 now, against 38 without (good to about 11 points each). So it is another way and no longer the better one.
 - Easy, Normal and Hard change how fast the guards settle on something, when the relief comes and, among trainees, **how many there are and how many
   have grenades**: never how good they are, and never what they are allowed to know [ours]. (Among specialists it is how well they shoot.)
 
