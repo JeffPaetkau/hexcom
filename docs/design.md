@@ -18,10 +18,10 @@ It is not a stealth game [Jeff], but you begin unseen and choose the first blow.
 
 ## Turns [Jeff: "Classic our turn / enemy turn"]
 
-- **Our turn**: all of ours have 100 AP. Any of them, in any order, switching freely, each spending a part now and a part later. It ends for all at once, by
+- **Our turn**: all of ours have 100 AP. Any of them, in any order, switching freely, each spending a part now and a part later. While one still walks the next can already be chosen and sent [ours]. It ends for all at once, by
   the button or when nobody can do anything more and the player confirms.
 - **Their turn**: the guards act one after another, those who are fighting first, then whoever is nearest to one he knows of, then the rest. What the squad does not see or hear takes
-  no time on the screen beyond a short "enemy turn" [ours]; what it sees is shown from the camera above.
+  no time on the screen beyond a short "enemy turn" [ours]; what it sees is shown from the camera above. A guard they know who suspects nothing and only walks his beat holds nobody up: he walks on while our turn begins [ours].
 - The AP stay, and the 1 m hex [Jeff: "for now ... can adjust later"]. 1 AP is still a tenth of a second, so what is late or in time inside a turn is as before.
 - No initiative. Skill shows in the price of actions.
 - **Out of turn as it was** [Jeff: "keep current for now"]: 70 % of what is left when the turn ends is banked and spent in the other side's turn: overwatch,
