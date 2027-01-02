@@ -164,11 +164,12 @@ public class MindsBehaviourTests
     public void The_same_seed_plays_the_same_match()
         => Assert.Equal(MindsPlay.Raid(5).Story(), MindsPlay.Raid(5).Story());
 
-    /// <summary>Five nights by each of the four ways, and one in which somebody was shot as he opened a door on a man behind it. HEXCOM_NIGHTS=1-50 plays other ones, here two hundred.</summary>
+    /// <summary>Five nights by each of the four ways, and one in which somebody was shot as he opened a door on a man behind it. HEXCOM_NIGHTS=1-50 plays
+    /// two hundred.</summary>
     public static IEnumerable<object[]> Nights()
     {
         var range = (Environment.GetEnvironmentVariable("HEXCOM_NIGHTS") is { Length: > 0 } wanted ? wanted : "6-10").Split('-').Select(int.Parse).ToArray();
-        return (from seed in Enumerable.Range(range[0], range[^1] - range[0] + 1) from way in Approach.Outpost select new object[] { seed, way.Name }).Append(new object[] { 44, "rear" });
+        return (from seed in Enumerable.Range(range[0], range[^1] - range[0] + 1) from way in Approach.Outpost select (seed, way.Name)).Append((44, "rear")).Distinct().Select(n => new object[] { n.Item1, n.Item2 });
     }
 
     [Theory]
@@ -516,7 +517,7 @@ public class MindsBehaviourTests
         }
 
         _out.WriteLine($"holding {holding}, looking {looking}");
-        // At a run they are there in two thirds of the time, so fewer turns go on looking than did: 46 to 114, where it was 25 to 159.
+        // At a run they are there in two thirds of the time, so fewer turns go on looking than did: 42 to 123, where it was 25 to 159.
         Assert.True(holding * 2 < looking, $"{holding} turns spent holding nobody against {looking} looking for them");
     }
 }
