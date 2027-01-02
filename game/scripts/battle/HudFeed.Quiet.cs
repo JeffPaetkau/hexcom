@@ -48,8 +48,8 @@ public sealed partial class HudFeed
         return view with
         {
             Cost = _survey.KnifeCost(me), Walk = best.Walk.Cost, ThisTurn = best.Walk.ApAfter >= _survey.KnifeCost(me),
-            Why = !best.Unseen ? "He would notice you coming: a struggle at best" : contact.Mind.Noticed == Rung.Unaware ? "Sure, if he still has no idea of you then"
-                : contact.Mind.Noticed is null ? "Sure only if he has no idea of you" : "He is on his guard: a struggle",
+            Why = !best.Unseen ? "He would notice you coming: a struggle at best" : contact.Mind.Awareness == Rules.Battles.Awareness.Unaware ? "Sure, if he still has no idea of you then"
+                : contact.Mind.Awareness is null ? "Sure only if he has no idea of you" : "He is on his guard: a struggle",
             WalkRisk = !best.Unseen ? null : best.Walk.Witnesses.Any(w => w.After > w.Before) ? "Somebody might notice you on the way" : null,
             Spots = places.Select((p, i) => new KnifeSpot(At(p.At), p.Walk.Cost, p.Unseen, i == 0)).ToArray(),
         };

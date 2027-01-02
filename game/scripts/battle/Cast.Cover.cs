@@ -25,8 +25,7 @@ public sealed partial class Cast
     {
         var ours = actor.Side == Side.Player;
         // Somebody who suspects nothing has no reason to.
-        if (!ours && _stage.Best(actor.Id)?.Mind is not { } mind) return null;
-        else if (!ours && !(_stage.Best(actor.Id)!.Mind is { Alertness: Alertness.Combat } or { Noticed: >= Rung.Alerted })) return null;
+        if (!ours && _stage.Best(actor.Id)?.Mind.Awareness != Awareness.Alerted) return null;
 
         var at = _footing.At(hex);
         var danger = (ours

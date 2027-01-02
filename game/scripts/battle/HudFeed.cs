@@ -218,16 +218,16 @@ public sealed partial class HudFeed
             {
                 var notice = Notice.Hidden;
                 if (c.Mind.ThinksOf == own.Id)
-                    notice = c.Mind.Noticed is Rung.Alerted or Rung.Engaged ? Notice.Noticed : c.Mind.Noticed is Rung.Suspicious or Rung.Searching ? Notice.Suspected : notice;
+                    notice = c.Mind.Awareness == Rules.Battles.Awareness.Alerted ? Notice.Noticed : c.Mind.Awareness == Rules.Battles.Awareness.Suspicious ? Notice.Suspected : notice;
                 else if (_stage.ContactOf(own.Id, c.Subject) is { InView: true } && c.Heading is { } heading
                     && Bearing.Apart(heading, Bearings.From(At(c.Place), At(own))) <= 60)
                     // Only the one he is surest of can be read in him. A man on his guard may well have seen this one too.
-                    notice = c.Mind.Noticed >= Rung.Searching || c.Mind.Alertness == Alertness.Combat ? Notice.Suspected : Notice.Exposed;
+                    notice = c.Mind.Awareness == Rules.Battles.Awareness.Alerted ? Notice.Suspected : Notice.Exposed;
                 if (notice == Notice.Hidden) continue;
                 by.Add(Id(c.Subject));
 
                 // Said plainly only of what can be read in him; otherwise it is a question.
-                var sure = c.Mind.ThinksOf == own.Id || notice == Notice.Exposed && c.Mind.Noticed == Rung.Unaware;
+                var sure = c.Mind.ThinksOf == own.Id || notice == Notice.Exposed && c.Mind.Awareness == Rules.Battles.Awareness.Unaware;
                 if (notice > worst || notice == worst && sure) (worst, words) = (notice, sure ? null : "Being watched?");
             }
             result[own.Id] = (worst, by, words);

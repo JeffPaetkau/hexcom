@@ -24,6 +24,7 @@ public partial class RaidScene
     {
         if (_over || _stage.Turn != Side.Player || _stage.OwnOf(id) is not { InPlay: true }) return false;
         _next = id;
+        if (_asked.Pitch is null) _camera.LookDown();
         if (_intent.Open && !_referee.Busy) Hand();
         return true;
     }

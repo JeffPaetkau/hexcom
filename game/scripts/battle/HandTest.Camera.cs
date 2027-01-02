@@ -56,6 +56,10 @@ public sealed partial class HandTest
         await Ours();
         await Frames(60);
         _camera.EdgePanning = false;
+        // From an eighth, and down as it looks in play.
+        _camera.LookDown();
+        _camera.Set(yawDegrees: Mathf.Round(Mathf.RadToDeg(_camera.Own.Yaw) / 45f) * 45f);
+        _camera.Settle();
         var screen = GetViewport().GetVisibleRect().Size;
         foreach (var (key, by) in new[] { (Bindings.TurnRight, 45f), (Bindings.TurnRight, 45f), (Bindings.TurnLeft, -45f), (Bindings.TurnLeft, -45f) })
         {
