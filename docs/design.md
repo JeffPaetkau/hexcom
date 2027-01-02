@@ -89,6 +89,8 @@ stares for two seconds before he does anything out of turn. A call then takes hi
 before, whenever one of ours has him in sight; ours wear their radios on their heads and are quicker. All that time the battle goes on: the one who was seen may
 use the points he has left, and whoever of ours has him in sight and points saved is asked. A hit, gas or a knife breaks a call off, and nobody has heard it. Ending the turn lets the
 time of the unused points go by. So haste, with nothing left, still wakes the station; somebody who opened the door with half a turn in hand has one good chance.
+That is for a guard who sees one of ours out of his turn. If he comes upon one of ours in his own turn, by opening a door or round a corner, he stares for the same two seconds of his own points, and then acts at once
+with what he has left: he shoots, gets behind something or out of the line, or calls. Nobody ends his turn standing before one of ours with points for any of these.
 
 What arrives is second hand: a rough place at a share of the caller's certainty. You cannot shoot what your own soldier does not see.
 

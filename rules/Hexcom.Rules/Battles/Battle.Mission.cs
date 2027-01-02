@@ -66,12 +66,14 @@ public sealed partial class Battle
     /// <summary>How far it is from a hex to the nearest that one can leave from, in whole metres.</summary>
     private int ShortOfExit(Hex hex)
     {
-        _leavable ??= Field.Standable().Where(h => ExitAt(h) is not null).Select(h => Field.Stand(h).Plan).ToList();
         var feet = Field.Stand(hex).Plan;
-        return Math.Max(1, (int)Math.Ceiling(_leavable.Select(p => p.DistanceTo(feet)).DefaultIfEmpty(_exits.Min(e => e.At.DistanceTo(feet))).Min()));
+        return Math.Max(1, (int)Math.Ceiling(Leavable().Select(h => Field.Stand(h).Plan.DistanceTo(feet)).DefaultIfEmpty(_exits.Min(e => e.At.DistanceTo(feet))).Min()));
     }
 
-    private List<Point>? _leavable;
+    /// <summary>Every hex somebody can leave from.</summary>
+    private IReadOnlyList<Hex> Leavable() => _leavable ??= Field.Standable().Where(h => ExitAt(h) is not null).ToList();
+
+    private List<Hex>? _leavable;
 
     private void DropCore(Soldier carrier, int at)
     {
@@ -86,14 +88,13 @@ public sealed partial class Battle
     private (string? Refusal, double Price, Action<Soldier>? Do, Point At) Usable(Soldier soldier, string? placeId)
     {
         var feet = Field.Stand(soldier.Where).Plan;
-        var reach = Rules.Mission.Reach;
 
         if (soldier.Side == Side.Player && (placeId is null || placeId == _objective?.Id))
         {
             var near = _core switch
             {
-                CoreState.InPlace => _objective is not null && _objective.At.DistanceTo(feet) <= Math.Max(reach, _objective.Radius),
-                CoreState.Dropped => _coreAt is { } lies && Field.Stand(lies).Plan.DistanceTo(feet) <= reach,
+                CoreState.InPlace => _objective is not null && Touches(soldier, _objective.At, soldier.Hex),
+                CoreState.Dropped => _coreAt is { } lies && Touches(soldier, Field.Stand(lies).Plan, soldier.Hex),
                 _ => false,
             };
             if (near) return _core == CoreState.InPlace ? (null, 0, Loosen, _objective!.At) : (null, Rules.Prices.PickUpCore, TakeCore, _coreAt!.Value.Point());
@@ -108,7 +109,7 @@ public sealed partial class Battle
 
         var panel = Site.Places.Where(p => p.Kind == PlaceKind.Alarm && (placeId is null || p.Id == placeId))
             .OrderBy(p => p.At.DistanceTo(feet)).FirstOrDefault();
-        if (panel is null || panel.At.DistanceTo(feet) > reach) return (placeId is null ? "Nothing to use here" : "Too far away", 0, null, feet);
+        if (panel is null || !Touches(soldier, panel.At, soldier.Hex)) return (placeId is null ? "Nothing to use here" : "Too far away", 0, null, feet);
         if (_powerCut) return ("There is no power", 0, null, feet);
         if (_cut.Contains(panel.Id)) return ("The panel is dead", 0, null, feet);
         if (soldier.Side == Side.Player) return (null, Rules.Prices.CutAlarm, s => CutAlarm(panel, s), panel.At);
@@ -118,7 +119,7 @@ public sealed partial class Battle
 
     /// <summary>The generator's switch, if he can reach it and means it.</summary>
     private Place? SwitchBy(Soldier soldier, string? placeId)
-        => Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Power && (placeId is null || p.Id == placeId) && p.At.DistanceTo(Field.Stand(soldier.Where).Plan) <= Rules.Mission.Reach);
+        => Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Power && (placeId is null || p.Id == placeId) && Touches(soldier, p.At, soldier.Hex));
 
     /// <summary>Points put into freeing the core so far, whoever did it.</summary>
     private int _loosened;
@@ -158,7 +159,7 @@ public sealed partial class Battle
     private int? _unlocking;
 
     /// <summary>Whoever is working at the locked stand. Hit but on his feet he goes on; down, or away from it, he has left it for the next.</summary>
-    private Soldier? AtTheStand => StandLocked && _unlocking is { } id && _everyone[id] is { InPlay: true } s && Field.Stand(s.Where).Plan.DistanceTo(_objective!.At) <= Math.Max(Rules.Mission.Reach, _objective.Radius) ? s : null;
+    private Soldier? AtTheStand => StandLocked && _unlocking is { } id && _everyone[id] is { InPlay: true } s && Touches(s, _objective!.At, s.Hex) ? s : null;
 
     private void Unlock(Soldier s)
     {

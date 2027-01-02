@@ -530,6 +530,9 @@ public sealed record MissionRules
     /// </summary>
     public double SilenceNoticed { get; init; } = 4;
 
-    /// <summary>How near he must be to a thing to use it.</summary>
-    public double Reach { get; init; } = 1.7;
+    /// <summary>
+    /// How far he can reach for a door, a window, a panel, the switch or the core, metres from the middle of him to the nearest edge of it: an arm's length. At 1.0 five doors could not be opened from
+    /// beside the frame on one side, at 1.1 it is three.
+    /// </summary>
+    public double Reach { get; init; } = 1.1;
 }

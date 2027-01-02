@@ -31,6 +31,15 @@ public sealed partial class Battle
         /// <summary>He was stopped by somebody he had not seen.</summary>
         public bool Stopped;
 
+        /// <summary>Whom a guard on his way has had in view himself since he set out.</summary>
+        public HashSet<int>? Met { get; set; }
+
+        /// <summary>What he is to do when he has got there, who was in sight when he set out, and what he had in him then.</summary>
+        public Order? Then { get; init; }
+
+        public HashSet<int>? Saw { get; init; }
+        public int Whole { get; init; }
+
         /// <summary>What he does one after the other without moving from the spot, each at its tick.</summary>
         public readonly Queue<Doing> Acts = new();
 
@@ -154,6 +163,30 @@ public sealed partial class Battle
         _startled.Clear();
         CheckVerdict();
         if (_verdict == Verdict.Undecided && Active is { InPlay: false }) EndTurn();
+        else
+        {
+            StaresFirst();
+            DoesIt(run);
+        }
+    }
+
+    private IEnumerable<int> SeenBy(Soldier s) => Opponents(s).Where(o => Of(s, o).InView).Select(o => o.Id);
+
+    /// <summary>
+    /// A guard who had no idea of anybody comes face to face with one of them in his own turn: he stares, as he would out of turn, and it costs him the time. What he has left after that is his to use
+    /// at once. If he has not that much left he comes to himself only after his turn, with nothing kept for acting out of it.
+    /// </summary>
+    private void StaresFirst()
+    {
+        if (!Rules.Quiet.Moment || Turn != Side.Hostile || _verdict != Verdict.Undecided || Active is not { Side: Side.Hostile, InPlay: true, Unready: true, Alertness: Alertness.Combat } s) return;
+        if (Opponents(s).Where(o => Of(s, o) is { InView: true, New: true }).OrderBy(o => Metres(s.Where, o.Where)).FirstOrDefault() is not { } whom) return;
+        s.Unready = false;
+        var takes = Math.Min(s.Ap, Rules.Quiet.Stares);
+        Note(new Stared(s.Id, whom.Id, Rules.Quiet.Stares), Audience(s));
+        s.Ap -= takes;
+        Overtake(Clock + takes);
+        Clock += takes;
+        Flush();
     }
 
     /// <summary>One stride: a door if there is one, the sound of it, and a look for everybody who had a view of it.</summary>
@@ -224,6 +257,7 @@ public sealed partial class Battle
         run.At++;
 
         var awake = s.Alertness;
+        if (s.Side == Side.Hostile) run.Met ??= SeenBy(s).ToHashSet();
         Watch(s);
         var after = InViewOf(s.Side.Other(), s);
         var own = new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after)
@@ -246,9 +280,9 @@ public sealed partial class Battle
         }
 
         Footfall(s, run.Gait, metres);
-        if (s.Side == Side.Hostile && s.Alertness > awake && s.Alertness >= Alertness.Alert && run.Walking)
+        if (s.Side == Side.Hostile && run.Walking && (s.Alertness > awake && s.Alertness >= Alertness.Alert || SeenBy(s).Any(run.Met!.Add)))
         {
-            // He has noticed something on his way. He stops, and thinks again with the points he has left.
+            // He has noticed something on his way, or comes in sight of one of them. He stops, and thinks again with the points he has left.
             run.Stopped = true;
             GiveBack(run, run.Steps[^1].Tick - to.Tick);
             StepAside(s);

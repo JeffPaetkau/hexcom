@@ -165,7 +165,12 @@ public sealed partial class Battle
         if (!soldier.InPlay) return;
 
         // Somebody has begun to call, he or the man before him: the others may stop him before this one does anything.
-        if (_due.All(d => d.Asked)) return;
+        if (_due.All(d => d.Asked))
+        {
+            StaresFirst();
+            return;
+        }
+
         var begins = new Running(soldier, Clock, Array.Empty<PathStep>());
         begins.Asked.UnionWith(_everyone.Select(s => s.Id));
         Run(begins);

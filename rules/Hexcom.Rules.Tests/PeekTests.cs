@@ -287,7 +287,7 @@ public class PeekTests
         // In the open he leans a little, and is told that there is nothing to look round.
         var open = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0), Rosters.Theirs(new(15, 15), 90) }, 1);
         Assert.True(Peek(open) is { Allowed: true, Peek.Round: false });
-        Do(shut, new MoveOrder(new Point(0, 1).Hex()));
+        Do(shut, new MoveOrder(new Point(0.87, -0.5).Hex()));
         Do(shut, new TurnOrder(0));
         Assert.Equal("He has to stand closer, before the middle of it", shut.Plan(Crack).Refusal);
     }
