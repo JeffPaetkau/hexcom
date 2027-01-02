@@ -31,6 +31,14 @@ hand() {
   else say "FAILED  $n: exit $c$([ $c = 124 ] && echo " (time limit $s s)"), ${sum:-no end}, $((SECONDS - t)) s"; { grep -a "FAILED" "$R/$n.txt"; errors "$R/$n.txt"; } | head -4 | cut -c1-200 | sed 's/^/          /'; fi
 }
 
+# turns NUMBER: so many frames of a soldier's joints worked out for postures put together by chance, and none that Godot will not have
+turns() {
+  local t=$SECONDS c end; bash run.sh 120 headless res://scenes/SoldierDemo.tscn --turns $1 > "$R/turns.txt" 2>&1; c=$?
+  end=$(grep -a -o "turns: [0-9]* frames, [0-9]* failed" "$R/turns.txt")
+  if [ $c = 0 ] && [[ "$end" = *" 0 failed" ]] && [ -z "$(errors "$R/turns.txt")" ]; then say "ok      $end, $((SECONDS - t)) s"
+  else say "FAILED  ${end:-turns: no end}, exit $c, $((SECONDS - t)) s"; grep -a -m4 "^OUT  " "$R/turns.txt" | cut -c1-200 | sed 's/^/          /'; fi
+}
+
 # auto SEED: a whole raid by the bot
 auto() {
   local t=$SECONDS c end; bash run.sh 120 headless --auto --seed $1 > "$R/auto$1.txt" 2>&1; c=$?
@@ -65,7 +73,7 @@ if [ $what = all ] || [ $what = rules ]; then jobs+=("rules matches FullyQualifi
 if [ $what = all ] || [ $what = hands ]; then
   jobs+=("hand raid11 420 --skip-briefing --seed 11" "hand raid12 420 --skip-briefing --seed 12" "hand raid13 420 --skip-briefing --seed 13"
     "hand briefing 120 --turn-only --seed 11" "hand camera 170 --camera-test --skip-briefing --seed 11" "hand pointer 120 --point-test --skip-briefing --seed 11" "hand door-grenade 90 --scenario round --seed 3"
-    "hand knife 90 --scenario knife --seed 24" "hand pistol 90 --scenario silenced --seed 24" "hand gas 90 --scenario gas --seed 24")
+    "hand knife 90 --scenario knife --seed 24" "hand pistol 90 --scenario silenced --seed 24" "hand gas 90 --scenario gas --seed 24" "turns 60000")
 fi
 if [ $what = all ] || [ $what = cuts ]; then jobs+=("cuts cuts1 firefight 7 inside 5" "cuts cuts2 indoors 3 firefight 4" "cuts cuts3 round-5 21 round-9 11" "cuts cuts4 raid 733"); fi
 if [ $what = all ] || [ $what = auto ]; then jobs+=("auto 11" "auto 12" "auto 13"); fi
