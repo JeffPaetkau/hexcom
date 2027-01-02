@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "blocked", "flanked", "mates", "refused", "head-none", "team", "spent", "end-asks", "yours", "theirs", "found", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "cut", "cut-hit", "cut-theirs", "cut-missed", "gas-blind", "gas-near", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "cut", "cut-hit", "cut-theirs", "cut-missed", "gas-blind", "gas-near", "hover-may", "hover-next", "aiming-may", "silent", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -654,6 +654,18 @@ public partial class HudDemo : Node3D
                 Point(new Vector3(1, 0, 1));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
+            case "hover-may":
+                state = state with { Hover = hover with { Watchers = Array.Empty<string>(), Risks = new Danger[] { new("Sentry 1 can fire on the way, 24%") { Who = new[] { "gate1" } }, new("Officer may still fire") { Who = new[] { "officer" } } } }, Preview = new ApPreview(35, 28) };
+                Point(new Vector3(1, 0, 1));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
+                break;
+            case "hover-next":
+                state = state with { Hidden = true, Team = Four.Select(m => m with { Seen = false }).ToArray(), Hover = hover with { Watchers = Array.Empty<string>(), Risks = new Danger[] { new("Sentry 1 turns this way next", DangerLevel.Noticed) { Who = new[] { "gate1" } } } }, Preview = new ApPreview(35, 28) };
+                Point(new Vector3(1, 0, 1));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
+                break;
+            case "aiming-may": state = state with { Selected = "standard", Target = Aim("standard") with { Back = new("Sentry 1 may still fire") }, Preview = new ApPreview(40, 10) }; break;
+            case "silent": _hud.Announce(new Banner("THE RELAY IS SILENT", "They will know by now", BannerKind.Grave)); break;
             case "hover-heard":
                 state = state with { Hidden = true, Team = Four.Select(m => m with { Seen = false }).ToArray(), Hover = hover with { Watchers = Array.Empty<string>(), Risks = new Danger[] { new("Heard by Sentry 1", DangerLevel.Noticed), new("Sentry 2 would grow suspicious, if still there", DangerLevel.Noticed) } }, Preview = new ApPreview(35, 28) };
                 Point(new Vector3(1, 0, 1));
@@ -774,7 +786,7 @@ public partial class HudDemo : Node3D
                 break;
             case "log": Talk(); _hud.ToggleLog(); break;
             case "core":
-                state = With(state, "reyes", m => m with { Core = true, Hp = 6, Ap = 20 }) with { Mission = Raid with { Objective = "Get the core out", Next = "Gate, fence gap or landing pad", AlarmRaised = true, ReliefIn = 2 } };
+                state = With(state, "reyes", m => m with { Core = true, Hp = 6, Ap = 20 }) with { Mission = Raid with { Objective = "Get the core out", Next = "Reyes has it. Nearest way out: back the way we came, south-west, 102 m", NextCounts = true, AlarmRaised = true, ReliefIn = 2 } };
                 break;
             case "briefing": _hud.OpenBriefing(Brief()); break;
             case "briefing-alike":

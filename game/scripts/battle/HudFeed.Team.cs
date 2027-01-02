@@ -43,8 +43,18 @@ public sealed partial class HudFeed
 
     private void LookWhoHasHisShot()
     {
-        foreach (var c in _stage.Contacts) _shotLeft[c.Subject] = How(c) != Known.Stranger && c.Mind.Awareness is not Rules.Battles.Awareness.Unaware && _survey.MayFireBack(c.Subject) == true ? ShotLeft.Yes : ShotLeft.No;
+        foreach (var c in _stage.Contacts) _shotLeft[c.Subject] = How(c) != Known.Stranger && c.Mind.Awareness is not Rules.Battles.Awareness.Unaware && _survey.MayFireBack(c.Subject) is { } may
+            ? may switch { FiresBack.Yes => ShotLeft.Yes, FiresBack.Perhaps => ShotLeft.Perhaps, _ => ShotLeft.No } : ShotLeft.No;
+        _looksNext.Clear();
+        foreach (var c in _stage.Contacts.Where(c => c.InView && How(c) != Known.Stranger)) if (_survey.LooksNext(c.Subject) is { } way) _looksNext[c.Subject] = Godot.Mathf.Round((float)way);
+        _nearest = _stage.Mission is { Core: CoreState.Carried, Carrier: { } carrier } ? _survey.NearestExit(carrier) : null;
     }
+
+    /// <summary>Where those in view turn to next, as last asked.</summary>
+    private readonly Dictionary<int, float> _looksNext = new();
+
+    /// <summary>The way out for whoever has the core, as last asked: it is a way to be found, and not for every picture.</summary>
+    private (Rules.Sites.Place Exit, double Metres)? _nearest;
 
     private string? HalfSeen(OwnState o)
         => !_stage.Hidden ? null : _half.GetValueOrDefault(o.Id)

@@ -167,13 +167,19 @@ public sealed class Survey
     private static readonly Dictionary<Hex, NoticeLevel> NoHexes = new();
 
     /// <summary>Who colours that hex, and whether by ear: nothing where the ground says nothing.</summary>
-    public IReadOnlyList<Noticed> NoticedBy(Hex hex) => Noticed.ContainsKey(hex) ? _view.Notices(hex, Gait) : Array.Empty<Noticed>();
+    public IReadOnlyList<Noticed> NoticedBy(Hex hex) => _view.Hidden ? _view.NoticesAhead(hex, Gait) : Noticed.ContainsKey(hex) ? _view.Notices(hex, Gait) : Array.Empty<Noticed>();
 
     /// <summary>Who of theirs has half an eye on one of ours where he stands. Nobody once somebody is alerted.</summary>
     public IReadOnlyList<Noticed> HalfSeen(int soldier) => _view.Hidden ? _view.NoticesHim(soldier).Where(n => n.Notice == NoticeLevel.Suspicious).ToList() : Array.Empty<Noticed>();
 
     /// <summary>Whether one of theirs still has his shot out of turn, as far as the squad can know.</summary>
-    public bool? MayFireBack(int enemy) => _view.MayFireBack(enemy);
+    public FiresBack? MayFireBack(int enemy) => _view.MayFireBack(enemy);
+
+    /// <summary>Where a guard looks next, compass degrees, if ours have watched his beat for long enough to know.</summary>
+    public double? LooksNext(int enemy) => _view.LooksNext(enemy);
+
+    /// <summary>The nearest way out for one of ours, and how far it is to walk.</summary>
+    public (Rules.Sites.Place Exit, double Metres)? NearestExit(int soldier) => _view.NearestExit(soldier);
 
     /// <summary>Its way ends before a room nobody of ours has looked into.</summary>
     public bool EndsBlind(OrderPlan move)

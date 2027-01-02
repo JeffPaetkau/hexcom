@@ -232,7 +232,7 @@ public partial class GasPanel : ThrowPanel
     {
         var lines = new List<(string, Color)>();
         // Always, for nobody can know: the list is of those the squad knows of.
-        lines.Add((v.Inside.Count == 0 ? v.In?.Unseen == true ? "Who would breathe it is not known" : "Nobody we know of would breathe it" : v.Thin ? "And whoever else is near" : "And whoever else is in there", Soft));
+        if (v.Inside.Count > 0 || v.In?.Unseen != true) lines.Add((v.Inside.Count == 0 ? "Nobody we know of would breathe it" : v.Thin ? "And whoever else is near" : "And whoever else is in there", Soft));
         if (v.Leaning) lines.Add(("Leaning out", Soft));
         lines.Add((v.Thin ? "In the open: they cough, no more" : v.Closed ? $"Shut in: hangs until round {v.GoneRound}" : $"A door is open: gone in round {v.GoneRound}", v.Thin ? Amber : Soft));
         if (v.FallsShort >= WorthSaying) lines.Add(($"{Percent(v.FallsShort)} to catch on something first", Amber));

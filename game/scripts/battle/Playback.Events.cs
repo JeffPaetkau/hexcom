@@ -359,6 +359,13 @@ public sealed partial class Playback
                 Hold(0.6);
                 break;
 
+            case RelaySilent:
+                // The lamps and the hum are theirs to notice; ours know only that it will be.
+                _hud.Announce(new Banner("THE RELAY IS SILENT", "They will know by now", BannerKind.Grave));
+                _hud.AddLog(new LogLine("The relay falls silent. They will know that the core is gone.", LogKind.Warning));
+                Hold(0.8);
+                break;
+
             case CoreDropped c:
                 foreach (var a in _cast.All) a.Figure.CarryCore(false);
                 _hud.Announce(new Banner("CORE DROPPED", "Pick it up", BannerKind.Alert));

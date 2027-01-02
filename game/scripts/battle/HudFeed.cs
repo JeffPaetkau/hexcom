@@ -373,7 +373,7 @@ public sealed partial class HudFeed
             var does = _survey.Plan(direct.Order);
             return new HexView { At = At(hex), Cost = does.Cost, Does = direct.Name, Thing = CornersOf(direct.Order),
                 Gain = direct.Order is UseOrder { PlaceId: { } spot } && _field.Site.Places.Any(p => p.Id == spot && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.Dark : null,
-                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (InSights(does) is { } danger ? new[] { danger } : Array.Empty<Danger>()).Concat(AtTheDoor(does).Select(w => new Danger(w))).ToList() };
+                Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (does.Silences ? new Danger[] { Silence } : Array.Empty<Danger>()).Concat(new[] { Back(does), InSights(does) }.OfType<Danger>().Take(1)).Concat(AtTheDoor(does).Select(w => new Danger(w))).ToList() };
         }
         var report = _survey.Report(hex, me.Stance);
         var lines = report.Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();
@@ -472,9 +472,23 @@ public sealed partial class HudFeed
     /// <summary>
     /// Who could answer it with his shot out of turn, the worst first. It is said of everybody who still has that shot, since whether he is waiting to nobody can know.
     /// </summary>
-    private Danger? Back(OrderPlan plan)
+    private Danger? Back(OrderPlan plan) => Answers(plan) ?? MayAnswer(plan);
+
+    /// <summary>
+    /// Who may still fire, and nobody of ours can tell: he was out of sight while he spent his turn, or is no longer where he was. No figure goes with it, for it would be half a guess.
+    /// </summary>
+    private Danger? MayAnswer(OrderPlan plan, Danger? but = null)
     {
-        var those = plan.Back.Where(b => How(b.Enemy) != Known.Stranger && b.Chance >= 0.05).ToList();
+        var those = plan.Back.Where(b => b.May == FiresBack.Perhaps && (b.Near is not null || b.Chance >= 0.05) && but?.Who.Contains(Id(b.Enemy)) != true).OrderBy(b => How(b.Enemy) == Known.Stranger).DistinctBy(b => b.Enemy).ToList();
+        if (those.Count == 0) return null;
+        var known = How(those[0].Enemy) != Known.Stranger;
+        var who = known ? Playback.Capital(_stage.Called(those[0].Enemy)) : "Somebody heard near him";
+        return new Danger($"{who}{(those.Count > 1 ? $" and {those.Count - 1} more" : "")} may still fire", DangerLevel.Grave) { Who = Ids(those.Where(b => How(b.Enemy) != Known.Stranger).Select(b => b.Enemy)) };
+    }
+
+    private Danger? Answers(OrderPlan plan)
+    {
+        var those = plan.Back.Where(b => b.May == FiresBack.Yes && How(b.Enemy) != Known.Stranger && b.Chance >= 0.05).ToList();
         if (those.Count == 0) return null;
         var first = those[0];
         var who = Playback.Capital(_stage.Called(first.Enemy)) + (those.Count > 1 ? $" and {those.Count - 1} more" : "");
@@ -499,7 +513,15 @@ public sealed partial class HudFeed
     private const string Unlooked = "Nobody has looked in there yet";
 
     private ActionView Warned(ActionView action)
-        => action.Refusal is null && _intent.OrderOf(action.Id) is { } order && _survey.Plan(order) is { Allowed: true } plan && ((Back(plan) ?? InSights(plan))?.Words ?? AtTheDoor(plan).FirstOrDefault()) is { } danger ? action with { Danger = danger } : action;
+    {
+        if (action.Refusal is not null || _intent.OrderOf(action.Id) is not { } order || _survey.Plan(order) is not { Allowed: true } plan) return action;
+        var danger = (Back(plan) ?? InSights(plan))?.Words ?? AtTheDoor(plan).FirstOrDefault();
+        if (plan.Silences) (danger, action) = danger is null ? (Silence, action) : (danger, action with { Detail = $"{Silence}." });
+        return danger is null ? action : action with { Danger = danger };
+    }
+
+    /// <summary>What lifting the core brings with it: nobody should have to learn it by doing it.</summary>
+    private const string Silence = "Lifting it silences the relay: they will know";
 
     private const string StillLooks = " sees him if he still looks this way", Somebody = "Somebody there might see you";
 
@@ -519,6 +541,7 @@ public sealed partial class HudFeed
         // One man is said once, by the worst he could do: the same of him in his own turn, or through the door, is no second danger.
         var back = Back(move);
         if (back is not null) risks.Add(back);
+        if (back is not null && MayAnswer(move, back) is { } besides && Answers(move) is not null) risks.Add(besides);
         if (InSights(move, true) is { } danger && !(back is not null && danger.Who.All(back.Who.Contains))) risks.Add(danger);
         risks.AddRange(AtTheDoor(move, risks.SelectMany(r => r.Who).ToHashSet()).Select(w => new Danger(w)));
         if (move.Door is not { Unseen: true } && _survey.EndsBlind(move)) risks.Add(Unlooked);
@@ -526,7 +549,10 @@ public sealed partial class HudFeed
         var marked = _survey.NoticedBy(hex).Where(n => How(n.Guard) != Known.Stranger).ToList();
         // Who finds him on the way and fires does not grow suspicious at its end.
         if (back is not null) marked.RemoveAll(n => n.Notice == Rules.Battles.NoticeLevel.Suspicious && back.Who.Contains(Id(n.Guard)));
-        foreach (var group in marked.GroupBy(n => (n.Notice, n.ByEar)).OrderByDescending(g => g.Key.Notice).ThenBy(g => g.Key.ByEar)) risks.Add(Why(group.Key.Notice, group.Key.ByEar, group.ToList()));
+        // Nothing of him now, but he does not go on looking where he looks. What is known of his beat is said as it is, and the rest only of a place within his reach.
+        foreach (var n in marked.Where(n => n.Notice == Rules.Battles.NoticeLevel.Nothing && (n.Next || n.Turned)).OrderByDescending(n => n.Next).Take(1))
+            risks.Add(new Danger($"{Playback.Capital(_stage.Called(n.Guard))} {(n.Next ? "turns this way next" : "may turn round")}", DangerLevel.Noticed) { Who = new[] { Id(n.Guard) } });
+        foreach (var group in marked.Where(n => n.Notice != Rules.Battles.NoticeLevel.Nothing).GroupBy(n => (n.Notice, n.ByEar)).OrderByDescending(g => g.Key.Notice).ThenBy(g => g.Key.ByEar)) risks.Add(Why(group.Key.Notice, group.Key.ByEar, group.ToList()));
         all.RemoveAll(id => marked.Any(n => n.Guard == id));
         all.RemoveAll(id => move.Back.Any(t => t.Enemy == id));
         if (all.Count > 0) risks.Add(new Danger(all.Count == 1 ? $"{Playback.Capital(_stage.Called(all[0]))} would notice on the way" : $"{all.Count} would notice on the way", DangerLevel.Noticed) { Who = Ids(all) });
@@ -641,6 +667,13 @@ public sealed partial class HudFeed
     /// <summary>The nearest way out for whoever has the core, or for the squad while nobody has.</summary>
     private string? Exit(MissionState m)
     {
+        if (m.Core == CoreState.Carried && _stage.OwnOf(m.Carrier) is { InPlay: true } carrier)
+        {
+            if (_survey.WayOut(carrier.Hex) is not null) return $"{carrier.Name} has it and is at the way out: he can leave";
+            if (_nearest is { } way)
+                return $"{carrier.Name} has it. Nearest way out: {(way.Exit.Name is { } name ? char.ToLowerInvariant(name[0]) + name[1..] + ", " : "")}{Bearings.Words(Bearings.From(At(carrier), new Vector3((float)way.Exit.At.X, 0, (float)way.Exit.At.Z)))}, {way.Metres:0} m";
+        }
+
         var who = (m.Core == CoreState.Carried ? _stage.OwnOf(m.Carrier) : null) ?? _stage.OwnOf(_stage.Active ?? _stage.Viewer);
         if (who is not { InPlay: true }) who = _stage.Own.FirstOrDefault(o => o.InPlay);
         if (who is null || m.Exits.Count == 0) return null;
@@ -665,7 +698,7 @@ public sealed partial class HudFeed
                 CoreState.Out => "The core is out. Bring the others home",
                 _ => "Take the data core from the command block",
             },
-            Next = Exit(m),
+            Next = Exit(m), NextCounts = m.Core == CoreState.Carried,
             AlarmRaised = m.AlarmRaised,
             ReliefFrom = m.ReliefHere || m.ReliefRound is null || m.ReliefBy is null ? null : Playback.By(m.ReliefBy.Name)[2..],
             ReliefIn = m.ReliefHere ? 0 : m.ReliefRound is { } r ? Math.Max(0, r - _stage.Round) : null,
