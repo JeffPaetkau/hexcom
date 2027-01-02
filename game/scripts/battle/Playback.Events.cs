@@ -353,6 +353,11 @@ public sealed partial class Playback
                 Hold(0.7);
                 break;
 
+            // The lamps have dipped as it came out of its stand.
+            case RelaySilent:
+                _hud.AddLog(new LogLine("The relay falls silent. Whoever is near it will notice.", LogKind.Warning));
+                break;
+
             case CoreTaken c:
                 _site.SetCoreTaken(true);
                 if (_cast.Of(c.By) is { } taker) Ear?.PlayAt(Cue.DataCore, taker.Chest);
