@@ -54,7 +54,7 @@ public partial class Marks
         if (done.IsFaulted) GD.PushError(done.Exception!.ToString());
         if (!done.IsCompletedSuccessfully || done.Result is not { } field) { _hexes?.Fade(); return; }
 
-        _hexes ??= Add(new Projector("mark_grid", 0));
+        _hexes ??= Add(new Projector("mark_grid", -2));
         _hexes.Set("hexes", ImageTexture.CreateFromImage(field.Hexes.Picture()));
         _hexes.Set("window", field.Window.Shape);
         _hexes.Set("inside", ImageTexture.CreateFromImage(field.Inside.Picture()));
@@ -228,10 +228,10 @@ public partial class Marks
                 _ => new Color(0.80f, 0.36f, 0.30f, 0.6f),
             });
         }
-        // Under the borders, which it must not break.
+        // Under the borders, which it must not break; and both under the smoke.
         if (_units is null)
         {
-            _units = Add(new Projector("mark_unit", -1));
+            _units = Add(new Projector("mark_unit", -3));
             _units.Mesh = null;
             _units.AddChild(new MultiMeshInstance3D { Multimesh = _rings, MaterialOverride = _units.Look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-150f, -40f, -150f, 300f, 80f, 300f) });
         }
@@ -253,6 +253,8 @@ public partial class Marks
         _aim ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
         _aim.Rate = 16f;
         _aim.Set("half_width", 0.034f);
+        _aim.Set("behind", 0.3f);
+        _aim.Set("broken", true);
         _aim.Mesh = ribbon.Build();
         _aim.Show();
     }

@@ -20,24 +20,17 @@ public partial class TagLayer
         if (State.Target is null && State.Gas is { Refusal: null } gas) PaintGas(gas);
     }
 
-    /// <summary>As far as it is heard, with the figure where the ring is best seen.</summary>
+    /// <summary>How far it is heard, in words at the feet of whoever it comes from. A ring that far round him ran up the walls and over the shelves.</summary>
     private void PaintHeard(Vector3 at, float far)
     {
-        Ring(at, far, Ours.Fade(0.75f), false);
-        Vector2? best = null;
-        for (var i = 0; i < 24; i++)
-        {
-            var angle = i * Mathf.Tau / 24;
-            if (!See(at + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * far, out var on) || on.X < 60 || on.X > Home.Size.X - 90 || on.Y < 130 || _taken.Any(t => t.Grow(6).HasPoint(on))) continue;
-            // To the left, where no panel comes, and low, where it is near.
-            if (best is not { } b || on.Y - on.X * 0.4f > b.Y - b.X * 0.4f) best = on;
-        }
-        if (best is not { } spot) return;
+        if (!See(at, out var spot)) return;
         var words = $"heard {far:0} m";
-        var plate = new Rect2(spot.X - 10, spot.Y - 9, HudStyle.Width(words, Body, 14) + 26, 18);
+        var wide = HudStyle.Width(words, Body, 14) + 26;
+        var plate = new Rect2(spot.X - wide / 2, spot.Y + 22, wide, 18);
+        while (_taken.Any(t => t.Intersects(plate))) plate.Position += new Vector2(0, 8);
         DrawRect(plate, new Color(Dark, 0.7f));
-        this.Icon("ear", new Vector2(plate.Position.X + 10, spot.Y), 12, Ours);
-        this.Words(new Vector2(plate.Position.X + 20, spot.Y - 8), words, Body, 14, Soft);
+        this.Icon("ear", new Vector2(plate.Position.X + 10, plate.Position.Y + 9), 12, Ours);
+        this.Words(new Vector2(plate.Position.X + 20, plate.Position.Y + 1), words, Body, 14, Soft);
         _taken.Add(plate);
     }
 

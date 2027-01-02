@@ -29,6 +29,7 @@ public partial class GridDemo : Node3D
         public float Distance { get; init; } = 26f;
         public (double X, double Z)? Blast { get; init; }
         public bool Shoots { get; init; }
+        public (double X, double Z)? Smoke { get; init; }
         public bool Over { get; init; }
         public bool Marked { get; init; }
     }
@@ -41,6 +42,9 @@ public partial class GridDemo : Node3D
         ["slope"] = new(34, 20, 37, 15, 330, 31, 17) { Mates = [(30, 14)], Guards = [(28.5, 13.5, 90)] },
         ["hall"] = new(4, 0, 4, -10, 0, 4, -7) { Open = "main", Guards = [(9, -14, 250)] },
         ["dark"] = new(1, -15.5, 8, -10, 0, 4, -12) { Open = "main", Guards = [(9, -14, 250)], Dark = true },
+        // The shot goes behind the barracks; smoke lies over the grid.
+        ["roof"] = new(-12, 1, -12, 1, 0, -21, 1) { Guards = [(-31, -1, 90)], Shoots = true, Distance = 32 },
+        ["smoke"] = new(-7, 12, -5.5, 5.5, 20, -4, 7) { Mates = [(-9, 13), (-4, 10)], Smoke = (-3, 8) },
         ["marks"] = new(-7, 9, -7, 5, 20, -5, 7) { Distance = 8, Pitch = 45, Marked = true },
         // Somebody gets over whatever low thing is nearest to the place.
         ["vault"] = new(-7, 7, -7, 5, 20, -6, 6.5) { Distance = 14, Over = true },
@@ -120,6 +124,8 @@ public partial class GridDemo : Node3D
         foreach (var (x, z) in stage.Mates) Put(SoldierLook.Squad(SoldierRole.Scout), Free(x, z), 40f);
         foreach (var (x, z, facing) in stage.Guards) Put(SoldierLook.Enemy(SoldierRole.Sentry), Free(x, z), facing);
         if (stage.Marked) Mark(focus);
+        if (stage.Smoke is { } cloud) _effects.SetSmoke("s", Place(Free(cloud.X, cloud.Z)).At, 3f, 2.2f, (x, z) => new Vector2(x - (float)cloud.X, z - (float)cloud.Z).Length() < 3f, grown: true);
+        else _effects.ClearAllSmoke();
         _shown = Has("--clean") || stage.Marked ? new GridView() : Fill(stage);
         _marks.ShowGrid(_shown);
         GD.Print($"{_name}: {_shown.Reach?.Hexes.Count} hexes, {_shown.Path.Count} steps, {_shown.Cover.Count} sides, {_shown.Zones.Count} noticed");
@@ -226,7 +232,7 @@ public partial class GridDemo : Node3D
         {
             Units = stage.Mates.Select(m => new GridUnit(Place(Free(m.X, m.Z)), UnitKind.Ours)).Append(new GridUnit(Place(me), UnitKind.Chosen))
                 .Concat(guards.Select((g, i) => new GridUnit(Place(g.At), UnitKind.Theirs, i == 0 ? null : (NoticeLevel)(i % 2)))).ToList(),
-            Reach = without.Contains("reach") ? null : new GridReach(hexes, cost.Where(c => c.Value.Cost > all).Select(c => Place(c.Key)).ToList()),
+            Reach = without.Contains("reach") ? null : new GridReach(hexes, cost.Where(c => c.Value.Cost > all).Select(c => Place(c.Key)).Concat(taken.Select(Place)).ToList()),
             Zones = without.Contains("zones") ? [] : zones,
             Cover = without.Contains("cover") ? [] : cover,
             Path = without.Contains("path") ? [] : path,

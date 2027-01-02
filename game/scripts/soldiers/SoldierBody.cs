@@ -24,6 +24,7 @@ internal sealed class SoldierBody
     public SoldierBody(Node3D owner, SoldierLook look, WeaponSpec weapon)
     {
         _look = look;
+        _owner = owner as Soldier;
         _skeleton = Rig.Build();
         owner.AddChild(_skeleton);
         Mesh? man = Fitting.Man(look.Outfit, Folder + "man_" + look.Outfit + ".res"), gun = Load("gun_" + weapon.Asset);
@@ -234,6 +235,8 @@ internal sealed class SoldierBody
         }
     }
 
+    private static readonly StringName StandsName = "stands";
+    private readonly Soldier? _owner;
     private bool _hovered;
     private Color? _through;
 
@@ -290,6 +293,12 @@ internal sealed class SoldierBody
     public void Advance(float dt)
     {
         _passed += dt;
+        if (_through != null && _owner != null)
+        {
+            Vector3 at = _owner.GlobalPosition;
+            var stands = new Vector4(at.X, at.Y, at.Z, Mathf.Max(0.5f, _owner.HeadTop.Y - at.Y));
+            foreach (MeshInstance3D m in Parts) m.SetInstanceShaderParameter(StandsName, stands);
+        }
         if (_fade == _fadeTo && _shown >= 1) return;
         _fade = Mathf.MoveToward(_fade, _fadeTo, _fadeRate * dt);
         _shown = Mathf.Min(1, _shown + _shownRate * dt);

@@ -10,6 +10,7 @@ uniform float least = 0.95;         // and never less than this many dots of the
 uniform float behind = 0.22;        // how much is left of it behind things
 uniform float slim = 0.0;           // seen from behind somebody's head: never more than so many dots to each side, and it begins a good metre before him. 0: from above
 
+uniform bool broken = false;        // behind things it is dashed as well: a shot is not fired through a roof
 uniform float slack = 0.02;         // how deep in something it may lie and still count as in front: more for lines drawn on uneven ground
 
 varying float along;
@@ -49,6 +50,7 @@ void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	float hidden = smoothstep(slack, slack + 0.10, v.z / v.w - far);
+	if (broken) on *= mix(1.0, smoothstep(0.30, 0.24, abs(fract(along * 1.4) - 0.5)), hidden);
 	float k = on * COLOR.a * strength * mix(1.0, slim > 0.0 ? 0.0 : behind, hidden);
 	if (slim > 0.0) k *= smoothstep(1.7, 2.7, -far);
 	// The core covers what is under it and a dark seam runs along both its sides, so lamplit paving neither shines through nor washes it out.
