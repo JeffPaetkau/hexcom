@@ -1,23 +1,25 @@
-# Where it stands (1 January 2027, 10:40 PM)
+# Where it stands (2 January 2027, 2:55 AM)
 
 **The game close to classic XCOM 2 is playable from briefing to debrief**: `play.cmd`. What it is: [design.md](design.md). Jeff has not seen it yet.
 The game before it (his own eyes, initiative, walking by hand) and this file as it was then are on tag `tonight-joined-14h`.
 
-**Version fifteen (tag `tonight-joined-15`)**
-- Our turn and theirs, free switching, 100 AP each; whoever one sees all see; half and full cover with shields; guards unaware, suspicious or alerted, each for himself; the squad begins hidden.
-- Camera from above (Q E, middle mouse, W A S D, wheel; C and F roofs). Left click chooses, right click goes. Grid, blue and yellow border, red and yellow ground where he would be noticed.
-- Action shots (every kill of ours, two shots in five), an option switches them off. Soldiers take cover, step out to shoot and go back.
-- Sharp sun shadows, light thrown back by the ground, an edge of light on soldiers, new roofs.
-- Checked: `tools/check.sh` 16 of 16 on the branch, 14 of 16 on master with the computer busy (444 rules tests, 7 hand tests, 3 raids by mouse, 3 by the bot); a drawn raid with seed 21 in two pieces.
-  The two: *camera*, a house opens and shuts again for 0.03 s when the pointer goes to and fro over it, in 2 of 4 runs, not mended; *briefing*, all steps passed but the engine reported a texture made twice
-  at the start, once in 4 runs, only ever seen without a picture, cause not known.
-- At 4K in a firefight 60 frames a second in 18 of 20 readings; card 14.3 ms on average, 16.7 at worst.
+**Version fifteen-c (2 January 2027, 2:55 AM, tag `tonight-joined-15c`)**
+- Our turn and theirs, free switching, 100 AP each, the next man may be sent while one walks; whoever one sees all see; half and full cover with shields; guards unaware, suspicious or alerted, each for himself.
+- Camera from above (Q E, middle mouse, W A S D, wheel; C and F roofs; O looks at whom the card names). Left click chooses, right click goes. Grid, blue and yellow border, red and yellow ground where he would be
+  noticed, an arrow for the way each known guard looks. What stands before the chosen man becomes see-through.
+- **Warned beforehand**: who can shoot back, with the chance; who sees it; a room nobody has looked into; half seen.
+- **Chances are true**: for where he stands when the shot lands; 0 through glass for a single round; a man whose line is gone holds his fire.
+- **The station reacts**: after a man down nobody calms down, two are sent and two more, the alarm about two rounds later. Only suspicious: a snap shot back at most. Guards go to see what they suspect.
+- Running costs two thirds of walking, is heard 12 m and allows no aimed shot; who carries the core does not run [ours: otherwise running without fighting wins 35 of 60].
+- Action shots with who fires, the chance and what came of it; he is to be seen in 97 to 98 of 100 frames. An option switches them off.
+- Their turn: 0.8 to 1.8 s when only known guards walk their beat, 3 to 12 s when something happens.
+- Checked on master: `tools/check.sh` 19 of 19; a whole raid drawn, seed 12, won in round 15, no fault. 200 raids watched for anybody knowing what he cannot (`HEXCOM_NIGHTS=1-50`): none.
+- At 4K in a firefight 58 to 60 frames a second in 19 of 20 readings, card 10.2 to 12.5 ms on average; single frames of 117 and 57 ms, one of 92 ms around the first door.
 
-**Known**
-- A man in cover at a shut door may stick through it with back and pack; rifles up to 15 cm into slanting walls (being mended on `xcom-soldiers`).
-- During an action shot nothing says hit or miss (being added on `xcom-hud`).
-- Two single hitches of 141 and 66 ms in a firefight at 4K, cause not found.
-- Nobody has listened to it.
+**Known, for 15d**
+- A blast indoors: dust with straight edges, one cut with nothing but dust. The mast can stand before the camera. The pistol's tip runs under "End turn". The clock goes back 3 s between two shots of an ambush.
+- Three tests of the minds failed once on a joined state and never again; cause not known.
+- The gate by stealth: nobody has tried it. "Holds fire" and the shadows while zooming not seen in motion. Nobody has listened to the sound.
 
 **The new game, measured on 2 January 2027** (branch `xcom-rules`: team turns, shared sight, three states of a guard, cover, a station that does not calm down after a loss. 200 raids by the careful bot, trainees, Normal; a figure for
 all of them is good to 7 points, one for a single way in to 14)

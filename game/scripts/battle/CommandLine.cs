@@ -36,7 +36,7 @@ public sealed class CommandLine
         Range = Has("--range");
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
-        Timed = Has("--timed");
+        Timed = Has("--timed") || Has("--cut-test") && Has("--auto");
         Frames = Has("--frames");
         Stalls = Has("--stalls");
         Tell = Has("--tell");
@@ -54,7 +54,8 @@ public sealed class CommandLine
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
         Trials = Has("--trials");
         Lead = Text("--lead");
-        HandTest = Lead is not null || Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--cut-test");
+        HandTest = Lead is not null || Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--cut-test") && !Auto;
+        CutWatch = Has("--cut-test") && Auto;
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
@@ -143,6 +144,9 @@ public sealed class CommandLine
 
     /// <summary>Without a screen nothing takes time, unless with this: everything lasts as long as it does for a player, and after each of their turns it says how long that was.</summary>
     public bool Timed { get; }
+
+    /// <summary>--cut-test --auto: in how many frames of every cut the one it is of can be seen.</summary>
+    public bool CutWatch { get; }
 
     /// <summary>With <see cref="Measure"/>: the card's time of every single frame.</summary>
     public bool Frames { get; }

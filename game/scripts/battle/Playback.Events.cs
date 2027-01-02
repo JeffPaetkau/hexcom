@@ -1117,7 +1117,8 @@ public sealed partial class Playback
                 if (!smoke) SeesItBurst(from, to);
                 HoldFor(Fly(), 6, () =>
                 {
-                    Action?.Done(1.5f);
+                    // After that there is nothing to be seen but its dust.
+                    Action?.Done(0.55f);
                     Hold(smoke ? 0 : 0.3);
                     if (g.Leaning) LowerLater(0.4, thrower);
                 });

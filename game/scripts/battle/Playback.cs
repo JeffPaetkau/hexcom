@@ -148,7 +148,8 @@ public sealed partial class Playback : Node
             else _waiting.Add(item);
         }
 
-        _hud.Clock = _clock;
+        // Of several who fire at one signal each is shown from the signal on; the clock that is read does not go back for it.
+        _hud.Clock = Math.Max(_hud.Clock, _clock);
         if (Paused) return;
         _frame = delta;
         if (Instant)

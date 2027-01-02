@@ -35,6 +35,13 @@ public partial class SiteView
         _things[prop.Id] = new Thing { Prop = prop, Ground = ground, Whole = whole };
     }
 
+    /// <summary>The relay's mast stands on a thing of its own and goes up past the camera.</summary>
+    private void AddMast(Prop foot, Relay mast)
+    {
+        var prop = foot with { Id = foot.Id + "-mast", Width = Relay.Across, Depth = Relay.Across, Height = Relay.Tip };
+        _things[prop.Id] = new Thing { Prop = prop, Ground = mast.Position.Y, Whole = mast.Mast };
+    }
+
     /// <summary>Every frame: which things are to be seen through.</summary>
     public void SeeThrough(IReadOnlySet<string> things)
     {
@@ -72,13 +79,16 @@ public partial class SiteView
             if (thing.Ghost is null)
             {
                 // It throws its whole shadow still, or the light of the place would change with the camera.
-                AddChild(thing.Shadow = Like(thing, "shadow"));
+                var beside = thing.Whole.GetParent();
+                beside.AddChild(thing.Shadow = Like(thing, "shadow"));
                 thing.Shadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
-                AddChild(thing.Ghost = Like(thing, "ghost"));
+                beside.AddChild(thing.Ghost = Like(thing, "ghost"));
                 Wear(thing.Ghost, _paints.Ghost(thing.Whole.Layers == IndoorLayer));
                 thing.Ghost.SetInstanceShaderParameter("fade", 1f);
                 // At most a third of it, or a low thing would be all foot.
                 var above = thing.Ground + Mathf.Min(0.4f, (float)thing.Prop.Height * 0.3f);
+                // Of the mast the foot is another thing, and what is left of it begins on that.
+                if (thing.Whole.GetParent() is Relay) above = thing.Ground;
                 thing.Ghost.SetInstanceShaderParameter("above", above);
                 thing.Whole.SetInstanceShaderParameter("above", above);
             }

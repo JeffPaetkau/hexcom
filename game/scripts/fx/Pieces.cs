@@ -129,7 +129,7 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
             default:
                 look.SetShaderParameter("shape", spray.Shape);
                 look.SetShaderParameter("shine", spray.Shine);
-                look.SetShaderParameter("shapes", spray.Stuff == Stuff.Chip ? 3f : 0f);
+                look.SetShaderParameter("shapes", 3f);
                 break;
         }
 
@@ -190,8 +190,7 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
         if (Meshes.TryGetValue((stuff, count), out var had) && IsInstanceValid(had)) return had;
         Mesh mesh = stuff switch
         {
-            Stuff.Chip => Broken(),
-            Stuff.Shard => new PrismMesh { Size = new Vector3(1f, 1f, 0.06f) },
+            Stuff.Chip or Stuff.Shard => Broken(),
             _ => new QuadMesh { Size = Vector2.One },
         };
         var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = count };
@@ -411,6 +410,8 @@ internal sealed class Pool<T> where T : Node3D, IPiece
     public Pool(Node parent, int most, Func<T> make) { _parent = parent; _most = most; _make = make; }
 
     public int Busy => _out.Count;
+
+    public IReadOnlyList<T> Out => _out;
 
     public T Take()
     {

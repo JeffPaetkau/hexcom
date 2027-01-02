@@ -1,0 +1,98 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>
+/// For <c>--cut-test --auto</c>: in how many frames of every cut the one it is of is to be seen. It does not ask the boxes the director chose by, which once had no
+/// roofs and called everything clear: it goes by the triangles of whatever is drawn, by the bodies of the others and by what hangs in the air.
+/// </summary>
+internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects effects, Cast cast)
+{
+    private List<(MeshInstance3D Node, TriangleMesh Faces, Aabb Box)>? _drawn;
+    private int _cut = -1, _frames, _seen;
+    private readonly Dictionary<string, int> _hindered = new();
+    private string _of = "", _met = "";
+
+    public void Look(Camera3D lens)
+    {
+        if (action.Cuts != _cut || !action.Holding) Tell();
+        // In the frame it is cut in the lens still stands where it did.
+        if (!action.Holding || action.Since == 0 || action.Of is not { } man) return;
+        if (_frames == 0) (_cut, _of) = (action.Cuts, $"of {man.Id}{(action.Opens is { } home ? $", {home} open" : "")}");
+        _frames++;
+        var figure = man.Figure;
+        var head = figure.HeadTop + Vector3.Down * 0.12f;
+        // His head, his chest or his lap; of one who lies there any of them is low.
+        var why = new[] { head, man.Chest, man.Feet.Lerp(head, 0.35f) }.Select(at => man.Showing == Showing.Hidden ? "not drawn" : Hinders(lens, at, man)).ToList();
+        if (why.Any(w => w is null)) { _seen++; return; }
+        foreach (var one in why.Distinct()) _hindered[one!] = _hindered.GetValueOrDefault(one!) + 1;
+    }
+
+    private void Tell()
+    {
+        if (_frames > 0) GD.Print($"watched cut {_cut} {_of}: {_seen} of {_frames} frames" + string.Concat(_hindered.OrderByDescending(h => h.Value).Take(4).Select(h => $", {h.Value} {h.Key}")) + (_met == "" ? "" : $"; first {_met}"));
+        _met = "";
+        (_frames, _seen) = (0, 0);
+        _hindered.Clear();
+    }
+
+    private string? Hinders(Camera3D lens, Vector3 at, Actor man)
+    {
+        var from = lens.GlobalPosition;
+        var off = lens.GlobalTransform.AffineInverse() * at;
+        var half = Mathf.Tan(Mathf.DegToRad(lens.Fov / 2));
+        if (off.Z > -0.05f || Mathf.Abs(off.X) > -off.Z * half * 16f / 9f || Mathf.Abs(off.Y) > -off.Z * half) return "outside the picture";
+        // His own clothes, and the wall he leans on, are no more than this before him.
+        var end = at - from.DirectionTo(at) * 0.25f;
+        foreach (var (node, faces, box) in _drawn ??= Drawn())
+        {
+            if (!GodotObject.IsInstanceValid(node) || !node.IsVisibleInTree()) continue;
+            var into = node.GlobalTransform.AffineInverse();
+            Vector3 a = into * from, b = into * end;
+            if (!box.Grow(0.01f).IntersectsSegment(a, b)) continue;
+            if (faces.IntersectSegment(a, b) is not { Count: > 0 } met) continue;
+            if (_met == "") _met = $"{node.Name} {(node.GlobalTransform * met["position"].AsVector3()).DistanceTo(from):0.0} of {from.DistanceTo(at):0.0} m before the lens, at {node.GlobalTransform * met["position"].AsVector3():0.0}";
+            return $"{node.Name}";
+        }
+        foreach (var other in cast.All)
+        {
+            if (other == man || other.Showing == Showing.Hidden) continue;
+            var crown = other.Figure.HeadTop;
+            var (near, mine) = (Geometry3D.GetClosestPointsBetweenSegments(from, end, other.Down ? crown : other.Feet + Vector3.Up * 0.2f, crown + Vector3.Down * 0.15f) is { Length: 2 } two ? two[0].DistanceTo(two[1]) : 9f, 0.16f);
+            if (near < mine) return $"the body of {other.Id}";
+        }
+        return effects.Haze(from, at) > 0.75f ? "smoke or dust" : null;
+    }
+
+    private List<(MeshInstance3D, TriangleMesh, Aabb)> Drawn()
+    {
+        var all = new List<(MeshInstance3D, TriangleMesh, Aabb)>();
+        var clear = new[] { "glass", "wire", "field", "decal", "ghost", "scrub", "litter" };
+        foreach (var node in site.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+        {
+            if (node.Mesh is not { } mesh || node.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly) continue;
+            var faces = new List<Vector3>();
+            for (var i = 0; i < mesh.GetSurfaceCount(); i++)
+            {
+                // What can be looked through hides nobody.
+                var shader = ((node.MaterialOverride ?? node.GetSurfaceOverrideMaterial(i) ?? mesh.SurfaceGetMaterial(i)) as ShaderMaterial)?.Shader?.ResourcePath ?? "";
+                if (clear.Any(shader.Contains)) continue;
+                var arrays = mesh.SurfaceGetArrays(i);
+                if (arrays.Count == 0) continue;
+                var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                if (order.Length == 0) faces.AddRange(points); else faces.AddRange(order.Select(o => points[o]));
+            }
+            if (faces.Count < 3) continue;
+            var tree = new TriangleMesh();
+            if (!tree.CreateFromFaces(faces.ToArray())) continue;
+            var box = new Aabb(faces[0], Vector3.Zero);
+            foreach (var f in faces) box = box.Expand(f);
+            all.Add((node, tree, box));
+        }
+        GD.Print($"watching by {all.Count} things drawn, {all.Count(a => a.Item1.Name.ToString().Contains("roof"))} of them roofs");
+        return all;
+    }
+}

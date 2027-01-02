@@ -261,8 +261,8 @@ public sealed partial class HudFeed
             reasons.AddRange(shot.Terms.Select(t => new ChanceReason(t.Label, t.Points)));
             if (!ReferenceEquals(me.Weapon, w)) reasons.Add(new ChanceReason(_intent.Pistol ? "Drawing it is in the price" : "Taking the rifle back is in the price"));
         }
-        // Whom of ours it may hit has a line of its own.
-        if (plan.Warning is { } warning && !(MatesOf(shot) is not null && warning.StartsWith("May hit "))) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
+        // Whom of ours it may hit has a line of its own, and so has the glass.
+        if (plan.Warning is { } warning && !OnlyGlass(shot) && !(MatesOf(shot) is not null && warning.StartsWith("May hit "))) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
 
         var gives = new List<GivesAway>();
         if (w.Family == Rules.Battles.WeaponFamily.Kinetic) gives.Add(new GivesAway(GiveawayKind.Noise, w.Loudness >= 200 ? "Heard by everyone" : $"Heard out to {w.Loudness:0} m", true));
@@ -803,6 +803,7 @@ public sealed partial class HudFeed
     public void Rehearse(Soldier me, Reach reach)
     {
         // Letters are cut the first time they are drawn at a size, so the whole interface goes behind the briefing once.
+        _hud.Rehearsing = true;
         var far = reach.All.OrderByDescending(r => r.Cost).First();
         var state = Build(HudPhase.Orders);
         _hud.Show(state with
@@ -840,6 +841,7 @@ public sealed partial class HudFeed
 
     public void Rehearsed()
     {
+        _hud.Rehearsing = false;
         _marks.HideThrow();
         _marks.HideSmoke("aim");
         _marks.HideBeacon("rehearsed");

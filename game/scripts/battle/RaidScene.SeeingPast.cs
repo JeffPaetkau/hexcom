@@ -38,12 +38,12 @@ public partial class RaidScene
         _thinThings.Clear();
         // What matters: the one who is chosen and whom he aims at, from his knees to his head.
         var (him, other) = (_stage.Turn == Hexcom.Rules.Side.Player && _intent.Chosen is { } id ? _cast.Of(id) : null, _intent.Target is { } aimed ? _cast.Of(aimed) : null);
-        var people = new[] { him, other }.OfType<Actor>().Where(a => a.Showing != Showing.Hidden).ToList();
+        var people = new[] { him, other }.OfType<Actor>().Where(a => a.Showing != Showing.Hidden && _camera.Lens.IsPositionInFrustum(a.Chest)).ToList();
         var cursor = _intent is { Open: true, Cursor: { } c } ? c + Vector3.Up * 0.05f : (Vector3?)null;
         var elsewhere = _camera.Holder is { Holding: true };
         foreach (var (prop, ground) in _site.Hiding)
         {
-            var now = people.Any(a => Hides(prop, ground, eye, a.Chest) || Hides(prop, ground, eye, a.Feet + Vector3.Up * 0.3f) || Hides(prop, ground, eye, a.Figure.HeadTop));
+            var now = Looms(prop, ground, eye) || people.Any(a => Hides(prop, ground, eye, a.Chest) || Hides(prop, ground, eye, a.Feet + Vector3.Up * 0.3f) || Hides(prop, ground, eye, a.Figure.HeadTop));
             var was = _thingReasons.TryGetValue(prop.Id, out var r) ? r : Reason.None;
             var open = was.Goes(now, cursor is { } at && Hides(prop, ground, eye, at), delta);
             _thingReasons[prop.Id] = was;
@@ -51,6 +51,10 @@ public partial class RaidScene
         }
         _site.SeeThrough(_thinThings);
     }
+
+    /// <summary>It goes up past the camera right beside it, and would fill the picture whatever lies behind.</summary>
+    private static bool Looms(Prop prop, float ground, Vector3 eye)
+        => prop.Height > 8 && eye.Y < ground + prop.Height + 1.5 && new Vector2((float)prop.Centre.X - eye.X, (float)prop.Centre.Z - eye.Z).Length() < 8f;
 
     /// <summary>Whether a thing stands between the lens and a place.</summary>
     private static bool Hides(Prop prop, float ground, Vector3 eye, Vector3 at)

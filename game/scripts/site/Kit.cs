@@ -578,6 +578,9 @@ internal sealed class Kit
 
     // Out --------------------------------------------------------------------------------------------------------------------------
 
+    /// <summary>The solid parts of every mesh made, by its id, until they are fetched (<see cref="SiteView.Shapes"/>): to read them back from the card would hold it up.</summary>
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, (Vector3[] Points, int[] Order)> Shapes = new();
+
     /// <summary>The mesh: solid parts first, decals second.</summary>
     /// <param name="welded">With a bare shape of it for shadows and depth. Not for what its shader bends or cuts.</param>
     public ArrayMesh Build(Material solid, Material decals, bool welded = false)
@@ -587,14 +590,16 @@ internal sealed class Kit
         {
             var a = new Godot.Collections.Array();
             a.Resize((int)Mesh.ArrayType.Max);
-            a[(int)Mesh.ArrayType.Vertex] = _v.ToArray();
+            var (points, order) = (_v.ToArray(), _i.ToArray());
+            a[(int)Mesh.ArrayType.Vertex] = points;
             a[(int)Mesh.ArrayType.Normal] = _n.ToArray();
             a[(int)Mesh.ArrayType.Tangent] = _t.ToArray();
             a[(int)Mesh.ArrayType.Color] = _c.ToArray();
             a[(int)Mesh.ArrayType.TexUV] = _uv.ToArray();
             a[(int)Mesh.ArrayType.TexUV2] = _uv2.ToArray();
             a[(int)Mesh.ArrayType.Custom0] = _x.ToArray();
-            a[(int)Mesh.ArrayType.Index] = _i.ToArray();
+            a[(int)Mesh.ArrayType.Index] = order;
+            Shapes[mesh.GetInstanceId()] = (points, order);
             var format = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift);
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a, flags: format);
             mesh.SurfaceSetMaterial(0, solid);

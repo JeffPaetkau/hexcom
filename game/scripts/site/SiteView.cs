@@ -144,8 +144,9 @@ public partial class SiteView : Node3D
         {
             var mast = new Relay(_paints, (float)stand.Height);
             AddChild(mast);
-            mast.AddChild(new Windsock(_paints) { Position = new Vector3(0, 5.2f, 0) });
+            mast.Mast.AddChild(new Windsock(_paints) { Position = new Vector3(0, 5.2f, 0) });
             mast.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
+            AddMast(stand, mast);
         }
 
         Stalls.Note("works and lamps");
@@ -320,6 +321,9 @@ public partial class SiteView : Node3D
 
     /// <summary>The generators: off, the energy fence is down, lamps and strips are dead, and rooms have only what day comes in at the windows.</summary>
     public void SetPower(bool on) => _powerTo = on ? 1 : 0;
+
+    /// <summary>The lamps within doors near a place, burning or not: for what hangs in the air there.</summary>
+    public IEnumerable<OmniLight3D> LampsBy(Vector3 at) => _indoors.Values.SelectMany(l => l).Select(l => l.Light).OfType<OmniLight3D>().Where(l => l.GlobalPosition.DistanceSquaredTo(at) < 196f);
 
     /// <summary>Light up a door that can be clicked, or null for none.</summary>
     public void HoverDoor(string? id)
