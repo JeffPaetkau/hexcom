@@ -664,7 +664,7 @@ public partial class HudDemo : Node3D
                 Point(new Vector3(1, 0, 1));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
-            case "aiming-may": state = state with { Selected = "standard", Target = Aim("standard") with { Back = new("Sentry 1 may still fire") }, Preview = new ApPreview(40, 10) }; break;
+            case "aiming-may": state = state with { Selected = "standard", Target = Aim("standard") with { Back = new("Sentry 1 may still fire"), DamageMin = 6, DamageMax = 8, HitsToDrop = 4, HitsToDropAtWorst = 5, Reasons = new ChanceReason[] { new("Standard at 17 m", 76), new("Behind the crate", -20), new("Through the crate: half the damage") } }, Preview = new ApPreview(40, 10) }; break;
             case "silent": _hud.Announce(new Banner("THE RELAY IS SILENT", "They will know by now", BannerKind.Grave)); break;
             case "hover-heard":
                 state = state with { Hidden = true, Team = Four.Select(m => m with { Seen = false }).ToArray(), Hover = hover with { Watchers = Array.Empty<string>(), Risks = new Danger[] { new("Heard by Sentry 1", DangerLevel.Noticed), new("Sentry 2 would grow suspicious, if still there", DangerLevel.Noticed) } }, Preview = new ApPreview(35, 28) };

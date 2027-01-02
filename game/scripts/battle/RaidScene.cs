@@ -230,7 +230,7 @@ public partial class RaidScene : Node3D
         return words switch
         {
             "fire on the way" => (_, p) => p.Back.Any(t => t.Chance > 0.05),
-            "may still fire" => (_, p) => p.Back.Any(t => t.May == FiresBack.Perhaps && (t.Near is not null || t.Chance >= 0.05) && _survey.EndsBefore(t, p.Move!)),
+            "may still fire" => (_, p) => p.Back.Any(t => t.May == FiresBack.Perhaps && (t.Near is not null || t.Chance >= 0.05) && _survey.EndsBefore(t, p.Move!) && !p.Threats.Any(h => h.Enemy == t.Enemy && h.Chance >= 0.05)),
             "turns this way next" => (hex, _) => Ahead(hex, n => n.Next),
             "may turn round" => (hex, _) => Ahead(hex, n => n.Turned) && !Ahead(hex, n => n.Next),
             "Nobody has looked" => (_, p) => p.Door is null && _survey.EndsBlind(p),
@@ -1282,6 +1282,13 @@ public partial class RaidScene : Node3D
             if (_asked is { Pin: null, When: not ("Heard by" or "grow suspicious" or "would see him") } && Scenarios.Then(scenario) is { } action) _intent.Choose(action);
             if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target)
                 _intent.CursorAt = scenario == "smoke" ? _footing.At(Smoker.Before(_battle.Active!.Hex, _stage.Best(t)!.Place)) : target.Feet;
+            // In at the door behind which he points.
+            if (_asked.Hover is null && scenario.StartsWith("door-") && Scenarios.AtDoor(_battle, scenario switch { "door-gas" => GrenadeKind.Gas, "door-frag" => GrenadeKind.Frag, "door-smoke" => GrenadeKind.Smoke, _ => null }) is { } shut)
+            {
+                var (middle, feet) = ((shut.A.ToVector() + shut.B.ToVector()) / 2, _footing.At(_battle.Active!.Hex));
+                var within = middle + (middle - new Vector2(feet.X, feet.Z)).Normalized() * 1.5f;
+                _intent.CursorAt = new Vector3(within.X, feet.Y, within.Y);
+            }
             if (_asked.Hover is null && scenario == "gas" && Scenarios.Roomful(_battle) is { } room) _intent.CursorAt = _footing.At(room.Place);
             if (_asked.Hover is null && scenario == "round" && Scenarios.Round(_battle) is { } hidden) _intent.CursorAt = _footing.At(hidden.Place);
             _pictures.Ready();
