@@ -121,7 +121,7 @@ public partial class RaidScene
                         (prey.Feet, prey.Bearing, prey.Wanted, prey.Crouched) = (p.Him, ahead + p.Off, ahead + p.Off, p.HimLow);
                         prey.Figure.Feel(Alertness.Relaxed);
                         Seen(prey); Seen(hand);
-                    }, () => _playback.Stage(new Knifed(hand.Id, prey.Id, awake, down, 4)), () => Gone(prey));
+                    }, () => _playback.Stage(new Knifed(hand.Id, prey.Id, awake, down, 4)), () => Gone(prey), During: () => { if (!down) prey.Figure.Feel(Alertness.Alert); });
                 }
 
                 break;
