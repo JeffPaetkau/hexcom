@@ -67,6 +67,7 @@ public static class HudIcons
         ActionKind.Smoke => "smoke",
         ActionKind.Use => "use",
         ActionKind.Door => "door",
+        ActionKind.Window => "window",
         ActionKind.TakeCore => "core",
         ActionKind.Turn => "turn",
         ActionKind.Hide => "hide",
@@ -145,6 +146,8 @@ public static class HudIcons
         ["grenade"] = "<path fill-rule=\"evenodd\" d=\"M7.9 9.600h6.200c2.4 1.3 3.7 3.6 3.7 6.3 0 4-2.9 7.1-6.8 7.100s-6.8-3.1-6.8-7.100c0-2.7 1.3-5 3.7-6.300zM4.2 14.200v1.400h13.600v-1.400zM4.5 18v1.400h13V18z\"/><path d=\"M8.7 8.400V3h7.500l4.8 8.2-2 1.2-3.9-6.400h-1.300v2.400z\"/><circle cx=\"4.9\" cy=\"5.7\" r=\"2.6\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\"/>",
         ["smoke"] = "<path fill-rule=\"evenodd\" d=\"M2.5 12.200h8V23h-8zM2.5 15v1.500h8V15z\"/><rect x=\"4.3\" y=\"9.4\" width=\"4.4\" height=\"1.8\"/><circle cx=\"10.2\" cy=\"6.6\" r=\"2.7\"/><circle cx=\"14.6\" cy=\"4.9\" r=\"3.9\"/><circle cx=\"19.4\" cy=\"7.4\" r=\"3.7\"/><circle cx=\"15.6\" cy=\"9.3\" r=\"3.3\"/>",
         ["use"] = "<path fill-rule=\"evenodd\" d=\"M5 1.500h14v21H5zM9.6 5v14h4.800V5z\"/><rect x=\"10.7\" y=\"6.1\" width=\"2.6\" height=\"5.4\"/>",
+        // A frame in four, and one pane of it gone.
+        ["window"] = "<path fill-rule=\"evenodd\" d=\"M2 2h20v20H2zM4.500 4.500v6.300h6.300V4.500zM13.200 13.200v6.300h6.300v-6.300zM4.500 13.200v6.300h6.300v-6.300zM13.200 4.500v6.300l2.600-2.900 1.200 1.500 2.500-4.900z\"/>",
         ["door"] = "<path d=\"M3 22.500V1.500h14.500V4H5.700v18.500z\"/><path fill-rule=\"evenodd\" d=\"M8 6l12.5-2.400v19.800L8 21.200zM16.4 12.200v3h2v-3z\"/>",
         ["core"] = "<path fill-rule=\"evenodd\" d=\"M3 6.500h18v15H3zM6 10v2h7v-2zM6 14v2h7v-2zM16.5 11.300a2.2 2.2 0 1 0 .1 0z\"/><path d=\"M7.5 5.300V2h9v3.300h-2.400v-1H9.900v1z\"/>",
         ["medical"] = "<path fill-rule=\"evenodd\" d=\"M4 2h16a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM9.7 5.500v4.200H5.500v4.600h4.200v4.200h4.600v-4.200h4.200V9.700h-4.200V5.500z\"/>",

@@ -15,7 +15,7 @@ Everything is in `Hexcom.Rules.Battles` (the battle), `Hexcom.Rules.Grounds` (he
 | `Contact`, `Rung`, `MindReading` | what is known of an opponent, and of his mind |
 | `Where` | where somebody stands: his `Hex`. A hex is one by itself |
 | `Awareness`, `NoticeLevel`, `Noticed` | what a guard knows, and what he would make of one of ours in a hex |
-| `Order` and its kinds | `MoveOrder TurnOrder LeanOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder ThrowInOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder PassOrder EndTurnOrder` |
+| `Order` and its kinds | `MoveOrder TurnOrder LeanOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder ThrowInOrder WindowOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder PassOrder EndTurnOrder` |
 | `OrderPlan` | cost, points and bank left, refusal in the player's words, witnesses, and the move, shot or blast in detail |
 | `ReactionWindow`, `ReactionOffer`, `ReactionOption` | a moment waiting for answers |
 | `BattleEvent` and its kinds | what happened (Events.cs) |
@@ -218,6 +218,9 @@ All on trial, each with a switch in `RuleBook.Quiet`: `Knife`, `Pistol`, `Gas`, 
   has looked in there), `Witnesses`, `Warning`, and `In`: `Opens`, `OpenAt`, `ThrownAt`, `ShutAt`, `StandsOpen` (points), `DoorHeard` and `Heard` (metres), `Thin`, `Inside`
   (`Soldier`, `InView`, `StillThere`, `RoundsOld`: who is known of in there; empty is not nobody). Refusals: "Locked", "Too far away", "That is not behind the door",
   "Dunne stands in the doorway: it cannot be shut", and those of a throw. The log has `DoorMoved`, `GrenadeThrown`, `DoorMoved` at their own ticks, then what goes off.
+- **Windows.** `WindowOrder(paneId, gait)` from right before an unbroken one: breaks it with the butt (12 points, heard 15 m) and climbs through, one order; `Move`, `Witnesses` and
+  `Warning` as for a move. Ways never lead through an unbroken pane by themselves.
+- **Who goes on watching.** `view.GoesOn(soldier)`: the arc he takes up again when the turn ends and its price, or null. `view.Behind(doorId, hex)`: pointing there means in at that door.
 - **Doors.** `Warning` of a `DoorOrder` that opens one, and of a move through one: "11 left: nothing to answer with", when what is left is less than his quickest shot.
 - A silenced shot does not end the secret: `FirstShotRound` is the first loud one. A guard who calls or stares is not told that he is watched.
 
@@ -381,7 +384,8 @@ side by side.
 - Reactions are not themselves reacted to. After a shot from the bank a watcher keeps his arc only if the rules allow him another and he can afford it.
 - Out of turn, calling it in is a choice made with the bank; on his own turn a guard reports by himself (8 AP) what he was alerted by. So one dealt with before his next turn never makes
   the call. Ours need no calls: what one sees all know.
-- The first round through glass only breaks it. A round through something light does half damage.
+- The first round through glass only breaks it. Somebody of whom anything shows is hit at full force: his cover has had its points. Wholly behind something light (a door, sheet iron, a
+  crate) he takes half, and `ShotPlan.Through` says so ("through the crate"). `Damage`, `Least` and `Most` are what a hit does; no hit does less or more. `ShotBack.Damage` goes by the same.
 - A near miss takes 5 points from the target's bank: that is what suppression is.
 - A way goes round a friend if that costs no more than `Moving.RoundFriend` (10) besides; otherwise he squeezes past for `Moving.PastFriend` (4), which the plan
   has in it. `PathStep.Squeezes` is then the friend's id and `Room` the side of him to go by, as the walker goes; `PathStep.Over` is somebody fallen whom he

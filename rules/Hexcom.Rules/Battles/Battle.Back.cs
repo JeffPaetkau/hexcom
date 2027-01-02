@@ -90,6 +90,7 @@ public sealed partial class Battle
         if (metres > Rules.Noticing.FarthestMetres) return null;
         var field = FieldOf(s.Side);
         var look = field.LookAt(contact.Place, contact.Stance, at, stance, eyeLeans: true, Leans(s));
+        if (WhollyBehind(weapon, look)) weapon = weapon with { Damage = Math.Max(1, (int)Math.Round(weapon.Damage * Rules.Shooting.ThroughLight)) };
         ShotBack? worst = null;
         foreach (var mode in aims ? weapon.Modes : new[] { weapon.Modes.MinBy(m => m.Ap)! })
         {

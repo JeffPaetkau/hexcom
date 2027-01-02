@@ -128,7 +128,12 @@ public sealed class Survey
     }
 
     /// <summary>He goes as he stands: a crouching soldier creeps.</summary>
-    public Gait Gait => Active is not { } me ? Gait.Walk : _paces.TryGetValue(me.Id, out var p) && p.At == me.Stance ? p.Pace : me.Stance == Stance.Crouching ? Gait.Crouched : p.Upright is { } up ? up : Gait.Walk;
+    public Gait Gait => Active is { CarriesCore: true, Stance: Stance.Standing } carrier && !_runsWithCore.Contains(carrier.Id) && Chosen == Gait.Run ? Gait.Walk : Chosen;
+
+    /// <summary>Whoever takes the core walks with it until he is told to run again: it is no quicker then, and heard much further.</summary>
+    private readonly HashSet<int> _runsWithCore = new();
+
+    private Gait Chosen => Active is not { } me ? Gait.Walk : _paces.TryGetValue(me.Id, out var p) && p.At == me.Stance ? p.Pace : me.Stance == Stance.Crouching ? Gait.Crouched : p.Upright is { } up ? up : Gait.Walk;
 
     /// <summary>The pace chosen for each of ours, and how he stood then: when he has ducked or got up since, he goes as he stands.</summary>
     private readonly Dictionary<int, (Gait Pace, Stance At, Gait? Upright)> _paces = new();
@@ -136,6 +141,8 @@ public sealed class Survey
     public void SetPace(Gait pace)
     {
         if (Active is not { } me) return;
+        if (me.CarriesCore && pace == Gait.Run) _runsWithCore.Add(me.Id);
+        else _runsWithCore.Remove(me.Id);
         _paces[me.Id] = (pace, me.Stance, pace == Gait.Crouched ? _paces.GetValueOrDefault(me.Id).Upright : pace);
         _reach = null;
     }
@@ -192,6 +199,18 @@ public sealed class Survey
     /// <summary>The best place behind a door for what he has in his hand. Many places are tried for it, so it is asked once and kept like the rest.</summary>
     public OrderPlan ThrowIn(string door, GrenadeKind kind)
         => _throwsIn.TryGetValue((door, kind), out var plan) ? plan : _throwsIn[(door, kind)] = Told(Timed("throw in", () => _view.BestThrowIn(door, kind)));
+
+    /// <summary>What he has in his hand, in at a shut door to a place behind it. Only if the place is behind that door.</summary>
+    public OrderPlan? ThrowIn(string door, Hex at, GrenadeKind kind) => _view.Behind(door, at) ? Plan(new ThrowInOrder(door, at, kind)) : null;
+
+    /// <summary>The unbroken windows he stands before, so that he could break one and climb through.</summary>
+    public IReadOnlyList<Wall> Panes()
+    {
+        if (Active is not { } me) return Array.Empty<Wall>();
+        var feet = _view.Field.Stand(me.Hex).Plan;
+        return _view.Field.Site.Walls.Where(w => w.Matter == Matter.Glass && !_view.Field.IsBroken(w.Id) && _view.Field.ToDoor(w.Id, feet) <= 1.5 && Plan(new WindowOrder(w.Id, Gait)).Move is not null)
+            .OrderBy(w => _view.Field.ToDoor(w.Id, feet)).ToList();
+    }
 
     private readonly Dictionary<Hex, IReadOnlyList<double>> _peaks = new();
 

@@ -104,6 +104,9 @@ public enum GrenadeKind
 /// <param name="To">How it is to stand. Null opens it, or shuts it if it stands open.</param>
 public sealed record DoorOrder(string DoorId, DoorState? To = null) : Order;
 
+/// <summary>Break the pane of a window he stands before with the butt of his weapon and climb in, or out, all in one.</summary>
+public sealed record WindowOrder(string PaneId, Gait Gait = Gait.Walk) : Order;
+
 /// <summary>Use the thing in reach: take the core, throw the generator switch, cut an alarm panel (the squad), or raise the alarm at one (hostile). Null picks the nearest.</summary>
 public sealed record UseOrder(string? PlaceId = null) : Order;
 
