@@ -76,7 +76,11 @@ public enum Stopper
 }
 
 /// <summary>What a straight line through the field runs into first.</summary>
-public readonly record struct Impact(Struck Struck, Spot At, string? Id, bool Weakened);
+public readonly record struct Impact(Struck Struck, Spot At, string? Id, bool Weakened)
+{
+    /// <summary>The first thing it went through on its way and lost half its force in.</summary>
+    public string? Through { get; init; }
+}
 
 public sealed partial class Field
 {
@@ -343,6 +347,7 @@ public sealed partial class Field
         string? id = null;
         var weakened = false;
         var light = new List<double>();
+        string? through = null;
 
         foreach (var box in _path)
         {
@@ -358,6 +363,7 @@ public sealed partial class Field
             {
                 light.Add(t0);
                 light.Sort();
+                if (light[0] == t0) through = box.Id;
                 if (light.Count < 2) continue;
                 t0 = Math.Max(t0, light[1]);
             }
@@ -394,7 +400,7 @@ public sealed partial class Field
             break;
         }
 
-        return new Impact(struck, from.Towards(to, first), id, weakened);
+        return new Impact(struck, from.Towards(to, first), id, weakened) { Through = weakened ? through : null };
     }
 
     /// <summary>Where something lobbed would hit what stands in its way, or null if it gets there.</summary>

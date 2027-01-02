@@ -74,6 +74,8 @@ public static class Scenarios
         "door-gas" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, GrenadeKind.Gas) is not null,
         "door-frag" => b => Ours(b) && b.Active!.Grenades > 0 && AtDoor(b, GrenadeKind.Frag) is not null,
         "door-smoke" => b => Ours(b) && b.Active!.Smokes > 0 && AtDoor(b, GrenadeKind.Smoke) is not null,
+        // Before an unbroken window that he could break and climb through.
+        "pane" => b => Ours(b) && b.Site.Walls.Any(w => w.Matter == Matter.Glass && b.Plan(new WindowOrder(w.Id)).Allowed),
         "door-locked" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, null) is not null,
         "stopping" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player } && b.View(Side.Player).Pressing.Any(p => b.Everyone[p.Soldier].Side == Side.Hostile),
         // One of ours is down already, and the others go on.

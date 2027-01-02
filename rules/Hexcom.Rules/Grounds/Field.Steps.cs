@@ -270,6 +270,20 @@ public sealed partial class Field
         return new Link(to, IndexOf(to), metre * metres + extra, kind, door, default, default, diagonal);
     }
 
+    /// <summary>The step from a hex through a window once its pane is out, and the price of it before a soldier's own rates; null if he does not stand before it.</summary>
+    internal NextStep? ThroughPane(Hex from, string paneId)
+    {
+        var pane = _openings[paneId];
+        if (pane.Gone || !CanStand(from)) return null;
+        NextStep? best = null;
+        pane.Gone = true;
+        foreach (var (to, metres, diagonal) in Hex.Directions.Select(d => (Add(from, d), 1.0, false)).Concat(Diagonals.Select(d => (Add(from, d.Step), Math.Sqrt(3), true))))
+            if (Step(from, to, metres, diagonal) is { } link && (best is not { } had || link.Price < had.Price)
+                && pane.Crosses(Stand(from).X, Stand(from).Z, Stand(to).X, Stand(to).Z, 0, out _, out _)) best = new NextStep(to, link.Price, link.Kind);
+        pane.Gone = false;
+        return best;
+    }
+
     /// <summary>What lies across the straight way between two places, for a man who keeps so far from it.</summary>
     internal IEnumerable<Box> Between(Spot a, Spot b, double room)
     {

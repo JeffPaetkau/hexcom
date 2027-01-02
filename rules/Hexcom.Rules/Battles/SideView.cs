@@ -211,6 +211,12 @@ public sealed partial class SideView
             ? _battle.Shot(Field, soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode, targetLeans: Battle.Leans(c), with: Battle.Chosen(soldier, sidearm), off: _battle.OffHisGuard(c, soldier, 0))
             : null;
 
+    /// <summary>The arc one of ours goes on holding when the turn ends, if he is given nothing else to do, and what it costs him then. Null if he watched none, or cannot pay for it again.</summary>
+    public (HeldArc Arc, int Cost)? GoesOn(Soldier soldier) => _battle.KeepsWatching(Ours(soldier.Id));
+
+    /// <summary>Whether a hex lies on the far side of a door from where whoever is up stands: pointing there means in at that door.</summary>
+    public bool Behind(string doorId, Hex at) => _battle.BehindDoor(doorId, at);
+
     /// <summary>
     /// What a throw by one of ours would come to from a hex he could walk to this turn, standing or crouching there: refused with the reason, "A wall is
     /// in the way", as it would be on the spot. Its cost is that of the throw alone, and what is left is what he would have after the walk and the throw.

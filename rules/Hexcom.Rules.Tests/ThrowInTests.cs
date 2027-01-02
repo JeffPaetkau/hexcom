@@ -201,6 +201,24 @@ public class ThrowInTests
     }
 
     [Fact]
+    public void Whoever_stands_at_the_door_may_face_anywhere_and_point_at_any_place_behind_it()
+    {
+        foreach (var facing in new[] { 0.0, 90, 180, 270 })
+        {
+            var battle = On(Hut(open: false), null, Thrower() with { Facing = facing }, Guard(6, -14, 180));
+            Study(battle);
+            while (battle.Active!.Id != 0 && !battle.Choose(0)) battle.Commit(new EndTurnOrder());
+            var (view, inside) = (battle.View(Side.Player), At(battle, 6.5, 0));
+            Assert.True(view.Behind("d", inside));
+            Assert.False(view.Behind("d", At(battle, 1, 0)));
+            var plan = battle.Plan(new ThrowInOrder("d", inside, GrenadeKind.Smoke));
+            Assert.True(plan.Allowed, plan.Refusal);
+            battle.Commit(plan.Order);
+            Assert.InRange(battle.Everyone[0].Facing, 60, 120);
+        }
+    }
+
+    [Fact]
     public void Past_the_corner_of_the_house_is_not_behind_its_door()
     {
         // He stands at the door and to one side of it, somebody is looking at him from there, and smoke outside would hide him best.

@@ -20,6 +20,62 @@ public class OpeningTests
         return new Battle(site, new[] { Rosters.Ours(new(4, 0)), Rosters.Theirs(new(guardAt, 0), guardFaces) }.Concat(more).ToList(), 1);
     }
 
+    /// <summary>A long wall with a window in it: a sill of a metre, and glass over it.</summary>
+    private static Battle Glazed(double guardAt, params RosterEntry[] more) => new(Plans.Empty(40,
+        new Wall("l", new(5, -39), new(5, -1), 3), new Wall("r", new(5, 1), new(5, 39), 3), new Wall("sill", new(5, -1), new(5, 1), 1),
+        new Wall("win", new(5, -1), new(5, 1), 1.2, Matter.Glass, 0.08, 1)), new[] { Rosters.Ours(new(4.4, 0), 270), Rosters.Theirs(new(guardAt, 0), 90) }.Concat(more).ToList(), 1);
+
+    [Fact]
+    public void A_window_is_broken_and_climbed_through_in_one_order_and_is_heard_close_by_only()
+    {
+        foreach (var (guardAt, hears) in new[] { (14.0, true), (30.0, false) })
+        {
+            var battle = Glazed(guardAt);
+            CombatTests.Until(battle, 0);
+            var me = battle.Everyone[0];
+            var from = me.Hex;
+            var plan = battle.Plan(new WindowOrder("win"));
+            Assert.True(plan.Allowed, plan.Refusal);
+            Assert.InRange(plan.Cost, 13, 40);
+            Assert.Contains("glass", plan.Warning);
+            Assert.Equal(StepKind.Vault, plan.Move!.Steps[^1].Kind);
+
+            var before = me.Ap;
+            battle.Commit(plan.Order);
+            battle.AnswerSuggested();
+            Assert.Equal(before - plan.Cost, me.Ap);
+            Assert.Equal(plan.Move.Steps[^1].Hex, me.Hex);
+            Assert.True(me.Hex.Point().X > 5 && from.Point().X < 5);
+            Assert.True(battle.View(Side.Player).Field.IsBroken("win"));
+            Assert.Equal(hears, battle.Everyone[1].Alertness > Alertness.Relaxed);
+            Assert.False(battle.Plan(new WindowOrder("win")).Allowed);
+        }
+    }
+
+    [Fact]
+    public void Every_window_of_the_outpost_can_be_broken_and_climbed_from_within_and_from_without()
+    {
+        var site = Rosters.Station;
+        var field = new Field(site);
+        foreach (var pane in site.Walls.Where(w => w.Matter == Matter.Glass && w.Foot is > 0.5 and < 1.3))
+        {
+            var middle = new Point((pane.A.X + pane.B.X) / 2, (pane.A.Z + pane.B.Z) / 2);
+            var sides = Enumerable.Range(-3, 7).SelectMany(q => Enumerable.Range(-3, 7).Select(r => new Hex(middle.Hex().Q + q, middle.Hex().R + r)))
+                .Where(h => h.Point().DistanceTo(middle) < 1.6 && field.ThroughPane(h, pane.Id) is not null)
+                .Select(h => Math.Sign((pane.B.X - pane.A.X) * (h.Point().Z - pane.A.Z) - (pane.B.Z - pane.A.Z) * (h.Point().X - pane.A.X))).Distinct().Count();
+            Assert.True(sides == 2, $"{pane.Id} from {sides} sides");
+        }
+    }
+
+    [Fact]
+    public void Nobody_goes_through_a_window_he_does_not_stand_before_and_no_way_leads_through_one_by_itself()
+    {
+        var battle = new Battle(Glazed(30).Site, new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(30, 0), 90) }, 1);
+        CombatTests.Until(battle, 0);
+        Assert.Equal("Too far away", battle.Plan(new WindowOrder("win")).Refusal);
+        Assert.DoesNotContain(battle.View(Side.Player).Reach(battle.Everyone[0], Gait.Run).All, r => r.Hex.Point().X > 5.2);
+    }
+
     private static void Next(Battle battle)
     {
         battle.AnswerSuggested();
