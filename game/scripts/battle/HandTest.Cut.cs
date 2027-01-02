@@ -14,9 +14,11 @@ public sealed partial class HandTest
         for (var round = 0; round < 2; round++)
         {
             if (_intent.Targets().Count == 0) { GD.Print("hand: nobody to shoot at"); return; }
-            var (focus, yaw) = (_camera.Focus, _camera.Own.Yaw);
             await Press(Key.Key1);
             if (_intent.Mode != Mode.Aim) { GD.Print("hand: no more points for a shot"); return; }
+            // Aiming turns it so that both are in the picture.
+            await Frames(90);
+            var (focus, yaw) = (_camera.Focus, _camera.Own.Yaw);
             var (log, cuts) = (_referee.Battle.Log.OfType<ShotFired>().Count(), action.Cuts);
             await Press(Key.Space);
             for (var i = 0; i < 90 && !action.Holding; i++) await Frames(1);
