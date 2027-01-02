@@ -760,6 +760,7 @@ public partial class Soldier : Node3D
         TurnAShoulder(ref p);
         Curb(ref p, dt);
         GuardWeapon(ref p, dt);
+        (_motion as DoorHand)?.Keeps(ref p);
         LeanPose(ref p);
         Pose calm = p;
         Springs(ref p, act, life);
