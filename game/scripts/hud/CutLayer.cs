@@ -26,6 +26,7 @@ public sealed partial class CutLayer : CanvasLayer
 
     internal void On(bool on) => _art.On(on);
     internal void Before(Exchange e) => _art.Before(e);
+    internal void Sights(string who, string whom, int metres, string where) => _art.Sights(who, whom, metres, where);
     internal void Fired() => _art.Fired();
     internal void After(Exchange e) => _art.After(e);
     internal void Hurt(HudHurt hurt) => _art.Hurt(hurt);
@@ -41,6 +42,7 @@ public sealed partial class CutLayer : CanvasLayer
         private readonly BattleHud _hud = null!;
         private readonly List<(HudHurt What, float Age)> _marks = new();
         private Exchange? _before;
+        private List<Word>? _sight;
         private bool _on;
         private float _bars, _line, _fired = -1;
 
@@ -53,7 +55,9 @@ public sealed partial class CutLayer : CanvasLayer
             Visible = false;
         }
 
-        public string Line => _before is { } e && _fired < 0 ? string.Join("", Words(e).ConvertAll(w => w.Text)) : "";
+        public string Line => Said() is { } words && _fired < 0 ? string.Join("", words.ConvertAll(w => w.Text)) : "";
+
+        private List<Word>? Said() => _sight ?? (_before is { } e ? Words(e) : null);
         public string Result => _marks.Count == 0 ? "" : Told(_marks[^1].What);
 
         public void On(bool on)
@@ -61,12 +65,19 @@ public sealed partial class CutLayer : CanvasLayer
             if (on == _on) return;
             _on = on;
             // With the picture it was of everything that was said in it is gone at once; only the bars still draw back.
-            if (!on) { _marks.Clear(); _before = null; }
+            if (!on) { _marks.Clear(); (_before, _sight) = (null, null); }
         }
 
-        public void Clear() { _marks.Clear(); _before = null; _on = false; _bars = 0; }
+        public void Clear() { _marks.Clear(); (_before, _sight) = (null, null); _on = false; _bars = 0; }
 
-        public void Before(Exchange e) { _marks.Clear(); (_before, _fired, _line) = (e, -1, 0); }
+        public void Before(Exchange e) { _marks.Clear(); (_before, _sight, _fired, _line) = (e, null, -1, 0); }
+
+        public void Sights(string who, string whom, int metres, string where)
+        {
+            _marks.Clear();
+            (_before, _fired, _line) = (null, -1, 0);
+            _sight = new() { new(who, Strong, 21, Ours), new(" sees ", Body, 19, Soft), new(Within(whom), Strong, 21, Theirs), new($", {metres} m{(where.Length > 0 ? $", {where}" : "")}", Body, 19, Soft) };
+        }
 
         public void Fired() { if (_fired < 0) _fired = 0; }
 
@@ -107,7 +118,7 @@ public sealed partial class CutLayer : CanvasLayer
             var deep = Bar * (1f - Mathf.Pow(1f - _bars, 3));
             DrawRect(new Rect2(0, 0, screen.X, deep), Black);
             DrawRect(new Rect2(0, screen.Y - deep, screen.X, deep), Black);
-            if (_before is { } e) PaintLine(e, new Vector2(screen.X / 2f, screen.Y - deep + Bar / 2f));
+            if (Said() is { } words) PaintLine(words, new Vector2(screen.X / 2f, screen.Y - deep + Bar / 2f));
             foreach (var (what, age) in _marks) PaintMark(what, age, screen);
         }
 
@@ -132,11 +143,10 @@ public sealed partial class CutLayer : CanvasLayer
             return words;
         }
 
-        private void PaintLine(Exchange e, Vector2 middle)
+        private void PaintLine(List<Word> words, Vector2 middle)
         {
             var seen = Mathf.Clamp((_line - 0.08f) / 0.15f, 0, 1) * (_fired < 0 ? 1 : 1 - Mathf.Clamp(_fired / Fades, 0, 1));
             if (seen <= 0) return;
-            var words = Words(e);
             var wide = 0f;
             foreach (var w in words) wide += HudStyle.Width(w.Text, w.Font, w.Size);
             var x = Mathf.Round(middle.X - wide / 2f);

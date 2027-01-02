@@ -226,7 +226,15 @@ public sealed partial class HandTest
             switch (order)
             {
                 case MoveOrder go:
-                    for (var i = 0; i < 3 && _intent.Pace != go.Gait; i++) await Press(Key.H);
+                    // A mind gets down and goes in one; by hand that is two orders.
+                    if (me.Stance == Stance.Crouching != (go.Gait == Gait.Crouched))
+                    {
+                        await Press(Key.Key9);
+                        for (var i = 0; i < 600 && !(_intent.Open && !_referee.Busy); i++) await Frames(1);
+                        if (!_intent.Open || _referee.View.Active?.Id != me.Id) return false;
+                        heard = null;
+                    }
+                    if (_intent.Pace != go.Gait) await Press(Key.H);
                     await Point(go.To);
                     if (_intent.Hover != go.To || _intent.HoverUnit is not null || _intent.Direct is not null || _intent.Pace != go.Gait)
                     {

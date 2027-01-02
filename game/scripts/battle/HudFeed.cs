@@ -386,7 +386,7 @@ public sealed partial class HudFeed
                 Gain = direct.Order is UseOrder { PlaceId: { } spot } && _field.Site.Places.Any(p => p.Id == spot && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.Dark : null,
                 Note = does.Warning is not null && direct.Order is UseOrder { PlaceId: { } used } && _field.Site.Places.Any(p => p.Id == used && p.Kind == Rules.Sites.PlaceKind.Power) ? Intent.ComeToLook(_survey.ReliefAfterPower) : does.Warning, Risks = (does.Silences ? new Danger[] { Silence } : ComesOut(does) is { } gasses ? new[] { gasses } : Array.Empty<Danger>()).Concat(new[] { shoots }.OfType<Danger>()).Concat(AtTheDoor(does, shoots?.Who.ToHashSet()).Select(w => new Danger(w))).ToList() };
         }
-        var report = _survey.Report(hex, me.Stance);
+        var report = _survey.Report(hex, _survey.Stands);
         var lines = report.Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();
         var somebody = report.Lines.Any(l => l.OfMe > 0.02 && (l.MayWatch || l.Watching) && How(l.Enemy) == Known.Stranger) ? new[] { new PerhapsSeen(Somebody) } : Array.Empty<PerhapsSeen>();
         var far = FarPlanned();
@@ -416,7 +416,7 @@ public sealed partial class HudFeed
             Cover = lines.Count == 0 || least == Rules.Grounds.Cover.None ? CoverGrade.None : least == Rules.Grounds.Cover.Half ? CoverGrade.Low : CoverGrade.High,
             SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = risks, Perhaps = perhaps.Where(p => !named.Contains(p.Id ?? "")).ToList(),
             Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
-            Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, me.Stance) : null,
+            Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, _survey.Stands) : null,
             Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots.Where(s => How(s.Enemy) != Known.Stranger).ToList()),
             WhyNot = far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
             Way = far?.Far?.By is { } by ? $"The way goes {by}" : null,

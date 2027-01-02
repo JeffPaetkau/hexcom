@@ -89,6 +89,7 @@ public partial class HudDemo
         _hud.Glanced += id => heard.Add(id is null ? "look back" : $"look at {id}");
 
         void Press(Key key, bool shift = false) { foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down, ShiftPressed = shift }); Input.FlushBufferedEvents(); }
+        void Keep(Key key, bool down) { Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }); Input.FlushBufferedEvents(); }
         void Click(Vector2 at, bool twice = false)
         {
             var on = GetViewport().GetFinalTransform() * at;
@@ -112,6 +113,14 @@ public partial class HudDemo
         await Said("Shift and Tab", "next -1", () => Press(Key.Tab, true));
         await Said("4", "overwatch", () => Press(Key.Key4));
         await Said("H", "pace", () => Press(Key.H));
+        await Said("9, let go at once", "stand", () => Press(Key.Key9));
+        Keep(Key.Key9, true);
+        await Said("9 held gives no order", "", () => { }, 0.5);
+        Check("and it shows the ground", _hud.WeighsStance);
+        await Said("nor when it is let go", "", () => Keep(Key.Key9, false));
+        Check("and the ground is as it was", !_hud.WeighsStance);
+        await Said("a click on getting down", "stand", () => Click(_hud.PlaceOf("stand")));
+        Check("which shows nothing until the pointer has been away", !_hud.WeighsStance);
         await Said("a greyed order", "", () => Press(Key.Key0));
         await Said("a click on a portrait", "choose voss", () => Click(_hud.PlaceOf("voss")));
         await Said("a double click on a portrait", "choose voss, choose voss, centre voss", () => { Click(_hud.PlaceOf("voss")); Click(_hud.PlaceOf("voss"), true); });
