@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Hexcom.Game.Soldiers;
@@ -6,7 +8,69 @@ namespace Hexcom.Game.Soldiers;
 /// <summary>Something near a man with time on his hands that he can sit on or lean against.</summary>
 /// <param name="Edge">The middle of the edge he gets, in the world, at the height of its top.</param>
 /// <param name="Out">Away from it, level.</param>
-public readonly record struct Seat(Vector3 Edge, Vector3 Out);
+public readonly record struct Seat(Vector3 Edge, Vector3 Out)
+{
+    /// <summary>How far in from the edge, and how far to either side, he puts his hands: leaning on it, and with his back to it.</summary>
+    internal const float In = 0.10f, Wide = 0.24f, Behind = 0.05f, Apart = 0.34f;
+
+    /// <summary>The nearest edge he can sit down on, lean against or lean on, from where he stands, where nothing lies in the way of his hands.</summary>
+    /// <param name="yaw">The way he has to face: he does not turn his back on it.</param>
+    /// <param name="things">All that stands there, and whether it is a bunk, which gives.</param>
+    public static Seat? Near(Vector3 at, float yaw, IEnumerable<(Block Of, bool Bunk)> things)
+    {
+        var all = things.ToList();
+        Seat? best = null;
+        float least = 9;
+        Vector2 flat = new(at.X, at.Z), fore = new(-Mathf.Sin(yaw), -Mathf.Cos(yaw));
+        foreach ((Block box, bool bunk) in all)
+        {
+            float high = box.High - at.Y;
+            if (high is < 0.40f or > 1.01f || Mathf.Min(box.Along, box.Across) < 0.18f) continue;
+            Vector2 across = new(box.Way.Y, -box.Way.X), off = flat - box.Middle, own = new(off.Dot(box.Way), off.Dot(across));
+            for (int side = 0; side < 4; side++)
+            {
+                bool ends = side < 2;
+                float sign = side % 2 == 0 ? 1 : -1, half = ends ? box.Along : box.Across, wide = ends ? box.Across : box.Along;
+                if (wide < 0.32f || bunk && wide < 0.8f) continue;
+                Vector2 outward = (ends ? box.Way : across) * sign, along = ends ? across : box.Way;
+                float from = (ends ? own.X : own.Y) * sign - half;
+                if (from < 0.05f) continue;
+                float facing = outward.Dot(fore);
+                // Not across it: with his back to it he sits, facing it he leans on it, if it is high enough.
+                if (facing is > -0.26f and < 0.2f || facing <= -0.26f && high < 0.64f) continue;
+                float straight = ends ? own.Y : own.X;
+                for (int k = -3; k <= 3; k++)
+                {
+                    float place = Mathf.Clamp(straight + 0.11f * k, -wide + 0.32f, wide - 0.32f);
+                    Vector2 edge = box.Middle + outward * half + along * place;
+                    float far = edge.DistanceTo(flat) + (high < 0.64f ? 0 : 0.1f) + (facing > 0 ? (1 - facing) * 0.2f : 0);
+                    if (far >= 0.85f) continue;
+                    // A desk's own foot is no place to sit, nor one under something else; and rather a step further than a hand in somebody's plate.
+                    if (Taken(edge - outward * 0.06f, 0.02f, 0.03f, 0.5f) || Taken(edge + outward * 0.20f, 0.05f, -0.15f, 0.5f)) continue;
+                    (float in_, float apart) = facing <= -0.26f ? (In, Wide) : (Behind, Apart);
+                    foreach (int s in stackalloc[] { -1, 1 }) if (high >= 0.64f && Taken(edge - outward * in_ + along * apart * s, 0.09f, 0.004f, 0.12f)) far += 0.4f;
+                    if (far >= least) continue;
+                    least = far;
+                    best = new(new Vector3(edge.X, box.High, edge.Y), new Vector3(outward.X, 0, outward.Y));
+                }
+
+                bool Taken(Vector2 spot, float round, float over, float upTo)
+                {
+                    foreach ((Block b, _) in all)
+                    {
+                        if (b.High <= box.High + over || b.Low >= box.High + upTo) continue;
+                        Vector2 o = spot - b.Middle;
+                        if (Mathf.Abs(o.Dot(b.Way)) < b.Along + round && Mathf.Abs(o.Cross(b.Way)) < b.Across + round) return true;
+                    }
+
+                    return false;
+                }
+            }
+        }
+
+        return best;
+    }
+}
 
 /// <summary>
 /// What somebody does who has stood there for an hour and expects nothing: whole recorded stretches of people waiting (<see cref="Recordings.Idles"/>),
@@ -125,8 +189,8 @@ internal sealed class Idling
             Basis chest = Rig.Turn(p.Chest + stir.Chest with { X = 0 }).Transposed();
             // From between the shoulders, which are about half a metre above the hips along his back.
             Vector3 shoulders = p.Pelvis + Rig.Turn(p.Chest) * new Vector3(0, 0.49f, 0);
-            Vector3 hand(float r) => chest * (at(-0.10f, r) + Vector3.Up * (high + 0.035f) - shoulders);
-            p.Left(hand(-0.24f), chest * (fore - right * 0.3f), chest * Vector3.Down); p.Right(hand(0.24f), chest * (fore + right * 0.3f), chest * Vector3.Down);
+            Vector3 hand(float r) => chest * (at(-Seat.In, r) + Vector3.Up * (high + 0.035f) - shoulders);
+            p.Left(hand(-Seat.Wide), chest * (fore - right * 0.3f), chest * Vector3.Down); p.Right(hand(Seat.Wide), chest * (fore + right * 0.3f), chest * Vector3.Down);
             p.LeftElbow = new(-0.8f, -0.3f, 0.5f); p.RightElbow = new(0.8f, -0.3f, 0.5f); p.LeftOpen = p.RightOpen = 0.9f;
             stir.Hip = Vector3.Zero; stir.Chest *= 0; stir.Head = own.Head * 0.55f;
         }
@@ -149,8 +213,8 @@ internal sealed class Idling
                 p.Hang();
                 Basis chest = Rig.Turn(p.Chest).Transposed();
                 Vector3 shoulders = p.Pelvis + Rig.Turn(p.Chest) * new Vector3(0, 0.49f, 0);
-                Vector3 hand(float r) => chest * (spot(-0.05f, r) + Vector3.Up * (high + 0.035f) - shoulders);
-                p.Left(hand(-0.34f), chest * outward, chest * Vector3.Down); p.Right(hand(0.34f), chest * outward, chest * Vector3.Down);
+                Vector3 hand(float r) => chest * (spot(-Seat.Behind, r) + Vector3.Up * (high + 0.035f) - shoulders);
+                p.Left(hand(-Seat.Apart), chest * outward, chest * Vector3.Down); p.Right(hand(Seat.Apart), chest * outward, chest * Vector3.Down);
                 p.LeftElbow = new(-0.7f, -0.2f, 1); p.RightElbow = new(0.7f, -0.2f, 1); p.LeftOpen = p.RightOpen = 0.8f;
                 stir.Chest *= 0.4f;
             }

@@ -31,12 +31,13 @@ hand() {
   else say "FAILED  $n: exit $c$([ $c = 124 ] && echo " (time limit $s s)"), ${sum:-no end}, $((SECONDS - t)) s"; { grep -a "FAILED" "$R/$n.txt"; errors "$R/$n.txt"; } | head -4 | cut -c1-200 | sed 's/^/          /'; fi
 }
 
-# turns NUMBER: so many frames of a soldier's joints worked out for postures put together by chance, and none that Godot will not have
-turns() {
-  local t=$SECONDS c end; bash run.sh 120 headless res://scenes/SoldierDemo.tscn --turns $1 > "$R/turns.txt" 2>&1; c=$?
-  end=$(grep -a -o "turns: [0-9]* frames, [0-9]* failed" "$R/turns.txt")
-  if [ $c = 0 ] && [[ "$end" = *" 0 failed" ]] && [ -z "$(errors "$R/turns.txt")" ]; then say "ok      $end, $((SECONDS - t)) s"
-  else say "FAILED  ${end:-turns: no end}, exit $c, $((SECONDS - t)) s"; grep -a -m4 "^OUT  " "$R/turns.txt" | cut -c1-200 | sed 's/^/          /'; fi
+# demo NAME flags: soldiers alone. "turns": so many frames of their joints worked out for postures put together by chance, and none that Godot will not have;
+# "tables": how they sit, lean, start up, turn and aim beside furniture, and no hand or weapon in it
+demo() {
+  local n=$1 t=$SECONDS c end; shift; bash run.sh 120 headless res://scenes/SoldierDemo.tscn "$@" > "$R/$n.txt" 2>&1; c=$?
+  end=$(grep -a -o "$n: [0-9]* .* failed" "$R/$n.txt")
+  if [ $c = 0 ] && [[ "$end" = *" 0 failed" ]] && [ -z "$(errors "$R/$n.txt")" ]; then say "ok      $end, $((SECONDS - t)) s"
+  else say "FAILED  ${end:-$n: no end}, exit $c, $((SECONDS - t)) s"; grep -a -m6 "^OUT  " "$R/$n.txt" | cut -c1-200 | sed 's/^/          /'; fi
 }
 
 # auto SEED: a whole raid by the bot
@@ -82,13 +83,8 @@ jobs=()
 if [ $what = all ] || [ $what = rules ]; then jobs+=("rules matches FullyQualifiedName~.MindsMatchTests." "rules minds FullyQualifiedName~.MindsBehaviourTests." "rules others FullyQualifiedName!~.MindsMatchTests.&FullyQualifiedName!~.MindsBehaviourTests."); fi
 if [ $what = all ] || [ $what = hands ]; then
   jobs+=("hand raid11 420 --skip-briefing --seed 11" "hand raid12 420 --skip-briefing --seed 12" "hand raid13 420 --skip-briefing --seed 13"
-<<<<<<< HEAD
     "hand briefing 120 --turn-only --seed 11" "hand camera 240 --camera-test --skip-briefing --seed 11" "hand pointer 120 --point-test --skip-briefing --seed 11" "hand stance 120 --stance-test --skip-briefing --seed 11" "hand stance-core 120 --stance-test --scenario core --seed 12" "hand exits 120 --exit-test --skip-briefing --seed 11" "hand exits-leaving 120 --exit-test --scenario leaving --seed 11" "hand door-grenade 90 --scenario round --seed 3"
-    "hand flight 90 --cut-test --scenario shot --seed 7" "hand knife 90 --scenario knife --seed 24" "hand pistol 90 --scenario silenced --seed 24" "hand gas 90 --scenario gas --seed 24" "turns 60000")
-=======
-    "hand briefing 120 --turn-only --seed 11" "hand camera 240 --camera-test --skip-briefing --seed 11" "hand pointer 120 --point-test --skip-briefing --seed 11" "hand door-grenade 90 --scenario round --seed 3"
-    "hand flight 90 --cut-test --scenario shot --seed 7" "hand knife 90 --scenario knife --seed 24" "hand pistol 90 --scenario silenced --seed 24" "hand gas 90 --scenario gas --seed 24" "turns 60000")
->>>>>>> ec11d956
+    "hand flight 90 --cut-test --scenario shot --seed 7" "hand knife 90 --scenario knife --seed 24" "hand pistol 90 --scenario silenced --seed 24" "hand gas 90 --scenario gas --seed 24" "demo turns --turns 60000" "demo tables --falls 1 --cover x --only tables")
 fi
 if [ $what = all ] || [ $what = cuts ]; then jobs+=("cuts cuts1 firefight 7 inside 5" "cuts cuts2 indoors 3 firefight 4" "cuts cuts3 round-5 21 round-9 11" "cuts cuts4 raid 733"); fi
 if [ $what = shaders ]; then jobs+=("shaders"); fi

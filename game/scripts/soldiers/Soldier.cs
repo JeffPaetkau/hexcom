@@ -38,7 +38,7 @@ public partial class Soldier : Node3D
     private Motion? _motion;
     private FallMotion? _fallen;
 
-    private Pose _slow, _pose, _shown;
+    private Pose _slow, _pose, _shown, _will;
     private bool _started;
     private float _crouch, _walking, _seed;
     private SoldierPace _pace = SoldierPace.Walk;
@@ -717,7 +717,7 @@ public partial class Soldier : Node3D
 
         float k = 1 - Mathf.Exp(-(_target != null ? dt : act) / (_target != null ? 0.075f : 0.095f));
         Pose want = Wanted();
-        _slow = Pose.Lerp(_slow, want, k);
+        _slow = Pose.Lerp(_slow, want, k); _will = want;
         _pose = Pose.Lerp(_pose, _slow, k);
         Pose p = _pose;
 
@@ -767,6 +767,7 @@ public partial class Soldier : Node3D
         // Nobody has his weight on a knee whose boot is in the air.
         if (_feet[0].Moving) p.DownL = 0;
         if (_feet[1].Moving) p.DownR = 0;
+        _solver.Lifts = Lift == null || _close <= 0 && !Seated || _fallen != null ? null : _lifted ??= Lifted;
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         _sags = _motion?.Share == null ? Mathf.Min(0.2f, _sags + _solver.Pulled) : 0;
         if (Squeeze()) _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
@@ -810,7 +811,16 @@ public partial class Soldier : Node3D
         for (int i = 0; i <= 6; i++) yield return ("Weapon", ToGlobal(_solver.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f)));
     }
 
-    /// <summary>For the demo's checks: where a boot that bears on the ground is really drawn, in the world; null while it is in the air.</summary>
+    /// <summary>For checks: the underside of each boot that bears on the ground, below the joint of the toes, as it is drawn.</summary>
+    internal IEnumerable<Vector3> Soles()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            int toes = i == 0 ? Rig.ToesL : Rig.ToesR;
+            if (_gait.Active ? !_gait.InAir(i) : !_feet[i].Moving) yield return ToGlobal(_solver.Joints[toes] + _solver.Turns[toes] * new Vector3(0, -Rig.Rest[toes].Y, 0));
+        }
+    }
+
     internal float BootYaw(int side) => _feet[side].Yaw;
 
     internal float Pulled => _solver.Pulled;

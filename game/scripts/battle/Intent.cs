@@ -709,7 +709,7 @@ public sealed partial class Intent : Node
     /// <summary>The camera goes by the rules' grid of heights, which cuts the edge of a bank; the ground as it is drawn is looked for close to what that says.</summary>
     private Vector3 Exactly(Vector3 origin, Vector3 way, Vector3 rough)
     {
-        float Above(float at) { var p = origin + way * at; return p.Y - _site.GroundAt(p.X, p.Z); }
+        float Above(float at) { var p = origin + way * at; return p.Y - _site.FloorOrGround(p.X, p.Z); }
         var about = origin.DistanceTo(rough);
         for (float at = Math.Max(0, about - 1f), last = at; at < about + 1f; last = at, at += 0.1f)
         {

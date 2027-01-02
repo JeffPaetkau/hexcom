@@ -173,6 +173,7 @@ public sealed class PoseSolver
 
         Gun = gun.Orthonormalized();
 
+        OverIt(weapon, p.Slung);
         Transform3D gripR = Gun * weapon.GripRight;
         Transform3D gripL = Gun * weapon.GripLeft.Translated(p.LeftSlide);
         var freeR = new Transform3D(chest * new Basis(p.RightTurn), shoulders + chest * p.RightHand);
@@ -188,14 +189,40 @@ public sealed class PoseSolver
         }
 
         _exact = body != null ? real * body.Exact : 0; _supple = p.Supple;
-        Arm(true, Between(1, freeR, gripR, Ease(p.RightOn)), poleR, p.RightOpen, p.RightOn);
-        Arm(false, Between(0, freeL, gripL, Ease(p.LeftOn)), poleL, p.LeftOpen, p.LeftOn);
+        Arm(true, Lifted(Between(1, freeR, gripR, Ease(p.RightOn)), p.RightOn), poleR, p.RightOpen, p.RightOn);
+        Arm(false, Lifted(Between(0, freeL, gripL, Ease(p.LeftOn)), p.LeftOn), poleL, p.LeftOpen, p.LeftOn);
 
         float loose = Mathf.Max(p.Loose, body != null ? real : 0);
         if (downL > 0) kneeL = Onto(kneeL, ankleL, l, false, downL);
         if (downR > 0) kneeR = Onto(kneeR, ankleR, r, true, downR);
         Leg(false, ankleL, kneeL, l, loose);
         Leg(true, ankleR, kneeR, r, loose);
+    }
+
+    /// <summary>How much higher something of him has to be at a place in his own space, for what stands there.</summary>
+    public Func<Vector3, float, float>? Lifts;
+
+    private float _gunUp, _gunWasUp;
+
+    /// <summary>On its way from his back or his knees to his hands the weapon goes over a table and not through it, and the hands on it with it.</summary>
+    private void OverIt(WeaponSpec weapon, float slung)
+    {
+        float up = 0;
+        if (Lifts != null && slung < 0.5f)
+            for (int i = 0; i <= 6; i++) up = Mathf.Max(up, Lifts(Gun * (weapon.Butt with { Y = weapon.Muzzle.Y }).Lerp(weapon.Muzzle, i / 6f) - Vector3.Up * 0.025f, 9));
+        up = Mathf.Min(up, 0.26f);
+        _gunUp = _swing >= 10 ? up : Mathf.MoveToward(_gunWasUp, up, _handles * (up > _gunWasUp ? 6f : 0.9f));
+        if (_gunUp > 0) Gun = Gun with { Origin = Gun.Origin + Vector3.Up * _gunUp };
+    }
+
+    /// <summary>A hand that holds nothing stays above whatever he reaches over: its heel, its palm and the tips of its fingers.</summary>
+    private Transform3D Lifted(Transform3D palm, float on)
+    {
+        if (Lifts == null || on >= 1) return palm;
+        float up = 0;
+        for (int i = -1; i <= 1; i++) up = Mathf.Max(up, Lifts(palm.Origin + palm.Basis.X * (0.085f * i) - Vector3.Up * (i < 1 ? 0.032f : 0.014f), 2.5f));
+        palm.Origin.Y += up * (1 - Ease(on));
+        return palm;
     }
 
     /// <summary>The joint of a knee that is on the ground, pad and trousers and all.</summary>
@@ -273,7 +300,7 @@ public sealed class PoseSolver
     /// <summary>The frame stands as it has been solved: the next goes on from it.</summary>
     public void Settle()
     {
-        _held = _holds; _gave = _gives; (_letting[0], _letting[1]) = (_lets[0], _lets[1]);
+        _held = _holds; _gave = _gives; _gunWasUp = _gunUp; (_letting[0], _letting[1]) = (_lets[0], _lets[1]);
         for (int i = 0; i < 4; i++) (_bent[i], _lined[i]) = (_bend[i], _line[i]);
         for (int i = 0; i < 2; i++) { _palmed[i] = _palm[i]; _fisted[i] = _fist[i]; _twisted[i] = _twist[i]; _turned[i] = _turning[i]; }
     }

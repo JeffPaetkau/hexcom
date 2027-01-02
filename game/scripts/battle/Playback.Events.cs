@@ -736,7 +736,7 @@ public sealed partial class Playback
     private Landing LandingOf(Vector3 from, Vector3 end, Struck struck, string? id, int? soldier)
     {
         var landing = new Landing(end, SurfaceOf(struck, id, soldier)) { Lost = struck == Struck.Nothing };
-        if (struck == Struck.Ground) return landing with { Surface = Under(end), Normal = Vector3.Up };
+        if (struck == Struck.Ground) return landing with { At = end with { Y = Mathf.Max(end.Y, _site.FloorOrGround(end.X, end.Z)) }, Surface = Under(end), Normal = Vector3.Up };
         if (struck == Struck.Wall && id is not null && Square(id, from) is { } square) landing = landing with { Normal = square };
         if (struck != Struck.Wall || landing.Surface is Surface.Glass or Surface.Field || id is null || _site.Skin(id, end, from) is not { } skin) return landing;
         return landing with { Surface = skin.Sheet ? Surface.Metal : Surface.Concrete, Paint = skin.Paint };
