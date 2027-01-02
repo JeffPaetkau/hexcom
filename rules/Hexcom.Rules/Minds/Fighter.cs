@@ -59,7 +59,7 @@ internal sealed class Fighter
         if (points <= 0) return 0;
         var cover = aware ? _lay.Field.CoverAgainst(at, _lay.Field.Stand(from).Plan, out _) : Cover.None;
         if (metres < Prices.Adjacent && cover == Cover.None) return 0.97;
-        return Math.Clamp((points - Prices.CoverPoints(cover) - (cover != Cover.None && stance == Stance.Crouching ? Prices.CrouchedInCover : 0)) / 100.0, Prices.Least, Prices.Most);
+        return Math.Clamp((points - Prices.CoverPoints(cover, stance == Stance.Crouching)) / 100.0, Prices.Least, Prices.Most);
     }
 
     /// <summary>The damage somebody he believes in might do him in a round, standing or crouching there. </summary>

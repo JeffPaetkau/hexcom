@@ -70,7 +70,7 @@ public sealed partial class Battle
         if (CannotMiss(a)) return 100;
         var r = Rules.Shooting;
         var weapon = r.WeaponPoints(a.Weapon, a.Mode, a.Metres, a.Skill);
-        return weapon + Points(weapon / 100.0 * a.Held) - r.CoverPoints(a.Cover) - (a.Cover != Cover.None && a.Crouching ? r.CrouchedInCover : 0)
+        return weapon + Points(weapon / 100.0 * a.Held) - r.CoverPoints(a.Cover, a.Crouching)
                + (a.FromAbove ? r.HighGround : 0) - r.OnTheMove(a.Goes) - Points(a.Smoke * r.Smoke / 100.0);
     }
 
@@ -97,8 +97,8 @@ public sealed partial class Battle
             var weapon = r.WeaponPoints(a.Weapon, a.Mode, a.Metres, a.Skill);
             terms.Add(new(ChanceKind.Weapon, a.Mode.Name, weapon));
             Add(ChanceKind.Held, a.Held > 0 ? "Waiting for him" : "Hurried", Points(weapon / 100.0 * a.Held));
-            Add(ChanceKind.Cover, a.Cover == Cover.Full ? "Full cover" : "Half cover", -r.CoverPoints(a.Cover));
-            if (a.Cover != Cover.None && a.Crouching) Add(ChanceKind.Crouching, "Crouching behind it", -r.CrouchedInCover);
+            Add(ChanceKind.Cover, a.Cover.Name(), -r.CoverPoints(a.Cover));
+            if (a.Crouching) Add(ChanceKind.Crouching, "Crouching behind it", r.CoverPoints(a.Cover) - r.CoverPoints(a.Cover, true));
             if (a.FromAbove) Add(ChanceKind.Height, "Height", r.HighGround);
             Add(ChanceKind.Moving, a.Goes == Gait.Run ? "Running" : "On the move", -r.OnTheMove(a.Goes));
             Add(ChanceKind.Smoke, "Smoke", -Points(a.Smoke * r.Smoke / 100.0));
@@ -128,12 +128,14 @@ public sealed partial class Battle
     /// What somebody has against a shot from a place. Who puts only his head out has whatever he is behind, from wherever it is that he can be got at; who suspects nothing stands
     /// beside his wall and not behind it.
     /// </summary>
-    private static Cover CoverOf(Field field, Where shooter, Where target, Look look, OffGuard off, out int side)
+    internal static Cover CoverOf(Field field, Where shooter, Where target, Look look, OffGuard off, out int side)
     {
         side = -1;
         if (off == OffGuard.Unsuspecting) return Cover.None;
         var cover = field.CoverAgainst(target.Hex, field.Stand(shooter).Plan, out side);
-        return cover == Cover.None && look.AtLeaning ? field.CoverOf(target.Hex).Best : cover;
+        if (!look.AtLeaning || field.CoverOf(target.Hex) is not { Any: true } his || his.Best <= cover) return cover;
+        side = his.Strongest;
+        return his.Best;
     }
 
     private bool FromAbove(Field field, Where shooter, Where target) => field.Stand(shooter).Y - field.Stand(target).Y >= Rules.Shooting.HighGroundMetres;

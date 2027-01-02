@@ -417,7 +417,7 @@ public sealed partial class Battle
         {
             // By the side of his hex towards it, as with a shot, if the splinters get at anything of him. A thin door that is shut only takes the edge off them.
             if (!field.Splinters(burst with { Y = burst.Y + 0.4 }, field.Stand(at), stance, out var door)) return 0;
-            open = door ? Rules.Shooting.ThroughLight : field.CoverAgainst(at.Hex, burst.Plan, out _) switch { Cover.Full => Rules.Shooting.BlastBehindFull, Cover.Half => Rules.Shooting.BlastBehindHalf, _ => 1 };
+            open = door ? Rules.Shooting.ThroughLight : Rules.Shooting.BlastBehind(field.CoverAgainst(at.Hex, burst.Plan, out _));
         }
 
         return open * (g.Damage + (g.EdgeDamage - g.Damage) * metres / g.Radius);

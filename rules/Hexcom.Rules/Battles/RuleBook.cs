@@ -328,12 +328,10 @@ public sealed record ShootingRules
     /// <summary>Each point of aim over ten.</summary>
     public double PerAim { get; init; } = 0.03;
 
-    /// <summary>Points off against somebody with half cover towards the shooter: see <see cref="Grounds.Field.CoverOf"/>.</summary>
-    public int HalfCover { get; init; } = 20;
+    /// <summary>Points off for each quarter of somebody that is hidden towards the shooter: see <see cref="Grounds.Field.CoverAgainst"/>.</summary>
+    public int PerQuarterCover { get; init; } = 10;
 
-    public int FullCover { get; init; } = 40;
-
-    /// <summary>Points more off if he crouches in it. In the open crouching is no use against a shot.</summary>
+    /// <summary>Points more off if he crouches in it, from half cover on. In the open crouching is no use against a shot.</summary>
     public int CrouchedInCover { get; init; } = 10;
 
     /// <summary>Points for shooting down at somebody, from so many metres above him.</summary>
@@ -344,7 +342,7 @@ public sealed record ShootingRules
     /// <summary>Points off through smoke that all but hides him; less of it takes less. Two metres of thick smoke hide him altogether.</summary>
     public int Smoke { get; init; } = 40;
 
-    /// <summary>The share of a blast's damage that somebody takes with half cover towards it, and with full. At the very centre no cover is any use.</summary>
+    /// <summary>The share of a blast's damage that somebody takes with half cover towards it, and with full; the quarters lie evenly between. At the very centre no cover is any use.</summary>
     public double BlastBehindHalf { get; init; } = 0.5;
 
     public double BlastBehindFull { get; init; } = 0.25;
@@ -396,7 +394,12 @@ public sealed record ShootingRules
         return (int)Math.Round(100 * Math.Clamp(weapon.Accuracy * reach * mode.Aim * (1 + PerAim * (skill - 10)), 0, Most));
     }
 
-    public int CoverPoints(Grounds.Cover cover) => cover switch { Grounds.Cover.Half => HalfCover, Grounds.Cover.Full => FullCover, _ => 0 };
+    /// <summary>What cover takes off the chance, crouching in it counted.</summary>
+    public int CoverPoints(Grounds.Cover cover, bool crouching = false) => (int)cover * PerQuarterCover + (crouching && cover >= Grounds.Cover.Half ? CrouchedInCover : 0);
+
+    /// <summary>The share of a blast that gets at somebody with such cover towards it.</summary>
+    public double BlastBehind(Grounds.Cover cover) => (int)cover is var quarters && quarters <= 2
+        ? 1 + (BlastBehindHalf - 1) * quarters / 2 : BlastBehindHalf + (BlastBehindFull - BlastBehindHalf) * (quarters - 2) / 2;
 }
 
 public sealed record ReactionRules

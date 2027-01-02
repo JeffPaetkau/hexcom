@@ -34,6 +34,7 @@ public class CoverTests
                 var cover = new Field(Plans.Empty(20, wall)).CoverOf(Hex.At(0, 0));
                 Assert.Equal(gives, cover[side]);
                 Assert.Equal(gives, cover.Best);
+                Assert.Equal(height > 1.35, cover.Tall(side));
                 foreach (var far in new[] { 2, 3, 4 }) Assert.Equal(Cover.None, cover[(side + far) % 6]);
             }
         }
@@ -109,6 +110,63 @@ public class CoverTests
             }
     }
 
+    /// <summary>
+    /// The corner of a high box out over each side in turn: how much of that side it takes up, and the box goes on over the next. This is a transformer box Jeff stood beside, which
+    /// gave a full shield on the side it only reached into.
+    /// </summary>
+    [Theory]
+    [InlineData(-0.5, Cover.Full)]
+    [InlineData(-0.2, Cover.ThreeQuarters)]
+    [InlineData(0, Cover.Half)]
+    [InlineData(0.2, Cover.Quarter)]
+    [InlineData(0.34, Cover.None)]
+    public void At_the_corner_of_a_box_a_side_gives_as_much_as_the_box_takes_up_of_it(double from, Cover gives)
+    {
+        for (var side = 0; side < 6; side++)
+            foreach (var mirror in new[] { 1, -1 })
+            {
+                // A box as deep as it is broad, its near face square to the side and its corner so far from the middle of it.
+                var ((x, z), half) = (Out(side), 0.9);
+                double along = mirror * (from + half), away = 0.65 + half;
+                var box = new Prop("t", "transformer", new Point(away * x - along * z, away * z + along * x), 2 * half, 2 * half, 1.9, 60 * side + 30);
+                var field = new Field(With(Plans.Empty(40), box));
+                var cover = field.CoverOf(Hex.At(0, 0));
+                Assert.True(cover[side] == gives, $"side {side}, corner at {from}, {mirror}: {cover}");
+                Assert.Equal(gives, field.CoverAgainst(Hex.At(0, 0), new Point(15 * x, 15 * z), out _));
+                foreach (var other in new[] { 3, mirror > 0 ? 4 : 2, mirror > 0 ? 5 : 1 }) if (from >= 0) Assert.Equal(Cover.None, cover[(side + other) % 6]);
+
+                // The same of a low one is half as much.
+                var low = new Field(With(Plans.Empty(40), box with { Height = 1.1 })).CoverOf(Hex.At(0, 0));
+                Assert.InRange((int)low[side], (int)gives / 2, ((int)gives + 1) / 2);
+            }
+    }
+
+    /// <summary>All over the outpost, and a shooter who walks round him.</summary>
+    [Fact]
+    public void Against_somebody_straight_over_a_side_he_has_what_its_shield_shows_and_a_degree_makes_no_more_than_a_quarter()
+    {
+        var field = new Field(Rosters.Station);
+        int asked = 0, leaps = 0;
+        foreach (var he in field.Standable().Where((_, i) => i % 7 == 0))
+        {
+            var (feet, cover) = (field.Stand(he).Plan, field.CoverOf(he));
+            Cover At(double degrees, double far) => field.CoverAgainst(he, new Point(feet.X + far * Math.Cos(degrees * Math.PI / 180), feet.Z + far * Math.Sin(degrees * Math.PI / 180)), out _);
+            for (var side = 0; side < 6; side++) Assert.Equal(cover[side], At(60 * side + 30, 15));
+            if (!cover.Any) continue;
+            var before = At(-1, 15);
+            for (var degrees = 0; degrees < 360; degrees++)
+            {
+                var now = At(degrees, 15);
+                asked++;
+                if (Math.Abs((int)now - (int)before) > 1 && leaps++ < 25) _out.WriteLine($"{feet.X:0.00} {feet.Z:0.00} at {degrees}: {before} {now}, {cover}");
+                before = now;
+            }
+        }
+
+        _out.WriteLine($"{asked} degrees, {leaps} times more than a quarter");
+        Assert.True(leaps < asked * 0.002, $"{leaps} of {asked}");
+    }
+
     private static Field Behind(double height, double half = 5) => new(Plans.Empty(40, new Wall("w", new Point(-half, 0.65), new Point(half, 0.65), height, Thickness: 0.2)));
 
     [Fact]
@@ -118,7 +176,7 @@ public class CoverTests
         var he = Hex.At(0, 0);
         Assert.Equal(Cover.Half, field.CoverAgainst(he, new Point(0, 20), out var side));
         Assert.Equal(1, side);
-        foreach (var degrees in new[] { 30, 45, 60, 120, 135, 150 })
+        foreach (var degrees in new[] { 30, 45, 60, 90, 120, 135, 150 })
             Assert.Equal(Cover.Half, field.CoverAgainst(he, Away(degrees), out _));
         foreach (var degrees in new[] { 0, 5, 175, 180, 220, 270, 330, 355 })
         {
@@ -130,18 +188,18 @@ public class CoverTests
     }
 
     [Fact]
-    public void Between_two_sides_the_better_one_counts()
+    public void Between_two_sides_it_is_what_hides_him_that_very_way()
     {
-        // A high wall on one side, a low one on the next, and a shooter over the corner between them.
+        // A high wall on one side, a low one on the next, and a shooter who goes round from the one to the other.
         var (x, z) = Out(0);
         var (u, v) = Out(1);
-        Wall On(string id, double ox, double oz, double height) => new(id, new Point(0.7 * ox - 0.35 * oz, 0.7 * oz + 0.35 * ox), new Point(0.7 * ox + 0.35 * oz, 0.7 * oz - 0.35 * ox), height, Thickness: 0.1);
+        Wall On(string id, double ox, double oz, double height) => new(id, new Point(0.7 * ox - 0.4 * oz, 0.7 * oz + 0.4 * ox), new Point(0.7 * ox + 0.4 * oz, 0.7 * oz - 0.4 * ox), height, Thickness: 0.1);
         var field = new Field(Plans.Empty(40, On("high", x, z, 2), On("low", u, v, 1)));
-        Point Away(double degrees) => new(15 * Math.Cos(degrees * Math.PI / 180), 15 * Math.Sin(degrees * Math.PI / 180));
-        Assert.Equal(Cover.Full, field.CoverAgainst(Hex.At(0, 0), Away(30), out _));
-        Assert.Equal(Cover.Half, field.CoverAgainst(Hex.At(0, 0), Away(90), out _));
-        Assert.Equal(Cover.Full, field.CoverAgainst(Hex.At(0, 0), Away(56), out _));
-        Assert.Equal(Cover.Full, field.CoverAgainst(Hex.At(0, 0), Away(64), out _));
+        Cover Away(double degrees) => field.CoverAgainst(Hex.At(0, 0), new Point(15 * Math.Cos(degrees * Math.PI / 180), 15 * Math.Sin(degrees * Math.PI / 180)), out _);
+        Assert.Equal(Cover.Full, Away(30));
+        Assert.Equal(Cover.Half, Away(90));
+        Assert.Equal(Cover.ThreeQuarters, Away(60));
+        for (var degrees = 30; degrees < 90; degrees++) Assert.InRange((int)Away(degrees) - (int)Away(degrees + 1), 0, 1);
     }
 
     [Fact]
@@ -179,14 +237,14 @@ public class CoverTests
 
     /// <summary>
     /// The whole site against a reckoning made another way: how much of a man's own breadth what is close to him hides from somebody twelve metres off, over the
-    /// middle of each side. The two have to agree nearly everywhere; HEXCOM_COVER_MAP names a folder for a map to look at.
+    /// middle of each side. The two may be a quarter apart and hardly ever more; HEXCOM_COVER_MAP names a folder for a map to look at.
     /// </summary>
     [Fact]
     public void All_over_the_outpost_the_sides_are_what_the_eye_would_say()
     {
         var site = Rosters.Station;
         var field = new Field(site);
-        int sides = 0, beside = 0, wrong = 0, hexes = 0;
+        int sides = 0, beside = 0, same = 0, wrong = 0, hexes = 0;
         var kinds = new Dictionary<string, int>();
         var bad = new HashSet<Hex>();
         foreach (var hex in field.Standable())
@@ -196,12 +254,13 @@ public class CoverTests
             var any = false;
             for (var side = 0; side < 6; side++)
             {
-                var (truth, sure) = Truth(field, close, hex, side);
+                var truth = Truth(field, close, hex, side);
                 sides++;
                 if (truth == Cover.None && cover[side] == Cover.None) continue;
                 beside++;
                 any = true;
-                if (truth == cover[side] || !sure) continue;
+                if (truth == cover[side]) same++;
+                if (Math.Abs((int)truth - (int)cover[side]) <= 1) continue;
                 wrong++;
                 bad.Add(hex);
                 var key = $"{truth} taken for {cover[side]}";
@@ -211,9 +270,10 @@ public class CoverTests
             if (any) hexes++;
         }
 
-        _out.WriteLine($"{hexes} hexes have something beside them, {beside} sides of {sides}; clearly wrong {wrong} sides in {bad.Count} hexes: {string.Join(", ", kinds.Select(k => $"{k.Key} {k.Value}"))}");
-        foreach (var h in bad.Take(25)) _out.WriteLine($"  {h.Point().X:0.0} {h.Point().Z:0.0}: {field.CoverOf(h)} not {string.Concat(Enumerable.Range(0, 6).Select(s => Truth(field, site, h, s).Is switch { Cover.Full => 'F', Cover.Half => 'h', _ => '.' }))}");
+        _out.WriteLine($"{hexes} hexes have something beside them, {beside} sides of {sides}, {same} the same; clearly wrong {wrong} sides in {bad.Count} hexes: {string.Join(", ", kinds.Select(k => $"{k.Key} {k.Value}"))}");
+        foreach (var h in bad.Take(25)) _out.WriteLine($"  {h.Point().X:0.0} {h.Point().Z:0.0}: {field.CoverOf(h)} not {string.Concat(Enumerable.Range(0, 6).Select(s => (int)Truth(field, Close(field, site, h), h, s)))}");
         if (Environment.GetEnvironmentVariable("HEXCOM_COVER_MAP") is { Length: > 0 } folder) File.WriteAllText(Path.Combine(folder, "cover.svg"), Map(field, site, bad));
+        Assert.True(same > beside * 0.8, $"{same} of {beside}");
         Assert.True(wrong < beside * 0.03, $"{wrong} of {beside}");
     }
 
@@ -236,49 +296,49 @@ public class CoverTests
             found[key] = found.GetValueOrDefault(key) + 1;
         }
 
-        foreach (var cover in new[] { Cover.None, Cover.Half, Cover.Full })
+        foreach (var cover in Enum.GetValues<Cover>())
         {
             var of = Enumerable.Range(0, 3).Select(i => found.GetValueOrDefault((cover, i))).ToArray();
             _out.WriteLine($"{cover}: {of.Sum()} lines, less than half of him seen {of[0]}, more {of[1]}, all {of[2]}");
             if (cover == Cover.None) Assert.True(of[0] < 0.1 * of.Sum());
-            else Assert.True(of[2] < 0.15 * of.Sum());
+            else if (cover >= Cover.Half) Assert.True(of[2] < 0.15 * of.Sum());
         }
     }
 
-    /// <summary>What is near him, as boxes of height, and how much of him it hides from that side. Not sure where it is about half.</summary>
-    private static (Cover Is, bool Sure) Truth(Field field, Site site, Hex hex, int side)
+    /// <summary>What is near him, as boxes of height, and how much of him it hides from that side: in small steps along lines straight out.</summary>
+    private static Cover Truth(Field field, Site site, Hex hex, int side)
     {
         var feet = field.Stand(hex);
-        if (site.Walls.Count + site.Doors.Count + site.Props.Count == 0) return (Cover.None, true);
-        double low = 0, high = 0, n = 0;
-        foreach (var turn in new[] { -22, -15, -8, 0, 8, 15, 22 })
+        if (site.Walls.Count + site.Doors.Count + site.Props.Count == 0) return Cover.None;
+        var (x, z) = Out(side);
+        double hidden = 0, n = 0;
+        for (var off = -0.33; off < 0.34; off += 0.06)
         {
-            var a = (60 * side + 30 + turn) * Math.PI / 180;
-            double x = Math.Cos(a), z = Math.Sin(a);
-            foreach (var off in new[] { -0.22, 0, 0.22 })
-            {
-                // Along the line from him outward, in small steps, to where nobody would call it his cover any more.
-                double top = 0;
-                for (var t = 0.0; t <= 1.27; t += 0.06) top = Math.Max(top, TopAt(field, site, hex, feet, new Point(feet.X + t * x - off * z, feet.Z + t * z + off * x)));
-                n++;
-                if (top >= 0.6) low++;
-                if (top > 1.35) high++;
-            }
+            double top = 0;
+            for (var t = 0.0; t <= 1.85; t += 0.05) top = Math.Max(top, TopAt(field, site, hex, feet, new Point(feet.X + t * x - off * z, feet.Z + t * z + off * x)));
+            n++;
+            hidden += top > 1.35 ? 1 : top >= 0.6 ? 0.5 : 0;
         }
 
-        (low, high) = (low / n, high / n);
-        var sure = Math.Abs(low - 0.4) > 0.15 && (low < 0.4 || Math.Abs(high - 0.4) > 0.15);
-        return (high > 0.4 ? Cover.Full : low > 0.4 ? Cover.Half : Cover.None, sure);
+        return (Cover)(int)Math.Round(4 * hidden / n, MidpointRounding.AwayFromZero);
     }
 
+    /// <summary>The site with only what stands so near to him that it can be his cover.</summary>
     private static Site Close(Field field, Site site, Hex hex)
     {
+        const double near = 1.25;
         var at = field.Stand(hex).Plan;
-        bool Near(Point a, Point b) => a.DistanceTo(at) + b.DistanceTo(at) < a.DistanceTo(b) + 3;
+        bool By(Prop q)
+        {
+            if (q.Round) return q.Centre.DistanceTo(at) - q.Width / 2 <= near;
+            double a = q.TurnDegrees * Math.PI / 180, dx = at.X - q.Centre.X, dz = at.Z - q.Centre.Z;
+            return Math.Sqrt(Math.Pow(Math.Max(0, Math.Abs(dx * Math.Cos(a) + dz * Math.Sin(a)) - q.Width / 2), 2) + Math.Pow(Math.Max(0, Math.Abs(dz * Math.Cos(a) - dx * Math.Sin(a)) - q.Depth / 2), 2)) <= near;
+        }
+
         return site with
         {
-            Walls = site.Walls.Where(w => Near(w.A, w.B)).ToList(), Doors = site.Doors.Where(d => Near(d.A, d.B)).ToList(),
-            Props = site.Props.Where(q => q.Centre.DistanceTo(at) < 2 + q.Width / 2 + q.Depth / 2).ToList(),
+            Walls = site.Walls.Where(w => Plan.DistanceTo(w.A, w.B, at) - w.Thickness / 2 <= near).ToList(), Doors = site.Doors.Where(d => Plan.DistanceTo(d.A, d.B, at) <= near + 0.05).ToList(),
+            Props = site.Props.Where(By).ToList(),
         };
     }
 
@@ -325,7 +385,7 @@ public class CoverTests
                 if (cover[i] == Cover.None) continue;
                 Point a = At(hex.Corner(i)), b = At(hex.Corner((i + 1) % 6));
                 Point In(Point p) => new(m.X + (p.X - m.X) * 0.84, m.Z + (p.Z - m.Z) * 0.84);
-                svg.Append(Line(In(a), In(b), 0.11, cover[i] == Cover.Full ? "#58b0ff" : "#ffd050"));
+                svg.Append(Line(In(a), In(b), 0.11, new[] { "", "#704018", "#c08030", "#a0c0d0", "#58b0ff" }[(int)cover[i]]));
             }
         }
 
