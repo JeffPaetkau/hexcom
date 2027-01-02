@@ -230,6 +230,7 @@ side by side.
 - Turning is free for ours and is only for the picture, the arcs and the knife. Guards pay for it.
 - In their turn the alerted go first, then those who are nearest to somebody they know of, then the rest in a fixed order, which gives away nothing.
 - The guards give no hand signals: what an alerted one sees the man beside him learns by a shout, and a shout is heard by ours too.
+- An alerted guard with no mate within 25 m does not walk up to where he thinks one of ours is: he goes to where he sees the place from behind something, and waits there.
 - The two turns without finding anything count from when he no longer gets nearer to the place.
 - A figure seen going out of sight stays where it was lost, however far he would have gone since.
 - Whoever stares at one of ours is off his guard for as long as the plan says, whatever he then does, also if nothing comes of it.

@@ -95,6 +95,9 @@ public sealed record MindModel
     /// <summary>Knowing of one of them this near, and with no line to him, somebody whom no post holds goes at once to where he has one.</summary>
     public double ComesOnWithin { get; init; } = 30;
 
+    /// <summary>With no mate nearer than this an alerted guard is on his own, and does not walk up to a place where one of them may be: he watches it from behind something.</summary>
+    public double AloneBeyond { get; init; } = 25;
+
     /// <summary>With nobody to tell him anything he digs in where he is only if it is this near. From further off he comes, orders or none.</summary>
     public double DigsInWithin { get; init; } = 20;
 

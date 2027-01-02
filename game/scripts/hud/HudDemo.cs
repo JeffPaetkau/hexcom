@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "blocked", "flanked", "mates", "refused", "head-none", "team", "spent", "end-asks", "yours", "theirs", "found", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "cut", "cut-hit", "cut-theirs", "cut-missed", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -461,7 +461,7 @@ public partial class HudDemo : Node3D
 
     private void Enter(string moment)
     {
-        _hud.StandIns = true;
+        _hud.StandIns = _hud.Visible = true;
         _bunched.Clear();
         _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false); _hud.ClearFeedback();
         var capture = _file is not null || _folder is not null || Array.IndexOf(OS.GetCmdlineUserArgs(), "--hits") >= 0;
@@ -535,6 +535,15 @@ public partial class HudDemo : Node3D
             case "shot-unseen":
                 _hud.StandIns = false;
                 _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "Reyes", null, "From the north-east", "Reyes is down", ExchangeResult.Down) { CameFrom = 45, TargetAt = _heads["reyes"] + Vector3.Down * 0.6f });
+                break;
+            case "cut" or "cut-hit" or "cut-theirs" or "cut-missed":
+                // As in the battle: all else is hidden, and the words hang on a layer of their own.
+                var mine = moment is "cut" or "cut-hit";
+                var shot = new Exchange(mine ? "Reyes" : "Sentry 2", null, mine, mine ? "Sentry 2" : "Reyes", null, "", "", ExchangeResult.Pending)
+                    { Mode = "aimed", Chance = 0.72f, ShooterAt = _heads[mine ? "reyes" : "gate2"] + Vector3.Down * 0.6f, TargetAt = _heads[mine ? "gate2" : "reyes"] + Vector3.Down * 0.6f, TargetHead = _heads[mine ? "gate2" : "reyes"], HpBefore = 24, HpMax = 26 };
+                _hud.CutTo(shot);
+                if (moment is "cut-hit" or "cut-missed") { _hud.ShowExchange(shot); _hud.UpdateExchange(moment == "cut-hit" ? shot with { Outcome = ExchangeResult.Hit, Damage = 14 } : shot with { Outcome = ExchangeResult.Miss }); }
+                _after = () => { _hud.Visible = false; _hud.Cut.Settle(0.4f); };
                 break;
             case "full-row":
                 // All there is at once: the row gives way before it reaches the end of the turn.

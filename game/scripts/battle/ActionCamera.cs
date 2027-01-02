@@ -41,6 +41,11 @@ public sealed class ActionCamera : ILensHolder
     public float Since => _since;
     public int Blocked { get; private set; }
 
+    /// <summary>What was in the way where no place was found last, and how often.</summary>
+    public string Told { get; private set; } = "";
+    private readonly Dictionary<string, int> _hindered = new();
+    private bool No(string why) { _hindered[why] = _hindered.GetValueOrDefault(why) + 1; return false; }
+
     /// <summary>How long the picture stays once what it is for has happened.</summary>
     public void Done(float seconds)
     {
@@ -66,7 +71,7 @@ public sealed class ActionCamera : ILensHolder
     }
 
     /// <summary>From behind him, past the shoulder that gives the better view, with his target in the picture.</summary>
-    /// <param name="his">Where his head is when he shoots, if he leans out for it.</param>
+    /// <param name="his">Where his head is when he shoots, if it is not there yet.</param>
     /// <param name="at">Whom he shoots at: his head is enough, for he may well stand behind something.</param>
     public bool OverShoulder(Actor shooter, Vector3 target, Vector3? his = null, Actor? at = null)
     {
@@ -78,8 +83,9 @@ public sealed class ActionCamera : ILensHolder
         // The further the target, the longer the lens, so that he is a fifth of the picture's height; and the further back it stands, so that the shoulder does not fill it.
         var wide = Mathf.Clamp(Mathf.RadToDeg(1.8f / Mathf.Max(far, 1f)) * 5f, 13f, 40f);
         var longer = 40f / wide;
-        return Best(from side in new[] { 1f, -1f } from back in new[] { 1.5f * longer, 1.15f * longer, 1.9f * longer, 1.3f } from aside in new[] { 0.62f, 0.45f }
-                    let stand = head - ahead * back + right * side * aside + Vector3.Up * 0.16f
+        // Past either shoulder, and if something low is in the way from a little higher, before it is given up.
+        return Best(from up in new[] { 0.16f, 0.5f, 0.9f } from side in new[] { 1f, -1f } from back in new[] { 1.5f * longer, 1.15f * longer, 1.9f * longer, 1.3f } from aside in new[] { 0.62f, 0.45f }
+                    let stand = head - ahead * back + right * side * aside + Vector3.Up * up
                     // What he shoots at a little beside the middle, and he himself on the other side of it.
                     let look = target + right * side * Mathf.Min(0.10f * far, 0.9f * longer) / longer + Vector3.Up * 0.1f
                     select (stand, look, wide, stand + ahead * 0.35f + right * side * 0.06f), new[] { (seen, 1.1f) }, shooter, far > 3f, seen);
@@ -111,6 +117,8 @@ public sealed class ActionCamera : ILensHolder
     /// <param name="sees">What has to be in clear view, and how far before it something may stand.</param>
     private bool Best(IEnumerable<(Vector3 At, Vector3 Look, float Wide, Vector3 To)> ways, (Vector3 At, float Slack)[] sees, Actor? his, bool wanted, Vector3? sharp = null)
     {
+        _hindered.Clear();
+        Told = "";
         // First with nothing near at the edges of the picture either; a wall at one side is better than no picture, but only just.
         if (wanted)
             foreach (var open in new[] { true, false })
@@ -124,6 +132,7 @@ public sealed class ActionCamera : ILensHolder
                 return true;
             }
         Blocked++;
+        Told = "hindered by " + string.Join(", ", _hindered.Select(h => $"{h.Value} {h.Key}"));
         return false;
     }
 
@@ -149,24 +158,24 @@ public sealed class ActionCamera : ILensHolder
     /// <summary>In nothing and right beside nothing, over the ground, and in nobody's face.</summary>
     private bool Stands(Vector3 at, Actor? his)
     {
-        if (at.Y < _ground(at.X, at.Z) + 0.35f || _solids.Depth(at) > 0) return false;
+        if (at.Y < _ground(at.X, at.Z) + 0.35f || _solids.Depth(at) > 0) return No("in something");
         for (var i = 0; i < 8; i++)
-            if (_solids.First(at, Vector3.Forward.Rotated(Vector3.Up, i * Mathf.Tau / 8), OffWalls) is not null) return false;
+            if (_solids.First(at, Vector3.Forward.Rotated(Vector3.Up, i * Mathf.Tau / 8), OffWalls) is not null) return No("beside something");
         if (_solids.First(at, Vector3.Up, OffWalls) is not null) return false;
-        return !_people().Any(p => p != his && p.Feet.Y < at.Y + 0.3f && p.Feet.Y > at.Y - 2.3f && new Vector2(p.Feet.X - at.X, p.Feet.Z - at.Z).Length() < OffPeople);
+        return !_people().Any(p => p != his && p.Feet.Y < at.Y + 0.3f && p.Feet.Y > at.Y - 2.3f && new Vector2(p.Feet.X - at.X, p.Feet.Z - at.Z).Length() < OffPeople) || No("in somebody's face");
     }
 
     private bool Clear(Vector3 from, Vector3 to, float slack, Actor? his)
     {
         var (way, far) = (from.DirectionTo(to), from.DistanceTo(to));
-        if (_solids.First(from, way, far) is { } wall && wall < far - slack) return false;
-        for (var t = 0.5f; t < far - slack; t += 0.5f) if (from + way * t is var p && p.Y < _ground(p.X, p.Z) + 0.05f) return false;
+        if (_solids.First(from, way, far) is { } wall && wall < far - slack) return No(wall < far * 0.25f ? "something near the lens" : wall > far - 4f ? "something before the target" : "something on the way");
+        for (var t = 0.5f; t < far - slack; t += 0.5f) if (from + way * t is var p && p.Y < _ground(p.X, p.Z) + 0.05f) return No("the ground");
         // Nobody else's back in between.
         foreach (var other in _people())
         {
             if (other == his || other.Chest.DistanceTo(to) < 0.9f) continue;
             var along = (other.Chest - from).Dot(way);
-            if (along > 0 && along < far && (from + way * along).DistanceTo(other.Chest) < 0.45f) return false;
+            if (along > 0 && along < far && (from + way * along).DistanceTo(other.Chest) < 0.45f) return No("somebody's back");
         }
         return true;
     }

@@ -109,6 +109,7 @@ public partial class SoldierDemo
     private async System.Threading.Tasks.Task Covered()
     {
         string only = _args.GetValueOrDefault("only", "still"), folder = _args["cover"];
+        if (only == "sweep") { Sweep(); return; }
         bool drawn = _view != null && DisplayServer.GetName() != "headless";
         Yard yard = Place();
         foreach (Block b in yard.Blocks)
@@ -221,7 +222,7 @@ public partial class SoldierDemo
                 if (only == "under") { s.Suppressed = t is > 2 and < 6; if (f is 130 or 190 or 260) s.Shy(s.GlobalPosition + new Vector3(0, 1, -10), 0.8f); }
                 s.Advance(1 / 60f);
                 watched[i].Look(t);
-                if (i == (int)Number("trace", -1) && t >= Number("since", 0) && t < Number("since", 0) + 0.4f) GD.Print($"LEAP {t:0.00} {s.Pitches} palm {s.PalmState} elbow {s.At(Rig.LowerArmL, Vector3.Zero)} {yard.Depth(s.At(Rig.LowerArmL, Vector3.Zero)) * 100:0} hand {s.At(Rig.HandL, Vector3.Zero)} shoulder {s.At(Rig.UpperArmL, Vector3.Zero)}");
+                if (i == (int)Number("trace", -1) && t >= Number("since", 0) && t < Number("since", 0) + 0.4f) GD.Print($"LEAP {t:0.00} {s.Pitches} {s.Looking} elbow {s.At(Rig.LowerArmL, Vector3.Zero)} {yard.Depth(s.At(Rig.LowerArmL, Vector3.Zero)) * 100:0} hand {s.At(Rig.HandL, Vector3.Zero)} shoulder {s.At(Rig.UpperArmL, Vector3.Zero)}");
             }
 
             if (f == (int)(till * 60) - 1 || only == "still" && f == 120) for (int i = 0; i < men.Count; i++) GD.Print($"COVER {i}: {men[i].HowHeHolds}; {watched[i]}");
@@ -235,6 +236,7 @@ public partial class SoldierDemo
                 cameras.Add((who + "top", at + down, at + Vector3.Up * 0.6f, 16f));
                 cameras.Add((who + "a", at + new Vector3(1.9f, 1.75f, 2.6f), at + Vector3.Up * 0.75f, 42f));
                 cameras.Add((who + "b", at + new Vector3(-2.2f, 1.5f, 2.2f), at + Vector3.Up * 0.75f, 42f));
+                cameras.Add((who + "s", at + new Vector3(3.6f, 1.1f, 0.1f), at + Vector3.Up * 0.85f, 38f));
             }
 
             foreach ((string name, Vector3 cam, Vector3 to, float fov) in cameras)

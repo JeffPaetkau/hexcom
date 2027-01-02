@@ -146,8 +146,8 @@ public partial class SiteView : Node3D
         }
 
         Stalls.Note("works and lamps");
-        Add(yard.Node("yard", _paints.Outside, _paints.Decals, OutdoorLayer));
-        foreach (var (id, room) in _buildings.Rooms) Add(room.Node($"room_{id}", _paints.Inside, _paints.DecalsInside, IndoorLayer));
+        foreach (var ((x, z), part) in yard.Squares(16)) Add(part.Node($"yard_{x}_{z}", _paints.Outside, _paints.Decals, OutdoorLayer, welded: true));
+        foreach (var (id, room) in _buildings.Rooms) Add(room.Node($"room_{id}", _paints.Inside, _paints.DecalsInside, IndoorLayer, welded: true));
 
         Stalls.Note("yard and rooms");
         _core = BuildCore();
@@ -439,12 +439,12 @@ public partial class SiteView : Node3D
     {
         var here = new Point(eye.X, eye.Z);
         var within = Eyes is not { Count: > 1 } && _seen is not null && _plan.At(here) != RoomPlan.Outside && !Site.Buildings.Any(b => _open.Contains(b.Id));
+        if (!within) ShadowsUpTo(Furthest());
         if (!within && !_hiding) return;
         if (_hiding != within)
         {
-            // Shadows are drawn once more for all that is further off than fifty metres. At a window nobody sees whether it has any; up to there they are as sharp as before.
-            Sun.DirectionalShadowMode = within ? DirectionalLight3D.ShadowMode.Orthogonal : DirectionalLight3D.ShadowMode.Parallel2Splits;
-            Sun.DirectionalShadowMaxDistance = within ? 50f : ShadowsTo;
+            // At a window nobody sees whether what is further off than fifty metres has a shadow.
+            if (within) ShadowsUpTo(50);
         }
         _hiding = within;
         foreach (var (node, middle, round) in _patches)
@@ -456,6 +456,40 @@ public partial class SiteView : Node3D
         if (shut == _shut) return;
         _shut = shut;
         foreach (var node in _abroad) node.Visible = !shut;
+    }
+
+    private float _shadowsTo = ShadowsTo;
+
+    /// <summary>
+    /// Shadows are drawn as far as the picture goes and no further. From above that is some fifty metres, and for so much one map will do, finer than two that go to the horizon.
+    /// It goes by steps, and to a shorter one only when there is room to spare, so that they do not swim while the camera moves.
+    /// </summary>
+    private void ShadowsUpTo(float far)
+    {
+        var step = Steps.First(s => s >= Mathf.Min(far, ShadowsTo));
+        if (step == _shadowsTo || step < _shadowsTo && far > step * 0.92f) return;
+        _shadowsTo = step;
+        Sun.DirectionalShadowMode = step > OneMap ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal;
+        Sun.DirectionalShadowMaxDistance = step;
+    }
+
+    private static readonly float[] Steps = { 50, 70, 95, ShadowsTo };
+    private const float OneMap = 70;
+
+    /// <summary>How deep in the picture the furthest ground is, or the whole reach if the horizon is in it.</summary>
+    private float Furthest()
+    {
+        if (Eyes is { Count: > 1 } || GetViewport()?.GetCamera3D() is not { } camera) return ShadowsTo;
+        var size = GetViewport().GetVisibleRect().Size;
+        var (from, ahead, far) = (camera.GlobalPosition, -camera.GlobalBasis.Z, 0f);
+        foreach (var x in new[] { 0f, size.X })
+        {
+            var ray = camera.ProjectRayNormal(new Vector2(x, 0));
+            if (ray.Y > -0.05f) return ShadowsTo;
+            // The wash is the lowest there is.
+            far = Mathf.Max(far, (from.Y + 2.5f) / -ray.Y * ray.Dot(ahead));
+        }
+        return far + 2;
     }
 
     /// <summary>

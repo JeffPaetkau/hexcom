@@ -191,7 +191,7 @@ public partial class RaidScene : Node3D
         if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.NoHud) (_hud.Visible, _marks.Visible) = (false, false);
-        if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
+        if (_asked.Trials) AddChild(new Trials(_site, _marks, _cast, _hud, GetViewport()));
         if (_asked.UnseenTest) TestUnseen();
         if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Place = () => _site, Way = () => Way });
     }
@@ -543,7 +543,8 @@ public partial class RaidScene : Node3D
         var muted = _sound.Muted;
         _warming = true;
         _sound.Muted = true;
-        var at = _camera.Focus + Vector3.Down * 2.5f;
+        // Before the lens, or it would not be drawn, and under the ground, or whoever begins at once would see it.
+        var at = _camera.Focus + Vector3.Down * 6f;
         // Each thing in a frame of its own while the briefing is up; what is asked for in the middle of a battle has all to go before it is seen.
         async Task Turn() { if (!_started) await Breath(); }
         while (_toAsk.Count > 0)
@@ -554,6 +555,9 @@ public partial class RaidScene : Node3D
             if (Gone) return;
         }
         Stalls.Note("the other shaders asked for");
+        // Smoke, dust and cases ask where the ground is, and would come up to it.
+        var ground = _effects.GroundAt;
+        _effects.GroundAt = (_, _) => at.Y;
         foreach (var gun in Enum.GetValues<Gun>())
         {
             await Turn();
@@ -570,6 +574,12 @@ public partial class RaidScene : Node3D
         _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
         await Turn();
         if (Gone) return;
+        foreach (var paint in _feed.WaysOut())
+        {
+            paint();
+            await Turn();
+            if (Gone) return;
+        }
         // A scenario is already at an order, and has its own things on the ground.
         var rehearsing = !_started && !_wanted && _asked.Scenario is null && !_referee.Busy;
         if (rehearsing && _referee.View.Own.FirstOrDefault() is { } first) _feed.Rehearse(first, _referee.View.Reach(first, Gait.Crouched));
@@ -592,13 +602,22 @@ public partial class RaidScene : Node3D
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (!IsInstanceValid(this)) return;
+            if (i == 11 && ground is not null) Unrehearse();
             if (i >= 11 && more > 0 && _marks.Working) i = 9;
         }
         foreach (var figure in strangers) figure.Node.QueueFree();
-        _effects.Clear();
-        _effects.ClearSmoke("warm", true);
-        _effects.ClearSmoke("warm gas", true);
+        if (ground is not null) Unrehearse();
         if (rehearsing && !_started) _feed.Rehearsed();
+
+        // By now they have been drawn, and a fight may have begun above.
+        void Unrehearse()
+        {
+            _effects.GroundAt = ground;
+            ground = null;
+            _effects.Clear();
+            _effects.ClearSmoke("warm", true);
+            _effects.ClearSmoke("warm gas", true);
+        }
 
         // Muting put out every loop and the music, so they start from here and not before.
         _sound.Muted = muted;
@@ -1046,6 +1065,7 @@ public partial class RaidScene : Node3D
             _focus = _action?.Focus;
             if (_focus is { } sharp) sharp.Set(_camera.Lens); else ShotFocus.Clear(_camera.Lens);
         }
+        _hud.InCut = elsewhere && !_asked.NoHud;
         if (!_asked.NoHud && _hud.Visible == elsewhere) (_hud.Visible, _marks.Visible) = (!elsewhere, !elsewhere);
         if (elsewhere && _asked.Action && !_asked.Measure && _action!.Since >= 0.25f + 0.55f * _actionShown && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
         else if (!elsewhere) _actionShown = 0;
@@ -1114,7 +1134,7 @@ public partial class RaidScene : Node3D
         }
 
         // What a test does with an order that is asked of it is no business of this: it has its own patience.
-        if (_asked.HandTest && _intent.Open || _asked.UnseenTest) _still = 0;
+        if (_asked.HandTest && _intent.Open || _asked.UnseenTest || _asked.Trials) _still = 0;
         if (_asked.Unattended && (_still += delta) > Stalled) Fail($"STALL: {Note()}");
 
         switch (_battle.Phase)
@@ -1372,6 +1392,7 @@ public partial class RaidScene : Node3D
     }
 
     private Mark? _first, _last;
+    private readonly List<double> _card = new();
 
     private void Measure(double delta)
     {
@@ -1388,10 +1409,14 @@ public partial class RaidScene : Node3D
         if (delta > 0.045)
             _measures.Add($"hitch {delta * 1000:0} ms {(_started ? $"after {_playback.LastPlayed}" : "behind the briefing")}; {Note()}; the frame before: all scripts {(_last is { } last ? (last.At - (double)_first!.Before) / 1000 : 0):0} ms, raid {_spent - _bots:0} ms ({_lapsBefore.Trim()}), bot {_bots:0} ms; collector {paused - _paused:0} ms, collections {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}, heap {GC.GetTotalMemory(false) / 1048576} MB, pipelines {Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)}");
         _paused = paused;
-        if ((_measured += delta) < 2) return;
         var viewport = GetViewport().GetViewportRid();
-        _measures.Add($"fps {_frames / _measured:0.0} at {_sharpness:0.00} worst but for the bot {_worst * 1000:0.0} ms; gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):0.0} ms cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):0.0} ms; "
+        _card.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport));
+        if ((_measured += delta) < 2) return;
+        var card = _card.Order().ToList();
+        _measures.Add($"fps {_frames / _measured:0.0} at {_sharpness:0.00} worst but for the bot {_worst * 1000:0.0} ms; gpu {_card.Average():0.0} ms on average, half under {card[card.Count / 2]:0.0}, 95% under {card[card.Count * 95 / 100]:0.0}; cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):0.0} ms; "
             + $"draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}; slowest answer {_survey.SlowestWas} {_survey.Slowest:0.0} ms; {Note()}");
+        if (_asked.Frames) _measures.Add("frames " + string.Join(' ', _card.Select(c => $"{c:0.0}")));
+        _card.Clear();
         _measured = _worst = 0;
         _frames = 0;
         if ((_length += 2) >= 40) Quit();

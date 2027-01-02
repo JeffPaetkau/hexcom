@@ -25,7 +25,11 @@ public partial class Soldier
     /// <param name="Mirror">The right leg is the one in front, and kneeling the left knee is down.</param>
     /// <param name="Back">How far both boots are drawn back from the wall.</param>
     /// <param name="Upright">He looks through a gap: his head goes there, and the weapon stays up against him.</param>
-    private sealed record Lean(Vector3 Eye, Vector3 Shift, float Yaw, float Rise, float Tilt, int Inner, float Slack, bool Mirror, float Back, bool Upright);
+    private sealed record Lean(Vector3 Eye, Vector3 Shift, float Yaw, float Rise, float Tilt, int Inner, float Slack, bool Mirror, float Back, bool Upright)
+    {
+        /// <summary>How much of him would be in something out there.</summary>
+        public float In { get; init; }
+    }
 
     private readonly PoseSolver _trial = new();
     private Lean? _lean;
@@ -45,11 +49,12 @@ public partial class Soldier
     /// he stands. False when the place is too far from him to be a lean.
     /// </summary>
     /// <param name="upright">He only puts his eye there, close before something: the weapon stays up.</param>
-    public bool LeanAt(Vector3 target, Vector3 eye, bool upright = false)
+    /// <param name="clear">Only if there is room for him out there.</param>
+    public bool LeanAt(Vector3 target, Vector3 eye, bool upright = false, bool clear = false)
     {
         if (Dead) return false;
         Lean lean = PlanLean(target, eye, upright);
-        if ((lean.Shift with { Y = 0 }).Length() > Furthest) return false;
+        if ((lean.Shift with { Y = 0 }).Length() > Furthest || clear && lean.In > 0.30f) return false;
 
         // Whatever turn or lowering was still to come would only take him back.
         foreach (Motion waiting in _queue) waiting.Done.TrySetResult();
@@ -131,9 +136,9 @@ public partial class Soldier
                 }
             }
 
-            float bad = way % 12 * 0.004f + draw * 0.1f + short_ * 0.8f + Within(new Transform3D(facing.Scaled(Scale), feet + plan.Shift));
+            float within = Within(new Transform3D(facing.Scaled(Scale), feet + plan.Shift)), bad = way % 12 * 0.004f + draw * 0.1f + short_ * 0.8f + within;
             if (bad >= least) continue;
-            (best, least) = (plan, bad);
+            (best, least) = (plan with { In = within }, bad);
         }
 
         return best!;
@@ -181,7 +186,9 @@ public partial class Soldier
         if (_lean is not { } lean) return;
         if (_target == null) _next = null;
         bool out_ = _leaning && _target != null;
-        _out = Mathf.MoveToward(_out, out_ ? 1 : 0, dt / (Dead ? 0.25f : out_ ? _leanTakes : LeanSeconds));
+        // He goes no faster than his boots come along: with one left behind too far his hips were pulled down.
+        float comes = Dead || Instant ? 1 : Mathf.Clamp(1 - (_solver.Pulled - 0.06f) / 0.09f, 0.08f, 1);
+        _out = Mathf.MoveToward(_out, out_ ? 1 : 0, comes * dt / (Dead ? 0.25f : out_ ? _leanTakes : LeanSeconds));
         if (_out <= 0 && !out_)
         {
             (_lean, _next) = (_next, null);
@@ -248,13 +255,26 @@ public partial class Soldier
         p = Pose.Lerp(p, q, k);
     }
 
-    private float LeanHurry => _lean == null ? 1 : _cover == null ? 1.9f : _target == null ? 1.15f : 1.6f;
+    private float LeanHurry => _lean == null ? 1 : _cover == null ? 1.9f : _target == null ? 1.15f : 1.4f;
 
     /// <summary>How far a boot stays behind the rest of him: the inner one as long as his legs allow it, both when he only rises.</summary>
     private Vector3 LeanLag(int side)
     {
         if (_lean is not { } lean || _shifted == Vector3.Zero || lean.Inner >= 0 && side != lean.Inner) return Vector3.Zero;
-        float far = _shifted.Length();
-        return -_shifted * Mathf.Min(1, lean.Slack / far);
+        if (_target == null) return Vector3.Zero;
+        Vector3 goes = Leaning && _next == null ? lean.Shift : _shifted;
+        return -goes * Mathf.Min(1, lean.Slack / Mathf.Max(0.01f, goes.Length()));
+    }
+
+    /// <summary>
+    /// Where his boots are to carry him: leaning out and back they go ahead of him to where he will stand there, as far as his legs reach, and not in short steps after
+    /// the rest of him; turning a long way they go ahead of it.
+    /// </summary>
+    private (Vector3 Ground, float Yaw, int Leads) WillBe()
+    {
+        float off = Mathf.AngleDifference(Yaw, WantsYaw);
+        if (_lean is not { } lean || _next != null) return (GlobalPosition, _hold == null ? Yaw : Yaw + Mathf.Clamp(off, -0.6f, 0.6f), -1);
+        Vector3 goes = (Leaning ? lean.Shift : _hold?.Aside ?? _asideWanted) with { Y = 0 }, far = ((Ground0 + goes + _offBy - GlobalPosition) with { Y = 0 }).LimitLength(0.40f), ground = GlobalPosition + far, way = new Basis(Vector3.Up, Yaw).Inverse() * far;
+        return (ground, Yaw + Mathf.Clamp(off, -1.5f, 1.5f), Mathf.Abs(off) > 1 ? -1 : way.X < 0 ? 0 : 1);
     }
 }

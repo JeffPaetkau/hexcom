@@ -139,8 +139,8 @@ internal sealed class SiteBuildings
         foreach (var section in Sections)
         {
             var name = $"{section.Building}_{Sections.IndexOf(section)}";
-            if (section.Outside.Node(name + "_out", _paints.WallOutside, _paints.Decals, SiteView.OutdoorLayer) is { } outside) Keep(section, outside);
-            if (section.Inside.Node(name + "_in", _paints.WallInside, _paints.DecalsInside, SiteView.IndoorLayer, !section.Roof) is { } inside) Keep(section, inside);
+            if (section.Outside.Node(name + "_out", section.Roof ? _paints.RoofOutside : _paints.WallOutside, _paints.Decals, SiteView.OutdoorLayer) is { } outside) Keep(section, outside);
+            if (section.Inside.Node(name + "_in", section.Roof ? _paints.RoofInside : _paints.WallInside, _paints.DecalsInside, SiteView.IndoorLayer, section.Outside.Empty) is { } inside) Keep(section, inside);
         }
     }
 
