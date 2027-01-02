@@ -69,6 +69,9 @@ public sealed partial class Battle
         return Side(from) * Side(Field.Stand(at).Plan) < 0 && Field.BuildingAt(at) == Field.BuildingAt(Field.Beyond(door.Id, from, 1).Hex());
     }
 
+    /// <summary>See <see cref="SideView.Behind"/>.</summary>
+    internal bool BehindDoor(string id, Hex at) => Active is { } s && Site.Doors.FirstOrDefault(d => d.Id == id) is { } door && Beyond(door, Field.Stand(s.Where).Plan, at);
+
     /// <summary>See <see cref="SideView.BestThrowIn"/>.</summary>
     internal OrderPlan BestThrowIn(string doorId, GrenadeKind kind)
     {

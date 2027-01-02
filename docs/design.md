@@ -44,6 +44,7 @@ Each of the six sides of a hex gives **none, half or full** cover: something up 
 - Chance to hit = what the weapon and mode do at that range, less 20 points behind half cover and 40 behind full, less 10 more if the target crouches in cover
   [trial], between 5 and 95 %. High ground helps by 10. A friend in the line takes his share as decided ("May hit Reyes 35%") [Jeff].
 - There is a shot only if there is a line: geometry decides that as before, leaning out at corners included, whoever stands at a corner in full cover can be shot and can shoot.
+- Cover takes points and nothing else. Only a round that goes through a light thing with the man wholly behind it does half, and the card says through what [ours, 2 January 2027].
 - The same numbers for both sides, and the panel lists them: "Standard 75, half cover -20, height +10".
 
 ## Sight [Jeff: "squad based visible enemies (but unit based shooting solution)"]
@@ -215,7 +216,7 @@ alarm makes it harder and does not end it.
   | the same, shared, strides 15 % dearer | | 59 |
   | once the alarm is up the core comes free only at his next turn | 29 of 80 | |
 
-  With the cheap run of 2 January 2027 the runner won 35 of 60 (6 of 60 before it); since whoever has the core gains nothing by running, 8 of 60. The careful bot: 44 of 80 (42 before).
+  With the cheap run of 2 January 2027 the runner won 35 of 60 (6 of 60 before it); since whoever has the core gains nothing by running, 8 of 60. The careful bot: 44 of 80 (42 before). With everything of 15c it wins 34 of 80, and 32 since cover no longer halves the damage too.
 
   Only what takes a whole turn from them at the core, or makes them go home slowly, stops the runner: the rest of the turn he arrives in is worth little to him.
   Next to try: after the alarm it takes a whole turn of his. He starts, stands there through his next turn and has the core as the one after begins; whoever comes

@@ -9,7 +9,7 @@ internal static class Actions
 
     public static Clip Reload(WeaponSpec w)
     {
-        Vector3 toMag = w.Magazine - w.ForeEnd;
+        Vector3 fore = w.GripLeft.Origin, toMag = w.Magazine - fore;
         Edit tilt = (ref Pose p) =>
         {
             p.Aiming = 0; p.Hold(new(0.15f, -0.20f, -0.26f), 20, 14, 24); p.Head = new(24, 6, 0);
@@ -25,8 +25,8 @@ internal static class Actions
             .Key(1.58f, (ref Pose p) => { tilt(ref p); p.LeftSlide = toMag; p.Hold(new(0.15f, -0.17f, -0.25f), 20, 18, 24); p.Chest += new Vector3(-3, -4, 1); }, Clip.Way.In)
             .On(1.58f, s => s.Say(SoldierCue.MagazineIn))
             .Key(1.72f, (ref Pose p) => { tilt(ref p); p.LeftSlide = toMag; })
-            .Key(1.92f, (ref Pose p) => { tilt(ref p); p.LeftSlide = new Vector3(-0.03f, 0.10f, -0.09f) - w.ForeEnd; p.LeftOpen = 0.4f; })
-            .Key(2.04f, (ref Pose p) => { tilt(ref p); p.LeftSlide = new Vector3(-0.03f, 0.10f, 0.02f) - w.ForeEnd; })
+            .Key(1.92f, (ref Pose p) => { tilt(ref p); p.LeftSlide = new Vector3(-0.03f, 0.10f, -0.09f) - fore; p.LeftOpen = 0.4f; })
+            .Key(2.04f, (ref Pose p) => { tilt(ref p); p.LeftSlide = new Vector3(-0.03f, 0.10f, 0.02f) - fore; })
             .On(2.04f, s => s.Say(SoldierCue.Cocked))
             .Key(2.45f, null);
     }

@@ -78,7 +78,9 @@ public partial class SoldierDemo : Node3D
         else
         {
             Line();
-            if (picture) _ = Guard(Picture());
+            if (Has("surfaces")) { Surfaces(); GetTree().Quit(); }
+        else if (Has("wrists")) { Wrists(); GetTree().Quit(); }
+            else if (picture) _ = Guard(Picture());
         }
     }
 

@@ -31,6 +31,7 @@ public sealed class CommandLine
         Pitch = Number("--pitch");
         Zoom = Number("--zoom");
         Hover = Pair("--hover");
+        Place = Pair("--place");
         Pin = Pair("--throw");
         ThrowsSmoke = Has("--smokes");
         Range = Has("--range");
@@ -199,6 +200,9 @@ public sealed class CommandLine
 
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }
+
+    /// <summary>The first of ours begins there, standing, so that what is to be tried is at hand: before a door, a window, the core.</summary>
+    public Vector2? Place { get; }
 
     /// <summary>A raid is played from outside, by words in this folder; the orders are kept there and played again at the next start.</summary>
     public string? Lead { get; }

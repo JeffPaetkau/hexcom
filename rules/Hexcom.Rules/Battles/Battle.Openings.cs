@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Rules.Grounds;
@@ -44,6 +45,27 @@ public sealed partial class Battle
             }
     }
 
+    /// <summary>The pane first. Everybody near hears that, and whoever had begun something gets on with it; then the climb is a step like any other.</summary>
+    private void ThroughTheWindow(Soldier s, WindowOrder window, MovePlan move)
+    {
+        if (move.StanceCost > 0) TakeStance(s, StanceOf(move.Gait), move.StanceCost);
+        var (began, broken) = (Clock, Clock + move.Steps[0].Tick);
+        Overtake(broken - 1);
+        if (!s.InPlay)
+        {
+            Run(new Running(s, Clock, Array.Empty<PathStep>()));
+            return;
+        }
+
+        Clock = broken;
+        // Somebody may have shot it out meanwhile.
+        if (!Field.IsBroken(window.PaneId)) Alter(s, window.PaneId, true, forced: false, Clock);
+        Sound(s, s.Where, NoiseKind.Glass, Rules.Noise.Pane);
+        Watch(s);
+        if (move.Gait == Gait.Run) s.Ran = true;
+        Run(new Running(s, began, move.Steps) { Gait = move.Gait });
+    }
+
     private double Near(Soldier listener, string id)
         => Field.Stand(listener.Where).Plan.DistanceTo(Field.MiddleOf(id));
 
@@ -67,7 +89,7 @@ public sealed partial class Battle
     private void SeeOpenings(Soldier observer)
     {
         if (_mistaken[(int)observer.Side].Count == 0 || !observer.InPlay) return;
-        foreach (var id in _mistaken[(int)observer.Side].OrderBy(i => i, System.StringComparer.Ordinal).ToList())
+        foreach (var id in _mistaken[(int)observer.Side].OrderBy(i => i, StringComparer.Ordinal).ToList())
             if (SeesOpening(observer, id)) Learn(observer, id, Clock, asItHappened: false, forced: false);
     }
 
@@ -80,7 +102,7 @@ public sealed partial class Battle
         var look = LookBetween(observer, subject);
         var eye = Field.EyeOf(observer.Where, observer.Stance, look);
         var lines = Field.SeenParts(eye, Field.Stand(subject.Where), subject.Stance, Field.HeadOf(subject.Where, subject.Stance, look)).ToList();
-        foreach (var id in _mistaken[(int)observer.Side].OrderBy(i => i, System.StringComparer.Ordinal).ToList())
+        foreach (var id in _mistaken[(int)observer.Side].OrderBy(i => i, StringComparer.Ordinal).ToList())
             if (lines.Any(part => Field.Through(id, eye, part))) Learn(observer, id, Clock, asItHappened: false, forced: false);
     }
 

@@ -553,7 +553,7 @@ public partial class Soldier
     private static void SwapLegs(ref Pose p)
     {
         (p.FootL, p.FootR) = (new(-p.FootR.X, -p.FootR.Y, p.FootR.Z), new(-p.FootL.X, -p.FootL.Y, p.FootL.Z));
-        (p.HeelL, p.HeelR) = (p.HeelR, p.HeelL);
+        (p.HeelL, p.HeelR) = (p.HeelR, p.HeelL); (p.DownL, p.DownR) = (p.DownR, p.DownL);
         (p.KneeL, p.KneeR) = (p.KneeR with { X = -p.KneeR.X }, p.KneeL with { X = -p.KneeL.X });
     }
 

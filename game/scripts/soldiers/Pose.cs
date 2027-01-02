@@ -51,6 +51,10 @@ public struct Pose
     /// <summary>How far the heel is raised, degrees.</summary>
     public float HeelL, HeelR;
     public Vector3 KneeL, KneeR;
+    /// <summary>1: that knee is on the ground before its boot and carries him, so that his hips can only be a thigh's length from it.</summary>
+    public float DownL, DownR;
+    /// <summary>0 at his ease, 1 when he may be shot at: shoulders up, head down between them and forward.</summary>
+    public float Tense;
 
     /// <summary>1: the feet leave the ground and go where <see cref="LooseL"/> says (ankles), as when climbing or falling.</summary>
     public float Loose;
@@ -95,6 +99,7 @@ public struct Pose
             HeelR = Mathf.Lerp(a.HeelR, b.HeelR, t),
             KneeL = a.KneeL.Lerp(b.KneeL, t),
             KneeR = a.KneeR.Lerp(b.KneeR, t),
+            DownL = Mathf.Lerp(a.DownL, b.DownL, t), DownR = Mathf.Lerp(a.DownR, b.DownR, t), Tense = Mathf.Lerp(a.Tense, b.Tense, t),
             Loose = Mathf.Lerp(a.Loose, b.Loose, t),
             LooseL = a.LooseL.Lerp(b.LooseL, t),
             LooseR = a.LooseR.Lerp(b.LooseR, t),
@@ -112,6 +117,17 @@ public struct Pose
         Basis chest = Rig.Turn(Chest);
         Gun = chest.Inverse() * at; Butted = 0;
         GunTurn = (chest.Inverse() * Rig.Turn(-up, left, roll)).GetRotationQuaternion();
+    }
+
+    /// <summary>Lets him down on the knee he kneels on until his hips are that high: the lower, the further back they are, over his heel.</summary>
+    public void Kneel(float high)
+    {
+        bool right = DownR >= DownL;
+        Vector3 foot = right ? FootR : FootL, knee = PoseSolver.Knee(new FootState { Ball = new(foot.X, 0, foot.Z), Yaw = foot.Y, Pitch = right ? HeelR : HeelL });
+        Vector3 socket = Rig.Turn(Hip) * Rig.Offset(right ? Rig.ThighR : Rig.ThighL);
+        float up = high + socket.Y - knee.Y, aside = Pelvis.X + socket.X - knee.X;
+        Pelvis.Y = high;
+        Pelvis.Z = knee.Z - socket.Z + Mathf.Sqrt(Mathf.Max(0, PoseSolver.ThighLength * PoseSolver.ThighLength - up * up - aside * aside));
     }
 
     /// <summary>The weapon hangs on its sling down the front of him, both hands off it.</summary>

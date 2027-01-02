@@ -145,7 +145,7 @@ public partial class SiteView : Node3D
             var mast = new Relay(_paints, (float)stand.Height);
             AddChild(mast);
             var sock = new Windsock(_paints) { Position = new Vector3(0, 5.2f, 0) };
-            mast.Mast.AddChild(sock);
+            mast.AddChild(sock);
             mast.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
             AddMast(stand, mast);
             AddSock(stand, mast, sock);

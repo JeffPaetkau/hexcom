@@ -87,6 +87,44 @@ public class PromiseTests
         Assert.Equal(0, all.Sum(w => w.Less));
     }
 
+    [Fact]
+    public void No_hit_does_less_or_more_than_was_promised_and_only_who_shows_nothing_is_hit_through_what_hides_him()
+    {
+        int hits = 0, through = 0, wrong = 0;
+        var weapons = new[] { Armoury.ServiceRifle, Armoury.Carbine, Armoury.AutoRifle, Armoury.Smg, Armoury.LongRifle, Armoury.QuietPistol };
+        for (var seed = 1; seed <= 400; seed++)
+        {
+            var dice = new Random(seed);
+            var things = Enumerable.Range(0, 3).Select(i =>
+            {
+                double x = 7 + 4 * dice.NextDouble(), z = -2 + 3 * dice.NextDouble();
+                return new Wall($"r{i}", new Point(x, z), new Point(x, z + 0.5 + 1.5 * dice.NextDouble()), new[] { 0.9, 1.3, 1.7, 2.4 }[dice.Next(4)], dice.Next(4) == 0 ? Matter.Solid : Matter.Light, 0.15);
+            }).ToArray();
+            var him = Rosters.Theirs(new(11.5, 0), 270, alertness: dice.Next(2) == 0 ? Alertness.Relaxed : Alertness.Combat) with { Stance = (Stance)dice.Next(2), Stats = new SoldierStats { HitPoints = 200 } };
+            var battle = new Battle(Plans.Empty(40, things), new[] { Rosters.Ours(new(0, 0), 90) with { Weapon = weapons[seed % weapons.Length] }, him, Rosters.Ours(new(18, 4), 250, name: "Mate") }, seed);
+            CombatTests.Until(battle, 0);
+            while (battle.Active is { Id: 0 } me && battle.Phase == Phase.Order)
+            {
+                if (me.Weapon.Modes.Select(m => battle.Plan(new FireOrder(1, m.Name))).Where(p => p.Allowed && p.Shot!.Chance > 0).MaxBy(p => p.Shot!.Chance) is not { } plan) break;
+                var from = battle.Log.Count;
+                battle.Commit(plan.Order);
+                battle.AnswerSuggested();
+                var said = plan.Shot!;
+                foreach (var hurt in battle.Log.Skip(from).OfType<Hurt>().Where(h => h.Soldier == 1))
+                {
+                    hits++;
+                    if (said.Through is not null) through++;
+                    if (hurt.Damage < said.Least || hurt.Damage > said.Most) wrong++;
+                }
+                if (said.Through is not null) Assert.True(said.Exposure <= 0.5 && (said.Unsuspecting || said.Least < said.Weapon.Damage * (1 - said.Weapon.Spread)), $"{said.Through} {said.Exposure}");
+            }
+        }
+
+        _out.WriteLine($"{hits} hits, {through} through something, {wrong} not as promised");
+        Assert.True(hits > 200 && through > 5, "nothing to go by");
+        Assert.Equal(0, wrong);
+    }
+
     private static readonly Wall Pane = new("pane", new Point(10, -5), new Point(10, 5), 3, Matter.Glass, 0.08);
 
     private static Battle Behind(Firearm ours)
