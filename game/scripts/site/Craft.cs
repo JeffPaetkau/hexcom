@@ -38,7 +38,7 @@ internal static partial class Parts
     /// </summary>
     public static void Sack(Kit k, Vector3 foot, float turn, float l, float w, float h, Finish f, int seed, Func<float, float>? bed = null)
     {
-        const int long_ = 16, round = 20;
+        const int long_ = 12, round = 14;
         var noise = new Hexcom.Rules.Noise(seed);
         float lean = 0.10f * (float)noise.Sample(3, 9), full = 1 + 0.10f * (float)noise.Sample(7, 2);
         var p = new Vector3[long_ + 1, round + 1];
@@ -69,22 +69,22 @@ internal static partial class Parts
         // The mouth, folded over and sewn: a strip that stands out at each end, its corners hanging.
         foreach (var s in new[] { -1f, 1f })
         {
-            var hem = new Vector3[3, 7];
-            for (var j = 0; j < 7; j++)
+            var hem = new Vector3[3, 5];
+            for (var j = 0; j < 5; j++)
             {
-                var z = (j / 3f - 1) * w * 0.37f;
+                var z = (j / 2f - 1) * w * 0.37f;
                 var y = 0.030f + (bed?.Invoke(s * l / 2) ?? 0) + 0.006f * (float)noise.Sample(j * 0.9, s * 3);
-                for (var i = 0; i < 3; i++) hem[i, j] = P(s * (l / 2 - 0.012f + 0.022f * i), y + (i == 1 ? 0.004f : -0.008f * i * (1 + 0.8f * Mathf.Abs(j / 3f - 1))), z * (1 + 0.03f * i));
+                for (var i = 0; i < 3; i++) hem[i, j] = P(s * (l / 2 - 0.012f + 0.022f * i), y + (i == 1 ? 0.004f : -0.008f * i * (1 + 0.8f * Mathf.Abs(j / 2f - 1))), z * (1 + 0.03f * i));
             }
             k.Net(hem, f.Darker(0.90f), P(0, -5, 0));
-            k.Pipe(new[] { P(s * (l / 2 - 0.002f), 0.037f + (bed?.Invoke(s * l / 2) ?? 0), -w * 0.35f), P(s * (l / 2 - 0.002f), 0.039f + (bed?.Invoke(s * l / 2) ?? 0), 0), P(s * (l / 2 - 0.002f), 0.037f + (bed?.Invoke(s * l / 2) ?? 0), w * 0.35f) }, 0.0028f, thread, 0.02f, 4);
+            k.Pipe(new[] { P(s * (l / 2 - 0.002f), 0.037f + (bed?.Invoke(s * l / 2) ?? 0), -w * 0.35f), P(s * (l / 2 - 0.002f), 0.039f + (bed?.Invoke(s * l / 2) ?? 0), 0), P(s * (l / 2 - 0.002f), 0.037f + (bed?.Invoke(s * l / 2) ?? 0), w * 0.35f) }, 0.0028f, thread, 0.02f, 3);
         }
-        // The side seam, a cord's breadth proud, high on the side that shows.
-        foreach (var a in new[] { 0.75f, Mathf.Pi - 0.75f })
+        // The side seam, a cord's breadth proud, high on the side that shows; what is on the side to the wall nobody sees.
+        foreach (var a in new[] { Mathf.Pi - 0.75f })
         {
             var seam = new List<Vector3>();
-            for (var i = 0; i <= 12; i++) { var u = (i / 6f - 1) * 0.95f; seam.Add(On(u, a) + P(0, 0.0005f, 0)); }
-            k.Pipe(seam, 0.0035f, thread, 0.01f, 4);
+            for (var i = 0; i <= 10; i++) { var u = (i / 5f - 1) * 0.95f; seam.Add(On(u, a) + P(0, 0.0005f, 0)); }
+            k.Pipe(seam, 0.0035f, thread, 0.01f, 3);
         }
         k.Pop();
     }
@@ -116,7 +116,7 @@ internal static partial class Parts
     /// <summary>A net thrown over a load and left there: it sags between what holds it up, falls in folds and lies a little way out on the ground.</summary>
     private static void Tarp(Kit k, float w, float d, float h, Finish f, int seed, float slack = 0.06f)
     {
-        const int top = 22, side = 9;
+        const int top = 15, side = 7;
         var noise = new Hexcom.Rules.Noise(seed);
         var n = top + 2 * side + 1;
         var p = new Vector3[n, n];

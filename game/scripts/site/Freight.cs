@@ -41,7 +41,7 @@ internal static partial class Parts
             new(r * 0.88f, 0), new(r * 0.935f, h * 0.012f), new(r * 0.95f, h * 0.04f), new(r * 0.95f, h * 0.295f), new(r * 0.962f, h * 0.302f), new(r, h * 0.318f), new(r, h * 0.342f), new(r * 0.962f, h * 0.358f), new(r * 0.95f, h * 0.365f),
             new(r * 0.95f, h * 0.635f), new(r * 0.962f, h * 0.642f), new(r, h * 0.658f), new(r, h * 0.682f), new(r * 0.962f, h * 0.698f), new(r * 0.95f, h * 0.705f), new(r * 0.95f, h * 0.945f),
             new(r * 0.965f, h * 0.965f), new(r * 0.955f, h * 0.992f), new(r * 0.90f, h), new(r * 0.84f, h * 0.99f), new(r * 0.81f, h * 0.960f), new(r * 0.45f, h * 0.972f), new(0, h * 0.975f),
-        }, f, 28, foot, 0);
+        }, f, 22, foot, 0);
         // What is in it, on a label somebody has written over.
         var turn = (foot.X * 37 + foot.Z * 91) % 6.28f;
         var n = P(Mathf.Cos(turn), 0, Mathf.Sin(turn));

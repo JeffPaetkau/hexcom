@@ -152,7 +152,7 @@ internal static class WallGear
     /// <summary>Conduit, straight down the wall between two heights, clipped.</summary>
     private static void Riser(Kit k, float x, float low, float high, float r = 0.011f)
     {
-        k.Bar(new Vector3(x, low, r + 0.006f), new Vector3(x, high, r + 0.006f), r, Tube, 8, false);
+        k.Bar(new Vector3(x, low, r + 0.006f), new Vector3(x, high, r + 0.006f), r, Tube, 6, false);
         for (var y = low + 0.12f; y < high - 0.05f; y += 0.62f) k.Box(new Vector3(x, y, r * 0.7f + 0.003f), new Vector3(r * 2 + 0.026f, 0.016f, r * 2 + 0.012f), Paints.Galvanised, 0.004f);
     }
 
