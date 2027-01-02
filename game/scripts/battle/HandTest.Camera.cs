@@ -193,6 +193,29 @@ public sealed partial class HandTest
         await Move(_camera.Lens.UnprojectPosition(new Vector3(middle.X, site.HeightAt(middle.X, middle.Y), middle.Y)));
         await Fly(1.2f);
         Check("and resting over it the pointer opens it", site.Opened(house.Id));
+        // Away for a moment less than it stays open, and back: it has to stay as it is. It used to shut then, and open again two frames later.
+        var over = _camera.Lens.UnprojectPosition(new Vector3(middle.X, site.HeightAt(middle.X, middle.Y), middle.Y));
+        var (off, shut) = (0f, false);
+        await Move(Off());
+        while (off < 0.72f) { await Frames(1); off += (float)GetProcessDeltaTime(); }
+        await Move(over);
+        for (var wait = 0f; wait < 0.5f; wait += (float)GetProcessDeltaTime()) { await Frames(1); shut |= !site.Opened(house.Id); }
+        Check("and come back to in the last moment it stays open", !shut, $"{off:0.00} s away");
+
+        // Somewhere on the screen that is not over this house.
+        Vector2 Off()
+        {
+            var eye = _camera.Lens.GlobalPosition;
+            for (var i = 0; i < 24; i++)
+            {
+                var at = screen * (new Vector2(0.5f, 0.45f) + 0.38f * Vector2.FromAngle(i * Mathf.Tau / 24));
+                var far = eye + _camera.Lens.ProjectRayNormal(at) * 200f;
+                var clear = true;
+                for (var s = 0; s <= 400 && clear; s++) clear = eye.Lerp(far, s / 400f) is var p && !Rules.Sites.Plan.Inside(house.Outline, new Rules.Sites.Point(p.X, p.Z));
+                if (clear) return at;
+            }
+            return Vector2.Zero;
+        }
         await Snap("house-open");
         Input.ActionPress(Bindings.TurnRight);
         await Frames(2);

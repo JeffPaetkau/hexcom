@@ -543,7 +543,8 @@ public partial class RaidScene : Node3D
         var muted = _sound.Muted;
         _warming = true;
         _sound.Muted = true;
-        var at = _camera.Focus + Vector3.Down * 2.5f;
+        // Before the lens, or it would not be drawn, and under the ground, or whoever begins at once would see it.
+        var at = _camera.Focus + Vector3.Down * 6f;
         // Each thing in a frame of its own while the briefing is up; what is asked for in the middle of a battle has all to go before it is seen.
         async Task Turn() { if (!_started) await Breath(); }
         while (_toAsk.Count > 0)
@@ -554,6 +555,9 @@ public partial class RaidScene : Node3D
             if (Gone) return;
         }
         Stalls.Note("the other shaders asked for");
+        // Smoke, dust and cases ask where the ground is, and would come up to it.
+        var ground = _effects.GroundAt;
+        _effects.GroundAt = (_, _) => at.Y;
         foreach (var gun in Enum.GetValues<Gun>())
         {
             await Turn();
@@ -598,13 +602,22 @@ public partial class RaidScene : Node3D
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (!IsInstanceValid(this)) return;
+            if (i == 11 && ground is not null) Unrehearse();
             if (i >= 11 && more > 0 && _marks.Working) i = 9;
         }
         foreach (var figure in strangers) figure.Node.QueueFree();
-        _effects.Clear();
-        _effects.ClearSmoke("warm", true);
-        _effects.ClearSmoke("warm gas", true);
+        if (ground is not null) Unrehearse();
         if (rehearsing && !_started) _feed.Rehearsed();
+
+        // By now they have been drawn, and a fight may have begun above.
+        void Unrehearse()
+        {
+            _effects.GroundAt = ground;
+            ground = null;
+            _effects.Clear();
+            _effects.ClearSmoke("warm", true);
+            _effects.ClearSmoke("warm gas", true);
+        }
 
         // Muting put out every loop and the music, so they start from here and not before.
         _sound.Muted = muted;
