@@ -282,6 +282,16 @@ internal sealed class SoldierBody
     }
 
     /// <summary>The data core: a drab metal case the size of a lunch box, strapped low on his back, with one small lamp.</summary>
+    /// <summary>Something he wears on his back: where, in the chest's frame (see <see cref="PoseSolver.ChestFrame"/>).</summary>
+    public Node3D OnBack(Node3D what, Transform3D at)
+    {
+        var hang = new BoneAttachment3D { BoneName = _skeleton.GetBoneName(Rig.Chest) };
+        _skeleton.AddChild(hang);
+        what.Transform = new Transform3D(at.Basis, Rig.Shoulders - Rig.Rest[Rig.Chest] + at.Origin);
+        hang.AddChild(what);
+        return hang;
+    }
+
     public void Carry(bool core)
     {
         if (!core) { _core?.QueueFree(); _core = null; return; }
