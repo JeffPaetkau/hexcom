@@ -16,7 +16,7 @@ public sealed class ActionCamera : ILensHolder
     private const float OffWalls = 0.22f, OffPeople = 0.55f;
 
     /// <summary>More than this share of him lost in smoke or dust, and he is not to be seen.</summary>
-    public const float Thickest = 0.5f;
+    public const float Thickest = 0.42f;
 
     /// <summary>However long what it waits for takes, seconds.</summary>
     private const float AtMost = 7f;
@@ -96,6 +96,8 @@ public sealed class ActionCamera : ILensHolder
         if (_until is { } over && ((_patience -= delta) <= 0 || over())) (_until, _waits, _over) = (null, false, _since);
         if (!_waits) _left -= delta;
         var ends = !_waits && _left <= 0;
+        // Nobody has him in sight any more: then it is a picture of nobody.
+        if (_bursts && Of is { Showing: Showing.Hidden }) { CutBack(); return null; }
         if (InDust(shot.To.At, delta, ends)) ends = false;
         if (_since > AtMost || ends) { CutBack(); return null; }
         // Two seconds take it half the way, and it never stops: a picture that stands quite still looks as if the game did.
@@ -118,7 +120,8 @@ public sealed class ActionCamera : ILensHolder
     /// <summary>From behind him, past the shoulder that gives the better view, with his target in the picture.</summary>
     /// <param name="his">Where his head is when he shoots, if it is not there yet.</param>
     /// <param name="at">Whom he shoots at: his head is enough, for he may well stand behind something.</param>
-    public bool OverShoulder(Actor shooter, Vector3 target, Vector3? his = null, Actor? at = null)
+    /// <param name="hit">He will be hit, and then his head is not enough: see <see cref="Struck"/>.</param>
+    public bool OverShoulder(Actor shooter, Vector3 target, Vector3? his = null, Actor? at = null, bool hit = false)
     {
         var head = his ?? HeadOf(shooter);
         var seen = at is null ? target : HeadOf(at);
@@ -135,7 +138,7 @@ public sealed class ActionCamera : ILensHolder
                     let look = target + right * side * Mathf.Min(0.10f * far, 0.9f * longer) / longer + Vector3.Up * 0.1f
                     let to = stand + ahead * 0.35f + right * side * 0.06f
                     where Past(stand, head, seen) && Past(to, head, seen)
-                    select (stand, look, wide, to), new[] { (seen, 0.35f) }, shooter, at ?? shooter, far > 3f, seen);
+                    select (stand, look, wide, to), hit && at is not null ? Struck(at, head) : new[] { (seen, 0.35f) }, shooter, at ?? shooter, far > 3f, seen);
         if (any && at is not null) _by = shooter;
         return any;
     }
@@ -177,6 +180,32 @@ public sealed class ActionCamera : ILensHolder
         return Off(head + Vector3.Up * 0.05f, head + Vector3.Down * 0.15f) > 0.27f && Off(head + Vector3.Down * 0.35f, head + Vector3.Down * 0.9f) > 0.34f || No("his own back");
     }
 
+    /// <summary>
+    /// What is to be seen of somebody who is about to be hit: his head and his shoulders, and room about them. It knocks him a foot down and aside, and whoever showed
+    /// no more than his helmet over something, or past a door's frame, is then behind it, with the number of his wound standing over a crate.
+    /// </summary>
+    private static (Vector3, float)[] Struck(Actor who, Vector3 from)
+    {
+        var (head, aside) = (HeadOf(who), Level(who.Chest - from).Cross(Vector3.Up) * 0.24f);
+        return new[] { (head, 0.2f), (head + Vector3.Down * 0.36f, 0.2f), (head + Vector3.Down * 0.3f + aside, 0.2f), (head + Vector3.Down * 0.3f - aside, 0.2f) };
+    }
+
+    /// <summary>Somebody is hit who can not be seen so past whoever shoots: from any side and if need be from above, over what he stands behind. On a tower that is over its parapet.</summary>
+    public bool CloseOnHit(Actor who, Vector3 from)
+    {
+        var toward = Level(from - who.Chest);
+        return Best(from up in new[] { 0.35f, 1.3f, 2.3f, 3.3f } from turn in new[] { 38f, -38f, 62f, -62f, 95f, -95f, 140f, -140f } from away in new[] { 3.7f, 2.8f, 4.6f }
+                    let way = toward.Rotated(Vector3.Up, Mathf.DegToRad(turn))
+                    let at = who.Chest + way * away + Vector3.Up * up
+                    select (at, who.Chest.Lerp(who.Feet, 0.15f), 38f, at - way * 0.5f), Struck(who, from), null, who, true, who.Chest);
+    }
+
+    /// <summary>It has reached the one the picture is of.</summary>
+    public void Lands(Actor on) => Hit |= Holding && on == Of;
+
+    /// <summary>Whoever the picture is of has been hit in it.</summary>
+    public bool Hit { get; private set; }
+
     /// <summary>Close to somebody, from the side things come from, so that who did it may be seen behind him or what hit him before him.</summary>
     /// <param name="falls">He goes down: from further off and lower, so that he is still in the picture when he lies there.</param>
     public bool CloseOn(Actor who, Vector3 from, bool falls = false)
@@ -194,7 +223,8 @@ public sealed class ActionCamera : ILensHolder
     /// is in the room. If nobody can be seen so, from above, and a house has its roof off for it.
     /// </summary>
     /// <param name="hurt">Whom it may be of, those it matters most for first.</param>
-    public bool Burst(Vector3 place, Vector3 thrown, IReadOnlyList<Actor> hurt)
+    /// <param name="dust">How much of what is at the other end will be lost in the dust of it. It is half a second in the air and a good second hangs there: whoever is not seen through that is not seen for the better part.</param>
+    public bool Burst(Vector3 place, Vector3 thrown, IReadOnlyList<Actor> hurt, Func<Vector3, Vector3, float> dust)
     {
         var before = Blocked;
         foreach (var man in hurt)
@@ -204,6 +234,7 @@ public sealed class ActionCamera : ILensHolder
             if (Best(from turn in new[] { 28f, -28f, 55f, -55f, 85f, -85f, 120f, -120f, 0f, 155f, -155f } from back in new[] { 3.4f, 4.4f, 2.6f, 5.6f }
                      let way = away.Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Chest + way * back + Vector3.Up * 0.3f
+                     where Seen(man, at)
                      select (at, man.Chest + aside, 46f, at - way * 0.4f), PointsOf(man), null, man, true)) { (Blocked, _bursts) = (before, true); return true; }
         }
         foreach (var man in hurt)
@@ -212,10 +243,13 @@ public sealed class ActionCamera : ILensHolder
             if (Best(from high in new[] { 6.5f, 8f, 5f } from off in new[] { 4f, 2.5f } from turn in new[] { 40f, -40f, 90f, -90f, 140f, -140f, 0f, 180f }
                      let way = Level(thrown - place).Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Feet + way * off + Vector3.Up * high
+                     where Seen(man, at)
                      select (at, man.Chest.Lerp(place, 0.3f), 42f, at - way * 0.3f), PointsOf(man), null, man, true, null, home)) { (Blocked, _bursts) = (before, true); return true; }
         }
         Blocked = before + 1;
         return false;
+
+        bool Seen(Actor man, Vector3 at) => dust(at, man.Chest) < 0.45f || dust(at, HeadOf(man)) < 0.45f || No("its own dust");
 
         static (Vector3, float)[] PointsOf(Actor man) => new[] { (man.Chest, 0.35f), (HeadOf(man), 0.3f) };
     }
@@ -274,6 +308,7 @@ public sealed class ActionCamera : ILensHolder
             (_until, _over, Opens, Of) = (null, null, opens, of);
             (_since, _left, _waits, CutOn) = (0, 0, true, Engine.GetProcessFrames());
             (_by, _gone, _fresh, _bursts, _stays, _clear) = (null, Vector3.Zero, true, false, 0, 0);
+            Hit = false;
             Cuts++;
             return true;
         }

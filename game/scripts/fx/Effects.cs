@@ -457,7 +457,7 @@ public partial class Effects : Node3D
     public async Task Grenade(Vector3 from, Vector3 to, float blast, float peak = Lob.Usual)
     {
         // Where its dust will go takes a few milliseconds to work out: done while it is in the air.
-        _coming = SpreadOf(to, blast);
+        if (_coming?.Centre.DistanceTo(to) is not < 0.3f) _coming = SpreadOf(to, blast);
         await Toss(from, to, peak, FragShell, new Color(1f, 0.25f, 0.1f));
         await Explode(to, blast);
     }

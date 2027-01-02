@@ -46,6 +46,7 @@ public sealed partial class Playback
                 Later(Effects.Flight(gun, i, muzzle.DistanceTo(at)), () =>
                 {
                     if (man.Down) return;
+                    Action?.Lands(man);
                     if (last) Falls(man, muzzle, at, 0, quietly);
                     else Hurts(man, muzzle, at, damage);
                 });
@@ -67,6 +68,7 @@ public sealed partial class Playback
             Later(far / 340, () =>
             {
                 if (man.Down) return;
+                Action?.Lands(man);
                 var had = _stage.ArrivedOf(man.Id) is { } own ? (own.Hp, own.HpMax) : _stage.HealthOf(man.Id) is { } known ? (known.Left, known.Most) : ((int, int)?)null;
                 _hud.CutHurt(new HudHurt(man.Figure.HeadTop, damage, down ? ExchangeResult.Down : ExchangeResult.Hit, _stage.IsOurs(man.Id)) { Before = had?.Item1, Most = had?.Item2, From = at });
                 if (down) Falls(man, at, null, Mathf.Clamp(1.15f - far / Mathf.Max(radius, 1), 0.2f, 1));

@@ -194,10 +194,17 @@ internal sealed partial class DustCloud : MeshInstance3D, IPiece
     /// <param name="soon">As it is about to be: what has just gone off is still rising.</param>
     public float Thick(Vector3 at, bool soon)
     {
-        if (_spread is not { } spread || at.Y < spread.Centre.Y - 0.5f || at.Y > spread.Centre.Y + 3f) return 0f;
+        return _spread is { } spread ? Thick(spread, at, soon ? 1f : Front, Left(soon ? Math.Max(_age, 0.5f) : _age)) : 0f;
+    }
+
+    /// <summary>The same of one that has yet to go off, when it has got as far as it will and before it thins.</summary>
+    public static float ToCome(Spread spread, Vector3 at, bool roofed) => Thick(spread, at, 1f, Mathf.Pow(0.5f, 0.5f / (roofed ? HalfIn : HalfOut)));
+
+    private static float Thick(Spread spread, Vector3 at, float front, float left)
+    {
+        if (at.Y < spread.Centre.Y - 0.5f || at.Y > spread.Centre.Y + 3f) return 0f;
         var out_ = spread.Way(at) / spread.Reach;
-        var front = soon ? 1f : Front;
-        return out_ > front ? 0f : Dense * Left(soon ? Math.Max(_age, 0.5f) : _age) * Mathf.Lerp(1.5f, 0.35f, out_);
+        return out_ > front ? 0f : Dense * left * Mathf.Lerp(1.5f, 0.35f, out_);
     }
 
     /// <summary>As the shader has it on the whole.</summary>

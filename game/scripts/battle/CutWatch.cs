@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects effects, Cast cast)
 {
     private List<(MeshInstance3D Node, TriangleMesh Faces, Aabb Box)>? _drawn;
-    private int _cut = -1, _frames, _seen, _pointed;
+    private int _cut = -1, _frames, _seen, _empty, _pointed, _hit, _hitSeen;
     private readonly HashSet<(int, int)> _daubed = new();
     private readonly Dictionary<string, int> _hindered = new();
     private string _of = "", _met = "";
@@ -26,10 +26,46 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
         _frames++;
         var figure = man.Figure;
         var head = figure.HeadTop + Vector3.Down * 0.12f;
+        if (!InSight(lens, man) && !cast.All.Any(one => one != man && InSight(lens, one))) _empty++;
+        // As it reaches him, and for a sixth of a second after: then one looks at him, and his wound is written over him.
+        if (action.Hit && _hit < 11)
+        {
+            _hit++;
+            if (HeadAndShoulders(lens, man)) _hitSeen++;
+        }
+
         // His head, his chest or his lap; of one who lies there any of them is low.
         var why = new[] { head, man.Chest, man.Feet.Lerp(head, 0.35f) }.Select(at => man.Showing == Showing.Hidden ? "not drawn" : Hinders(lens, at, man)).ToList();
         if (why.Any(w => w is null)) { _seen++; return; }
         foreach (var one in why.Distinct()) _hindered[one!] = _hindered.GetValueOrDefault(one!) + 1;
+    }
+
+    /// <summary>
+    /// He can be made out without looking for him: what counts for a picture with nobody in it. Through three quarters of a cloud one finds a man if one knows where he
+    /// is, and that is what the other figure allows, for the one it is of; but a picture of that is a picture of dust.
+    /// </summary>
+    private bool InSight(Camera3D lens, Actor one)
+    {
+        if (one.Showing == Showing.Hidden) return false;
+        var head = one.Figure.HeadTop + Vector3.Down * 0.12f;
+        var met = _met;
+        var any = new[] { head, one.Chest, one.Feet.Lerp(head, 0.35f) }.Any(at => Hinders(lens, at, one, 0.55f) is null);
+        _met = met;
+        return any;
+    }
+
+    /// <summary>Two of these three at least, for a rail or a strap is before one of them soon enough.</summary>
+    private bool HeadAndShoulders(Camera3D lens, Actor one)
+    {
+        if (one.Showing == Showing.Hidden) return false;
+        var head = one.Figure.HeadTop + Vector3.Down * 0.12f;
+        // Of one who goes down they are beside his head and not below it.
+        var below = head.Lerp(one.Feet + Vector3.Up * 0.1f, Mathf.Clamp(0.3f / Mathf.Max(0.3f, head.Y - one.Feet.Y), 0, 0.5f));
+        var right = lens.GlobalBasis.X * 0.17f;
+        var met = _met;
+        var seen = new[] { head, below - right, below + right }.Count(at => Hinders(lens, at, one, 0.55f) is null);
+        _met = met;
+        return seen >= 2;
     }
 
     /// <summary>The pointer stands on each in turn, as it may in any frame: nobody may be white for it in a cut, or while he comes or goes.</summary>
@@ -47,14 +83,14 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
 
     private void Tell()
     {
-        if (_frames > 0) GD.Print($"watched cut {_cut} {_of}: {_seen} of {_frames} frames" + string.Concat(_hindered.OrderByDescending(h => h.Value).Take(4).Select(h => $", {h.Value} {h.Key}")) + (_met == "" ? "" : $"; first {_met}"));
+        if (_frames > 0) GD.Print($"watched cut {_cut} {_of}: {_seen} of {_frames} frames, {_empty} with nobody{(_hit > 0 ? $", hit seen {_hitSeen} of {_hit}" : "")}" + string.Concat(_hindered.OrderByDescending(h => h.Value).Take(4).Select(h => $", {h.Value} {h.Key}")) + (_met == "" ? "" : $"; first {_met}"));
         if (_frames > 0 && _pointed == 0) GD.Print("DAUBED unknown: there were no soldiers to look at");
         _met = "";
-        (_frames, _seen) = (0, 0);
+        (_frames, _seen, _empty, _hit, _hitSeen) = (0, 0, 0, 0, 0);
         _hindered.Clear();
     }
 
-    private string? Hinders(Camera3D lens, Vector3 at, Actor man)
+    private string? Hinders(Camera3D lens, Vector3 at, Actor man, float thick = 0.75f)
     {
         var from = lens.GlobalPosition;
         var off = lens.GlobalTransform.AffineInverse() * at;
@@ -79,7 +115,7 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
             var (near, mine) = (Geometry3D.GetClosestPointsBetweenSegments(from, end, other.Down ? crown : other.Feet + Vector3.Up * 0.2f, crown + Vector3.Down * 0.15f) is { Length: 2 } two ? two[0].DistanceTo(two[1]) : 9f, 0.16f);
             if (near < mine) return $"the body of {other.Id}";
         }
-        return effects.Haze(from, at) > 0.75f ? "smoke or dust" : null;
+        return effects.Haze(from, at) > thick ? "smoke or dust" : null;
     }
 
     private List<(MeshInstance3D, TriangleMesh, Aabb)> Drawn()
