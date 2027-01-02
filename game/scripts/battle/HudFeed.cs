@@ -383,7 +383,7 @@ public sealed partial class HudFeed
             // The walk with all that can happen on it, and what he does at its end.
             var ends = _survey.Report(first.At, _survey.Stands).Lines.Where(l => l.OfMe > 0.02 && l.Watching && How(l.Enemy) == Known.Firm).Select(l => l.Enemy.Subject).ToList();
             var then = ((GoToOrder)far1.Order).Then;
-            return new HexView { At = At(hex), Cost = goes.Cost, Does = far1.Name, Thing = CornersOf(then), Way = $"{first.Cost} to go there, {goes.Cost - first.Cost} for that",
+            return new HexView { At = At(hex), Cost = goes.Cost, Does = far1.Name, Thing = CornersOf(then), Way = $"{first.Cost} to go there, {goes.Cost - first.Cost} for the {(then is DoorOrder ? "door" : "work")}",
                 Note = then is UseOrder { PlaceId: { } core } && _field.Site.Places.Any(p => p.Id == core && p.Kind == Rules.Sites.PlaceKind.Objective) ? Intent.Laden : goes.IntoGas ? null : goes.Warning,
                 Runs = goes.Running, Risks = Risks(me, goes, first.At, ends) };
         }
