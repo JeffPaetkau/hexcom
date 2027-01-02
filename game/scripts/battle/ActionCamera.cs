@@ -63,9 +63,12 @@ public sealed class ActionCamera : ILensHolder
     }
 
     /// <summary>From behind him, past the shoulder that gives the better view, with his target in the picture.</summary>
-    public bool OverShoulder(Actor shooter, Vector3 target)
+    /// <param name="his">Where his head is when he shoots, if he leans out for it.</param>
+    /// <param name="at">Whom he shoots at: his head is enough, for he may well stand behind something.</param>
+    public bool OverShoulder(Actor shooter, Vector3 target, Vector3? his = null, Actor? at = null)
     {
-        var head = HeadOf(shooter);
+        var head = his ?? HeadOf(shooter);
+        var seen = at is null ? target : HeadOf(at);
         var ahead = Level(target - head);
         var right = ahead.Cross(Vector3.Up);
         var far = head.DistanceTo(target);
@@ -73,10 +76,10 @@ public sealed class ActionCamera : ILensHolder
         var wide = Mathf.Clamp(Mathf.RadToDeg(1.8f / Mathf.Max(far, 1f)) * 5f, 13f, 40f);
         var longer = 40f / wide;
         return Best(from side in new[] { 1f, -1f } from back in new[] { 1.5f * longer, 1.15f * longer, 1.9f * longer, 1.3f } from aside in new[] { 0.62f, 0.45f }
-                    let at = head - ahead * back + right * side * aside + Vector3.Up * 0.16f
+                    let stand = head - ahead * back + right * side * aside + Vector3.Up * 0.16f
                     // What he shoots at a little beside the middle, and he himself on the other side of it.
                     let look = target + right * side * Mathf.Min(0.10f * far, 0.9f * longer) / longer + Vector3.Up * 0.1f
-                    select (at, look, wide, at + ahead * 0.35f + right * side * 0.06f), new[] { (target, 0.6f) }, shooter, far > 3f);
+                    select (stand, look, wide, stand + ahead * 0.35f + right * side * 0.06f), new[] { (seen, 1.1f) }, shooter, far > 3f);
     }
 
     /// <summary>Close to somebody, from the side things come from, so that who did it may be seen behind him or what hit him before him.</summary>
@@ -85,10 +88,10 @@ public sealed class ActionCamera : ILensHolder
     {
         var chest = who.Chest;
         var toward = Level(from - chest);
-        return Best(from turn in new[] { 38f, -38f, 62f, -62f, 95f, -95f, 140f, -140f } from away in falls ? new[] { 4.6f, 3.8f, 5.6f, 3f } : new[] { 3.2f, 2.5f, 4.2f }
+        return Best(from turn in new[] { 38f, -38f, 62f, -62f, 95f, -95f, 140f, -140f } from away in falls ? new[] { 4.6f, 3.8f, 5.6f, 3f } : new[] { 3.7f, 2.8f, 4.6f }
                     let way = toward.Rotated(Vector3.Up, Mathf.DegToRad(turn))
                     let at = chest + way * away + Vector3.Up * 0.35f
-                    select (at, falls ? chest.Lerp(who.Feet, 0.4f) : chest + Vector3.Up * 0.05f, 38f, at - way * 0.5f), new[] { (chest, 0.4f), (who.Feet + Vector3.Up * 0.5f, 0.4f) }, null, true);
+                    select (at, chest.Lerp(who.Feet, falls ? 0.4f : 0.25f), 38f, at - way * 0.5f), new[] { (chest, 0.4f), (who.Feet + Vector3.Up * 0.5f, 0.4f) }, null, true);
     }
 
     /// <summary>A place where something comes down, from some way off and above.</summary>

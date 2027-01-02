@@ -51,7 +51,7 @@ public sealed class CommandLine
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
         Trials = Has("--trials");
-        HandTest = Has("--hand-test") || Has("--camera-test");
+        HandTest = Has("--hand-test") || Has("--camera-test") || Has("--cut-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
@@ -65,7 +65,7 @@ public sealed class CommandLine
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
         NoHud = Has("--no-hud");
-        Action = Has("--action");
+        Action = Has("--action") || Has("--cut-test");
         Msaa = Has("--msaa");
         QuitTest = Text("--quit-test");
         Headless = DisplayServer.GetName() == "headless";

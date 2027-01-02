@@ -44,7 +44,7 @@ public sealed partial class Playback
                 var at = target?.Chest ?? s.End.ToVector();
                 // Of a kill every second is seen from beside the one who goes down.
                 var close = kills && target is not null && _cuts.NextDouble() < 0.5;
-                if (!(close && action.CloseOn(target!, shooter.Chest, true) || action.OverShoulder(shooter, at) || target is not null && action.CloseOn(target, shooter.Chest, kills))) return false;
+                if (!(close && action.CloseOn(target!, shooter.Chest, true) || action.OverShoulder(shooter, at, s.Leaning ? LeanEye(s, shooter) : null, target) || target is not null && action.CloseOn(target, shooter.Chest, kills))) return false;
                 Note($"{(kills ? "kill" : "shot")} of {(ours ? "ours" : "theirs")} at {shooter.Chest.DistanceTo(at):0} m");
                 Hold(0.35);
                 return true;

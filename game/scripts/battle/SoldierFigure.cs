@@ -251,10 +251,21 @@ public sealed class SoldierFigure : IFigure
     }
 
     private readonly bool _ours;
-    private bool _fallen;
+    private bool _fallen, _filmed;
+
+    /// <summary>In a picture from near by he is a man and no mark: what hides him hides him.</summary>
+    public bool Filmed
+    {
+        set
+        {
+            if (_filmed == value) return;
+            _filmed = value;
+            See();
+        }
+    }
 
     /// <summary>Whoever is drawn as he is, is seen, and then a container between him and the camera does not hide him: his outline shows through it.</summary>
-    private void See() => _soldier.SetThrough(_showing != Showing.Solid || _fallen ? null : _ours ? new Color(0.70f, 0.86f, 0.94f, 0.55f) : new Color(0.95f, 0.40f, 0.30f, 0.60f));
+    private void See() => _soldier.SetThrough(_showing != Showing.Solid || _fallen || _filmed ? null : _ours ? new Color(0.70f, 0.86f, 0.94f, 0.55f) : new Color(0.95f, 0.40f, 0.30f, 0.60f));
 
     public void Highlight(bool on) => _soldier.SetHover(on ? Colors.White : null);
 

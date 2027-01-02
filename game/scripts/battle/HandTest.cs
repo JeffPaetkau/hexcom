@@ -115,6 +115,12 @@ public sealed partial class HandTest : Node
                 goto Done;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--cut-test"))
+            {
+                await Cuts();
+                goto Done;
+            }
+
             await OurTurn();
             if (!OS.GetCmdlineUserArgs().Contains("--turn-only")) await WholeRaid();
         }

@@ -167,7 +167,8 @@ public sealed partial class HandTest
         await Press(Key.Tab);
         await Fly(1.6f);
         var at = _stage.Own.Where(o => o.InPlay && o.Id != me.Id).Min(o => Flat(_cast.Of(o.Id)!.Feet - _camera.Focus));
-        Check("Tab goes to the next of ours", at < 0.5f, $"{at:0.0} m");
+        // Not to the middle of the screen, but of what the interface leaves of it.
+        Check("Tab goes to the next of ours", at < 2f, $"{at:0.0} m");
         await Snap("tab");
 
         // Over and past the houses with the pointer, and turning: how often a roof goes, and whether it ever changes its mind within a second.

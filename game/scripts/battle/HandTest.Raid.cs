@@ -25,7 +25,8 @@ public sealed partial class HandTest
     private async Task OurTurn()
     {
         var (me, log) = (Me, _referee.View.LogLength);
-        var ours = _stage.Own.Where(o => o.InPlay).OrderBy(o => o.Id).ToList();
+        // From whoever has the orders: a moment that was jumped to begins with any of them.
+        var ours = _stage.Own.Where(o => o.InPlay).OrderBy(o => o.Id < me.Id).ThenBy(o => o.Id).ToList();
 
         // Nobody is taken out of turn and nothing is spent by it.
         foreach (var o in ours.Skip(1))
