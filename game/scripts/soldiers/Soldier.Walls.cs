@@ -82,7 +82,16 @@ public partial class Soldier
         {
             // With his shoulder turned all the way he is between a friend and a wall: kept as far from it as else he was pushed back out of the door frame.
             float room = Mathf.Lerp(WalkRoom, 0.14f, Mathf.Min(1, Mathf.Abs(Edge)));
-            if (_arrive > 0 && _hold is { } hold) _asideWanted = hold.Aside;
+            if (_nears && _hold is { } hold && covered > 0)
+            {
+                // To his place behind it by and by, all the way there: taken at once it threw his body forward, and his boots stayed behind.
+                _asideWanted = hold.Aside;
+                _drift = (hold.Aside - _aside) / Mathf.Max(_stillTo + covered, 0.25f);
+                _aside += _drift * covered;
+                return;
+            }
+
+            if (_arrive > 0 && _hold is { } held) _asideWanted = held.Aside;
             else if (covered > 0 && _drivenDir.LengthSquared() > 0.5f) { if (Drift(ground + Berth, room, covered)) return; }
             if (_arrive <= 0 || _hold == null) _asideWanted = Away(ground + Berth, room) + Berth;
         }

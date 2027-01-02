@@ -184,13 +184,16 @@ public partial class Soldier
             // Into cover he brakes straight to where he will be behind it, and is half down before he is there.
             bool behind = _nears = ends && _cover != null && _behind + further < 2.1f;
             if (behind) Holds(goal);
+            _stillTo = behind ? _behind + further : 0;
             _arrive = behind ? 1 - Mathf.SmoothStep(0.10f, 1.25f, _behind + further) : 0;
             if (ends)
             {
                 Pose stands = StillNow(default);
                 Vector3 place = goal + (behind ? _hold!.Aside : aside);
                 float faces = behind ? _drivenYaw + Mathf.Clamp(Mathf.AngleDifference(_drivenYaw, _hold!.Yaw), -0.9f, 0.9f) : _drivenYaw;
-                _gait.Ends = (_behind + further, side =>
+                // With what he still has to go to be behind it: that is more than to the middle of his place, and his boots count by it.
+                float more = behind ? Mathf.Max(0, (_hold!.Aside - aside).Dot(_drivenDir)) : 0;
+                _gait.Ends = (_behind + further + more, side =>
                 {
                     Vector3 foot = side == 0 ? stands.FootL : stands.FootR;
                     float yaw = faces + Mathf.DegToRad(foot.Y);
@@ -425,6 +428,8 @@ public partial class Soldier
     }
 
     private BodyShift _stoops;
+    /// <summary>How far he still has to go to his cover.</summary>
+    private float _stillTo;
     private float _bends = 1, _clockOfLife, _close, _closeAgain, _opens;
 
     /// <summary>How near something solid is to him, 0 to 1. There he is quick about getting himself out of its way.</summary>
