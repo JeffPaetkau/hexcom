@@ -41,7 +41,7 @@ public sealed partial class Battle
             if (!affordable) modes.Add(s.Weapon.Modes.MinBy(m => m.Ap)!);
             var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m, targetLeans: Leans(contact), winded: move.Gait == Gait.Run || s.Winded)).MaxBy(p => p.ExpectedDamage)!;
             var refusal = ShotRefusal(best) ?? WeaponRefusal(s, best.Mode);
-            shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, best.StoppedBy, contact.RoundsOld, refusal, SeenNow(contact)) { Leaning = best.LeansTo is not null, Behind = best.Behind, Flanked = best.Flanked }, best.ExpectedDamage));
+            shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, best.StoppedBy, contact.RoundsOld, refusal, s.Side == Side.Player ? SeenNow(contact) : contact.InView) { Leaning = best.LeansTo is not null, Behind = best.Behind, Flanked = best.Flanked }, best.ExpectedDamage));
         }
 
         return shots.OrderByDescending(x => x.Shot.Refusal is null && x.Shot.Affordable).ThenByDescending(x => x.Shot.InView).ThenByDescending(x => x.Worth).ThenBy(x => x.Shot.Enemy)

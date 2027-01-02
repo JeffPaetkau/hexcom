@@ -366,17 +366,20 @@ public sealed partial class Battle
             if (run.Steps[i].Tick - cost > run.Tick) yield return run.Steps[i].Tick - cost;
     }
 
+    /// <summary>What he has to fire with on the signal: in his own side's turn what he has not used, in theirs what he kept.</summary>
+    private int Saved(Soldier member) => member.Side == Turn ? member.Ap : member.Bank;
+
     private ReactionOffer? AmbushOffer(Running run, Soldier member)
     {
         var options = new List<ReactionOption>();
         foreach (var mode in member.Weapon.Modes)
         {
             var cost = member.Stats.Costs.Shot(mode.Ap);
-            if (cost > member.Bank || WeaponRefusal(member, mode) is not null) continue;
+            if (cost > Saved(member) || WeaponRefusal(member, mode) is not null) continue;
             if (Aimed(run, member, mode, run.Tick, cost, Rules.Reactions.Ambush) is { } shot) options.Add(shot);
         }
 
-        return Made(run, member, ReactionKind.Ambush, member.Bank, options, holding: 0);
+        return Made(run, member, ReactionKind.Ambush, Saved(member), options, holding: 0);
     }
 
     private ReactionOffer? SurpriseOffer(Running run, Soldier reactor)
@@ -515,7 +518,8 @@ public sealed partial class Battle
             return;
         }
 
-        who.Bank -= chosen.Cost;
+        if (offer.Kind == ReactionKind.Ambush && who.Side == Turn) who.Ap -= chosen.Cost;
+        else who.Bank -= chosen.Cost;
         if (chosen.Action == ReactionAction.Fire) _shotsOut[who.Id] = _shotsOut.GetValueOrDefault(who.Id) + 1;
         who.Record.Reactions++;
         if (offer.Dumbstruck)

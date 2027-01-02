@@ -19,7 +19,7 @@ public class AskingTests
         while (battle.Active!.Side == Side.Player)
         {
             var me = battle.Active;
-            for (var swing = 20; me == battle.Active && me.Id == 0 && me.Ap > left; swing = -swing) battle.Commit(new TurnOrder(facing + swing));
+            if (me.Id == 0) me.Ap = Math.Min(me.Ap, left);
             if (me.Id == 0) battle.Commit(new TurnOrder(facing));
             battle.Commit(new EndTurnOrder());
         }
@@ -61,6 +61,7 @@ public class AskingTests
     {
         var battle = new Battle(Plans.Empty(60, Corner), new[] { Rosters.Ours(new(-15, 0), 90), Rosters.Theirs(new(15, 8), 0) }, 5);
         Assert.True(battle.Commit(new OverwatchOrder(90, 60)).Allowed);
+        CombatTests.Turn(battle, 1);
         WalkOut(battle, -3);
         var offer = Assert.Single(battle.Window!.Offers);
         battle.Answer(0, offer.Options.First(o => o.Action == ReactionAction.Hold));

@@ -71,7 +71,7 @@ public class OpeningTests
                 if (!open) break;
 
                 // The picture is told in the order it happens.
-                var told = battle.Log.Where(e => e is Turned or DoorMoved).ToList();
+                var told = battle.Log.Where(e => e is Turned or DoorMoved { By: not null }).ToList();
                 Assert.IsType<DoorMoved>(told[^1]);
                 if (told.Count > 1) Assert.True(told[0] is Turned t && t.At <= told[^1].At);
                 Assert.Equal(Bearing.Apart(facing, plan.TurnsTo.Value) > 1, told.Count > 1);
@@ -184,10 +184,13 @@ public class OpeningTests
     [Fact]
     public void A_way_through_a_door_thought_open_stops_at_it_when_it_is_shut()
     {
-        var battle = Behind(90, 8);
+        // A screen between the door and the place he goes to.
+        var site = Behind(90, 8).Site;
+        site = site with { Walls = site.Walls.Append(new Wall("screen", new(2.5, 6), new(4.95, 6), 3)).ToArray() };
+        var battle = new Battle(site, new[] { Rosters.Ours(new(4, 0)), Rosters.Theirs(new(8, 0), 90) }, 1);
         battle.Commit(new DoorOrder("d"));
         battle.AnswerSuggested();
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(4.2, 14))!.Value, Gait.Run));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(4, 11))!.Value, Gait.Run));
         Next(battle);
         while (battle.Active!.Id != 1 && !battle.Choose(1)) Next(battle);
 

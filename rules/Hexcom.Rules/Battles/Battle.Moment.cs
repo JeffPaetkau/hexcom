@@ -116,10 +116,22 @@ public sealed partial class Battle
 
         void Begin()
         {
-            if (chosen.Action == ReactionAction.Hold) return;
+            // If nothing comes of it, or nothing that takes long, he is no sooner ready for anybody than if he had fired: what was promised of him while he stared holds.
+            var ready = Clock + Soonest(who);
+            void Collect()
+            {
+                if (ready > Clock) _due.Add(new Due(DueKind.Act, ready, who, () => { }, Array.Empty<Track>()));
+            }
+
+            if (chosen.Action == ReactionAction.Hold)
+            {
+                Collect();
+                return;
+            }
+
             Note(new Reacted(who.Id, offer.Kind, chosen.Action), Audience(who));
             if (chosen.Action == ReactionAction.Call) CallOutOfTurn(who, Clock);
-            else _due.Add(new Due(DueKind.Act, Clock + chosen.Cost, who, () => Act(who, whom, chosen), Array.Empty<Track>()));
+            else _due.Add(new Due(DueKind.Act, Clock + chosen.Cost, who, () => { Act(who, whom, chosen); Collect(); }, Array.Empty<Track>()));
         }
     }
 

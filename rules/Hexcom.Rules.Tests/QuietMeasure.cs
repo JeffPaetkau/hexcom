@@ -70,7 +70,7 @@ public class QuietMeasure
                     else if (battle.Active == me && !opened && battle.Round == 2)
                     {
                         // Somebody who came in a hurry has not much left when the door is open.
-                        while (then == "hurried" && me.Ap > 55) battle.Commit(new TurnOrder((me.Facing + 180) % 360));
+                        if (then == "hurried") me.Ap = Math.Min(me.Ap, 55);
                         if (then == "hurried") battle.Commit(new TurnOrder(Bearing.Of(me.Hex.Point(), middle)!.Value));
                         opened = true;
                         opens = battle.Clock;

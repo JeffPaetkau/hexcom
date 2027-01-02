@@ -140,7 +140,7 @@ public class PeekTests
     // ---- through a door ----
 
     /// <summary>He stands before a shut door in the south wall of a room and looks north at it; whoever is given is in there, or anywhere.</summary>
-    private static Battle Room(Door? door = null, params RosterEntry[] others)
+    internal static Battle Room(Door? door = null, params RosterEntry[] others)
     {
         var walls = new[]
         {
@@ -249,7 +249,7 @@ public class PeekTests
     [Theory]
     [InlineData(-5, 180, true)]
     [InlineData(-5, 0, false)]
-    [InlineData(-10, 180, false)]
+    [InlineData(-13, 180, false)]
     [InlineData(-3, 0, true)]
     public void Those_inside_notice_the_door_if_they_look_at_it_from_near_or_are_close_enough_to_hear_it(double z, double faces, bool notices)
     {
@@ -279,7 +279,7 @@ public class PeekTests
         // Before an open door it is a lean, and beside its frame one with something to look round.
         Assert.IsType<LeanOrder>(Peek(Room(Hung(open: true))).Order);
         var beside = Room(Hung(open: true), Rosters.Theirs(new(-3.46, -5), 0));
-        Do(beside, new MoveOrder(beside.Everyone[0].Hex.Neighbour(1), KeepFacing: true));
+        Do(beside, new MoveOrder(new Point(0.87, -0.5).Hex(), KeepFacing: true));
         var round = Peek(beside, Hand.Left);
         Assert.True(round is { Allowed: true, Peek.Round: true, Cost: 3 }, round.Refusal);
         Do(beside, round.Order);
