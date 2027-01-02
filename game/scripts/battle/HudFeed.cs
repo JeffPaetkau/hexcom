@@ -515,7 +515,8 @@ public sealed partial class HudFeed
     private ActionView Warned(ActionView action)
     {
         if (action.Refusal is not null || _intent.OrderOf(action.Id) is not { } order || _survey.Plan(order) is not { Allowed: true } plan) return action;
-        var danger = (Back(plan) ?? InSights(plan))?.Words ?? AtTheDoor(plan).FirstOrDefault();
+        // A perhaps is for the card of the order he points at: as a sign on half the row it would be on all of it, and read by nobody.
+        var danger = (Answers(plan) ?? InSights(plan))?.Words ?? AtTheDoor(plan).FirstOrDefault();
         if (plan.Silences) (danger, action) = danger is null ? (Silence, action) : (danger, action with { Detail = $"{Silence}." });
         return danger is null ? action : action with { Danger = danger };
     }
