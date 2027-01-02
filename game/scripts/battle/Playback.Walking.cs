@@ -22,9 +22,13 @@ public sealed partial class Playback
         if (!_referee.Drained || Action is { Holding: true } || _stage.Turn != Rules.Side.Player) return false;
         foreach (var act in _acts) if (act.Holds) return false;
         foreach (var act in _begun) if (act.Holds) return false;
-        foreach (var item in _waiting) if (!OfAWalk(item)) return false;
+        foreach (var item in _waiting) if (!OfAWalk(item)) { WaitsFor = item; return false; }
+        WaitsFor = null;
         return true;
     }
+
+    /// <summary>What has to be seen before the next order, for the tests.</summary>
+    public object? WaitsFor { get; private set; }
 
     private bool OfAWalk(object item) => item switch
     {
@@ -37,6 +41,7 @@ public sealed partial class Playback
         // One more of ours sees somebody who is in sight already, or loses him: where he is and what he makes of it stays as it was.
         ContactChanged c => _stage.Best(c.Subject) is { } known && (c.Contact.InView ? known.InView && known.Place == c.Contact.Place && known.Stance == c.Contact.Stance : true)
             && c.Contact.Mind.Awareness <= known.Mind.Awareness,
+        AlertnessChanged a => _stage.IsOurs(a.Soldier),
         HealthSeen h => _stage.Best(h.Soldier) is { InView: true },
         _ => false,
     };

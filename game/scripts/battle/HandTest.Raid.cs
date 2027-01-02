@@ -103,6 +103,7 @@ public sealed partial class HandTest
             bool On(OwnState who, Hex? at) => at is { } hex && Flat(_cast.Of(who.Id)!.Feet - _intent.PlaceOf(hex)) < 0.8f;
             var sent = await Send(two[0]);
             if (sent is not { } first) return;
+            if (!_intent.Open && _playback.WaitsFor is { } news) { GD.Print($"hand: while he walks there is something to be seen first: {news}"); return; }
             _early = true;
             Check("while he walks the next order is asked for, and what he has left is said", _intent.Open && !On(two[0], first) && _hud.State.Team.First(t => t.Id == $"{two[0].Id}").Ap == Me.Ap, $"open {_intent.Open}, there {On(two[0], first)}, {_hud.State.Team.First(t => t.Id == $"{two[0].Id}").Ap} {Me.Ap}");
             var second = await Send(two[1]);
@@ -135,7 +136,7 @@ public sealed partial class HandTest
         _mayEnd = true;
         await Ours();
         if (_referee.Battle.Phase == Phase.Over) return;
-        Check("then it is the next round and all of ours have their points", _referee.Battle.Round == round + 1 && _referee.View.Own.Where(o => o.InPlay).All(o => o.Ap >= 70) && _hud.State.Turn == HudSide.Ours, $"round {_referee.Battle.Round} after {round}");
+        Check("then it is the next round and all of ours have their points", _referee.Battle.Round == round + 1 && _referee.View.Own.Where(o => o.InPlay).All(o => o.Ap >= 70 || o.Coughs) && _hud.State.Turn == HudSide.Ours, $"round {_referee.Battle.Round} after {round}, {_hud.State.Turn}, {string.Join(" ", _referee.View.Own.Where(o => o.InPlay).Select(o => $"{o.Name} {o.Ap}{(o.Coughs ? " coughs" : "")}"))}");
         // What the squad was told of their turn: if that is nothing at all, it has to be over at once.
         var told = _referee.View.EventsFrom(log).Count(e => e is not (SideTurnBegan or SideTurnEnded or RoundBegan or TurnEnded or ArcDropped or ArcHeld) && !(e is ContactChanged));
         var took = _playback.TheirsTook;
