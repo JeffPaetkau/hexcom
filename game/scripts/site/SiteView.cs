@@ -56,7 +56,7 @@ public partial class SiteView : Node3D
     public string? Mute { get; set; }
     private readonly SiteBuildings _buildings;
     private readonly Dictionary<string, DoorView> _doors;
-    private readonly HashSet<string> _open = new();
+    private readonly HashSet<string> _open = new(), _low = new();
     /// <summary>A light within doors: the room it is in, and how far it has come up since that was last looked into.</summary>
     private sealed class RoomLight
     {
@@ -229,8 +229,11 @@ public partial class SiteView : Node3D
     /// Every frame: which buildings are open to view, and where the camera is. Their roofs go and the walls between the camera and the rooms
     /// are cut down; the others close up again. Not needed if <see cref="ShowInterior"/> is used: the view then follows the current camera.
     /// </summary>
-    public void Cutaway(IReadOnlySet<string> openBuildings, Vector3 cameraPosition)
+    /// <param name="low">Those with somebody behind them: of these the walls on the far side go too.</param>
+    public void Cutaway(IReadOnlySet<string> openBuildings, Vector3 cameraPosition, IReadOnlySet<string>? low = null)
     {
+        _low.Clear();
+        if (low is not null) _low.UnionWith(low);
         _open.Clear();
         _open.UnionWith(openBuildings);
         _camera = cameraPosition;
@@ -496,10 +499,13 @@ public partial class SiteView : Node3D
         // A corner never stands on alone when a wall that meets in it has gone.
         if (section.Follows.Count > 0) return section.Follows.Min(side => Cut(side, eye));
         if (section.Outwards.Count == 0) return CutInner;
+        if (_low.Contains(section.Building)) return CutOuter;
         var to = eye - section.On;
         to.Y = 0;
         to = to.Normalized();
-        return section.Outwards.Any(n => n.Dot(to) > 0.12f) ? CutOuter : SiteBuildings.Whole;
+        // Once down it stays so until the camera is well round to the other side.
+        var past = section.CutTo == CutOuter ? 0.02f : 0.14f;
+        return section.Outwards.Any(n => n.Dot(to) > past) ? CutOuter : SiteBuildings.Whole;
     }
 
     // Building -----------------------------------------------------------------------------------------------------------------------

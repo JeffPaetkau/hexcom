@@ -33,7 +33,7 @@ public sealed class CameraWork
     /// </summary>
     private static readonly Rect2 Clear = new(0.12f, 0.31f, 0.76f, 0.45f), Roomy = new(0.06f, 0.26f, 0.88f, 0.55f);
 
-    private const float Furthest = 62f;
+    private const float Furthest = TacticalCamera.Furthest;
 
     public float Away => Free ? _camera.Distance : 4f;
 

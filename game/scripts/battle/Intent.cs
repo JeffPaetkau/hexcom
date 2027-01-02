@@ -22,10 +22,6 @@ public enum Mode { Move, Aim, Overwatch, Ambush, Grenade, Knife }
 /// </summary>
 public sealed partial class Intent : Node
 {
-    /// <summary>A right button that comes up this soon and this near to where it went down is a click and not an orbit.</summary>
-    private const float ClickPixels = 7f;
-    private const ulong ClickMilliseconds = 350;
-
     private static readonly double[] Arcs = { 60, 90, 120, 180 };
 
     private readonly Referee _referee;
@@ -37,10 +33,6 @@ public sealed partial class Intent : Node
     private readonly BattleHud _hud;
     private readonly Field _field;
     private readonly Footing _footing;
-
-    private float _rightMoved;
-    private ulong _rightAt, _cancelledOn;
-    private bool _rightDown;
 
     public Intent(Referee referee, Stage stage, Survey survey, Cast cast, TacticalCamera camera, SiteView site, BattleHud hud, Footing footing)
     {
@@ -85,7 +77,6 @@ public sealed partial class Intent : Node
         // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
         if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
         else if (!int.TryParse(id, out var unit)) return;
-        else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
         else ClickUnit(unit);
     }
 
@@ -183,17 +174,6 @@ public sealed partial class Intent : Node
     /// <summary>How far along a way something solid is, while one sees with one of ours: nothing behind a wall can be pointed at. Null from above, where walls are cut away.</summary>
     public Func<Vector3, Vector3, float?>? Stops { get; init; }
 
-    /// <summary>The way the pointer points, over the ground, also where that is the sky or a wall: to turn to.</summary>
-    private Vector3? Toward()
-    {
-        if (_camera.Holder is not { Holding: true } || _hud.CursorOnInterface) return Cursor;
-        // Close by, seen past his shoulder, the place would lie another way from him than it looks.
-        var from = _camera.Lens.GlobalPosition;
-        if (Cursor is { } at && new Vector2(at.X - from.X, at.Z - from.Z).Length() > 4f) return Cursor;
-        var way = _camera.Lens.ProjectRayNormal(Middled) with { Y = 0 };
-        return from + way.Normalized() * 50f;
-    }
-
     public string? PointedReaction { get; private set; }
 
     /// <summary>A place to treat as under the cursor: for a bot and for captures.</summary>
@@ -217,6 +197,7 @@ public sealed partial class Intent : Node
         Offer = null;
         PointedReaction = null;
         Open = Me is not null;
+        if (Me is { } up) Chosen = up.Id;
         SetMode(Mode.Move, null);
         Relist();
         // He went there to throw it.
@@ -427,15 +408,15 @@ public sealed partial class Intent : Node
             NextToKnife(by);
             return;
         }
+        if (Mode != Mode.Aim)
+        {
+            StepSoldier(by);
+            return;
+        }
         var targets = Targets();
         if (targets.Count == 0)
         {
             Refuse("nobody in his view to aim at");
-            return;
-        }
-        if (Mode != Mode.Aim)
-        {
-            Choose($"fire:{Usual(Me!).Name}");
             return;
         }
         var at = Target is { } t ? targets.ToList().IndexOf(t) : -1;
@@ -480,7 +461,6 @@ public sealed partial class Intent : Node
 
     public void Cancel()
     {
-        _cancelledOn = Engine.GetProcessFrames();
         if (!Open || Mode == Mode.Move) return;
         SetMode(Mode.Move, null);
         Relist();
@@ -711,6 +691,7 @@ public sealed partial class Intent : Node
         else if (!Hands || !_hud.Elsewhere || Keyed) Pinned = null;
         else Pinned ??= Cursor;
 
+        _oursUnder = HoverUnit is { } body && _stage.IsOurs(body) ? body : null;
         // One of ours is pointed at by his feet or his tag. Past his shoulder it is the ground behind him that is meant, and then the way
         // there is shown: nothing may be ordered by a click that was not on the screen before it.
         if (HoverUnit is { } mate && _stage.OwnOf(mate) is { } own && (Cursor is not { } ground || Hex.At(ground.X, ground.Z) != own.Hex))
@@ -816,49 +797,24 @@ public sealed partial class Intent : Node
                 if (Throws) Higher(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
                 else Wheel(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
                 break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true } when HoverUnit is null && Mode == Mode.Move:
+                _camera.Home();
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
                 Click();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }:
-                _rightDown = true;
-                _rightMoved = 0f;
-                _rightAt = Time.GetTicksMsec();
-                _rightOn = Toward();
-                break;
-            case InputEventMouseMotion motion when _rightDown:
-                _rightMoved += motion.Relative.Length();
-                break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } when _rightDown:
-                _rightDown = false;
-                if (_rightMoved <= ClickPixels && Time.GetTicksMsec() - _rightAt <= ClickMilliseconds) RightClick();
+                RightClick();
                 break;
         }
     }
 
-    private Vector3? _rightOn;
-
-    private void RightClick()
-    {
-        if (!Open || Me is not { } me) return;
-        if (Mode != Mode.Move)
-        {
-            Cancel();
-            return;
-        }
-        // With the mouse looking he turns where it looks.
-        if (_hud.Caught) return;
-        // The interface hears the same click and may have backed out of something with it already.
-        if (Engine.GetProcessFrames() - _cancelledOn <= 1 || _rightOn is not { } at) return;
-        var bearing = Bearings.From(_footing.At(me), at, (float)me.Facing);
-        if (Math.Abs(Bearings.Difference((float)me.Facing, bearing)) < 8f) return;
-        Give(new TurnOrder(Math.Round(bearing)));
-    }
 
     private void ClickUnit(int id)
     {
         if (_stage.IsOurs(id))
         {
-            if (_cast.Of(id) is { } friend) _camera.GlideTo(new Vector2(friend.Feet.X, friend.Feet.Z));
+            ChooseSoldier(id);
             return;
         }
         if (!Open)
@@ -926,12 +882,6 @@ public sealed partial class Intent : Node
         // A click on the ground while aiming is more likely a slip than an order to run out into it.
         if (Mode is Mode.Aim or Mode.Knife) return;
 
-        if (Direct is { } direct)
-        {
-            Give(direct.Order);
-            return;
-        }
-
-        if (!Keyed && Hover is { } hex && hex != me.Hex) Give(new MoveOrder(hex, _survey.Gait));
+        if ((HoverUnit ?? _oursUnder) is { } ours) ClickUnit(ours);
     }
 }
