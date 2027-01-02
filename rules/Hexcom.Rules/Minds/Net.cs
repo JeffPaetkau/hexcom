@@ -378,7 +378,7 @@ internal sealed partial class Net
             WatchTheWayOut(view, left.Values.Where(s => DutyOf(s.Id) is Role.Trooper or Role.Patrolman).ToList(), Give);
 
         // Nobody is telling these anything, and they know why or can guess it: each sees to himself.
-        var lost = left.Values.Where(s => _known[s.Id].Count > 0 && !KnowsCoreGone(s.Id) && OnHisOwn(s.Id, round)).ToList();
+        var lost = left.Values.Where(s => _known[s.Id].Count > 0 && !KnowsCoreGone(s.Id) && OnHisOwn(s.Id, round) && _lay.Metres(Theirs(s), s.Hex) <= _model.DigsInWithin).ToList();
         if (lost.Count > 0) DigIn(view, lost);
         foreach (var s in lost) left.Remove(s.Id);
         foreach (var id in _holes.Keys.Where(id => lost.All(s => s.Id != id)).ToList()) _holes.Remove(id);
@@ -415,15 +415,14 @@ internal sealed partial class Net
 
     /// <summary>
     /// Whoever is in charge has said that somebody is to go and see: one or two of the nearest who are free, and with every order after that one or two more as long as there
-    /// are any. With the second order, or if one of them is down or the core is gone, he wants the alarm as well.
+    /// are any. With a later one, or once the core is gone, he wants the alarm as well.
     /// </summary>
     private void PickWhoGoes(SideView view, List<Soldier> people, List<Front> fronts)
     {
         if (_toSend is not { } order) return;
         _toSend = null;
         _given++;
-        var downs = _losses.Any(l => l.KnownBy.Contains(order.Caller));
-        if (_given >= _model.AlarmOnOrder || downs || KnowsCoreGone(order.Caller))
+        if (_given >= _model.AlarmOnOrder || KnowsCoreGone(order.Caller))
         {
             _alarmOrdered = true;
             _alarmFor.UnionWith(order.Reached);
@@ -869,9 +868,9 @@ internal sealed partial class Net
                 continue;
             }
 
-            if (pair.Length == 1 && _sure.Contains(pair[0].Id) && !gone)
+            if (pair.Length == 1 && _sure.Contains(pair[0].Id) && !gone && pair[0].HitPoints * 2 < pair[0].Stats.HitPoints)
             {
-                // The last of them does not go beating the bushes alone. He finds cover with a view of the place and waits for help.
+                // Nobody goes beating the bushes alone with half his blood gone. He finds cover with a view of the place and waits for help.
                 _errands[pair[0].Id] = new Errand(Job.Cover, pair[0].Hex, front.At, null, $"on his own, watching {_marks.Of(front.At)}");
                 words.Add($"{pair[0].Name} watching, on his own");
                 continue;

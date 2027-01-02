@@ -29,7 +29,7 @@ public sealed record Approach(string Name, IReadOnlyList<Point> Via, bool Forced
 /// </summary>
 public sealed partial class SquadBot : IMind
 {
-    private static readonly MindModel Skill = new() { Mistake = 1.5, Caution = 1.0, PoorShot = 0.2, TaskPull = 0.4, Eager = 0 };
+    private static readonly MindModel Skill = new() { Mistake = 1.5, Caution = 1.0, PoorShot = 0.2, TaskPull = 0.4, Eager = 0, Closes = 0.4 };
 
     private readonly Approach? _approach;
     private readonly int _seed;

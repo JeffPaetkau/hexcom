@@ -438,6 +438,9 @@ public sealed partial class HostileMind : IMind
         var want = stance ?? (threats.Count > 0 && _fighter.Danger(me.Hex, Stance.Crouching, threats) < _fighter.Danger(me.Hex, Stance.Standing, threats) - 0.7
             ? Stance.Crouching
             : threats.Count > 0 && _lay.HasCover(me.Hex) && !hold ? Stance.Crouching : me.Stance);
+        // Down behind a wall he watches the wall.
+        if (hold && want == Stance.Crouching && (double)me.HitPoints / me.Stats.HitPoints >= Model.FallBackAt && threats.Where(t => t.Fresh).OrderByDescending(t => t.Credence).Cast<Threat?>().FirstOrDefault() is { } there
+            && _lay.Exposure(me.Hex, Stance.Crouching, there.At, Stance.Standing) < 0.1 && _lay.Exposure(me.Hex, Stance.Standing, there.At, Stance.Standing) > 0.2) want = Stance.Standing;
         if (want != me.Stance && Can(view, new StanceOrder(want))) return new Act(new StanceOrder(want), activity, reason);
 
         // There is nothing to see in the middle of a cloud. Somebody will come out at one side of it.

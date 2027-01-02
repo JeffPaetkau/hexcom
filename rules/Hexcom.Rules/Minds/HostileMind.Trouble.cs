@@ -247,7 +247,7 @@ public sealed partial class HostileMind
         // On his own with it: a guard stays by his post, anybody else keeps his distance and his cover.
         if (head.Route.Count == 0 && _heads[me.Id].Duty != Role.Trooper && !PostIsGone(head, me))
             return (new Want(_lay.Flood(head.Home), 4, 0.5, head.Home, Model.FightingLeash), Activity.Fighting, $"fighting from his post, one {where}");
-        return (new Want(_lay.Flood(enemy), 22, 0.35), Activity.Fighting, $"in a fight with one {where}");
+        return (new Want(_lay.Flood(enemy), 15, 0.35), Activity.Fighting, $"in a fight with one {where}");
     }
 
     private Order? Grenade(SideView view, Soldier me, List<Threat> threats)

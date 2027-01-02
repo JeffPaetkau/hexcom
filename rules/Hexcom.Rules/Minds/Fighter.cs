@@ -310,7 +310,7 @@ internal sealed class Fighter
         {
             var (worth, mode, _) = Shooting(me, from, stance, t, ap, suppress);
             // Somebody who is not in view now may have gone by the time he gets there.
-            if (!t.Shootable) worth *= from == me.Hex ? 0 : 0.4;
+            if (!t.Shootable) worth *= from == me.Hex && stance == me.Stance ? 0 : t is { Fresh: true, Blur: < 4 } ? _model.Closes : 0.4;
             if (worth > best.Worth) best = (worth, t.Id, mode, me.Stats.Costs.Shot(me.Weapon.Mode(mode)!.Ap));
         }
 
