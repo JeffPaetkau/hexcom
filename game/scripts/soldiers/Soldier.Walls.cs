@@ -375,10 +375,11 @@ public partial class Soldier
             _highAgain = 0.15f;
             Pose up = p;
             up.Aiming = 0; HoldUpright(ref up);
-            _high = Hemmed || Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
+            // Turning on the spot he keeps it down across him: the muzzle goes up before his face only for what it would really swing through.
+            _high = Hemmed && (_gait.Active || _arrive > 0.04f || Swings(q)) || Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
         }
 
-        if (_guard < 0.1f && Hemmed) _highs = 1;
+        if (_guard < 0.1f && Hemmed && _high) _highs = 1;
         _highs = Mathf.MoveToward(_highs, _high ? 1 : 0, dt / 0.25f);
         if (_highs > 0) { Pose up = q; HoldUpright(ref up); q = Pose.Lerp(q, up, Ease(_highs)); }
         // The hand that has something else to do goes on with it.
@@ -531,6 +532,22 @@ public partial class Soldier
 
     /// <summary>Whether the weapon, or a hand on it, is in something or will be in a moment, carried like this.</summary>
     private bool InTheWay(in Pose p) => Blocked(p) > -0.04f;
+
+    /// <summary>Whether the weapon, carried like this, goes through a wall anywhere on the way round to where he wants to look.</summary>
+    private bool Swings(in Pose p)
+    {
+        if (Barrier is not { } barrier) return false;
+        _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
+        float turn = Mathf.AngleDifference(Yaw, WantsYaw);
+        for (int k = 0; k <= 6; k++)
+        {
+            Transform3D then = new(new Basis(Vector3.Up, Yaw + turn * k / 6).Scaled(Scale), GlobalPosition);
+            for (int i = 0; i <= 6; i++)
+                if (barrier(then * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f))) > -0.03f) return true;
+        }
+
+        return false;
+    }
 
     /// <summary>How deep.</summary>
     private float Blocked(in Pose p)

@@ -60,7 +60,7 @@ bake from `E:/hexcom/art/characters/sgt_morgan/cache/tactical/field`: that is th
 - **Joints** (`joints.py`, `SoldierBody.Halves`): at each hip, knee, elbow and shoulder a bone stands half way round the bend, after the fingers' (53 to 60), and what two bones shared hangs on
   it; otherwise cloth is drawn in towards a bent joint, and the plates stand off it. Plates go as the cloth under the whole of them does (`seated`), straps point by point, the guards' coat as the
   trousers below it (`skirted`), and under a belt the cloth is held to the hips (`waist`). Then the
-  cloth of each man is fitted to what he wears: bulged over the belt, tucked under the guards' collar, round in front of the knee; the straps are drawn down to it (`pressed`), and the knee cups, which hang on the knee's bone alone, pressed a
+  cloth of each man is fitted to what he wears: our shirts tucked into the trousers under the belt (`tucked_in`; the tailor's turned-under hems are cut off, `turned`: they came through as black holes), bulged over the belt, tucked under the guards' collar, round in front of the knee; the straps are drawn down to it (`pressed`), and the knee cups, which hang on the knee's bone alone, pressed a
   centimetre into it (`capped`). Plates have a pad of
   foam down to the cloth, for their inner side is left out (`gear.padding`). A new piece that lies on cloth wants a line in `wear.men()`.
 - **Glass and lamps**: `base.a` = .04 (`gear.GLASS`). Smooth (`orm.g` < .4) it is glass: what the sheet shows there is drawn a centimetre behind it. Rough (> .75) it is a lamp, which shines a little.
