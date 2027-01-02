@@ -145,7 +145,7 @@ before. No dice and nothing that builds up:
 Half of it out of a lit room, one and a half times for a warier one (not the 3 m). He hears a walk at 6 m and a run at 12 m and is suspicious. It counts at every step, and where each
 of ours stands when our turn ends.
 
-- `view.EndsBlind(move)`: its way ends with a room before him that nobody of the squad has looked into this round, by an open door, an arch or a window (`Battle.Unlooked.cs`).
+- `view.EndsBlind(move)`: its way ends with a room before him that nobody of the squad has looked into in this round or the two before, and none is in, by an open door, an arch or a window (`Battle.Unlooked.cs`).
   A door the move itself opens is in `OrderPlan.Door`. `view.NoticesHim(soldier)` is what each known guard sees of one of ours where he stands.
 - `view.Notices(hex, gait)` says which known guards would make what of the chosen one there (`Guard`, `Notice`, `ByEar`, and `InView`: if false it holds if he is still there), and
   `view.NoticeMarks(hexes, gait)` the worst for each hex: the marks on the ground. The battle asks the same question, so **what is marked is what happens**. `Plan(...).Witnesses` is the same
@@ -177,7 +177,7 @@ those whom the order itself would alert: these have a snap shot at most, and sta
 since his last turn, and null for somebody nobody has a place for. It is not said who is waiting or has the points, for the squad cannot know. It says all that `CouldFire` does, and more.
 `Witnesses` of a shot and of the knife name those who have the shooter plainly before them, and those who would see or hear the man fall, if it may well put him down.
 `Door`, on an order that opens one and on a move through one (the first on the way), has in `Lines` the known opponents who get a line to him only through
-it, with their chance, and in `Unseen` whether it leads indoors where nobody of the squad has looked in this round (2 m behind the door, through a
+it, with their chance, and in `Unseen` whether it leads indoors where nobody of the squad has looked in this round or the two before (2 m behind the door, through a
 window or another door too). Neither says a word about anybody the squad does not know of.
 `Plan(a move).Move.Shots` has the best three shots he would have from its end, with the points left. `StoppedBy` on a shot, a threat and an exposure
 says why somebody can be seen and not hit: the energy fence stops everything, a pane only the first round. A shot is promised only when `Refusal` is

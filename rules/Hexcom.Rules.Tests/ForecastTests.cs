@@ -262,6 +262,18 @@ public sealed class ForecastTests
 
         Assert.Equal(!known, Blind(4.3, 0));
         Assert.Equal(!known, Blind(5.6, 0));
+        // Somebody who has looked in and gone again has looked, for this round and two more; then nobody knows any longer.
+        if (!known)
+        {
+            void Goes(double x, double z) { Assert.True(battle.Commit(new MoveOrder(At(battle, x, z), Gait.Walk)).Allowed); battle.Commit(new EndTurnOrder()); CombatTests.Turn(battle, 0); }
+            Goes(4.3, 0);
+            Assert.False(Blind(5.6, 0));
+            Goes(-4, 8);
+            Assert.False(Blind(4.3, 0));
+            for (var i = 0; i < 3; i++) { battle.Commit(new EndTurnOrder()); CombatTests.Turn(battle, 0); }
+            Assert.True(Blind(4.3, 0));
+        }
+
         // Out in the open, and at the blank wall, there is nothing to look into.
         Assert.False(Blind(-3, 2));
         Assert.False(Blind(4, 5));

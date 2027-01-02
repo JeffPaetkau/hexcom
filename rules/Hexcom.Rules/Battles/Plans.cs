@@ -122,7 +122,7 @@ public sealed record ShotBack(int Enemy, double Chance, double DownChance, bool 
 
 /// <summary>What opening a door would lay him open to, as far as his side knows.</summary>
 /// <param name="Lines">Known opponents who have no line to him now and would have one through the open door, with the chance of a shot. The likeliest first.</param>
-/// <param name="Unseen">It leads indoors, and nobody of his side has looked in there this round. It says nothing about whether anybody is there.</param>
+/// <param name="Unseen">It leads indoors, and nobody of his side has looked in there in this round or the two before. It says nothing about whether anybody is there.</param>
 public sealed record DoorPlan(string DoorId, IReadOnlyList<Threat> Lines, bool Unseen);
 
 /// <summary>
