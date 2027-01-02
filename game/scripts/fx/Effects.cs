@@ -433,6 +433,13 @@ public partial class Effects : Node3D
         Jolt(0.05f);
     }
 
+    /// <summary>What is left of a pane is swept out of its frame, there.</summary>
+    public void SweepGlass(Vector3 at, Vector3 way)
+    {
+        Spray(Presets.GlassShards with { Scatter = 0.12f, Count = 14, Speed = new Vector2(0.4f, 1.5f) }, at, way);
+        Spray(Presets.GlassGlitter with { Scatter = 0.12f, Count = 10 }, at, way);
+    }
+
     /// <summary>An energy fence takes a hit, or somebody touches it.</summary>
     public void FlareField(Vector3 at, Vector3 normal)
     {
