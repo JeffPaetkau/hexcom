@@ -198,15 +198,20 @@ public partial class Marks
             if (side.Height == CoverHeight.None) continue;
             var next = new GridHex(side.Place.Hex.Neighbour(side.Side), side.Place.Y);
             var ahead = (next.At - side.Place.At).Normalized();
-            var first = at.Count;
-            for (var i = 0; i < 4; i++)
+            var chosen = side.Place.Hex == pointed;
+            // A bar on the ground, and on the hex pointed at a plate over it. Plates round its neighbours as well would be a thicket.
+            for (var plate = 0; plate <= (chosen ? 1 : 0); plate++)
             {
-                at.Add(side.Place.At + ahead * 0.44f);
-                out_.Add(ahead);
-                corner.Add(new Vector2(i is 0 or 3 ? -1f : 1f, i < 2 ? 0f : 1f));
-                what.Add(new Color(side.Height switch { CoverHeight.Full => 1f, CoverHeight.Half => 0.5f, _ => 0f }, side.Flanked ? 1f : 0f, side.Place.Hex == pointed ? 1f : 0f));
+                var first = at.Count;
+                for (var i = 0; i < 4; i++)
+                {
+                    at.Add(side.Place.At);
+                    out_.Add(ahead);
+                    corner.Add(new Vector2(i is 0 or 3 ? -1f : 1f, i < 2 ? 0f : 1f));
+                    what.Add(new Color(side.Height switch { CoverHeight.Full => 1f, CoverHeight.Half => 0.5f, _ => 0f }, side.Flanked ? 1f : 0f, chosen ? 1f : 0f, plate));
+                }
+                index.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
             }
-            index.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
         }
         if (at.Count == 0) { _shields?.Fade(); return; }
         var arrays = new Godot.Collections.Array();

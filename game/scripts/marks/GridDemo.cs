@@ -14,7 +14,7 @@ namespace Hexcom.Game;
 /// <summary>The grid on the ground of the real site, with staged people: who can go where, what covers and what a guard would notice is made up here by rough means, and not by the rules.</summary>
 /// <remarks>
 /// <code>bash run.sh 80 res://scenes/GridDemo.tscn --shot out --views yard,hall --size 3840x2160</code>
-/// The views are named in <see cref="Views"/>. <c>--clean</c> leaves the grid out, <c>--part 0.2,0.2,0.5,0.5</c> keeps a piece of the picture at its full size,
+/// The views are named in <see cref="Views"/>; <c>door-45-30-12</c> is one seen from elsewhere: yaw, pitch, metres. <c>--clean</c> leaves the grid out, <c>--part 0.2,0.2,0.5,0.5</c> keeps a piece of the picture at its full size,
 /// <c>--slide 8</c> takes so many pictures while the camera drifts (<c>--drift</c> metres a frame), <c>--time</c> measures the card with and without, <c>--without zones,cover…</c> leaves parts out, <c>--far 15</c> is how far the camera stands, <c>--lines 1</c> how strong the thin lines are.
 /// </remarks>
 public partial class GridDemo : Node3D
@@ -32,6 +32,9 @@ public partial class GridDemo : Node3D
         public (double X, double Z)? Smoke { get; init; }
         public bool Over { get; init; }
         public bool Marked { get; init; }
+
+        /// <summary>A door to stand before, on the side where the building is; the places above do not count then.</summary>
+        public string? Door { get; init; }
     }
 
     private static readonly Dictionary<string, Stage> Views = new()
@@ -50,6 +53,8 @@ public partial class GridDemo : Node3D
         ["marks"] = new(-7, 9, -7, 5, 20, -5, 7) { Distance = 8, Pitch = 45, Marked = true },
         // Somebody gets over whatever low thing is nearest to the place.
         ["vault"] = new(-7, 7, -7, 5, 20, -6, 6.5) { Distance = 14, Over = true },
+        // In the command block, before its shut front door. What covers him there has to be plain from everywhere.
+        ["door"] = new(0, 0, 0, 0, 180, 0, 0) { Open = "main", Door = "main-front" },
         ["throw"] = new(-7, 12, -7, 12, 20, -3, 5) { Guards = [(1, 1, 200)], Mates = [(-9, 13)], Blast = (0, 1) },
         ["shot"] = new(-7, 12, -7, 12, 20, -3, 5) { Guards = [(1, 1, 200)], Mates = [(-9, 13)], Shoots = true },
     };
@@ -67,6 +72,23 @@ public partial class GridDemo : Node3D
     private string _name = "";
     private int _frame;
     private Vector3 _eye;
+
+    /// <summary>A view by its name, or seen from elsewhere: <c>door-45-30-12</c> is with a yaw of 45, 30 degrees steep and from 12 m.</summary>
+    private Stage Staged(string name)
+    {
+        var words = name.Split('-');
+        var stage = Views[words[0]];
+        if (words.Length == 4) stage = stage with { Yaw = int.Parse(words[1]), Pitch = int.Parse(words[2]), Distance = int.Parse(words[3]) };
+        if (stage.Door is not { } id) return stage;
+        var door = _view.Site.Doors.First(d => d.Id == id);
+        var inside = _view.Site.Buildings.First(b => b.Id == stage.Open).Outline.Aggregate(Vector2.Zero, (sum, p) => sum + new Vector2((float)p.X, (float)p.Z) / 6f);
+        var middle = new Vector2((float)(door.A.X + door.B.X), (float)(door.A.Z + door.B.Z)) / 2f;
+        var along = new Vector2((float)(door.B.X - door.A.X), (float)(door.B.Z - door.A.Z)).Normalized();
+        var off = along.Orthogonal();
+        if (off.Dot(inside - middle) < 0f) off = -off;
+        Vector2 to = middle + off * 0.6f, from = to + along * 2f, mate = to - along * 1.6f;
+        return stage with { X = from.X, Z = from.Y, ToX = to.X, ToZ = to.Y, FocusX = to.X, FocusZ = to.Y, Mates = [(mate.X, mate.Y)] };
+    }
 
     private static string? Value(string name) => OS.GetCmdlineUserArgs() is var a && Array.IndexOf(a, name) is >= 0 and var i && i + 1 < a.Length ? a[i + 1] : null;
 
@@ -104,7 +126,7 @@ public partial class GridDemo : Node3D
         _frame = 0;
         foreach (var one in _people) one.QueueFree();
         _people.Clear();
-        var stage = Views[_name];
+        var stage = Staged(_name);
         if (Value("--far") is { } far) stage = stage with { Distance = float.Parse(far, CultureInfo.InvariantCulture) };
         if (stage.Over)
         {
@@ -202,9 +224,10 @@ public partial class GridDemo : Node3D
         }
 
         var cover = new List<CoverSide>();
-        foreach (var hex in cost.Keys.Where(h => h.DistanceTo(to) <= 2))
+        // As in the raid: round it only where one step leads.
+        foreach (var hex in _field.StepsFrom(to).Where(s => s.Kind == StepKind.Walk && cost.ContainsKey(s.To)).Select(s => s.To).Distinct().Prepend(to))
         {
-            var sides = Enumerable.Range(0, 6).Select(i => Between(hex, hex.Neighbour(i)) is var h && h > 1.35 ? CoverHeight.Full : h > 0.45 ? CoverHeight.Half : CoverHeight.None).ToArray();
+            var sides = Enumerable.Range(0, 6).Select(i => (CoverHeight)(int)_field.CoverOf(hex)[i]).ToArray();
             var flanked = guards.Any(g =>
             {
                 if (!Sees(g.At, hex, 1.5)) return false;
@@ -300,7 +323,7 @@ public partial class GridDemo : Node3D
     public override void _Process(double delta)
     {
         _frame++;
-        var ready = Views[_name].Marked ? 1000 : 30;
+        var ready = Views[_name.Split('-')[0]].Marked ? 1000 : 30;
         if (Has("--time") && _measuring) { Measure(); return; }
         var slide = int.Parse(Value("--slide") ?? "0");
         if (slide > 0 && _frame > ready) _camera.GlobalPosition = _eye + _camera.GlobalBasis.X * float.Parse(Value("--drift") ?? "0.02", CultureInfo.InvariantCulture) * (_frame - ready);
