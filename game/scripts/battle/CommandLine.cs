@@ -65,12 +65,16 @@ public sealed class CommandLine
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
         NoHud = Has("--no-hud");
+        Action = Has("--action");
         Msaa = Has("--msaa");
         QuitTest = Text("--quit-test");
         Headless = DisplayServer.GetName() == "headless";
     }
 
     public int? Seed { get; }
+
+    /// <summary>Every shot is seen from near by, and not two in five; also where nobody watches.</summary>
+    public bool Action { get; }
 
     /// <summary>Leave at a bad moment: see <see cref="Play.QuitTest"/>.</summary>
     public string? QuitTest { get; }

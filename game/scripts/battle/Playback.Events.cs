@@ -50,6 +50,7 @@ public sealed partial class Playback
     /// <summary>Send the camera where an event is about to happen, if it needs to go. True when the event should wait for it.</summary>
     private bool Attend(BattleEvent e)
     {
+        if (CutTo(e)) return true;
         switch (e)
         {
             case NoiseHeard n when _stage.Turn == Side.Hostile && n.Noise != NoiseKind.Siren && !_stage.Explained(n) && _heardAt.All(h => h.DistanceTo(n.Place) > 8):
@@ -831,6 +832,7 @@ public sealed partial class Playback
             _reaction = null;
             if (!hit && Drawn(first.Aimed) is { } missed) _hud.Pop(missed.Figure.HeadTop, "Miss", PopKind.Miss);
             if (!hit) _hud.AddLog(new LogLine($"{Capital(NameOf(first.Shooter))} fires at {NameOf(first.Aimed)}{(Drawn(first.Aimed) is null ? "" : " and misses")}.", ours ? LogKind.Ours : LogKind.Theirs));
+            SawIt(rounds.Select(r => r.StruckSoldier).OfType<int>().Any(i => Fate(i).Down || _cast.Of(i) is { Down: true }));
             Hold(hit ? 0.1 : 0.35);
             if (shooter is not null) LowerLater(first.Leaning ? 0.7 : 1.6, shooter);
         });
@@ -1079,8 +1081,10 @@ public sealed partial class Playback
             HoldUntil(() => thrower.Figure.Threw, 4, () =>
             {
                 if (thrower.Figure.Hand is { } hand && hand.DistanceTo(from) < 1.5f) from = hand;
+                if (!smoke) SeesItBurst(from, to);
                 HoldFor(Fly(), 6, () =>
                 {
+                    Action?.Done(1.5f);
                     Hold(smoke ? 0 : 0.3);
                     if (g.Leaning) LowerLater(0.4, thrower);
                 });

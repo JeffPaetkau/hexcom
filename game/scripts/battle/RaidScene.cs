@@ -346,6 +346,11 @@ public partial class RaidScene : Node3D
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch && !_asked.CameraWatch, Barriers = barriers };
         AddChild(_playback);
+        _action = new ActionCamera(new Solids(_site, fences: true), (x, z) => _site.GroundAt(x, z), () => _cast.All.Where(a => !a.Down && a.Showing != Showing.Hidden));
+        _camera.Holder = _action;
+        // Last of all, and so the first to be asked.
+        AddChild(new ActionHands(_action));
+        _playback.EveryShot = _asked.Action;
         // Before the figures: after them everybody was drawn where he had been a frame ago, and with frames of uneven length went by the length of the wrong one.
         MoveChild(_playback, _cast.GetIndex());
         if (_asked.FilmKills) _playback.Doomed += man => { GD.Print($"doomed {man.Id} {man.Feet}"); if (_dies is null) (_dies, _deathly, _kills) = (man, 0, _kills + 1); };
@@ -849,8 +854,13 @@ public partial class RaidScene : Node3D
     private Texture2D? Portrait(Side side, Role role)
         => _feed?.Portraits.Where(p => p.Key.Faction == Wardrobe.Plain(side, role).Faction && p.Key.Role == Wardrobe.Plain(side, role).Role).Select(p => p.Value).FirstOrDefault();
 
+    private ActionCamera? _action;
+    private int _actionShown;
+
     private void ApplySettings()
     {
+        // A test with hands, or a run for pictures, wants the camera where it put it.
+        _playback.Action = _asked.Action || _settings.ActionShots && !_asked.Unattended ? _action : null;
         _playback.Speed = _settings.Speed;
         Soldiers.Soldier.Blood = _effects.Blood = _settings.Blood;
         _eye.Follow = _settings.Follow && _asked.Focus is null;
@@ -1023,7 +1033,13 @@ public partial class RaidScene : Node3D
         _lap = began;
         _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null && Time.GetTicksMsec() - _askedAt > 500);
         _playback.Paused = _menu || !_started;
-        _camera.Listening = !_hud.PageOpen;
+        // A picture of its own: nothing is written over it, and nothing drawn on the ground.
+        var elsewhere = _camera.Holder is { Holding: true };
+        if (elsewhere && _hud.PageOpen) { _action!.CutBack(); elsewhere = false; }
+        _camera.Listening = !_hud.PageOpen && !elsewhere;
+        if (!_asked.NoHud && _hud.Visible == elsewhere) (_hud.Visible, _marks.Visible) = (!elsewhere, !elsewhere);
+        if (elsewhere && _asked.Action && _action!.Since >= 0.25f + 0.55f * _actionShown && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
+        else if (!elsewhere) _actionShown = 0;
         if (_retry) Again();
         _eye.Jolt(_effects.Shake);
 

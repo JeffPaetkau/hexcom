@@ -43,6 +43,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Wheel | nearer and further, from 8 to 45 metres: the nearer, the flatter it looks |
 | Home, or a double click on the ground | back to whoever is chosen |
 | C, F, or the wheel with Ctrl | all roofs off, and on again: then a house opens where one of ours or the pointer is in it, or somebody behind it |
+| Space, Escape or a click during an action shot | back to the camera from above at once. Two shots in five, every kill of ours, grenades among people and whoever is first seen are cut to; *Action shots* in the options switches it off |
 | F11 | window or fullscreen |
 | Escape | back out, or the menu: options, controls, restart, quit, credits |
 
@@ -67,6 +68,7 @@ bash run.sh 110 headless --auto --seed 11                            # a whole m
 bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms, and how long the loading took
 bash run.sh 400 headless --hand-test --skip-briefing --seed 11        # a turn and then a whole raid by made-up mouse and keys, each answer checked; --turn-only: the turn alone; with --scenario round or knife: a grenade past a corner, the knife
 bash run.sh 110 --camera-test --skip-briefing --seed 7 --shots E:/somewhere   # the camera by made-up keys, measured in every frame, and orders by the two buttons (also headless)
+bash run.sh 110 --auto --action --scenario firefight --seed 7 --shots E:/somewhere   # every shot from near by, with pictures of each and a line that says what it is of
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
 bash tools/sound/test.sh shots/raid.wav                                 # a minute of a raid to listen to; --with-him: what one of ours hears
 bash run.sh 60 res://scenes/GridDemo.tscn --views yard,hall,dark --shot E:/somewhere/grid   # the grid on the ground with staged people; --size 3840x2160, --time, --slide 8

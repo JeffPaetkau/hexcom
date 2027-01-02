@@ -52,6 +52,8 @@ public partial class RaidScene
             if (was.Left > 0) _openBuildings.Add(building.Id);
             if (was.LeftLow > 0) _lowBuildings.Add(building.Id);
         }
+        // Cut to another place the houses are there as they are to be, and do not open before one's eyes.
+        _site.AtOnce = _action is { } cut && Engine.GetProcessFrames() - cut.CutOn <= 2;
         _site.Cutaway(_openBuildings, eye, _lowBuildings);
     }
 

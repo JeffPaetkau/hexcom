@@ -22,8 +22,9 @@ public sealed class Settings
     /// <summary>Whether the camera glides to what happens off screen.</summary>
     public bool Follow { get; set; } = true;
 
+    /// <summary>Whether the picture is cut to a shot, a kill or a grenade from near by.</summary>
+    public bool ActionShots { get; set; } = true;
 
-    /// <summary>The proposed screen of about 2060 instead of the plain one. Kept only when it was chosen on the options page, not when a start asked for it.</summary>
 
     /// <summary>The way in chosen last.</summary>
     public string Way { get; set; } = "gap";
@@ -60,6 +61,7 @@ public sealed class Settings
         settings.Interface = (float)file.GetValue(Section, "interface", settings.Interface).AsDouble();
         settings.EdgePan = file.GetValue(Section, "edge_pan", settings.EdgePan).AsBool();
         settings.Follow = file.GetValue(Section, "follow", settings.Follow).AsBool();
+        settings.ActionShots = file.GetValue(Section, "action_shots", settings.ActionShots).AsBool();
         settings.Difficulty = Mathf.Clamp(file.GetValue(Section, "difficulty", settings.Difficulty).AsInt32(), 0, 2);
         settings.Force = Mathf.Clamp(file.GetValue(Section, SquadChoice.Id, settings.Force).AsInt32(), 0, 1);
         settings.Way = file.GetValue(Section, "way", settings.Way).AsString();
@@ -77,6 +79,7 @@ public sealed class Settings
     {
         new("speed", "Battle speed", OptionKind.Choice, Nearest(Speed), new[] { "Real time", "1.5x", "2x", "3x", "4x" }, "How brisk pauses, turns and waits are. Nobody walks faster than people do. Hold Space while things happen to hurry them."),
         new("follow", "Camera follows the action", OptionKind.Toggle, Follow ? 1f : 0f, null, "Glide to what happens off the screen. Your own hand on the camera always comes first."),
+        new("action", "Action shots", OptionKind.Toggle, ActionShots ? 1f : 0f, null, "The picture is cut to some shots, to kills, grenades and whoever is seen for the first time. Space or Escape cuts back."),
         new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
         new("tips", "Tips for a new player", OptionKind.Toggle, Tips ? 1f : 0f, null, "Each is shown once. Turn this off and on again to see them again."),
         new("blood", "Blood", OptionKind.Toggle, Blood ? 1f : 0f, null, "Dark stains on whoever is hit, and a little on the ground under the dead."),
@@ -102,6 +105,7 @@ public sealed class Settings
         {
             case "speed": Speed = Speeds[Mathf.Clamp((int)value, 0, Speeds.Length - 1)]; break;
             case "follow": Follow = value > 0.5f; break;
+            case "action": ActionShots = value > 0.5f; break;
             case "edge": EdgePan = value > 0.5f; break;
             case SquadChoice.Id: Force = Mathf.Clamp((int)value, 0, 1); break;
             case "difficulty": Difficulty = Mathf.Clamp((int)value, 0, 2); break;
@@ -132,6 +136,7 @@ public sealed class Settings
         file.SetValue(Section, "interface", Interface);
         file.SetValue(Section, "edge_pan", EdgePan);
         file.SetValue(Section, "follow", Follow);
+        file.SetValue(Section, "action_shots", ActionShots);
         file.SetValue(Section, "blood", Blood);
         file.SetValue(Section, "windowed", Windowed);
         file.SetValue(Section, "tips", Tips);

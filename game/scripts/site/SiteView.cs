@@ -239,6 +239,9 @@ public partial class SiteView : Node3D
         _camera = cameraPosition;
     }
 
+    /// <summary>Roofs and walls are where they are to be in this frame, and do not go there by and by.</summary>
+    public bool AtOnce { get; set; }
+
     /// <summary>Whether its roof is off, or on its way.</summary>
     public bool Opened(string building) => _open.Contains(building);
 
@@ -369,9 +372,9 @@ public partial class SiteView : Node3D
 
             // Walls sink and rise through their own height; above that there is nothing to see.
             float cut = Mathf.Min(section.Cut, 3.8f), to = Mathf.Min(section.CutTo, 3.8f);
-            var moved = Mathf.MoveToward(cut, to, delta * 14f);
+            var moved = AtOnce ? to : Mathf.MoveToward(cut, to, delta * 14f);
             var shown = moved >= 3.8f ? SiteBuildings.Whole : moved;
-            var fade = Mathf.MoveToward(section.Fade, section.FadeTo, delta * 5f);
+            var fade = AtOnce ? section.FadeTo : Mathf.MoveToward(section.Fade, section.FadeTo, delta * 5f);
             if (shown == section.Cut && fade == section.Fade) continue;
             (section.Cut, section.Fade) = (shown, fade);
             foreach (var leaf in section.Leaves) leaf.SetInstanceShaderParameter("cut_at", Mathf.Max(shown, CutLeaf));
