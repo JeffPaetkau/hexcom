@@ -54,7 +54,7 @@ public sealed partial class HudFeed
             if (_cast.Of(own.Id) is { Down: false, Through: null, Climbs: false } one) units.Add(new GridUnit(new GridHex(own.Hex, one.Feet.Y), own.Id == chosen ? UnitKind.Chosen : UnitKind.Ours, At: Under(one)));
         foreach (var contact in _stage.Contacts.Where(Cast.Drawn))
             if (_cast.Of(contact.Subject) is { Down: false, Through: null, Climbs: false, Showing: not Showing.Hidden } one)
-                units.Add(new GridUnit(new GridHex(contact.Place, one.Feet.Y), UnitKind.Theirs, contact.Mind.Awareness switch { Rules.Battles.Awareness.Alerted => Fx.NoticeLevel.Alerted, Rules.Battles.Awareness.Suspicious => Fx.NoticeLevel.Suspicious, _ => null }, Under(one), contact.Heading is { } way ? Mathf.Round((float)way) : null, contact.Heading is not null && _looksNext.TryGetValue(contact.Subject, out var next) ? next : null));
+                units.Add(new GridUnit(new GridHex(contact.Place, one.Feet.Y), UnitKind.Theirs, contact.Mind.Awareness switch { Rules.Battles.Awareness.Alerted => Fx.NoticeLevel.Alerted, Rules.Battles.Awareness.Suspicious => Fx.NoticeLevel.Suspicious, _ => null }, Under(one), contact.Heading is { } way ? Mathf.Round((float)way) : null));
         if (units.SequenceEqual(_view.Units)) return;
         _marks.ShowGrid(_view = _view with { Units = units });
     }

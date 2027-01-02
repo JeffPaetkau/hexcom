@@ -386,7 +386,7 @@ public sealed partial class Battle
             case DeclareOrder declare:
                 if (s.Activity != declare.Activity || s.Reason != declare.Reason)
                     Note(new ActivityDeclared(s.Id, declare.Activity, declare.Reason), s.Side.Flag());
-                (s.Activity, s.Reason) = (declare.Activity, declare.Reason);
+                (s.Activity, s.Reason, s.LooksNext) = (declare.Activity, declare.Reason, declare.LooksNext);
                 return;
 
             case MoveOrder:

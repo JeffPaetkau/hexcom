@@ -229,6 +229,9 @@ public sealed class Soldier
     /// <summary>In words, why he is doing what he is doing: his mind says so, and the summary or a debug view can show it.</summary>
     public string Reason { get; internal set; } = "";
 
+    /// <summary>Which way he means to look at the end of his next turn, if nothing disturbs him. His mind says so, where his habits settle it.</summary>
+    internal double? LooksNext { get; set; }
+
     public HeldArc? Held { get; internal set; }
 
     /// <summary>The arc he last held, on overwatch or in ambush, if he has done nothing else of his own accord since and the trap was not sprung. Ending his turn takes it up again.</summary>

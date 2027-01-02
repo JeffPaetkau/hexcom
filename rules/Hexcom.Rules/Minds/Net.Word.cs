@@ -33,10 +33,15 @@ internal sealed partial class Net
 
     public bool KnowsCoreGone(int soldier) => _coreGone.Contains(soldier);
 
-    public void CoreMissed(IEnumerable<int> knowers, bool onAir)
+    public void CoreMissed(IEnumerable<int> knowers, int round, bool onAir)
     {
         _coreOnAir |= onAir;
-        foreach (var id in knowers) _dirty |= _coreGone.Add(id);
+        foreach (var id in knowers)
+        {
+            _dirty |= _coreGone.Add(id);
+            Learn(id, round);
+        }
+
         if (onAir) _words++;
     }
 
@@ -275,9 +280,10 @@ internal sealed partial class Net
 
         _wordsAnswered = _words;
         _toSend = (round, caller, reached.ToList(), false);
+        StartChase(caller, place, round, reached);
 
         // By then what they know of the place may be old. It is where they are sent now.
-        if (Grave(caller)) HeardFight(round - 1, place, 10, reached.Append(caller).Where(id => !_reports.Values.Any(r => r.KnownBy.Contains(id) && round - r.Round <= 1)).ToList());
+        if (Grave(caller) && !KnowsCoreGone(caller)) HeardFight(round - 1, place, 10, reached.Append(caller).Where(id => !_reports.Values.Any(r => r.KnownBy.Contains(id) && round - r.Round <= 1)).ToList());
         _dirty = true;
     }
 
@@ -289,6 +295,7 @@ internal sealed partial class Net
     public Hex? OrdersDue(Soldier me, int round)
     {
         if (InCharge != me.Id) return null;
+        if (ChaseDue(me, round) is { } gone) return gone;
         var near = _known.TryGetValue(me.Id, out var fronts) ? Nearest(fronts, me.Hex) : null;
 
         // One of theirs is down, or was shot at, and those he sent say nothing: he does not wait to be called again.

@@ -148,7 +148,8 @@ public sealed record CallOrder(Channel Channel = Channel.Radio, int? About = nul
 public sealed record LeaveOrder : Order;
 
 /// <summary>Free: say what he is up to and why, for the opponents who can read him and for the summary.</summary>
-public sealed record DeclareOrder(Activity Activity, string Reason = "") : Order;
+/// <param name="LooksNext">Which way he will look at the end of his next turn, if nothing disturbs him and that is settled.</param>
+public sealed record DeclareOrder(Activity Activity, string Reason = "", double? LooksNext = null) : Order;
 
 /// <summary>
 /// The squad's turn is over, for all of them at once, whoever is chosen: each keeps a share of what he has left for acting out of turn. For a guard it ends his own

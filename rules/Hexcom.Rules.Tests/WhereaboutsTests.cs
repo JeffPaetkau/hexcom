@@ -188,4 +188,44 @@ public sealed class WhereaboutsTests
         Assert.True(battle.SawFall(0, 2), "he never came upon him");
         Assert.DoesNotContain(battle.Log, e => e is ContactChanged { Contact.How: LearnedBy.Body });
     }
+
+    [Fact]
+    public void Where_a_watched_guard_will_look_next_is_where_he_looks()
+    {
+        var (told, turned) = (0, 0);
+        for (var seed = 1; seed <= 4; seed++)
+        {
+            // Two of ours lie far off and watch a sentry, who has nothing to do all night.
+            var roster = new[] { Rosters.Ours(new(-30, 0), 90, name: "One") with { Stance = Stance.Crouching }, Rosters.Ours(new(0, 30), 0, name: "Two") with { Stance = Stance.Crouching }, Rosters.Theirs(new(0, 0), 45, alertness: Alertness.Relaxed) with { Role = Role.Sentry } };
+            var battle = new Battle(Plans.Empty(36), roster, seed);
+            var mind = new Hexcom.Rules.Minds.HostileMind(seed);
+            Assert.Null(battle.View(Side.Player).LooksNext(2));
+            double? next = null;
+            for (var round = 0; round < 12; round++)
+            {
+                var before = battle.Everyone[2].Facing;
+                battle.Commit(new EndTurnOrder());
+                for (var orders = 0; battle.Turn == Side.Hostile; orders++)
+                {
+                    Assert.True(orders < 30);
+                    if (battle.Window is not null) QuietTests.Settle(battle);
+                    else battle.Commit(mind.Decide(battle.View(Side.Hostile), battle.Active!));
+                }
+
+                Assert.True(battle.Everyone[2].Alertness == Alertness.Relaxed);
+                if (next is { } said)
+                {
+                    told++;
+                    if (Bearing.Apart(before, said) > 20) turned++;
+                    Assert.InRange(Bearing.Apart(said, battle.Everyone[2].Facing), 0, 10.1);
+                }
+
+                next = battle.View(Side.Player).LooksNext(2);
+                Assert.True(next is null == battle.View(Side.Player).MayTurnRound(2), $"{seed} {round} {next} {battle.View(Side.Player).ContactOn(2)}");
+                Assert.Null(battle.View(Side.Hostile).LooksNext(2));
+            }
+        }
+
+        Assert.True(told > 30 && turned > 10, $"{told} {turned}");
+    }
 }
