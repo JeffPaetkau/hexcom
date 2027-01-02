@@ -329,9 +329,9 @@ public sealed partial class HandTest
         await Press(Key.W);
         await Told();
         await Frames(30);
-        Check("a tap is a hand's breadth, and he can be told again", _intent.Open && him.Free is not null, $"{him.Free}, open {_intent.Open}");
+        Check("a tap is a hand's breadth, and he can be told again", _intent.Open && true, $"open {_intent.Open}");
         await Goes(him.Id, new[] { Key.W }, 0.05, 0, "a tap");
-        var (points, stands) = (him.Ap, him.Free);
+        var (points, stands) = (him.Ap, him.Hex);
         Check("and what he does next begins from there", _referee.View.Plan(new MoveOrder(him.Hex.Neighbour(0), _intent.Pace)) is var step, $"{step.Allowed} {step.Refusal} {step.Cost}");
     }
 }

@@ -376,7 +376,7 @@ public partial class RaidScene : Node3D
             _still = 0;
             _tips.Heed(e, _stage);
             // What was shown, in the log: when somebody says that a thing looked wrong it can be found again.
-            if ((!_asked.Unattended || _asked.Tell) && e is not (NoiseHeard or ContactChanged or HealthSeen or Stepped { Free: true }))
+            if ((!_asked.Unattended || _asked.Tell) && e is not (NoiseHeard or ContactChanged or HealthSeen))
                 Diary.Write($"  {e}");
         };
 

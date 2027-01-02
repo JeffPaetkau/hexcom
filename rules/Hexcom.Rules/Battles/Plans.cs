@@ -132,16 +132,6 @@ public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int Stan
     /// <summary>Which way he would be facing at the end, as far as his side can tell: as he walked, or toward somebody he comes upon.</summary>
     public double EndFacing { get; init; }
 
-    /// <summary>For a walk by hand: how far it goes on the plan, and what stops it short of what was asked, or null.</summary>
-    public double Metres { get; init; }
-
-    public string? Stops { get; init; }
-
-    /// <summary>For a walk by hand: the friends who make room for him on the way, to where, and from when to when.</summary>
-    public IReadOnlyList<MakesRoom> Room { get; init; } = System.Array.Empty<MakesRoom>();
-
-    /// <summary>For a walk by hand: its price before it is rounded to points.</summary>
-    internal double Exactly { get; init; }
 }
 
 /// <summary>A way he cannot finish this turn.</summary>

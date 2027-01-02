@@ -27,10 +27,6 @@ public sealed partial class Battle
         if (Phase != Phase.Order || Turn != Side.Player || Someone(soldier) is not { Side: Side.Player, InPlay: true } chosen) return false;
         if (chosen == Active) return true;
 
-        // Whoever is walked by hand has to stop first, and somebody may have something to say to that.
-        if (_walk is not null && Plan(new HaltOrder()).Allowed) Commit(new HaltOrder());
-        if (Phase != Phase.Order || !chosen.InPlay) return false;
-        _walk = null;
         Active = chosen;
         return true;
     }
@@ -59,7 +55,6 @@ public sealed partial class Battle
         _passedUp.Clear();
         _ranInto.Clear();
         _fired.Clear();
-        _walk = null;
         MarkTheUnaware();
         Note(new SideTurnBegan(side, Round), Sides.Both);
     }
@@ -180,8 +175,6 @@ public sealed partial class Battle
         soldier.TiredBy = TiresBy(soldier);
         soldier.Ap = Soldier.FullTurn - soldier.TiredBy;
         soldier.MetresRun = 0;
-        soldier.Walked = 0;
-        soldier.Swivel = Rules.Moving.TurnsPerMetre;
         soldier.Bank = 0;
         soldier.Ran = soldier.Winded = false;
         _shotsOut.Remove(soldier.Id);

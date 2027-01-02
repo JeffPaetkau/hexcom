@@ -413,7 +413,7 @@ public sealed partial class Playback
     private void Step(Stepped s)
     {
         using var part = Stalls.Of("play.step");
-        if (s.Free)
+        if (false)
         {
             Stride(s);
             return;

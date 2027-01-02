@@ -88,7 +88,7 @@ public class PeekTests
     [Fact]
     public void Walking_crouching_and_the_end_of_his_turn_take_him_back_first()
     {
-        foreach (var order in new Order[] { new StrideOrder(180), new MoveOrder(new Point(0, 3).Hex()), new StanceOrder(Stance.Crouching), new EndTurnOrder(), new OverwatchOrder(180, 60) })
+        foreach (var order in new Order[] { new MoveOrder(new Point(0, 3).Hex()), new StanceOrder(Stance.Crouching), new EndTurnOrder(), new OverwatchOrder(180, 60) })
         {
             var battle = Corner();
             battle.Commit(new LeanOrder(Hand.Right));
@@ -208,8 +208,6 @@ public class PeekTests
         Assert.Equal((3, 0), (again.Cost, again.Heard));
 
         // Nobody gets through it, and he goes away.
-        Do(battle, new StrideOrder(0));
-        Assert.True(battle.Everyone[0].Where.Plan.Z > -0.7);
         Do(battle, new MoveOrder(new Point(3.46, 3).Hex()));
         Assert.True(battle.Field.IsCracked("d"));
         Assert.Equal(0, Seen(battle, 0, 1));
@@ -281,7 +279,7 @@ public class PeekTests
         // Before an open door it is a lean, and beside its frame one with something to look round.
         Assert.IsType<LeanOrder>(Peek(Room(Hung(open: true))).Order);
         var beside = Room(Hung(open: true), Rosters.Theirs(new(-3.46, -5), 0));
-        Do(beside, new StrideOrder(90, 1, KeepFacing: true));
+        Do(beside, new MoveOrder(beside.Everyone[0].Hex.Neighbour(1), KeepFacing: true));
         var round = Peek(beside, Hand.Left);
         Assert.True(round is { Allowed: true, Peek.Round: true, Cost: 3 }, round.Refusal);
         Do(beside, round.Order);

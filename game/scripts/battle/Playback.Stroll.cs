@@ -114,7 +114,7 @@ public sealed partial class Playback
     /// ordered on meanwhile he went half a metre after the key was let go.
     /// </summary>
     public float StrollLeft(int soldier)
-        => (_stroll?.Who == soldier ? _stroll.Left : 0) + _waiting.OfType<Stepped>().Where(s => s.Free && s.Soldier == soldier).Sum(s => Flat(s.ToSpot.ToVector() - s.FromSpot.ToVector()));
+        => (_stroll?.Who == soldier ? _stroll.Left : 0);
 
     private static float Flat(Vector3 by) => new Vector2(by.X, by.Z).Length();
 
@@ -192,7 +192,7 @@ public sealed partial class Playback
     {
         _sinceSet += delta;
         // Told to walk from his knee he gets up as he sets off: on the clock it is one after the other, and he would stand there for half a second after the key.
-        if (_stroll is null && _acts.Count == 0 && _waiting is [StanceChanged up, Stepped { Free: true } first, ..] && up.Soldier == first.Soldier)
+        if (_stroll is null && _acts.Count == 0 && _waiting is [StanceChanged up, Stepped { Ticks: < 0 } first, ..] && up.Soldier == first.Soldier)
         {
             _waiting.RemoveRange(0, 2);
             foreach (var e in new BattleEvent[] { up, first })
@@ -207,7 +207,7 @@ public sealed partial class Playback
         for (var i = 0; i < _waiting.Count;)
         {
             var item = _waiting[i];
-            if (item is Stepped { Free: true } s && s.Soldier == walk.Who)
+            if (item is Stepped { Ticks: < 0 } s && s.Soldier == walk.Who)
             {
                 _waiting.RemoveAt(i);
                 _stage.Apply(s);
