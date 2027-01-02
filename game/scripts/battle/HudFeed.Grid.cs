@@ -78,7 +78,7 @@ public sealed partial class HudFeed
     private IReadOnlyList<GridHex> LeavesOf(Soldier me)
     {
         if (_survey.Reach is not { } reach) return [];
-        var (asked, cost) = (Leaving, _survey.ToLeave);
+        var (asked, cost) = (Leaving, _survey.ToLeave(me.Id));
         if (ReferenceEquals(reach, _leaves.Reach) && _leaves.Asked == asked && _leaves.Cost == cost) return _leaves.Shown;
         IReadOnlyList<GridHex> hexes = !asked ? [] : reach.All.Where(r => r.ApAfter >= cost && _survey.WayOut(r.Hex) is not null).Select(r => r.Hex)
             .Concat(me.Ap >= cost && _survey.WayOut(me.Hex) is not null ? [me.Hex] : []).Distinct().Select(On).ToList();

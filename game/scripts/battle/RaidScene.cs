@@ -369,7 +369,7 @@ public partial class RaidScene : Node3D
         var field = _referee.View.Field;
         _footing = new Footing(field, _site);
         _stage = new Stage();
-        _survey = new Survey(_referee.View);
+        _survey = new Survey(_referee.View) { Taken = () => _referee.Busy };
         _referee.Prepare = _survey.Prepare;
         var wardrobe = _wardrobe = new Wardrobe(_roster);
         var solids = _solids = new Solids(_site);
