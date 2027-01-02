@@ -19,6 +19,10 @@ public sealed class Audit
     private readonly HashSet<double>[] _faced;
     private readonly HashSet<Stance>[] _stood;
     private readonly Field _was;
+    private readonly Dictionary<int, int> _fell = new();
+
+    /// <summary>Doors that were opened since the last time and are shut again, as when something is thrown in: what was seen through them was seen.</summary>
+    private readonly List<string> _openedBetween = new();
     private int _read;
 
     public Audit(Battle battle)
@@ -64,7 +68,11 @@ public sealed class Audit
             if (e is Stepped t) _faced[t.Soldier].Add(t.Facing);
             if (e is Turned u) _faced[u.Soldier].Add(u.To);
             if (e is StanceChanged c) _stood[c.Soldier].Add(c.Stance);
+            if (e is WentDown { FoundSo: false } w) _fell.TryAdd(w.Soldier, w.At);
         }
+
+        _openedBetween.Clear();
+        _openedBetween.AddRange(fresh.OfType<DoorMoved>().Where(d => d.Open && !_battle.Field.IsOpen(d.DoorId) && !_was.IsOpen(d.DoorId)).Select(d => d.DoorId).Distinct());
 
         foreach (var s in _battle.Everyone)
         {
@@ -126,7 +134,8 @@ public sealed class Audit
     private bool Line(Soldier o, Where from, Where to, IEnumerable<Stance> stances)
         => Away(from, to) <= 40.5
            && (o.Side == Side.Player || o.Alertness == Alertness.Combat || Away(from, to) <= 4 || _faced[o.Id].Any(f => Bearing.Of(from, to) is not { } b || Bearing.Apart(b, f) <= 60.1))
-           && _stood[o.Id].Any(a => stances.Any(b => _battle.Field.Exposure(from, a, to, b, true, true) >= 0.05 || _was.Exposure(from, a, to, b, true, true) >= 0.05));
+           && _stood[o.Id].Any(a => stances.Any(b => _battle.Field.Exposure(from, a, to, b, true, true) >= 0.05 || _was.Exposure(from, a, to, b, true, true) >= 0.05
+                                                         || _openedBetween.Any(id => new[] { _was, _battle.Field }.Any(f => f.Suppose(id, true, () => f.Exposure(from, a, to, b, true, true)) >= 0.05))));
 
     private bool NearOrInSight(Side side, Point place, double ears)
         => _battle.Everyone.Any(o => o.Side == side && _been[o.Id].Any(h =>
@@ -289,7 +298,10 @@ public sealed class Audit
                 _ => false,
             };
             // What he only left behind him moves nobody's idea of where he is.
-            var known = _battle.Everyone.Any(f => f.Side == s.Side && f.InPlay && _held[f.Id].Any(h => h.Subject == c.Subject && h.Rung >= Rung.Searching));
+            // Somebody who in the meantime has found the place empty where he was thought to be has no idea left, and then a trace is one. But not of what was before he was last seen.
+            bool Emptied(Soldier f) => fresh.OfType<ContactChanged>().Any(e => e.Subject == c.Subject && e.Contact.Rung == Rung.Unaware && (e.Observer == f.Id || f.Side == Side.Player && _battle.Everyone[e.Observer].Side == Side.Player));
+            var since = c.How == LearnedBy.Body ? _battle.Everyone.Where(f => f.Side == s.Side && f.Down && Away(f.Hex, c.Place) < 1.5).Select(f => _fell.GetValueOrDefault(f.Id)).DefaultIfEmpty(0).Max() : int.MaxValue;
+            var known = _battle.Everyone.Any(f => f.Side == s.Side && f.InPlay && _held[f.Id].Any(h => h.Subject == c.Subject && h.Rung >= Rung.Searching && (!Emptied(f) || h.At >= since)));
             if (c.How is LearnedBy.Sign or LearnedBy.Body && known) That(fresh.Any(e => e is PowerCut), what, $"{s} takes {subject} to be at {c.Place} by {c.How}, though his side knew better");
 
             That(came, what, $"{s} holds {subject} at {c.Place} by {c.How}, blur {c.Blur:F1}, and could not");

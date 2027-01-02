@@ -346,7 +346,7 @@ public sealed partial class Battle
         victim.Bank = victim.Ap = 0;
         victim.Held = null;
         Tell(who => new WentDown(victim.Id, who) { OutCold = victim.OutCold, Quietly = quietly }, by, audience, knows.Value, at);
-        _downedBy[victim.Id] = by?.Id;
+        _downedBy[victim.Id] = (by?.Id, at);
         MissAFriend(victim);
         foreach (var side in new[] { Side.Player, Side.Hostile })
             if (audience.Includes(side)) _fallKnown.Add((side, victim.Id));
@@ -452,7 +452,9 @@ public sealed partial class Battle
         var landed = Lands(Field, arc, aimed, Smear(aimed, Metres(thrower.Where, aimed) * Rules.Grenades.Scatter)).At;
         // Where he meant it to go, and not where it bounced to: that may be behind him.
         thrower.Facing = Bearing.Of(thrower.Where, aimed) ?? thrower.Facing;
-        Note(new GrenadeThrown(thrower.Id, arc.From, Field.Stand(landed), arc.Peak, 10, kind) { Leaning = arc.Leans }, Audience(thrower), Math.Max(at - 10, _log.Count > 0 ? _log[^1].At : 0));
+        // It is in the air for the last of the time, and no longer than there is since the last thing that is told already.
+        var leaves = Math.Min(at, Math.Max(at - 10, _log.Count > 0 ? _log[^1].At : 0));
+        Note(new GrenadeThrown(thrower.Id, arc.From, Field.Stand(landed), arc.Peak, Math.Max(1, at - leaves), kind) { Leaning = arc.Leans }, Audience(thrower), leaves);
         return landed;
     }
 
