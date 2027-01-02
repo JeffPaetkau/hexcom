@@ -420,7 +420,7 @@ side by side.
   near a handset (that of a fallen guard counts), or is within earshot of whoever gives the orders by voice. `OrderSaid`: `Close` a way out (`ExitId`, `People`), `Follow` from a landmark, `GoTo` a landmark;
   `Close` first. It is what was said and nothing more: no place of anybody, no answer, no word of who arrived. Of a second order only what is new is said. Whoever leads settles who goes where before he
   speaks, so what is heard is what is ordered; if it is cut short, nobody hears it and nobody goes.
-- `view.WaysOut(soldier)`: every way out by walking distance, the nearest first. `Manned`: one of them was seen or heard within 12 m of its last 30 m in the last four rounds and is not known to be down; false
+- `view.WaysOut(soldier)`: every way out by walking distance, the nearest first, with what it costs him walking (`Cost`). `Manned`: one of them was seen or heard within 12 m of its last 30 m in the last four rounds and is not known to be down; false
   says nothing. `OrderedClosed`: the round in which the squad heard it ordered closed. Which one to take is for the player.
 - **Who has no idea of us does not fire.** `MayFireBack` is No for a guard who was not alerted when he was last read, as long as there is no alarm. He is in `Back` only if the order gives him away, and then
   with `IfHeNotices`: what there is to name is the notice (`Witnesses`). Whoever a grenade would hurt, or burst within 10 m of, is in `Back` with a snap shot.

@@ -259,6 +259,10 @@ alarm makes it harder and does not end it.
   Jeff found the specialists on Normal about right; before the paces the bot won 73 of 160 there, 115 on Easy and 22 on Hard.
 - Ends: out with the core (won, better with everyone alive), everyone down (lost), out without it (abandoned). Then a summary.
 
+**Out, and how much it takes.** A way out is drawn round exactly the hexes one can leave from. Once the core is ours, or somebody is near one, the hexes from which he still gets out this turn are marked
+apart, and the card of such a hex says first what he has left after leaving, or that it is too little. A right click there asks whether he is to go and leave or only to go, since leaving is not taken back. End
+turn says so once if somebody stands there with the points to leave. The line at the top says in how many turns whoever has the core is out, walking.
+
 ## Enemy minds
 
 - Each enemy acts only on his own contacts and what he has been told. No cheating.

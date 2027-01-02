@@ -3,6 +3,8 @@ using System.Threading.Tasks;
 using Godot;
 using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game.Play;
 
@@ -24,6 +26,13 @@ public sealed partial class HandTest
 
         if (view.Mission.Core is CoreState.Carried or CoreState.Out) { await GoingOut(); return; }
 
+        if (view.Active is { } at && view.Field.Site.Doors.Where(d => !view.Field.IsOpen(d.Id) && view.Plan(new DoorOrder(d.Id)) is { Allowed: false })
+                .Select(d => (Door: d, Plan: view.Plan(new GoToOrder(new DoorOrder(d.Id), _intent.Pace)))).Where(t => t.Plan is { Allowed: true, First: not null }).OrderBy(t => t.Plan.Cost).FirstOrDefault() is { Plan: not null } far)
+        {
+            await ToADoor(at, far.Door, far.Plan);
+            return;
+        }
+
         // One step before it, where somebody can get there now.
         if (view.Active is not { } me || view.Round == 1) return;
         var before = view.Reach(me, _intent.Pace).All.Where(r => r.Cost > 0 && view.ExitAt(r.Hex) is null && Enumerable.Range(0, 6).Any(i => view.ExitAt(r.Hex.Neighbour(i)) is not null)).OrderBy(r => r.Cost).Select(r => (Hex?)r.Hex).FirstOrDefault();
@@ -33,6 +42,26 @@ public sealed partial class HandTest
         var leave = _intent.Actions.FirstOrDefault(a => a.Id == "leave");
         GD.Print($"hand: {me.Name} has {me.Ap}, {leave?.Word}, {leave?.Cost} AP, {leave?.Refusal}");
         Check("one step before it the button says so, with the price of both", _referee.View.Active?.Hex != to || leave is { Word: "1 step short", Cost: > 5, Refusal: { } why } && why.StartsWith("One step short"));
+    }
+
+    /// <summary>A shut door further off: pointed at, its card has one price for going there and opening it, and one click does both.</summary>
+    private async Task ToADoor(Soldier me, Door door, OrderPlan plan)
+    {
+        var field = _referee.View.Field;
+        await Point(Hex.At((door.A.X + door.B.X) / 2, (door.A.Z + door.B.Z) / 2));
+        var foot = field.Stand(plan.First!.At).ToVector();
+        foreach (var high in new[] { 1.2f, 1.7f, 0.7f })
+        {
+            await Move(_camera.Lens.UnprojectPosition(new Vector3((float)(door.A.X + door.B.X) / 2, foot.Y + high, (float)(door.A.Z + door.B.Z) / 2)));
+            if (_intent.Direct is not null) break;
+        }
+        var card = _hud.State.Hover;
+        GD.Print($"hand: {me.Name} {me.Ap} AP, {door.Id}: {card?.Does}, {card?.Cost} AP; {card?.Way}; {string.Join("; ", card?.Risks.Select(r => r.Words) ?? [])}");
+        Check("a door further off: one price for going there and opening it", card is { Does: not null, Way: not null } && card.Cost == plan.Cost, $"{card?.Cost} {plan.Cost} {_intent.HoverDoor} {_intent.Hover}");
+        await Picture();
+        await Right(_at);
+        for (var i = 0; i < 1500 && !(_intent.Open && !_referee.Busy); i++) await Frames(1);
+        Check("and he has gone there and opened it, or stopped before it", field.IsOpen(door.Id) || _referee.View.EventsFrom(0).OfType<StoppedBefore>().Any(), $"{_stage.OwnOf(me.Id)?.Hex} {plan.First!.At}");
     }
 
     /// <summary>The core is ours: pointed at, a hex of the way out says whether he gets out, and a right click asks what is meant.</summary>
