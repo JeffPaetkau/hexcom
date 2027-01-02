@@ -82,6 +82,8 @@ public sealed partial class HandTest
         var reach = _referee.View.Reach(me, _intent.Pace).All.Where(r => r.Cost > 0 && r.Hex != me.Hex).Select(r => r.Hex).ToHashSet();
         int seen = 0, right = 0;
         var wrong = "";
+        // All the way round, for from most sides there is no floor to be seen in the gap.
+        for (var turn = 0; turn < 8; turn++, _camera.Turn(1), await Still())
         foreach (var hex in reach.Where(h => h.Point().DistanceTo(new((a.X + b.X) / 2, (a.Y + b.Y) / 2)) < 4).OrderBy(h => h.Point().DistanceTo(door.A)).ToList())
         {
             Vector3 eye = _camera.Lens.GlobalPosition, foot = _referee.View.Field.Stand(hex).ToVector();
