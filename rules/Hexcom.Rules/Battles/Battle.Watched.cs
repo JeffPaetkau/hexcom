@@ -57,10 +57,18 @@ public sealed partial class Battle
     private int SavedAtMost(int guard) => _seenSpent.TryGetValue(guard, out var spent) ? Kept(Math.Max(0, Soldier.FullTurn - spent)) : Rules.Turns.OpeningBank;
 
     /// <summary>
-    /// Whether a guard could fire out of turn, as far as the squad can know. No: he has been seen to, or has spent so much before their eyes that no shot is left. Yes: somebody had him in
+    /// Whether a guard could fire out of turn, as far as the squad can know. No: he has been seen to, or has spent so much before their eyes that no shot is left, or has no idea of anybody. Yes: somebody had him in
     /// view all through his turn, and he has. Perhaps: nobody did. Null for somebody of whom nobody knows where he is.
     /// </summary>
     internal FiresBack? MayFireBack(int enemy)
+        => ContactOf(Side.Player, _everyone[enemy]) is { Rung: >= Rung.Searching } contact && NotAlerted(contact) ? FiresBack.No : CouldFireBack(enemy);
+
+    /// <summary>When last anybody could read him he was not alerted, and there has been no alarm since. He does not fire before he has noticed somebody.</summary>
+    private bool NotAlerted(Contact contact)
+        => !_alarm && MindOf(contact).Alertness is < Alertness.Combat && !_firedAt.Any(f => f.Key.Item1 == contact.Subject && Round - f.Value <= Rules.Noticing.CombatCools);
+
+    /// <summary>The same by his points alone, for when an order gives somebody away to him.</summary>
+    private FiresBack? CouldFireBack(int enemy)
     {
         if (ContactOf(Side.Player, _everyone[enemy]) is not { Rung: >= Rung.Searching } contact) return null;
         if (_seenToFireBack.Contains(enemy) && ShotOut(_everyone[enemy])) return FiresBack.No;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Rules.Battles;
 
@@ -108,6 +109,12 @@ public sealed record OrderPlan(
 /// <param name="IfLooking">He was last seen looking another way, a round ago or more, and would see it if he has turned since.</param>
 public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung After, bool FromMemory = false, bool FromLitRoom = false, bool IfLooking = false);
 
+/// <summary>A way out for one of ours.</summary>
+/// <param name="Metres">How far he would have to walk to where he can leave by it.</param>
+/// <param name="Manned">One of them has been seen or heard by that way lately, and is not known to be down. False says nothing: nobody may have looked.</param>
+/// <param name="OrderedClosed">The round in which the squad last overheard the order to close it. Whether anybody has got there is not known.</param>
+public sealed record WayOut(Place Exit, double Metres, bool Manned, int? OrderedClosed);
+
 /// <summary>Whether a guard could still fire out of turn, as far as the squad can know.</summary>
 public enum FiresBack
 {
@@ -129,6 +136,9 @@ public sealed record ShotBack(int Enemy, double Chance, double DownChance, bool 
 {
     /// <summary>Yes, or only perhaps. Somebody of whom it is known that he cannot is not in the list.</summary>
     public FiresBack May { get; init; } = FiresBack.Yes;
+
+    /// <summary>He has no idea of anybody yet, and fires only if this gives him away: what there is to say is that he would notice, see <see cref="OrderPlan.Witnesses"/>.</summary>
+    public bool IfHeNotices { get; init; }
 
     /// <summary>
     /// For somebody heard or seen only lately, who would have no line from there and may by now be where he has one: the hex it is about. There is no chance to give then, and

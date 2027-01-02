@@ -280,7 +280,7 @@ internal sealed partial class Net
 
         _wordsAnswered = _words;
         _toSend = (round, caller, reached.ToList(), false);
-        StartChase(caller, place, round, reached);
+        StartChase(caller, place, round, reached.ToList());
 
         // By then what they know of the place may be old. It is where they are sent now.
         if (Grave(caller) && !KnowsCoreGone(caller)) HeardFight(round - 1, place, 10, reached.Append(caller).Where(id => !_reports.Values.Any(r => r.KnownBy.Contains(id) && round - r.Round <= 1)).ToList());

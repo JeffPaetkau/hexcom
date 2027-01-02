@@ -154,6 +154,9 @@ public sealed record NoticeRules
     /// <summary>Times these distances for a guard who has been suspicious once and found nothing.</summary>
     public double WarierBy { get; init; } = 1.5;
 
+    /// <summary>With the power off they carry lamps: this near before him a guard sees one who crouches as he sees one who stands. 0: they have none.</summary>
+    public double LampMetres { get; init; } = 15;
+
     /// <summary>Times these distances for somebody looking out of a lit room into the dark.</summary>
     public double LitRoom { get; init; } = 0.5;
 
@@ -510,7 +513,10 @@ public sealed record MissionRules
     public int ReliefAfter { get; init; } = 5;
 
     /// <summary>Rounds from the lights going out to the relief team, if no alarm has brought it sooner: the station has stopped answering.</summary>
-    public int ReliefAfterPower { get; init; } = 10;
+    public int ReliefAfterPower { get; init; } = 5;
+
+    /// <summary>What the lights going makes of every guard: he is suspicious at once, though not of anybody.</summary>
+    public Alertness InTheDark { get; init; } = Alertness.Alert;
 
     /// <summary>
     /// Once the alarm is up the core's stand locks itself: whoever frees it works to the end of his turn and has it at the start of his next. Before

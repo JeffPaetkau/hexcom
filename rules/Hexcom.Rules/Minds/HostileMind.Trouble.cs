@@ -193,7 +193,8 @@ public sealed partial class HostileMind
 
             if (intent.Target is { } target && (intent.ShootFirst || intent.End == me.Hex) && live.Any(t => t.Id == target))
             {
-                if (intent.ShootStance != me.Stance && Can(view, new StanceOrder(intent.ShootStance)))
+                // Up or down for it once from here. If there is still no shot then there is none, and he does not bob.
+                if (intent.ShootStance != me.Stance && head.Futile.Add(Head.HasBobbed) && Can(view, new StanceOrder(intent.ShootStance)))
                     return Again(head, new StanceOrder(intent.ShootStance), activity, words, intent.Detail);
                 var fire = new FireOrder(target, intent.Mode);
                 var plan = view.Plan(fire);

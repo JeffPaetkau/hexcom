@@ -72,7 +72,7 @@ public sealed partial class Battle
         if (!alerted)
         {
             var share = (guard.Warier ? n.WarierBy : 1) * (guard.Coughs ? Rules.Quiet.CoughingEyes : 1) * (LooksOutOfLight(guard.At, place, metres) ? n.LitRoom : 1);
-            notice = n.At(metres, Bearing.Of(guard.At, place) is { } toward ? Bearing.Apart(guard.Facing, toward) : 0, stance == Stance.Crouching, share);
+            notice = n.At(metres, Bearing.Of(guard.At, place) is { } toward ? Bearing.Apart(guard.Facing, toward) : 0, stance == Stance.Crouching && !(_powerCut && metres <= n.LampMetres && metres > n.AllRoundMetres), share);
         }
 
         return notice != NoticeLevel.Nothing && field.Exposure(guard.At, guard.Stance, place, stance, alerted, alerted) >= n.LeastExposure ? notice : NoticeLevel.Nothing;

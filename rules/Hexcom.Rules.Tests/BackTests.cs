@@ -120,6 +120,34 @@ public class BackTests
         Assert.True(alerted > 3, $"{alerted}");
     }
 
+    [Fact]
+    public void A_sentry_who_has_no_idea_of_us_is_not_said_to_fire_out_of_turn_before_he_has_noticed_somebody()
+    {
+        // In his view at 20 m: he stands a good way off before him, and he would notice.
+        var battle = Facing(Alertness.Relaxed, 1, 30);
+        Assert.Equal(FiresBack.No, battle.View(Side.Player).MayFireBack(1));
+        var far = battle.Plan(new MoveOrder(QuietTests.At(battle, 0, 4), Gait.Crouched));
+        Assert.Empty(far.Back);
+        var near = battle.Plan(new MoveOrder(QuietTests.At(battle, 14, 0), Gait.Walk));
+        Assert.Contains(near.Witnesses, w => w is { Enemy: 1 });
+        Assert.All(near.Back, b => Assert.True(b.IfHeNotices));
+        Assert.All(Facing(Alertness.Combat, 1).Plan(new FireOrder(1, "Snap")).Back, b => Assert.False(b.IfHeNotices));
+    }
+
+    [Fact]
+    public void Whoever_a_grenade_hurts_or_bursts_beside_is_said_to_answer_with_a_snap_shot()
+    {
+        var battle = Facing(Alertness.Alert, 1, 16);
+        foreach (var off in new[] { 2.0, 5 })
+        {
+            var toss = battle.Plan(new ThrowOrder(QuietTests.At(battle, 16, off)));
+            Assert.True(toss.Allowed, toss.Refusal);
+            if (toss.Blast!.Victims.Any(v => v.Soldier == 1 && v.DownChance > 0.995)) continue;
+            var back = Assert.Single(toss.Back);
+            Assert.True(back is { Enemy: 1, IfHeNotices: false, Mode.Name: "Snap" }, $"{back}");
+        }
+    }
+
     // ---- the station ----
 
     [Fact]

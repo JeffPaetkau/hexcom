@@ -338,6 +338,32 @@ public sealed record CoreTaken(int By) : BattleEvent;
 /// <param name="Noticed">Those of the garrison who notice at once. The squad is not told who they are, only that it will be noticed.</param>
 public sealed record RelaySilent(int? By, IReadOnlyList<int> Noticed) : BattleEvent;
 
+/// <summary>What an order of theirs is about.</summary>
+public enum Said
+{
+    /// <summary>To close a way out.</summary>
+    Close,
+
+    /// <summary>To go after us.</summary>
+    Follow,
+
+    /// <summary>To go somewhere: where whoever leads takes us to be.</summary>
+    GoTo,
+}
+
+/// <summary>One thing that was ordered, in the words of whoever leads. It names no place of anybody.</summary>
+/// <param name="ExitId">For <see cref="Said.Close"/>: which way out.</param>
+/// <param name="Where">For the others: from where, or where to, by a landmark.</param>
+/// <param name="People">How many are told to. 0 if he does not say.</param>
+public sealed record OrderSaid(Said What, string? ExitId, string? Where, int People);
+
+/// <summary>
+/// What the squad has heard them order in their turn, once the alarm goes or the relay is silent: on the radio if one of ours has a set or is near a handset, by voice if he is near
+/// enough. Only what was said. No answers, and nothing of whether anybody went or got there.
+/// </summary>
+/// <param name="Listener">Which of ours heard it.</param>
+public sealed record OrdersHeard(int Round, Channel Channel, int Listener, IReadOnlyList<OrderSaid> Orders) : BattleEvent;
+
 public sealed record CoreDropped(Hex Place) : BattleEvent;
 
 public sealed record SoldierLeft(int Soldier, string ExitId, bool WithCore) : BattleEvent;
