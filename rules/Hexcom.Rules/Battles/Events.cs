@@ -291,6 +291,9 @@ public sealed record ActivityDeclared(int Soldier, Activity Activity, string Rea
 /// <summary>Somebody acted out of turn. What came of it follows as its own events.</summary>
 public sealed record Reacted(int Soldier, ReactionKind Kind, ReactionAction Action) : BattleEvent;
 
+/// <summary>He had begun to fire out of turn, and when it came to it there was no line any more: he has kept the round and his points.</summary>
+public sealed record HeldFire(int Soldier, int Subject) : BattleEvent;
+
 // ---- things ----
 
 /// <summary>

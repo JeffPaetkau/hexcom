@@ -150,7 +150,7 @@ public sealed record MemberView
     public int? Smokes { get; init; }
     public int? Gases { get; init; }
 
-    /// <summary>One short line more about the chosen one: "Long run: 20 AP fewer next turn".</summary>
+    /// <summary>One short line more about the chosen one: "Waits with the pistol".</summary>
     public string? Note { get; init; }
 }
 
@@ -362,8 +362,8 @@ public sealed record HexView
     /// <summary>With something to throw in hand: whether the throw would clear from there, and what is said of it.</summary>
     public (string Words, bool Clears)? Throw { get; init; }
 
-    /// <summary>What he pays for the way only later: "Long run: 20 AP fewer next turn".</summary>
-    public string? Tires { get; init; }
+    /// <summary>What comes with running besides the points: "Running: heard to 12 m, no aimed shot this turn".</summary>
+    public string? Runs { get; init; }
 
     /// <summary>Why he cannot go, or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
     public string? Note { get; init; }

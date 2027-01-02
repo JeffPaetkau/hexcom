@@ -288,6 +288,11 @@ public sealed partial class Playback
                     _hud.Pop(reactor.Figure.HeadTop, r.Kind == ReactionKind.Surprise ? "Reacts" : r.Kind.ToString(), PopKind.Note);
                 break;
 
+            case HeldFire h when Drawn(h.Soldier) is { } holder:
+                _hud.Pop(holder.Figure.HeadTop, "Holds fire", PopKind.Note);
+                if (_stage.IsOurs(h.Soldier)) _hud.AddLog(new LogLine($"{_stage.NameOf(h.Soldier)} holds fire: no line any more. Points kept."));
+                break;
+
             case DoorMoved d:
                 Door(d);
                 break;

@@ -142,7 +142,7 @@ public partial class HexTip : HudPart
         if (h.Throw is { } thrown) lines.Add(new(thrown.Words, thrown.Clears ? Good : Amber));
         if (h.Gain is { } gain) lines.Add(new(gain, Good));
         if (h.Note is { } note) lines.Add(new(note, Amber));
-        if (h.Tires is { } tires) lines.Add(new(tires, Amber));
+        if (h.Runs is { } runs) lines.Add(new(runs, Amber));
         foreach (var risk in h.Risks) lines.Add(new(risk, Amber));
 
         if (h.Leans is { } leans) lines.Add(new(leans, Good));

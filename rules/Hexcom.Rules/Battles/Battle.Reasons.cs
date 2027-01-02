@@ -72,8 +72,6 @@ public sealed partial class Battle
     }
 
     /// <summary>What to say of a chance that is worse because of what he has already loosed off this turn.</summary>
-    private static string? OutOfBreath(double by) => by <= 0 ? null : $"Out of breath from the run: {Points((int)Math.Round(by * 100))} worse";
-
     private static string? WorseFor(int earlier, double by)
         => by <= 0 ? null : $"{earlier switch { 1 => "Second", 2 => "Third", 3 => "Fourth", _ => "One more" }} attack this turn: {Points((int)Math.Round(by * 100))} worse";
 }

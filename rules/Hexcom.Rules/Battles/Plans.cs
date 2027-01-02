@@ -36,8 +36,8 @@ public sealed record OrderPlan(
     /// <summary>For a canister of gas: how it would lie and who is believed to be in there.</summary>
     public GasPlan? Gas { get; init; }
 
-    /// <summary>Points fewer he will have in his next turn, for a long run: see <see cref="PaceRules.LongRun"/>.</summary>
-    public int TiresBy { get; init; }
+    /// <summary>For a run: what comes with it besides the points, in words.</summary>
+    public string? Running { get; init; }
 
     /// <summary>For the knife: how it stands.</summary>
     public KnifePlan? Knife { get; init; }
@@ -225,9 +225,6 @@ public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Ran
 
     /// <summary>How much of the chance that has taken, 0 to 1. It is out of <see cref="Chance"/> already.</summary>
     public double WorseBy { get; init; }
-
-    /// <summary>He is out of breath from running, and that is in it.</summary>
-    public bool Winded { get; init; }
 
     /// <summary>The same in words, "Second attack this turn: 20 points worse", or null when it takes nothing.</summary>
     public string? Worse { get; init; }

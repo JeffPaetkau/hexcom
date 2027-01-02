@@ -242,6 +242,9 @@ public sealed partial class HudFeed
         return those is { Count: > 0 } ? "May hit " + string.Join(", ", those) : null;
     }
 
+    /// <summary>One round and a pane before him: it hits nobody.</summary>
+    private static bool OnlyGlass(ShotPlan? shot) => shot is { BreaksGlass: true, Rounds.Count: 0 };
+
     private TargetView? Aiming()
     {
         if (_intent is not { Mode: Mode.Aim, FireMode: { } mode } || _survey.Active is not { } me) return null;
@@ -255,7 +258,6 @@ public sealed partial class HudFeed
         if (shot is not null)
         {
             reasons.AddRange(shot.Terms.Select(t => new ChanceReason(t.Label, t.Points)));
-            if (shot.BreaksGlass) reasons.Add(new ChanceReason("Through glass"));
             if (!ReferenceEquals(me.Weapon, w)) reasons.Add(new ChanceReason(_intent.Pistol ? "Drawing it is in the price" : "Taking the rifle back is in the price"));
         }
         // Whom of ours it may hit has a line of its own.
@@ -279,7 +281,7 @@ public sealed partial class HudFeed
             DamageMin = (int)Math.Round(w.Damage * (1 - w.Spread)), DamageMax = (int)Math.Round(w.Damage * (1 + w.Spread)),
             HitsToDrop = Hits(w.Damage * (1 + w.Spread), id), HitsToDropAtWorst = Hits(w.Damage * (1 - w.Spread), id),
             Hp = _stage.HealthOf(id)?.Left, HpMax = _stage.HealthOf(id)?.Most,
-            WhyNot = shot is { StoppedBy: Stopper.EnergyFence } ? "The energy fence stops it" : null,
+            WhyNot = shot is { StoppedBy: Stopper.EnergyFence } ? "The energy fence stops it" : OnlyGlass(shot) ? "Only breaks the glass" : null,
             GivesAway = gives, Refusal = plan.Refusal, Index = targets.ToList().IndexOf(id) + 1, Count = targets.Count,
         };
     }
@@ -397,7 +399,7 @@ public sealed partial class HudFeed
             WhyNot = far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
             Way = far?.Far?.By is { } by ? $"The way goes {by}" : null,
             Note = here ? null : move?.Refusal ?? move?.Warning,
-            Tires = here || move is not { Allowed: true, TiresBy: > 0 and var less } ? null : $"Long run: {less} AP fewer next turn",
+            Runs = here || move is not { Allowed: true } ? null : move.Running,
             Gain = (here || move is { Allowed: true }) && _survey.WayOut(hex) is not null ? "Can leave from here" : null,
         };
     }
@@ -419,6 +421,7 @@ public sealed partial class HudFeed
         if (best.StoppedBy == Stopper.EnergyFence) return new ShotFrom(0, who, $"No shot at {who}: the energy fence stops it");
         if (best.Refusal is { } no) return new ShotFrom(0, who, $"No shot at {who}: {char.ToLowerInvariant(no[0])}{no[1..]}");
         if (!best.Affordable) return new ShotFrom(0, who, $"A line to {who}, but no points left to shoot");
+        if (best is { StoppedBy: Stopper.Glass, Chance: < 0.005 }) return new ShotFrom(0, who, $"Glass before {who}: a shot only breaks it");
         if (best.Chance < 0.005) return null;
         var notes = new List<string>();
         if (best.StoppedBy == Stopper.Glass) notes.Add("glass first");
@@ -667,11 +670,20 @@ public sealed partial class HudFeed
 
     private static string OutcomeOf(Rules.Battles.ReactionOption o) => o.Action switch
     {
-        ReactionAction.Fire => o.Shot is not { } s ? "" : s.Unsuspecting && s.DownChance > 0.95 * s.Chance ? "Off his guard: a hit puts him down" : s.Exposure <= 0.02 ? "He is out of sight by then"
-            : s.Behind switch { Rules.Grounds.Cover.Full => "Behind full cover by then", Rules.Grounds.Cover.Half => "Behind half cover by then", _ => "In the open" },
+        ReactionAction.Fire => o.Shot is { } s ? OutcomeOf(o, s) : "",
         ReactionAction.Crouch => "Harder to hit",
         ReactionAction.Call => "The others learn where he is", ReactionAction.Knife => o.Knife is { Sure: true } ? "He has no idea" : "If it fails he cries out", _ => "",
     };
+
+    private static string OutcomeOf(Rules.Battles.ReactionOption o, ShotPlan s)
+    {
+        if (s.Unsuspecting && s.DownChance > 0.95 * s.Chance) return "Off his guard: a hit puts him down";
+        if (o.MayHold) return "Held if he stops out of sight";
+        if (s.Exposure <= 0.02) return "He is out of sight by then";
+        var (full, half) = (s.Behind == Rules.Grounds.Cover.Full, s.Behind == Rules.Grounds.Cover.Half);
+        if (o.IfHeStops) return full ? "If he stops short: full cover" : half ? "If he stops short: half cover" : "If he stops short";
+        return full ? "Behind full cover by then" : half ? "Behind half cover by then" : "In the open";
+    }
 
     private static string NameOf(Rules.Battles.ReactionOption o) => o.Action switch
     {

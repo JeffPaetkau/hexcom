@@ -23,12 +23,12 @@ public sealed partial class Battle
     /// A shot from anywhere at anywhere over the ground as it is, or as a side knows it: the sums alone, with no question of whether he may. Whoever
     /// takes aim is awake and turns to his man, so he leans if that is any use to him.
     /// </summary>
+    /// <param name="goes">How the other goes, if he is on the move.</param>
     /// <param name="targetLeans">The other would put his head out to look back.</param>
     /// <param name="with">The weapon, if not the one in his hands.</param>
     /// <param name="off">How far off his guard the other is, as far as whoever asks can tell.</param>
-    internal ShotPlan Shot(Field field, Soldier shooter, Where from, Stance stance, Soldier target, Where at, Stance targetStance, FireMode mode, double aim = 1, bool moving = false, bool targetLeans = false, Firearm? with = null, OffGuard off = OffGuard.No, bool? winded = null)
+    internal ShotPlan Shot(Field field, Soldier shooter, Where from, Stance stance, Soldier target, Where at, Stance targetStance, FireMode mode, double aim = 1, Gait? goes = null, bool targetLeans = false, Firearm? with = null, OffGuard off = OffGuard.No)
     {
-        var breath = winded ?? shooter.Winded;
         var look = field.LookAt(from, stance, at, targetStance, eyeLeans: true, targetLeans);
         var weapon = with ?? shooter.Weapon;
         var metres = Metres(from, at);
@@ -36,8 +36,8 @@ public sealed partial class Battle
         var cover = CoverOf(field, from, at, look, off, out var side);
         var aiming = new Aiming(weapon, mode, metres, shooter.Stats.Aim)
         {
-            Cover = cover, Crouching = targetStance == Stance.Crouching, FromAbove = FromAbove(field, from, at), Moving = moving, Smoke = look.Haze, Held = aim - 1,
-            Fired = FiredBy(shooter), Winded = breath,
+            Cover = cover, Crouching = targetStance == Stance.Crouching, FromAbove = FromAbove(field, from, at), Goes = goes, Smoke = look.Haze, Held = aim - 1,
+            Fired = FiredBy(shooter),
         };
         var line = exposure > 0 && metres <= weapon.Range;
 
@@ -63,17 +63,19 @@ public sealed partial class Battle
         double Of(int round) => line ? Chance(aiming, round) : 0;
         var bare = Enumerable.Range(glass, Math.Max(0, rounds)).Select(Of).ToArray();
         var chances = clear >= 1 ? bare : bare.Select(c => c * clear).ToArray();
-        var first = chances.Length > 0 ? glass : 0;
-        var worse = line ? Chance(aiming with { Fired = 0, Winded = false }, first) - Of(first) : 0;
+        // With nothing after the round for the pane it hits nobody, whatever it would have been worth.
+        var wasted = look.Glass && chances.Length == 0;
+        var first = wasted ? mode.Rounds : glass;
+        var worse = line && !wasted ? Chance(aiming with { Fired = 0 }, first) - Of(first) : 0;
         var most = covering.Count > 0 ? covering.MaxBy(c => c.Value).Key : before;
-        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Of(0) * clear, chances.Sum() * hits.Damage,
+        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : wasted ? 0 : Of(0) * clear, chances.Sum() * hits.Damage,
             Downs(hits, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family)) 
         {
             How = line ? aiming : null, Terms = line ? Terms(aiming, first, most?.Name, 1 - clear) : Array.Empty<ChanceTerm>(), Behind = cover, BehindSide = side, Flanked = cover == Cover.None && off != OffGuard.Unsuspecting,
             Covered = 1 - clear, Risks = Risks(field, shooter, eye, head ?? Body.Chest(field.Stand(at), targetStance), metres, weapon.Family, bare, covering, bodies, before),
             LeansTo = look.Leaning ? eye : null, AtLeaning = look.AtLeaning,
             Weapon = weapon, Unsuspecting = Deadly(weapon, mode, metres, off),
-            Earlier = FiredBy(shooter), WorseBy = worse, Worse = breath && FiredBy(shooter) == 0 ? OutOfBreath(worse) : WorseFor(FiredBy(shooter), worse), Winded = breath,
+            Earlier = FiredBy(shooter), WorseBy = worse, Worse = WorseFor(FiredBy(shooter), worse),
         };
     }
 
@@ -117,8 +119,12 @@ public sealed partial class Battle
         var weapon = with ?? shooter.Weapon;
         if (weapon.Magazine > 0 && shooter.LoadedIn(weapon) <= 0) return "Magazine empty";
         if (weapon.HeatLimit > 0 && shooter.Heat + weapon.HeatPerRound * mode.Rounds > weapon.HeatLimit) return "Too hot, let it cool";
+        if (shooter.Ran && mode.Careful) return "No aimed shot after a run";
         return null;
     }
+
+    internal bool CanPayFor(Soldier s, Firearm weapon, FireMode mode)
+        => WeaponRefusal(s, mode, weapon) is null && s.Stats.Costs.Shot(mode.Ap) + Drawing(s, weapon == s.Sidearm) <= s.Ap;
 
     /// <summary>The share of the way along a line at which it passes within a distance of somebody, or null.</summary>
     private double? Passes(Spot a, Spot b, Soldier soldier, double within)
@@ -134,8 +140,11 @@ public sealed partial class Battle
 
     // ---- firing ----
 
+    /// <summary>How each shot stands as it leaves the barrel, for tests of what was promised.</summary>
+    internal event Action<Soldier, ShotPlan>? Fires;
+
     /// <summary>Fire: every round of the mode is rolled, flies somewhere and is told of; then everybody who saw or heard it knows.</summary>
-    private void Shoot(Soldier shooter, Soldier target, FireMode mode, int at, double aim = 1, bool moving = false)
+    private void Shoot(Soldier shooter, Soldier target, FireMode mode, int at, double aim = 1, Gait? goes = null)
     {
         var weapon = shooter.Weapon;
         var feet = Field.Stand(shooter.Where);
@@ -164,9 +173,10 @@ public sealed partial class Battle
 
             var stands = Field.Stand(target.Where);
             var parts = Field.OpenParts(eye, stands, target.Stance, weapon.Family, head);
-            var plan = Shot(Field, shooter, shooter.Where, shooter.Stance, target, target.Where, target.Stance, mode, aim, moving, targetLeans, off: off);
+            var plan = Shot(Field, shooter, shooter.Where, shooter.Stance, target, target.Where, target.Stance, mode, aim, goes, targetLeans, off: off);
             var chest = head ?? Body.Chest(stands, target.Stance);
 
+            if (round == 1) Fires?.Invoke(shooter, plan);
             if (plan.BreaksGlass && Field.Fly(eye, parts.Count > 0 ? parts[0].At : chest, weapon.Family, stopsOnGlass: true) is { Struck: Struck.Glass } pane)
             {
                 if (BeforeTheGlass(Field, eye, parts.Count > 0 ? parts[0].At : chest, weapon.Family, InPlay.Where(o => o != shooter && o != target)) is { } stopper)
@@ -276,7 +286,6 @@ public sealed partial class Battle
         }
 
         _fired[shooter.Id] = _fired.GetValueOrDefault(shooter.Id) + 1;
-        shooter.Winded = false;
         _firedAt[(shooter.Id, target.Id)] = Round;
         GiveAway(shooter, target, weapon);
     }

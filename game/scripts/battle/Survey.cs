@@ -153,8 +153,8 @@ public sealed class Survey
     /// <summary>Within this distance nobody misses.</summary>
     public double Adjacent => _view.Rules.Shooting.Adjacent;
 
-    /// <summary>What he will lack in his next turn for having run far in this one.</summary>
-    public int TiresBy(Soldier soldier) => _view.TiresBy(soldier);
+    /// <inheritdoc cref="SideView.Surest"/>
+    public FireMode Surest(Soldier soldier, Firearm weapon, int? target) => _view.Surest(soldier, weapon, target);
 
     private readonly Dictionary<Gait, IReadOnlyDictionary<Hex, NoticeLevel>> _noticed = new();
 

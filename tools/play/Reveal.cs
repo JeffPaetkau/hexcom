@@ -63,6 +63,7 @@ internal sealed class Reveal
         WordPassed w when w.Channel != Channel.Hand && _b.Everyone[w.Caller].Side == Side.Hostile => $"{N(w.Caller)} tells {string.Join(", ", w.Reached.Select(N))} {(w.About < 0 ? $"({w.Topic})" : "about " + N(w.About))} by {w.Channel}",
         AlertnessChanged a when _b.Everyone[a.Soldier].Side == Side.Hostile => $"{N(a.Soldier)} is {a.After} (was {a.Before})",
         Reacted r => $"{N(r.Soldier)} REACTS: {r.Kind} {r.Action}",
+        HeldFire h => $"{N(h.Soldier)} holds fire: no line any more",
         AlarmRaised a => $"** ALARM, relief in round {a.ReliefRound}",
         ReliefArrived => "** relief arrives",
         GrenadeBurst => "** grenade",

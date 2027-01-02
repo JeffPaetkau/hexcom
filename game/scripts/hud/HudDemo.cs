@@ -479,7 +479,7 @@ public partial class HudDemo : Node3D
             case "flanked": state = state with { Selected = "standard", Preview = new ApPreview(40, 24), Target = Aim("standard") with { Id = "gate2", Name = "Sentry 2", Flanked = true, Chance = 0.75f, Hp = 12, HitsToDrop = 1, HitsToDropAtWorst = 1, Reasons = new[] { new ChanceReason("Standard at 11 m", 75) }, Index = 2 } }; break;
             case "mates": state = state with { Selected = "standard", Preview = new ApPreview(40, 24), Target = Aim("standard") with { Mates = "May hit Morgan 35%", MatesGrave = true } }; break;
             case "head-none": if (capture) _after = () => _hud.PointAt(_hud.PlaceOf("tower")); break;
-            case "team": state = With(With(With(state with { Chosen = "voss", CanAct = 1 }, "reyes", m => m with { Hp = 0, Down = true }), "kade", m => m with { Hp = 8, Ap = 20, Seen = true, Core = true }), "voss", m => m with { Holds = Hold.Ambush, WithPistol = true, Pistol = Silenced8, Note = "Long run: 20 AP fewer next turn" }); break;
+            case "team": state = With(With(With(state with { Chosen = "voss", CanAct = 1 }, "reyes", m => m with { Hp = 0, Down = true }), "kade", m => m with { Hp = 8, Ap = 20, Seen = true, Core = true }), "voss", m => m with { Holds = Hold.Ambush, WithPistol = true, Pistol = Silenced8, Note = "Waits with the pistol" }); break;
             case "spent": foreach (var one in new[] { "reyes", "kade", "voss" }) state = With(state, one, m => m with { Ap = 3, CanAct = false }); state = state with { CanAct = 0, Actions = Bar(0, 0, 0, "Not enough points") }; break;
             case "end-asks": _after = () => _hud.RaiseEndTurn(); break;
             case "yours": _hud.Show(Theirs(state)); _hud.ClearFeedback(); state = state with { Round = 4 }; break;
