@@ -305,6 +305,30 @@ public class CoverTests
         }
     }
 
+    /// <summary>Who puts his head out keeps what he leans past, and it never makes him easier to hit than what hides him that way already.</summary>
+    [Fact]
+    public void Who_leans_out_has_the_best_his_hex_gives()
+    {
+        var field = new Field(Rosters.Station);
+        var hexes = field.Standable().Where(h => field.CoverOf(h).Any).ToList();
+        var all = field.Standable().ToList();
+        var dice = new Random(4);
+        var found = new int[5];
+        for (var k = 0; k < 60000; k++)
+        {
+            Hex he = hexes[dice.Next(hexes.Count)], from = all[dice.Next(all.Count)];
+            if (field.Stand(he).DistanceTo(field.Stand(from)) is < 3 or > 30) continue;
+            var look = field.LookAt(from, Stance.Standing, he, Stance.Standing, eyeLeans: true, bodyLeans: true);
+            if (!look.AtLeaning) continue;
+            var cover = Battle.CoverOf(field, from, he, look, Battle.OffGuard.No, out var side);
+            found[(int)cover]++;
+            Assert.True(cover >= field.CoverAgainst(he, field.Stand(from).Plan, out _) && cover >= field.CoverOf(he).Best && side >= 0);
+        }
+
+        _out.WriteLine($"leaning with none, 1/4, 1/2, 3/4, full: {string.Join(", ", found)}");
+        Assert.True(found[3] + found[4] > 0.75 * found.Sum());
+    }
+
     /// <summary>What is near him, as boxes of height, and how much of him it hides from that side: in small steps along lines straight out.</summary>
     private static Cover Truth(Field field, Site site, Hex hex, int side)
     {
