@@ -14,7 +14,7 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
     private int _cut = -1, _frames, _seen, _empty, _pointed, _hit, _hitSeen;
     private readonly HashSet<(int, int)> _daubed = new();
     private readonly Dictionary<string, int> _hindered = new();
-    private string _of = "", _met = "";
+    private string _of = "", _met = "", _unseen = "";
 
     public void Look(Camera3D lens)
     {
@@ -65,9 +65,12 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
         var below = head.Lerp(one.Feet + Vector3.Up * 0.1f, Mathf.Clamp(0.3f / Mathf.Max(0.3f, head.Y - one.Feet.Y), 0, 0.5f));
         var right = lens.GlobalBasis.X * 0.17f;
         var met = _met;
-        var seen = new[] { head, below - right, below + right }.Count(at => Hinders(lens, at, one, 0.55f) is null);
+        var why = new[] { head, below - right, below + right }.Select(at => { _met = ""; return Hinders(lens, at, one, 0.55f) is { } what ? _met == "" ? what : _met : null; }).ToList();
         _met = met;
-        return seen >= 2;
+        if (why.Count(w => w is null) >= 2) return true;
+        // For whoever asks why: how low he is by then, and what is before which of the three.
+        _unseen = $"head {head.Y - one.Feet.Y:0.0} over his feet at {one.Feet:0.0}, lens {lens.GlobalPosition:0.0}: {string.Join(" / ", why.Select(w => w ?? "clear"))}";
+        return false;
     }
 
     /// <summary>The pointer stands on each in turn, as it may in any frame: nobody may be white for it in a cut, or while he comes or goes.</summary>
@@ -90,7 +93,7 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
         if (_way > 0 && at.DistanceTo(_was) is > 0.001f and var far)
         {
             _fastest = Mathf.Max(_fastest, far);
-            if (Crosses(_was, at) is { } what) { _through++; Passed($"through {what} at {at:0.0}"); }
+            if (Crosses(_was, at) is { } what) { _through++; Passed($"through {what} at {at:0.0} {(action.Comes ? "going there" : "coming back")} after {action.Flown:0.00} s"); }
         }
         (_was, _way) = (at, _way + 1);
         if (action.Pair is not { } pair) return;
@@ -131,7 +134,7 @@ internal sealed class CutWatch(SiteView site, ActionCamera action, Fx.Effects ef
 
     private void Tell()
     {
-        if (_frames > 0) GD.Print($"watched cut {_cut} {_of}: {_seen} of {_frames} frames, {_empty} with nobody{(_hit > 0 ? $", hit seen {_hitSeen} of {_hit}" : "")}" + string.Concat(_hindered.OrderByDescending(h => h.Value).Take(4).Select(h => $", {h.Value} {h.Key}")) + (_met == "" ? "" : $"; first {_met}"));
+        if (_frames > 0) GD.Print($"watched cut {_cut} {_of}: {_seen} of {_frames} frames, {_empty} with nobody{(_hit > 0 ? $", hit seen {_hitSeen} of {_hit}{(_hitSeen < _hit ? $" ({_unseen})" : "")}" : "")}" + string.Concat(_hindered.OrderByDescending(h => h.Value).Take(4).Select(h => $", {h.Value} {h.Key}")) + (_met == "" ? "" : $"; first {_met}"));
         if (_frames > 0 && _pointed == 0) GD.Print("DAUBED unknown: there were no soldiers to look at");
         _met = "";
         (_frames, _seen, _empty, _hit, _hitSeen) = (0, 0, 0, 0, 0);

@@ -79,8 +79,18 @@ public sealed partial class Playback
                     || target is not null && ((!hits || kills) && action.CloseOn(target, shooter.Chest, kills) || hits && action.CloseOnHit(target, shooter.Chest)))) return false;
                 Note($"{(close ? "close wanted, " : "")}{(s.Leaning ? "leaning, " : "")}{action.Told}; {(kills ? "kill" : "shot")} of {(ours ? "ours" : "theirs")} at {shooter.Chest.DistanceTo(at):0} m");
                 _hud.CutTo(Tell(s, new List<ShotFired> { s }, false));
-                // Long enough to read who fires at whom.
-                Hold(0.35);
+                // Long enough to read who fires at whom. Whoever has ducked meanwhile behind what he stands at is gone to, for a hit belongs to somebody who is seen.
+                Hold(0.35, () =>
+                {
+                    if (!hits || target is not { } struck || !action.Loses(struck)) return;
+                    // Two pictures in a fifth of a second would be a flicker: each is there long enough to be read.
+                    HoldUntil(() => action.Since > 0.5f || !action.Holding, 2 * Rate, () =>
+                    {
+                        if (!action.Loses(struck) || !action.CloseOnHit(struck, shooter.Chest)) return;
+                        Note($"{action.Told}; he has ducked, so to him");
+                        Hold(0.3 * Rate);
+                    });
+                });
                 return true;
             case Knifed k when Drawn(k.By) is { } hand && Drawn(k.Soldier) is { Down: false } other:
                 if (!action.Beside(hand, other)) { Note($"no cut: {action.Told}; {(k.Down ? "knife" : "knife that fails")}"); return false; }
