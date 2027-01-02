@@ -95,8 +95,8 @@ void fragment() {
 
 	float seam = max(max(far.y, fire.y) * 0.45, max(edge_a.y, edge_b.y) * 0.25);
 	glow += (fires * (fire.x * 0.80 + inner * 0.035) + arrives * (far.x * 0.72 + outer * 0.03) + suspicious * edge_b.x * 0.34 + alerted * edge_a.x * 0.60) * lamp;
-	float drawn = max(max(far.x, fire.x) * 0.85, max(edge_a.x, edge_b.x * 0.7) * 0.7);
-	cover = max(max(cover, drawn), seam);
+	float borders = max(max(far.x, fire.x) * 0.85, max(edge_a.x, edge_b.x * 0.7) * 0.7);
+	cover = max(max(cover, borders), seam);
 
 	float k = on_ground * strength;
 	ALBEDO = glow * k * brightness;
