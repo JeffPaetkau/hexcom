@@ -73,11 +73,11 @@ void fragment() {
 	float rough = 0.93;
 	float specular = 0.25;
 	float sky = mask.b;
-	float steep = smoothstep(0.78, 0.62, up.y) * (1.0 - mapped);
+	float steep = smoothstep(0.78, 0.62, up.y) * (1.0 - mapped), water_open = 0.0;
 
 	if (steep < 1.0) {
 		vec2 bump = vec2(0.0);
-		float near = smoothstep(42.0, 12.0, -VERTEX.z);
+		float near = smoothstep(42.0, 12.0, -VERTEX.z), watched = smoothstep(90.0, 30.0, -VERTEX.z);      // the second from where a commander sits
 		if (mask.g < 0.98) {
 			// Four kinds of ground, told apart by how stony and how wet the picture says it is; the stones themselves decide where one ends and the next begins.
 			vec2 turned = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
@@ -93,22 +93,22 @@ void fragment() {
 			if (packed > 0.02) {
 				vec4 q = texture(surface_soft, vec3(turned / 1.9, PACKED));
 				d += texture(albedo_soft, vec3(turned / 1.9, PACKED)).rgb * packed;
-				bump += (q.xy * 2.0 - 1.0) * packed * mix(0.25, 0.9, near);
-				much += mix(0.25, 1.25, near) * packed;
+				bump += (q.xy * 2.0 - 1.0) * packed * mix(mix(0.25, 0.75, watched), 0.9, near);
+				much += mix(mix(0.25, 0.9, watched), 1.25, near) * packed;
 			}
 			// Near by the crust takes the place of it, and it need not be looked up.
 			float afar = soil_w * (1.0 - close_by);
 			if (afar > 0.02) {
 				d += texture(albedo_soft, vec3(p / 3.6, DIRT)).rgb * soil_w;
-				bump += (texture(surface_soft, vec3(p / 3.6, DIRT)).xy * 2.0 - 1.0) * afar * mix(0.55, 1.1, near);
-				much += mix(0.42, 0.7, near) * afar * (1.0 + 0.8 * along);
+				bump += (texture(surface_soft, vec3(p / 3.6, DIRT)).xy * 2.0 - 1.0) * afar * mix(mix(0.55, 1.0, watched), 1.1, near);
+				much += mix(mix(0.42, 0.75, watched), 0.7, near) * afar * (1.0 + 0.8 * along);
 			} else {
 				d += vec3(0.5) * soil_w;
 			}
 			if (loose > 0.02) {
 				d += texture(albedo_soft, vec3(p / 2.5, GRAVEL)).rgb * loose;
-				bump += (gs.xy * 2.0 - 1.0) * loose * mix(0.85, 1.4, near);
-				much += mix(0.35, 0.8, near) * loose * (1.0 + 0.5 * along);
+				bump += (gs.xy * 2.0 - 1.0) * loose * mix(mix(0.85, 1.25, watched), 1.4, near);
+				much += mix(mix(0.35, 0.75, watched), 0.8, near) * loose * (1.0 + 0.5 * along);
 			}
 			if (mire > 0.02) {
 				vec4 q = texture(surface_soft, vec3(turned / 2.1, MIRE));
@@ -162,15 +162,21 @@ void fragment() {
 				bump += (texture(surface_soft, vec3(q, CONCRETE)).xy * 2.0 - 1.0) * 0.6 * close;
 			}
 		}
-		// Damp, then standing water. Water has no colour of its own: from above one sees the dark mud under it and a little sky, at a flat angle the sky alone.
-		float water = smoothstep(0.47, 0.57, mask.a);
+		// Damp, then standing water. It is not clear: what stands in a yard is silt, paler than the wet mud about it, and over that lies the sky, all of it at a flat angle.
+		float water = smoothstep(0.45, 0.66, mask.a);
 		float rim = smoothstep(0.22, 0.44, mask.a);
 		colour *= mix(1.0, 0.72, rim * (1.0 - mask.g * 0.5));
-		colour = mix(colour, colour * vec3(0.80, 0.77, 0.70), water);
+		float deep = smoothstep(0.50, 0.75, mask.a);
+		colour = mix(colour, mix(colour * 0.9, vec3(0.056, 0.047, 0.036), deep), water);
 		rough = mix(rough, 0.42, rim);
 		rough = mix(rough, 0.05, water);
-		specular = mix(mix(specular, 0.36, rim), 0.58, water);
+		specular = mix(mix(specular, 0.36, rim), 0.50, water);
 		bump *= 1.0 - water;
+		water_open = water * 0.62;
+		if (water > 0.01) {      // the wind on it: small, and never still
+			vec2 a = texture(noise_map, p * 0.55 + vec2(TIME * 0.021, TIME * 0.013)).rg, b = texture(noise_map, p.yx * 0.83 - vec2(TIME * 0.017, TIME * 0.023)).rg;
+			bump += (a + b - 1.0) * 0.045 * water;
+		}
 		vec3 n = normalize(vec3(bump, 1.0));
 		world_n = normalize(vec3(n.x, 0.0, -n.y) + up * n.z);
 	}
@@ -252,6 +258,6 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = specular;
 	// Even under a hull some light gets in off the ground around.
-	AO = mix(0.16, 1.0, sky);
+	AO = mix(0.16, 1.0, max(sky, water_open));
 	AO_LIGHT_AFFECT = 0.12;
 }

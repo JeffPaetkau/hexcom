@@ -27,6 +27,14 @@ instance uniform float stout : instance_index(10) = 0.0;                    // a
 instance uniform vec4 soaked : instance_index(11) = vec4(0.0);               // where he bleeds, in his own space, and how far it has got
 instance uniform vec4 soaked2 : instance_index(12) = vec4(0.0);
 
+#include "res://shaders/bounce.gdshaderinc"
+
+// The light along his outline: what of it, in which colour, and how narrow. Light grazing cloth and dust is thrown on and not taken in, so a man has a pale edge where the sky or the
+// sun is beyond him; it is that light and no other, so in the shade there is only the sky's and within doors hardly any.
+uniform vec3 rim = vec3(0.0);
+uniform float rim_narrow = 3.0;
+
+varying vec3 stands;
 varying float fold;
 varying vec3 spot;
 varying vec2 thread;                                                          // where on his cloth, in metres, nothing stretched
@@ -46,6 +54,7 @@ void vertex() {
 	thread = CUSTOM0.xy;
 	VERTEX += NORMAL * stout * smoothstep(12.0, 40.0, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) + sway * COLOR.r;
 	fold = dot(COLOR.gba, bend);
+	stands = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -70,6 +79,11 @@ void fragment() {
 	float nap = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * dyed;     // the fuzz on cloth is seen where one looks along it
 	ALBEDO = mix(colour, dust * (0.55 + 0.45 * o.r), d * 0.6) * (1.0 + 0.22 * nap);
 	AO = o.r;
+	vec3 faces = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	float open = textureLod(bounce_map, stands.xz / 192.0 + 0.5, 0.0).a, edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_narrow) * (0.35 + 0.65 * o.r);
+	vec3 along_him = sky_light * (0.55 + 0.45 * faces.y) * clamp(1.15 + open, 0.15, 1.0) + sun_light * smoothstep(-0.35, 0.6, dot(faces, sun_way)) * max(open, 0.0) * 0.45;
+	// More of it from far off, where he is a few dozen pixels and has to be found; near by it would look painted on.
+	EMISSION = along_him * rim * edge * mix(0.7, 2.0, smoothstep(10.0, 36.0, -VERTEX.z)) * (0.12 + 0.6 * ALBEDO) + ALBEDO * bounced(stands, faces, 0.6) * o.r;
 	AO_LIGHT_AFFECT = 0.2;
 	// Plastic is rubbed smooth here and scoured there; skin is dull but for the sweat on it; cloth does not shine at all.
 	float own = mix(o.g + folds * 0.30 * (k.a - 0.5) - 0.06 * folds, max(o.g, 0.76) + 0.16 * folds * (k.a - 0.5), flesh);

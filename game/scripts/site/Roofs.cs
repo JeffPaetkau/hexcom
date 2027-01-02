@@ -96,9 +96,10 @@ internal sealed class Roofs
     /// </summary>
     private void Felt(List<(float U0, float V0, float U1, float V1)> cells, Color tint, float over, float upstand)
     {
-        var felt = new Finish(Stuff.Asphalt, tint, 0.92f);
         foreach (var (u0, v0, u1, v1) in cells)
         {
+            // Where there is more than one field, one has been laid anew, in the pale stuff they use now: seen from above, one brown sheet of twenty metres is a lid.
+            var felt = new Finish(Stuff.Asphalt, cells.Count > 1 && cells.IndexOf((u0, v0, u1, v1)) == cells.Count - 1 ? tint.Lerp(new Color(0.62f, 0.615f, 0.59f), 0.62f) : tint, 0.92f);
             _k.Box(new Vector3((u0 + u1) / 2, _y - 0.03f, (v0 + v1) / 2), new Vector3(u1 - u0, 0.10f, v1 - v0), felt.Darker(0.9f), 0);
             var strips = Mathf.Max(1, Mathf.RoundToInt((v1 - v0) / 1.0f));
             for (var j = 0; j < strips; j++)
@@ -182,6 +183,10 @@ internal sealed class Roofs
         Parts.Panel(_k, new Vector3(0.6f, y, 4.7f), 1.5f, 1.15f, 0);
         Parts.Panel(_k, new Vector3(-1.4f, y, 4.7f), 1.5f, 1.15f, 0);
         _k.Pipe(new[] { new Vector3(3.0f, y + 0.02f, 4.6f), new Vector3(2.4f, y + 0.02f, 2.2f), new Vector3(2.9f, y + 0.02f, 0.6f), new Vector3(1.8f, y + 0.02f, -0.1f) }, 0.018f, Paints.Rubber, 0.3f, 5);
+        // What the place runs on by day: two rows of it, with one leaf dead and taken out.
+        Leaves(new Vector3(-5.2f, y, 1.35f), 8, 1.08f, 1.15f, 5);
+        Leaves(new Vector3(-7.3f, y, 2.75f), 4, 1.08f, 1.15f, -1);
+        Leaves(new Vector3(6.9f, y, -1.75f), 3, 1.08f, 1.15f, -1);
         // Things carried up and not carried down again.
         _k.Scan("tyre", new Transform3D(new Basis(Vector3.Right, -1.571f), new Vector3(-7.8f, y + 0.09f, 4.7f)));
         _k.Push(new Vector3(-10.1f, y, 4.6f), 12);
@@ -230,6 +235,8 @@ internal sealed class Roofs
             for (var part = 0; part < 3; part++)
             {
                 var f = pick < 0.12 && part != 1 ? zinc with { Tint = new Color(0.60f, 0.60f, 0.59f) } : pick > 0.90 && part == 2 ? zinc with { Stuff = Stuff.Rust, Tint = new Color(0.43f, 0.38f, 0.35f), Metal = 0 } : zinc.Darker(0.90f + 0.16f * (float)_rng.NextDouble());
+                // Film glued over the side that has the sun, as wide as the sheets are.
+                if (part == 0 && i >= sheets * 0.28f && i < sheets * 0.80f && i != (int)(sheets * 0.55f)) f = Solar.Darker(0.9f + 0.25f * (float)_rng.NextDouble()) with { Rough = 0.16f };
                 if (clear && part == 1) f = new Finish(Stuff.Dark, new Color(0.530f, 0.535f, 0.480f), 0.35f);
                 float t0 = part / 3f - (part > 0 ? 0.006f : 0), t1 = (part + 1) / 3f + (part < 2 ? 0.006f : 0);
                 const int m = 6;
@@ -287,6 +294,33 @@ internal sealed class Roofs
         _k.Drum(new Vector3(1.5f, y + 0.10f, -1.0f), 0.055f, 0.12f, Paints.RedBlink with { Glow = 3f }, 12, 0.02f);
         Parts.Dome(_k, new Vector3(1.15f, y, 0.75f), 0.38f, 0.14f);
         Vent(new Vector3(0.4f, y, 0.7f));
+    }
+
+    private static readonly Finish Solar = new(Stuff.Dark, new Color(0.105f, 0.125f, 0.165f), 0.13f);
+
+    /// <summary>A row of solar leaves on low feet, leaning to the south: black glass in a pale frame, ruled by its cells, with a little of the yard lying along the foot of it.</summary>
+    /// <param name="gone">The one that is missing, whose rails are left.</param>
+    private void Leaves(Vector3 middle, int many, float wide, float deep, int gone)
+    {
+        const float lean = 0.24f;
+        var frame = Paints.Galvanised;
+        _k.Push(middle);
+        foreach (var z in new[] { -0.36f, 0.36f }) _k.Box(new Vector3(0, 0.07f + (0.36f - z) * 0.24f, z), new Vector3(many * wide, 0.05f, 0.05f), frame.Darker(0.85f), 0);
+        for (var i = 0; i <= many; i += 2) foreach (var z in new[] { -0.40f, 0.40f }) _k.Block(new Vector3((i - many / 2f) * wide, 0, z), new Vector3(0.30f, 0.07f, 0.22f), Paints.Concrete.Darker(0.9f), 0.006f);
+        for (var i = 0; i < many; i++)
+        {
+            if (i == gone) continue;
+            _k.Push(new Transform3D(new Basis(Vector3.Right, lean), new Vector3((i - (many - 1) / 2f) * wide, 0.20f, 0)));
+            float w = wide - 0.035f;
+            _k.Box(Vector3.Zero, new Vector3(w, 0.035f, deep), frame, 0);
+            var glass = Solar.Darker(0.88f + 0.28f * (float)_rng.NextDouble());
+            _k.Box(Vector3.Up * 0.018f, new Vector3(w - 0.05f, 0.008f, deep - 0.05f), glass, 0);
+            for (var c = 1; c < 6; c++) _k.Box(new Vector3(0, 0.0235f, (c / 6f - 0.5f) * (deep - 0.05f)), new Vector3(w - 0.05f, 0.002f, 0.007f), glass with { Tint = new Color(0.34f, 0.35f, 0.36f) }, 0);
+            _k.Box(new Vector3(0, 0.0235f, 0), new Vector3(0.010f, 0.002f, deep - 0.05f), glass with { Tint = new Color(0.34f, 0.35f, 0.36f) }, 0);
+            _k.Decal(Marks.Runs, new Vector3(0, 0.024f, deep * 0.22f), Vector3.Up, Vector3.Forward, w * 0.95f, deep * 0.5f, new Color(1, 1, 1, 0.55f), 0, 0.006f);
+            _k.Pop();
+        }
+        _k.Pop();
     }
 
     private void Vent(Vector3 at)
