@@ -108,6 +108,13 @@ public sealed record DoorOrder(string DoorId, DoorState? To = null) : Order;
 /// <summary>Break the pane of a window he stands before with the butt of his weapon and climb in, or out, all in one.</summary>
 public sealed record WindowOrder(string PaneId, Gait Gait = Gait.Walk) : Order;
 
+/// <summary>
+/// Go to where he can put his hand to something and then do that: open the door, throw something in, break the window, throw the switch, take the core. One order with one price. If somebody new comes
+/// into sight on the way, or he is hit, he stops when he is there and waits for another word. If he can do it from where he stands, he does.
+/// </summary>
+/// <param name="Then">A <see cref="DoorOrder"/>, a <see cref="ThrowInOrder"/>, a <see cref="WindowOrder"/> or a <see cref="UseOrder"/>.</param>
+public sealed record GoToOrder(Order Then, Gait Gait = Gait.Walk) : Order;
+
 /// <summary>Use the thing in reach: take the core, throw the generator switch, cut an alarm panel (the squad), or raise the alarm at one (hostile). Null picks the nearest.</summary>
 public sealed record UseOrder(string? PlaceId = null) : Order;
 

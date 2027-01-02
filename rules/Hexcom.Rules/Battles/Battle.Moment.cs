@@ -175,7 +175,7 @@ public sealed partial class Battle
     /// <summary>Nobody holds the lever down who has gone off to do something else.</summary>
     private void LetGo(Soldier s, Order order)
     {
-        if (order is MoveOrder or FireOrder or ThrowOrder or ThrowInOrder or KnifeOrder && _due.Any(d => d.Who == s && d.Kind == DueKind.Alarm)) CutShort(s, Clock);
+        if (order is MoveOrder or GoToOrder or FireOrder or ThrowOrder or ThrowInOrder or KnifeOrder && _due.Any(d => d.Who == s && d.Kind == DueKind.Alarm)) CutShort(s, Clock);
     }
 
     /// <summary>The clock goes on, and what comes due by then happens.</summary>

@@ -31,6 +31,12 @@ public sealed partial class Battle
         /// <summary>He was stopped by somebody he had not seen.</summary>
         public bool Stopped;
 
+        /// <summary>What he is to do when he has got there, who was in sight when he set out, and what he had in him then.</summary>
+        public Order? Then { get; init; }
+
+        public HashSet<int>? Saw { get; init; }
+        public int Whole { get; init; }
+
         /// <summary>What he does one after the other without moving from the spot, each at its tick.</summary>
         public readonly Queue<Doing> Acts = new();
 
@@ -154,6 +160,7 @@ public sealed partial class Battle
         _startled.Clear();
         CheckVerdict();
         if (_verdict == Verdict.Undecided && Active is { InPlay: false }) EndTurn();
+        else DoesIt(run);
     }
 
     /// <summary>One stride: a door if there is one, the sound of it, and a look for everybody who had a view of it.</summary>
