@@ -122,13 +122,13 @@ public sealed partial class SquadBot : IMind
 
         // Hands on the thing we came for.
         var take = new UseOrder(mission.Core == CoreState.InPlace ? view.Field.Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Objective)?.Id : null);
-        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 2.5 && view.Plan(take) is { Allowed: true } hands)
+        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 5 && InHand(view, take) is { } hands)
         {
             // It is work, and takes all he has: not with somebody before him whom he could shoot, unless it is done with that. And on his knees.
             var done = !hands.FreeNextTurn && hands.WorkLeft is null or 0;
-            if (done || _rash) return (take, "takes the core");
+            if (done || _rash) return (hands.Order, "takes the core");
             if (!threats.Any(t => t.Shootable && !futile.Contains(t.Id)))
-                return me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching)) ? (new StanceOrder(Stance.Crouching), "kneels at the core") : (take, "works at the core");
+                return me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching)) ? (new StanceOrder(Stance.Crouching), "kneels at the core") : (hands.Order, "works at the core");
         }
 
         if (Can(view, new LeaveOrder()) && (me.CarriesCore || mission.Core == CoreState.Out || (mission.Core == CoreState.Carried && Reach(mission) is { } c0 && _lay!.Metres(c0, me.Hex) < 6)))
@@ -212,6 +212,10 @@ public sealed partial class SquadBot : IMind
     /// <summary>The relief is three rounds off or less and they have not got what they came for.</summary>
     private bool Hurry(SideView view)
         => !_rash && view.Mission is { Core: CoreState.InPlace, ReliefRound: { } due } && due - view.Round is >= 0 and <= 3 && _loudSince >= 0 && view.Round - _loudSince >= 1;
+
+    /// <summary>At the thing with his hands, or the few steps to where he can be.</summary>
+    private static OrderPlan? InHand(SideView view, Order order)
+        => view.Plan(order) is { Allowed: true } here ? here : view.Plan(new GoToOrder(order)) is { Allowed: true, First.Cost: < 30 } there ? there : null;
 
     private Hex Goal(SideView view, Soldier me, List<Soldier> squad, List<Threat> threats, out double room, out double pull)
     {
