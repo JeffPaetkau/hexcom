@@ -458,7 +458,7 @@ internal sealed class Kit
     /// </summary>
     public void Corrugated(Vector3 corner, Vector3 along, Vector3 up, Vector3 outward, Finish f, Random rng, float pitch = 0.085f, float deep = 0.011f)
     {
-        const int each = 6;
+        const int each = 5;
         var length = along.Length();
         var sheets = Mathf.Max(1, Mathf.RoundToInt(length / 0.85f));
         var step = along / length;
@@ -469,14 +469,12 @@ internal sealed class Kit
             var tone = f.Darker(0.90f + 0.16f * (float)rng.NextDouble());
             foreach (var face in new[] { 1f, -1f })
             {
-                var p = new Vector3[n + 1, 3];
+                var p = new Vector3[n + 1, 2];
                 for (var i = 0; i <= n; i++)
-                for (var j = 0; j < 3; j++)
+                for (var j = 0; j < 2; j++)
                 {
                     var x = Mathf.Lerp(from, to, i / (float)n);
-                    // It has been leaned on.
-                    var bent = j == 1 ? 0.006f * Mathf.Sin(x * 2.3f + s) : 0;
-                    p[i, j] = corner + step * x + up * (j / 2f) + Vector3.Up * rise + outward * (deep * Mathf.Sin(Mathf.Tau * x / pitch) + lie + bent + face * 0.0012f);
+                    p[i, j] = corner + step * x + up * j + Vector3.Up * rise + outward * (deep * Mathf.Sin(Mathf.Tau * x / pitch) + lie + face * 0.0012f);
                 }
                 Net(p, face > 0 ? tone : tone.Darker(0.88f), corner + along / 2 + up / 2 - outward * face * 50, wear: 0.10f);
             }
