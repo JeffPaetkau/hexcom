@@ -33,6 +33,8 @@ public partial class Soldier
         public Vector3 Aside;
         /// <summary>How much of him is in something there, summed; and the room behind him.</summary>
         public float Within, Room = 9;
+        /// <summary>How far he may put his head and shoulders out: less where something else stands before him.</summary>
+        public float Glance = 1;
     }
 
     private Cover? _cover;
@@ -96,7 +98,7 @@ public partial class Soldier
         if (_holdFor is { } was && was.Of == cover && was.Stance == now.Item3 && was.Down == _suppressed && was.At.DistanceTo(at) < 0.03f) return;
         _holdFor = now;
         _hold = PlanHold(at, cover, low);
-        if (Barrier != null && cover.Kind != CoverKind.None && _hold.Within > 0.05f)
+        if (Barrier != null && cover.Kind != CoverKind.None && _hold.Within > 0.03f)
         {
             // Another wall in the way, a corner of the room or a crate behind him: the other way round, or less far along it.
             foreach ((int turns, float along) in Others1)
@@ -243,14 +245,31 @@ public partial class Soldier
             // What stands there is not always as straight as it felt: off it by what is still in it.
             for (int turn = 0; turn < 3; turn++)
             {
-                var frame = new Transform3D(facing.Scaled(Scale), at + hold.Aside);
-                float deep = 0, sum = 0;
-                for (int i = 0; i < Rig.Count; i++) In(frame * _trial.Joints[i], Thick(i) * 0.5f);
-                for (int i = 0; i <= 6; i++) In(frame * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f)), 0.03f);
+                (float deep, float sum) = Sunk(hold.Aside);
                 if (turn > 0 && sum >= hold.Within) { hold.Aside = before; break; }
                 hold.Within = sum; before = hold.Aside;
                 if (deep < 0.01f || turn == 2) break;
                 hold.Aside = (hold.Aside - wall * (deep + 0.01f)).LimitLength(0.55f);
+            }
+
+            // And a look past the end only so far as nothing is before him there.
+            for (; hold.Glance > 0.3f; hold.Glance -= 0.3f)
+            {
+                Pose looks = Held(hold);
+                Glances(ref looks, hold, hold.Glance);
+                Feel(looks, out _);
+                if (Sunk(hold.Aside).Sum < hold.Within + 0.02f) break;
+            }
+
+            if (hold.Glance <= 0.3f) hold.Glance = 0;
+
+            (float Deep, float Sum) Sunk(Vector3 aside)
+            {
+                var frame = new Transform3D(facing.Scaled(Scale), at + aside);
+                float deep = 0, sum = 0;
+                for (int i = 0; i < Rig.Count; i++) In(frame * _trial.Joints[i], Thick(i) * 0.5f);
+                for (int i = 0; i <= 12; i++) In(frame * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 12f)), 0.03f);
+                return (deep, sum);
 
                 void In(Vector3 part, float thick)
                 {
@@ -393,16 +412,22 @@ public partial class Soldier
             // A look is short and the time between two is long, and both are never the same.
             bool out_ = _glance <= 0 && now && !_suppressed && _shies < 0.05f && hold.Of.Kind != CoverKind.None && (hold.Ends || hold.Of.Kind == CoverKind.Half);
             if (out_) _looksPast = hold;
-            _glance = out_ ? _luck.RandfRange(0.65f, 1) : 0;
+            _glance = out_ ? _luck.RandfRange(0.65f, 1) * hold.Glance : 0;
             _glanceNext = out_ ? _luck.RandfRange(0.7f, 1.9f) : _luck.RandfRange(3.5f, 13);
             if (out_) _watching?.Look(hold.Faces ? _luck.RandfRange(-25, 25) : 0, _glanceNext + 0.2f);
         }
 
         float to = now && !_suppressed ? _glance : 0;
         _glanceSpeed += ((to - _glances) * 62 - _glanceSpeed * 14.5f) * life; _glances += _glanceSpeed * life;
-        float g = _glances * (1 - 0.6f * (1 - _behindIt)), m = _looksPast?.Side ?? 0;
+        float g = _glances * (1 - 0.6f * (1 - _behindIt));
         if (_looksPast != hold) _glance = 0;
-        CoverKind past = _looksPast?.Of.Kind ?? CoverKind.None;
+        if (_looksPast is { } looks) Glances(ref p, looks, g);
+    }
+
+    private static void Glances(ref Pose p, Hold hold, float g)
+    {
+        float m = hold.Side;
+        CoverKind past = hold.Of.Kind;
         if (past == CoverKind.Full && Mathf.Abs(g) > 0.001f)
         {
             // From the hips, over the boot that is nearer the end: shoulder and head past it, the weapon stays in.
@@ -531,5 +556,5 @@ public partial class Soldier
     }
 
     /// <summary>For checks.</summary>
-    internal string HowHeHolds => _hold is not { } h ? "no hold" : $"{h.Of.Kind} face {h.Face:0.00} top {h.Top:0.00} end {h.End:0.00} way {h.Way} side {h.Side:0} faces {h.Faces} in {h.Within:0.00} room {h.Room:0.00} drop {h.Drop:0.00} bend {h.Bend:0} aside {h.Aside.X:0.00},{h.Aside.Z:0.00} eye {EyePosition.Y - GlobalPosition.Y:0.00}";
+    internal string HowHeHolds => _hold is not { } h ? "no hold" : $"{h.Of.Kind} face {h.Face:0.00} top {h.Top:0.00} end {h.End:0.00} way {h.Way} side {h.Side:0} faces {h.Faces} in {h.Within:0.00} room {h.Room:0.00} drop {h.Drop:0.00} bend {h.Bend:0} aside {h.Aside.X:0.00},{h.Aside.Z:0.00} turned {Mathf.RadToDeg(Mathf.AngleDifference(h.Yaw, Rotation.Y)):0} yaw {Mathf.RadToDeg(h.Yaw):0} wall {Mathf.RadToDeg(Route.Heading(h.Wall)):0} of {h.Of.Bearing:0} {Looking} eye {EyePosition.Y - GlobalPosition.Y:0.00}";
 }
