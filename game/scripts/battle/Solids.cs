@@ -226,6 +226,36 @@ public sealed class Solids : IRoom
         return null;
     }
 
+    /// <summary>Over a roof stand parapets, vents and aerials that are no boxes here: so high.</summary>
+    private const float Clutter = 1.3f;
+
+    /// <summary>Whether a line goes through a roof or close over one, and whose; <paramref name="but"/> is one that is off.</summary>
+    public string? Roof(Vector3 a, Vector3 b, string? but = null)
+    {
+        foreach (var (id, outline, round, top) in _buildings)
+        {
+            if (id == but) continue;
+            // The piece of it that is as high as the roof with what stands on it, and then from above.
+            var (low, high) = (top - 0.15f, top + Clutter);
+            var (from, to) = (0f, 1f);
+            var rise = b.Y - a.Y;
+            if (Math.Abs(rise) < 1e-4f) { if (a.Y < low || a.Y > high) continue; }
+            else
+            {
+                var (p, q) = ((low - a.Y) / rise, (high - a.Y) / rise);
+                (from, to) = (Math.Max(0f, Math.Min(p, q)), Math.Min(1f, Math.Max(p, q)));
+                if (from >= to) continue;
+            }
+            Vector3 c = a.Lerp(b, from), d = a.Lerp(b, to);
+            Vector2 start = new(c.X, c.Z), end = new(d.X, d.Z);
+            if (!round.Grow(0.1f).Intersects(new Rect2(start, Vector2.Zero).Expand(end).Grow(0.05f))) continue;
+            if (Geometry2D.IsPointInPolygon(start, outline) || Geometry2D.IsPointInPolygon(end, outline)) return id;
+            for (var i = 0; i < outline.Length; i++)
+                if (Geometry2D.SegmentIntersectsSegment(start, end, outline[i], outline[(i + 1) % outline.Length]).VariantType != Variant.Type.Nil) return id;
+        }
+        return null;
+    }
+
     public int Between(Vector3 a, Vector3 b)
     {
         // What it comes from often stands against a wall, and that wall is not in the way.
