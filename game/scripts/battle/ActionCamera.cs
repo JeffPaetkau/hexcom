@@ -34,6 +34,10 @@ public sealed class ActionCamera : ILensHolder
     private Actor? _by;
     private Vector3 _gone;
     private bool _fresh;
+
+    /// <summary>It is of a burst; how long it has stayed on for its dust, and how long he has been out of that.</summary>
+    private bool _bursts;
+    private float _stays, _clear;
     private bool _waits;
     private Func<bool>? _until;
     private float? _over;
@@ -91,12 +95,25 @@ public sealed class ActionCamera : ILensHolder
         _since += delta;
         if (_until is { } over && ((_patience -= delta) <= 0 || over())) (_until, _waits, _over) = (null, false, _since);
         if (!_waits) _left -= delta;
-        if (_since > AtMost || !_waits && _left <= 0) { CutBack(); return null; }
+        if (_since > AtMost || !_waits && _left <= 0 && !InDust(shot.To.At, delta)) { CutBack(); return null; }
         // Two seconds take it half the way, and it never stops: a picture that stands quite still looks as if the game did.
         var t = 1f - Mathf.Exp(-_since * 0.35f);
         var at = shot.From.At.Lerp(shot.To.At, t);
         MakeWay(at, delta);
         return shot.From with { At = at + _gone, Yaw = Mathf.LerpAngle(shot.From.Yaw, shot.To.Yaw, t), Pitch = Mathf.Lerp(shot.From.Pitch, shot.To.Pitch, t) };
+    }
+
+    /// <summary>Whoever a burst hit is seen before the picture goes, and for a moment; but it stays no more than a second longer for that.</summary>
+    private bool InDust(Vector3 at, float delta)
+    {
+        if (!_bursts || Of is not { } man || (_stays += delta) > 1f) return false;
+        var head = HeadOf(man);
+        // By any of him, for where he lies or stands in it is not the same all the way up.
+        var seen = new[] { head, man.Feet.Lerp(head, 0.5f) }.Any(one => _haze(at, one) < 0.75f);
+        // Never in it: nothing to wait for.
+        if (seen && _clear == 0 && _stays <= delta) return false;
+        _clear = seen ? _clear + delta : 0;
+        return _clear < 0.4f;
     }
 
     /// <summary>From behind him, past the shoulder that gives the better view, with his target in the picture.</summary>
@@ -188,7 +205,7 @@ public sealed class ActionCamera : ILensHolder
             if (Best(from turn in new[] { 28f, -28f, 55f, -55f, 85f, -85f, 120f, -120f, 0f, 155f, -155f } from back in new[] { 3.4f, 4.4f, 2.6f, 5.6f }
                      let way = away.Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Chest + way * back + Vector3.Up * 0.3f
-                     select (at, man.Chest + aside, 46f, at - way * 0.4f), PointsOf(man), null, man, true)) { Blocked = before; return true; }
+                     select (at, man.Chest + aside, 46f, at - way * 0.4f), PointsOf(man), null, man, true)) { (Blocked, _bursts) = (before, true); return true; }
         }
         foreach (var man in hurt)
         {
@@ -196,7 +213,7 @@ public sealed class ActionCamera : ILensHolder
             if (Best(from high in new[] { 6.5f, 8f, 5f } from off in new[] { 4f, 2.5f } from turn in new[] { 40f, -40f, 90f, -90f, 140f, -140f, 0f, 180f }
                      let way = Level(thrown - place).Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Feet + way * off + Vector3.Up * high
-                     select (at, man.Chest.Lerp(place, 0.3f), 42f, at - way * 0.3f), PointsOf(man), null, man, true, null, home)) { Blocked = before; return true; }
+                     select (at, man.Chest.Lerp(place, 0.3f), 42f, at - way * 0.3f), PointsOf(man), null, man, true, null, home)) { (Blocked, _bursts) = (before, true); return true; }
         }
         Blocked = before + 1;
         return false;
@@ -257,7 +274,7 @@ public sealed class ActionCamera : ILensHolder
             Focus = sharp is { } man ? ShotFocus.On(best.At, man, Mathf.Max(1.6f, best.At.DistanceTo(man) * 0.2f)) : null;
             (_until, _over, Opens, Of) = (null, null, opens, of);
             (_since, _left, _waits, CutOn) = (0, 0, true, Engine.GetProcessFrames());
-            (_by, _gone, _fresh) = (null, Vector3.Zero, true);
+            (_by, _gone, _fresh, _bursts, _stays, _clear) = (null, Vector3.Zero, true, false, 0, 0);
             Cuts++;
             return true;
         }
