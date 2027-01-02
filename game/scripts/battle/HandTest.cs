@@ -420,6 +420,8 @@ public sealed partial class HandTest : Node
                 await Frames(40);
                 await Picture();
                 if (_weighed++ == 0) await Weighed();
+                // A press within the first 0.3 s was meant for what was there before the question, and is let go; frames without a picture are shorter than that.
+                for (var asked = Time.GetTicksMsec(); Time.GetTicksMsec() - asked < 350;) await Frames(1);
                 await Press(Key.Space);
                 await Frames(3);
                 Check("space answers a reaction", _intent.Offer != offer);
