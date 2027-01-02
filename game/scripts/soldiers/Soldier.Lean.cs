@@ -208,7 +208,8 @@ public partial class Soldier
             float k = Ease(_out);
             Tilted(ref p, lean, k);
             LeanLegs(ref p, lean, k);
-            raised = Mathf.SmoothStep(0, 0.38f, _out) * (lean.Upright ? 1 : 1 - Mathf.SmoothStep(0.55f, 0.95f, _out));
+            // Back in, and out of cover, it is up before he goes: what he is behind is in front of the barrel.
+            raised = Mathf.SmoothStep(0, _cover is { Kind: CoverKind.Half } ? 0.16f : 0.38f, _out) * (lean.Upright ? 1 : 1 - (_cover != null && _target == null ? Mathf.SmoothStep(0.86f, 1, _out) : Mathf.SmoothStep(0.55f, 0.95f, _out)));
         }
 
         // The weapon stays upright against him until he is past the edge, and comes down on the target then.
@@ -245,7 +246,7 @@ public partial class Soldier
         p = Pose.Lerp(p, q, k);
     }
 
-    private float LeanHurry => _lean == null ? 1 : 1.9f;
+    private float LeanHurry => _lean == null ? 1 : _cover == null ? 1.9f : _target == null ? 1.15f : 1.6f;
 
     /// <summary>How far a boot stays behind the rest of him: the inner one as long as his legs allow it, both when he only rises.</summary>
     private Vector3 LeanLag(int side)
