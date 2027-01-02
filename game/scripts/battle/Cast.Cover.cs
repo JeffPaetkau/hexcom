@@ -27,6 +27,15 @@ public sealed partial class Cast
         // Somebody who suspects nothing has no reason to.
         if (!ours && _stage.Best(actor.Id)?.Mind.Awareness != Awareness.Alerted) return null;
 
+        // Who watches a way looks along it, whatever stands beside him: with his back to a wall he would seem to watch the other one. Only over something low before him he keeps behind it.
+        if (ours && _stage.OwnOf(actor.Id) is { } own && (own.Held ?? own.GoesOn?.Arc) is { } arc)
+        {
+            var before = _footing.CoverOf(hex);
+            var low = Enumerable.Range(0, 6).Where(side => before[side] >= Rules.Grounds.Cover.Half && !before.Tall(side)).Select(side => (Side: side, Off: Mathf.Abs(Bearings.Difference(Body.Cover.BearingOf(side), (float)arc.Bearing))))
+                .Where(o => o.Off < 45).OrderBy(o => o.Off).Select(o => (int?)o.Side).FirstOrDefault();
+            return low is { } over ? Body.Cover.Side(Body.CoverKind.Half, over) : new Body.Cover(Body.CoverKind.None, (float)arc.Bearing);
+        }
+
         var at = _footing.At(hex);
         var danger = (ours
                 ? _stage.Contacts.Where(c => c.Rung >= Rung.Alerted && c.RoundsOld <= 2).Select(c => (At: _footing.At(c.Place), Seen: c.InView))

@@ -201,19 +201,29 @@ public sealed partial class HandTest
                 await Told();
             }
             if (done) _byHand++;
-            if (order is OverwatchOrder or ArmAmbushOrder) through.Add(me.Id);
+            if (order is OverwatchOrder or ArmAmbushOrder)
+            {
+                through.Add(me.Id);
+                await Frames(90);
+                if (_stage.OwnOf(me.Id) is { InPlay: true, Held: { } arc } && _cast.Of(me.Id) is { Down: false, Figure.Turned: { } turned })
+                    _faced.Add((me.Name, Math.Abs(Bearings.Difference(turned, (float)arc.Bearing)), _referee.Battle.Round));
+            }
             if (_referee.Battle.Log.Count == log) through.Add(me.Id);
         }
         var straight = _straight.Where(s => s.Key != nameof(TurnOrder)).Sum(s => s.Value);
         Check("the raid was played to its end", _referee.Battle.Phase == Phase.Over, $"round {_referee.Battle.Round}");
         Check("and nearly all of it by the hand", _byHand > 4 * straight, $"{_byHand} by hand, {straight} straight");
         Check("without a fault", _referee.Faults == 0, _referee.Report());
+        var away = _faced.Where(w => w.Off > 40).ToList();
+        Check($"all {_faced.Count} who were told to watch a way faced it", away.Count == 0, string.Join(", ", away.Select(w => $"{w.Name} {w.Off:0} degrees off in round {w.Round}")));
         await Frames(120);
         await Picture();
         GD.Print($"hand: {_referee.Battle.Mission.Verdict} in round {_referee.Battle.Round}; {_byHand} orders by hand, straight {string.Join(", ", _straight.Select(s => $"{s.Value} {s.Key}"))}");
         string Of(List<double> t) => t.Count == 0 ? "none" : $"{t.Count}, {t.Average():0.0} s, the longest {t.Max():0.0}";
         GD.Print($"hand: their turns with nothing to see: {Of(_idle)}; with something: {Of(_busy)}");
     }
+
+    private readonly List<(string Name, float Off, int Round)> _faced = new();
 
     /// <summary>Give an order as a player would. False when it did not come to that order, and then none was given.</summary>
     private async Task<bool> ByHand(Soldier me, Order order)

@@ -37,6 +37,8 @@ internal sealed class Landmarks
         if (field.Site.Props.FirstOrDefault(p => p.Id == hit.Id) is { } prop) return "behind the " + Called(prop.Look.Split('-')[0]);
         if (field.Site.Doors.Any(d => d.Id == hit.Id)) return "behind the door";
         if (field.Site.Decks.FirstOrDefault(d => d.Id == hit.Id) is { } deck) return "behind the " + deck.Id;
+        // A thin wall within a house is not the house: whoever stands on the other side of it is not behind the building.
+        if (field.Site.Walls.FirstOrDefault(w => w.Id == hit.Id) is { Building: not null, Matter: Matter.Light }) return "behind the inside wall";
         var house = field.Site.Walls.FirstOrDefault(w => w.Id == hit.Id)?.Building ?? hit.Id;
         return field.Site.Buildings.FirstOrDefault(b => b.Id == house) is { } building ? "behind the " + building.Name.ToLowerInvariant()
             : hit.Id?.StartsWith("fence", StringComparison.Ordinal) == true ? "behind the fence" : "behind the wall";

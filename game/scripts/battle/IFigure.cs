@@ -119,6 +119,9 @@ public interface IFigure
     /// <summary>The radio speaks in his ear. True if he puts a hand to it.</summary>
     bool Hears() => false;
 
+    /// <summary>The way he is drawn facing, degrees of the compass. Null for a stand-in, which has no cover to turn to.</summary>
+    float? Turned => null;
+
     /// <param name="at">Where on him it hit, if that is known.</param>
     /// <param name="blast">How near it burst, 0 to 1; 0 for a round.</param>
     void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0);

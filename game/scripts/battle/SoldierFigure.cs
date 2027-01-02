@@ -170,6 +170,9 @@ public sealed class SoldierFigure : IFigure
     /// <summary>How he is, in words, for the tests.</summary>
     public string Tells => $"at {_soldier.GlobalPosition.X:0.00},{_soldier.GlobalPosition.Z:0.00} head {HeadTop.Y - _soldier.GlobalPosition.Y:0.00} up, turned {Mathf.RadToDeg(_soldier.Yaw):0}, dead {_soldier.Dead}, lies {Lies}";
 
+    /// <summary>The way he is drawn facing, degrees of the compass, whatever he has beside him.</summary>
+    public float? Turned => _soldier.Bearing;
+
     public bool Hears() => _soldier.Hears();
 
     public float? Looks { set => _soldier.Looks = value; }
