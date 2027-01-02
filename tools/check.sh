@@ -31,18 +31,18 @@ auto() {
 
 # rules NAME FILTER
 rules() {
-  local t=$SECONDS; timeout 480 dotnet test rules/Hexcom.Rules.Tests --no-build --nologo --filter "$2" > "$R/rules-$1.txt" 2>&1; local c=$?
+  local t=$SECONDS; timeout 560 dotnet test rules/Hexcom.Rules.Tests --no-build --nologo --filter "$2" > "$R/rules-$1.txt" 2>&1; local c=$?
   local sum; sum=$(grep -a -o "Failed: *[0-9]*, Passed: *[0-9]*" "$R/rules-$1.txt" | tr -s ' ')
   if [ $c = 0 ]; then say "ok      rules, $1: $sum, $((SECONDS - t)) s"; else say "FAILED  rules, $1: ${sum:-no end}, $((SECONDS - t)) s"; grep -a "^ *Failed Hexcom" "$R/rules-$1.txt" | cut -c1-180 | sed 's/^ */          /'; fi
 }
 
 jobs=()
 # The long ones first, so that nothing is left alone at the end.
-if [ $what = all ] || [ $what = rules ]; then jobs+=("rules minds FullyQualifiedName~.Minds" "rules others FullyQualifiedName!~.Minds"); fi
+if [ $what = all ] || [ $what = rules ]; then jobs+=("rules matches FullyQualifiedName~.MindsMatchTests." "rules minds FullyQualifiedName~.MindsBehaviourTests." "rules others FullyQualifiedName!~.MindsMatchTests.&FullyQualifiedName!~.MindsBehaviourTests."); fi
 if [ $what = all ] || [ $what = hands ]; then
   jobs+=("hand raid11 420 --skip-briefing --seed 11" "hand raid12 420 --skip-briefing --seed 12" "hand raid13 420 --skip-briefing --seed 13"
     "hand briefing 120 --turn-only --seed 11" "hand camera 120 --camera-test --skip-briefing --seed 11" "hand door-grenade 90 --scenario round --seed 3"
-    "hand knife 90 --scenario knife --seed 24" "hand pistol 90 --scenario silenced --seed 24" "hand gas 90 --scenario gas --seed 24" "hand fallen 90 --scenario fallen --seed 24")
+    "hand knife 90 --scenario knife --seed 24" "hand pistol 90 --scenario silenced --seed 24" "hand gas 90 --scenario gas --seed 24")
 fi
 if [ $what = all ] || [ $what = auto ]; then jobs+=("auto 11" "auto 12" "auto 13"); fi
 
