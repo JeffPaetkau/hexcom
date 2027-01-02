@@ -112,7 +112,7 @@ public sealed partial class ActionCamera : ILensHolder
         var t = 1f - Mathf.Exp(-_since * 0.35f);
         var at = shot.From.At.Lerp(shot.To.At, t);
         MakeWay(at, delta);
-        return shot.From with { At = at + _gone, Yaw = Mathf.LerpAngle(shot.From.Yaw, shot.To.Yaw, t), Pitch = Mathf.Lerp(shot.From.Pitch, shot.To.Pitch, t) };
+        return Aside(shot.From with { At = at + _gone, Yaw = Mathf.LerpAngle(shot.From.Yaw, shot.To.Yaw, t), Pitch = Mathf.Lerp(shot.From.Pitch, shot.To.Pitch, t) }, delta);
     }
 
     private float _away;
