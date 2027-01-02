@@ -30,9 +30,6 @@ public sealed partial class HudFeed
     private readonly BattleHud _hud;
     private readonly HashSet<string> _marked = new(), _fans = new(), _beacons = new();
     private (int, int, bool, HudPhase, bool, int) _shown = (-1, -1, false, HudPhase.Others, false, 0);
-    private object? _reachShown;
-    private IReadOnlyList<Barrier>? _barriers;
-    private int _barriersOf = -1;
 
     public HudFeed(Stage stage, Intent intent, Survey survey, Cast cast, Field field, Marks marks, BattleHud hud, Footing footing)
     {
@@ -73,7 +70,8 @@ public sealed partial class HudFeed
     /// <summary>Show how things stand, if anything has changed since last time.</summary>
     public void Refresh(HudPhase phase, bool force = false)
     {
-        var now = (_stage.Version, _intent.Version, _intent.Open, phase, _hud.Ranging, _stage.Down.Count(Lies));
+        Rings();
+        var now = (_stage.Version, _intent.Version, _intent.Open, phase, _hud.Ranging, _stage.Down.Count(Lies) + 100 * Fresh());
         if (now == _shown && !force) return;
         _shown = now;
         State = Build(phase);
@@ -515,13 +513,24 @@ public sealed partial class HudFeed
 
     // ---- markers ----
 
+    private readonly Dictionary<int, (Hex At, ulong Since)> _thinks = new();
+
+    private int Fresh() => _thinks.Values.Count(t => Time.GetTicksMsec() - t.Since < 4000);
+
+    /// <summary>Where he takes one of ours to be is news when it changes, and for a few seconds; afterwards it is there for whoever points at him or at the place.</summary>
+    private bool Told(int who, Hex where)
+    {
+        if (!_thinks.TryGetValue(who, out var was) || was.At != where) _thinks[who] = was = (where, Time.GetTicksMsec());
+        return Time.GetTicksMsec() - was.Since < 4000 || _intent.HoverUnit == who || _intent.Hover is { } hover && hover.DistanceTo(where) <= 1;
+    }
+
     private IReadOnlyList<MarkerView> Markers()
     {
         var list = new List<MarkerView>();
         foreach (var c in _stage.Contacts)
         {
             // Where he is right about it his own tag says so; it is where he is wrong that is worth a mark.
-            if (c.Mind.ThinksAt is { } thinks && Cast.Drawn(c) && !_stage.Own.Any(o => o.InPlay && o.Hex.DistanceTo(thinks) <= 1))
+            if (c.Mind.ThinksAt is { } thinks && Cast.Drawn(c) && Told(c.Subject, thinks) && !_stage.Own.Any(o => o.InPlay && o.Hex.DistanceTo(thinks) <= 1))
                 list.Add(new MarkerView
                 {
                     Id = $"thinks-{c.Subject}", Kind = MarkerKind.ThinksHere, At = At(thinks), Label = c.Mind.Role is null ? "He" : _stage.NameOf(c.Subject), Whose = Id(c.Subject),
@@ -677,25 +686,8 @@ public sealed partial class HudFeed
     {
         using var part = Stalls.Of("feed.ground");
         var me = _intent.Open ? _survey.Active : null;
-        // Both at once would be read as one: while the range is up the way to go is left to the path and the figure at its end.
-        var going = _intent.Mode == Mode.Move || _intent.Pinned is not null;
-        if (me is null || !going || _hud.Ranging)
-        {
-            if (_reachShown is not null) _marks.HideReach();
-            _reachShown = null;
-        }
-        if (me is null || !going)
-        {
-            _marks.HidePath();
-            _marks.HideGhost();
-        }
-        if (me is null || _intent.Mode != Mode.Move) _marks.HideFar();
-
-        if (_stage.OwnOf(_stage.Active) is { InPlay: true } active && _cast.Of(active.Id) is { } actor) _marks.ShowActive(actor.Feet);
-        else _marks.HideActive();
-
         Grid(me);
-        Lap?.Invoke("ground:man");
+        Lap?.Invoke("ground:grid");
         Range(me);
         Lap?.Invoke("ground:range");
         Fans(me);
@@ -705,46 +697,19 @@ public sealed partial class HudFeed
         Beacons();
         Lap?.Invoke("ground:beacons");
 
-        if (me is null)
+        if (_intent.Offer is { } offer) Window(offer); else { _marks.HideSightLines(); _marks.HideGhost(); }
+        if (me is not null && _intent.Mode == Mode.Grenade) Lob(me);
+        else
         {
-            _marks.HideCursor();
-            PutAway();
-            _marks.HideNoise();
-            if (_intent.Offer is { } offer) Window(offer);
-            else _marks.HideSightLines();
-            return;
-        }
-
-        switch (_intent.Mode)
-        {
-            case Mode.Move:
-                PutAway();
-                Moving(me);
-                break;
-            case Mode.Aim:
-                PutAway();
-                AimLine(me);
-                break;
-            case Mode.Knife:
-                PutAway();
-                WayTo(me, _survey.Plan(new KnifeOrder(_intent.Target ?? -1)) is { Allowed: false } && _stage.Best(_intent.Target ?? -1) is { } prey && _survey.Beside(prey.Subject, prey.Place) is { Count: > 0 } near ? near[0].Walk : null);
-                _marks.HideCursor();
-                _marks.HideSightLines();
-                break;
-            case Mode.Grenade:
-                Lob(me);
-                break;
-            default:
-                _marks.HideCursor();
-                _marks.HideSightLines();
-                break;
+            _marks.HideThrow();
+            _marks.HideSmoke("aim");
         }
     }
 
     // ---- how far he can shoot and see ----
 
     /// <summary>By itself when he is about to shoot or to wait for somebody, otherwise when it is asked for.</summary>
-    private bool RangeWanted => _hud.Ranging || _intent.Mode is Mode.Overwatch or Mode.Ambush or Mode.Aim;
+    private bool RangeWanted => _hud.Ranging || _intent.Mode is Mode.Overwatch or Mode.Ambush;
 
     private bool Waiting => _intent.Mode is Mode.Overwatch or Mode.Ambush;
 
@@ -783,14 +748,6 @@ public sealed partial class HudFeed
         return new RangeView($"{shot} {(RangeFrom(me) == me.Hex ? "from here" : "from the end of the move")}{(Deadly(me) is { } metres ? $"; the inner arc, {metres:0} m: deadly" : "")}", RangeBands);
     }
 
-    private void PutAway()
-    {
-        _marks.HideThrow();
-        _marks.HideSmoke("aim");
-    }
-
-    private List<ReachCell> Cells(Soldier me, Reach reach) => reach.All.Select(r => new ReachCell(At(r.Hex), r.Cost, Survey.Band(me, r.BankAfter))).ToList();
-
     /// <summary>
     /// Draws everything an order needs once behind the briefing: the first time costs several frames, and the player's first turn is no
     /// place for them. Only while the referee is idle; <see cref="Rehearsed"/> puts it away.
@@ -807,12 +764,15 @@ public sealed partial class HudFeed
             Hover = new HexView { At = At(far.Hex), Cost = far.Cost, Strides = 12, Banked = 27, KnownEnemies = 2, CoveredFrom = 1, Cover = CoverGrade.Low, SeenBy = 1, Risks = new[] { "Too little left to react" } },
             Smoke = new SmokeView { Cost = 30, ThinsRound = 5, GoneRound = 6 },
         });
-        _barriers = _survey.Barriers();
-        _barriersOf = _field.Version;
-        _marks.ShowReach(Cells(me, reach), _barriers, At(me));
-        _marks.ShowPath(new List<PathStop> { new(At(me), ReachBand.Aimed), new(At(far.Hex), ReachBand.Snap) });
+        Grid(me);
+        var side = new CoverSide(On(far.Hex), 0, CoverHeight.Full, true);
+        _marks.ShowGrid(_view with
+        {
+            Pointer = new GridPointer(On(far.Hex)), Path = [new GridStep(On(me.Hex)), new GridStep(On(far.Hex), StepBy.Vault, 1f)], Cover = [side, side with { Side = 1, Height = CoverHeight.Half }],
+            Zones = [new NoticedHex(On(far.Hex), Fx.NoticeLevel.Alerted)], Aim = new AimLine(Eye(me), At(far.Hex) + Vector3.Up, false, At(far.Hex)), Blast = new BlastArea(At(far.Hex), 2f, [On(far.Hex)]),
+            Units = [new GridUnit(On(me.Hex), UnitKind.Chosen), new GridUnit(On(far.Hex), UnitKind.Theirs)],
+        });
         _marks.ShowGhost(At(far.Hex), 0f, true);
-        _marks.ShowCursor(At(far.Hex), CursorKind.Move);
         _marks.ShowSightLines(new[] { new SightLine(Eye(me), At(far.Hex) + Vector3.Up, SightKind.Clear) });
         // Among the arcs that are up, so the first look at the ground clears it away even if the battle begins before this is over.
         _marks.ShowOverwatch("rehearsed", At(me), _survey.Fan(At(me), 0f, 90f));
@@ -833,7 +793,8 @@ public sealed partial class HudFeed
 
     public void Rehearsed()
     {
-        PutAway();
+        _marks.HideThrow();
+        _marks.HideSmoke("aim");
         _marks.HideNoise();
         _marks.HideBeacon("rehearsed");
         foreach (var kind in Enum.GetValues<ContactMark>())
@@ -846,87 +807,9 @@ public sealed partial class HudFeed
         _shown = default;
         using (Stalls.Of("hud.show")) _hud.Show(State);
         _marks.HideRange();
-        _marks.HideReach();
-        _marks.HidePath();
         _marks.HideGhost();
-        _marks.HideCursor();
+        _marks.ShowGrid(_view = new GridView());
         _marks.HideSightLines();
-    }
-
-    private void Reachable(Soldier me)
-    {
-        if (!_hud.Ranging && _survey.Reach is { } reach && !ReferenceEquals(reach, _reachShown))
-        {
-            _reachShown = reach;
-            if (_barriersOf != _field.Version) (_barriers, _barriersOf) = (_survey.Barriers(), _field.Version);
-            var cells = Cells(me, reach);
-
-            // Where a friend stands cannot be walked to, and a hole in the light round his boots says nothing worth knowing.
-            foreach (var friend in _stage.Own.Where(o => o.InPlay && o.Id != me.Id && !reach.Contains(o.Hex)))
-            {
-                Reached? near = null;
-                for (var d = 0; d < 6; d++)
-                    if (reach.At(friend.Hex.Neighbour(d)) is { } r && (near is null || r.Cost < near.Value.Cost)) near = r;
-                if (near is { } n) cells.Add(new ReachCell(At(friend), n.Cost, Survey.Band(me, n.BankAfter)));
-            }
-            _marks.ShowReach(cells, _barriers!, At(me));
-        }
-    }
-
-    /// <summary>The way to go and how he would stand at its end.</summary>
-    private void WayTo(Soldier me, OrderPlan? plan)
-    {
-        if (plan is { Allowed: true, Move: { } way } && _survey.Reach is { } reach)
-        {
-            _marks.ShowPath(way.Steps.Select(s => new PathStop(s.Spot.ToVector(), Survey.Band(me, reach.At(s.Hex)?.BankAfter ?? 0))).ToList());
-            _marks.ShowGhost(way.Steps[^1].Spot.ToVector(), (float)way.EndFacing, me.Stance == Stance.Crouching);
-        }
-        else
-        {
-            _marks.HidePath();
-            _marks.HideGhost();
-        }
-    }
-
-    private void Moving(Soldier me)
-    {
-        using var part = Stalls.Of("feed.moving");
-        Reachable(me);
-        if (_intent.HoverUnit is null && FarPlanned() is { Far: { } far }) _marks.ShowFar(far.Steps.Select(s => s.Spot.ToVector()).ToList(), far.Turning is { } turn ? At(turn) : null);
-        else _marks.HideFar();
-
-        if (_intent.HoverUnit is { } unit && _cast.Of(unit) is { } pointed)
-        {
-            _marks.HidePath();
-            _marks.HideGhost();
-            _marks.HideNoise();
-            _marks.ShowCursor(pointed.Feet, _stage.IsOurs(unit) ? CursorKind.Neutral : CursorKind.Attack);
-            if (!_stage.IsOurs(unit) && How(unit) != Known.Stranger) _marks.ShowSightLines(new[] { new SightLine(Eye(me), pointed.Chest, How(unit) == Known.Firm ? SightKind.Clear : SightKind.Partly) });
-            else _marks.HideSightLines();
-            return;
-        }
-
-        if (_intent.Hover is not { } hex)
-        {
-            _marks.HideCursor();
-            _marks.HidePath();
-            _marks.HideGhost();
-            _marks.HideSightLines();
-            _marks.HideNoise();
-            return;
-        }
-
-        var plan = MovePlanned();
-        var useful = _intent.HoverDoor is not null || _intent.HoverPlace is not null;
-        _marks.ShowCursor(At(hex), plan is { Allowed: true } ? CursorKind.Move : useful || hex == me.Hex ? CursorKind.Neutral : CursorKind.Refused);
-        WayTo(me, plan);
-
-        var lines = _survey.Report(hex, me.Stance).Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();
-        // Unbroken from whoever would see him there now; broken from one who would only if he looks that way, or still does.
-        if (lines.Count == 0) _marks.HideSightLines();
-        else
-            _marks.ShowSightLines(lines.Where(l => l.OfMe > 0.02 || l.OfHim > 0.02).Select(l => new SightLine(l.Eye.ToVector(), l.Body.ToVector(),
-                l.OfMe <= 0.02 ? SightKind.Blocked : l.Watching && How(l.Enemy) == Known.Firm ? SightKind.Clear : SightKind.Partly, MarkSide.Theirs)).ToList());
     }
 
     /// <summary>From where it leaves his hand to where it comes down, or to what stops it.</summary>
@@ -935,36 +818,16 @@ public sealed partial class HudFeed
 
     private Vector3 Eye(Soldier me) => At(me) + Vector3.Up * (me.Stance == Stance.Crouching ? 1.1f : 1.65f);
 
-    private void AimLine(Soldier me)
-    {
-        using var part = Stalls.Of("feed.aim");
-        if (_intent.Target is not { } id || _cast.Of(id) is not { } target)
-        {
-            _marks.HideCursor();
-            _marks.HideSightLines();
-            return;
-        }
-        var shot = _survey.Plan(new FireOrder(id, _intent.FireMode!.Name)).Shot;
-        _marks.ShowCursor(target.Feet, CursorKind.Attack);
-        _marks.ShowSightLines(new[] { new SightLine(shot?.LeansTo?.ToVector() ?? Eye(me), target.Chest, shot is null || shot.Exposure < 0.02 ? SightKind.Blocked : shot.Exposure < 0.8 ? SightKind.Partly : SightKind.Clear) });
-    }
-
     private void Lob(Soldier me)
     {
         using var part = Stalls.Of("feed.lob");
-        _marks.HideSightLines();
         if ((_intent.ThrowsIn?.Order is ThrowInOrder { At: var inside } ? At(inside) : _intent.Landing) is not { } at || Tossed() is not { } plan)
         {
-            PutAway();
-            _marks.HideCursor();
+            _marks.HideThrow();
+            _marks.HideSmoke("aim");
             return;
         }
         var from = _intent.ThrowsFrom ?? me.Hex;
-        if (_intent.Pinned is not null)
-        {
-            Reachable(me);
-            WayTo(me, Walk());
-        }
         // Refused, it is the usual throw from where he would stand that is drawn: the one the reason is about.
         var hand = plan.Throw?.From.ToVector() ?? At(from) + Vector3.Up * (float)Body.EyeHeight(Stance.Standing);
         var peak = (float)(plan.Throw?.Peak ?? plan.Stopped?.Peak ?? Fx.Lob.Usual);
@@ -975,7 +838,6 @@ public sealed partial class HudFeed
             else _marks.HideSmoke("aim");
             _marks.ShowLandings(plan is { Allowed: true, Gas.Landings: { } falls } ? falls.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList() : null, harmless: true);
             ArcOf(plan, hand, plan.Gas is { } g ? g.Cloud.Centre.ToVector() : at, 0f, peak);
-            _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Neutral : CursorKind.Refused);
             return;
         }
         _marks.ShowLandings(plan is { Allowed: true, Blast.Landings: { } landings } ? landings.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList() : null);
@@ -988,12 +850,10 @@ public sealed partial class HudFeed
             }
             else _marks.HideSmoke("aim");
             ArcOf(plan, hand, plan.Smoke is { } s ? s.Cloud.Centre.ToVector() : at, 0f, peak);
-            _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Neutral : CursorKind.Refused);
             return;
         }
         _marks.HideSmoke("aim");
-        ArcOf(plan, hand, plan.Blast is { } b ? At(b.At) : at, (float)(plan.Blast?.Radius ?? 4), peak);
-        _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Attack : CursorKind.Refused);
+        ArcOf(plan, hand, plan.Blast is { } b ? At(b.At) : at, 0f, peak);
     }
 
     private void Window(ReactionOffer offer)

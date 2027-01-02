@@ -24,7 +24,7 @@ public sealed partial class HudFeed
         using var part = Stalls.Of("feed.grid");
         if (me is null)
         {
-            if (_view != new GridView()) _marks.ShowGrid(_view = new GridView());
+            _marks.ShowGrid(_view = new GridView { Units = _view.Units });
             return;
         }
         var going = _intent.Mode == Mode.Move || _intent.Pinned is not null;
@@ -38,9 +38,23 @@ public sealed partial class HudFeed
             Cover = CoverAround(me),
             Zones = going || _intent.Mode == Mode.Knife ? Zones() : [],
             Aim = Aimed(me, plan),
-            Blast = Bursts(plan),
+            Blast = Bursts(plan), Units = _view.Units,
         };
         _marks.ShowGrid(_view);
+    }
+
+    /// <summary>A ring under everybody who is drawn, wherever he is on his way: asked every frame, and put up again only when somebody has moved.</summary>
+    private void Rings()
+    {
+        var chosen = _stage.Turn == Hexcom.Rules.Side.Player ? _intent.Chosen ?? _stage.Active : null;
+        var units = new List<GridUnit>();
+        foreach (var own in _stage.Own.Where(o => o.InPlay))
+            if (_cast.Of(own.Id) is { Down: false, Through: null, Climbs: false } one) units.Add(new GridUnit(new GridHex(own.Hex, one.Feet.Y), own.Id == chosen ? UnitKind.Chosen : UnitKind.Ours, At: one.Feet));
+        foreach (var contact in _stage.Contacts.Where(Cast.Drawn))
+            if (_cast.Of(contact.Subject) is { Down: false, Through: null, Climbs: false, Showing: not Showing.Hidden } one)
+                units.Add(new GridUnit(new GridHex(contact.Place, one.Feet.Y), UnitKind.Theirs, contact.Mind.Awareness switch { Rules.Battles.Awareness.Alerted => Fx.NoticeLevel.Alerted, Rules.Battles.Awareness.Suspicious => Fx.NoticeLevel.Suspicious, _ => null }, one.Feet));
+        if (units.SequenceEqual(_view.Units)) return;
+        _marks.ShowGrid(_view = _view with { Units = units });
     }
 
     private (object? Of, IReadOnlyList<NoticedHex> Shown) _zones = (null, []);
@@ -118,7 +132,7 @@ public sealed partial class HudFeed
 
     /// <summary>Somebody in sight could shoot at him there and he would have nothing between them.</summary>
     private bool Flanked(Hex hex, Stance stance)
-        => _survey.Report(hex, stance).Lines.Any(l => l.ToRounds > 0.02 && Cast.Drawn(l.Enemy) && l.Behind == Rules.Grounds.Cover.None);
+        => _survey.Report(hex, stance).Lines.Any(l => l.ToRounds > 0.02 && Cast.Drawn(l.Enemy) && l.Enemy.Mind.Awareness == Rules.Battles.Awareness.Alerted && l.Behind == Rules.Grounds.Cover.None);
 
     private static IEnumerable<Hex> Within(Hex hex, int far)
     {

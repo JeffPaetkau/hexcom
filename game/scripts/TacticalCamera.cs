@@ -218,6 +218,14 @@ public sealed partial class TacticalCamera : Node3D
         if (distance is { } d) _away.To = Mathf.Log(_chosenDistance = Mathf.Max(d, 1f));
     }
 
+    /// <summary>From a way of looking down that was given, gently to the one that goes with its distance.</summary>
+    public void LookDown()
+    {
+        if (_pitch is not { } given) return;
+        _pitch = null;
+        _tilt.Shift(given - PitchFrom(Distance));
+    }
+
     /// <summary>Be there now. What a capture does instead of waiting.</summary>
     public void Settle()
     {

@@ -463,8 +463,9 @@ public partial class RaidScene : Node3D
         var home = Home();
         var core = _plan.Places.First(p => p.Kind == PlaceKind.Objective).At.ToVector();
         var toward = Bearings.From(new Vector3(home.X, 0, home.Y), new Vector3(core.X, 0, core.Y), 38f);
-        var ahead = opening ? (core - home).LimitLength(5f) : Vector2.Zero;
-        _camera.Set(_asked.Focus ?? home + ahead, _asked.Yaw ?? Mathf.Round((opening ? toward : 45f) / 45f) * 45f, _asked.Pitch, _asked.Zoom ?? TacticalCamera.DefaultDistance);
+        var ahead = opening ? (core - home).LimitLength(4f) : Vector2.Zero;
+        // The raid opens on the squad with the station beyond them, and looks down as usual from the first order on.
+        _camera.Set(_asked.Focus ?? home + ahead, _asked.Yaw ?? (opening ? toward : 45f), _asked.Pitch ?? (opening ? 16f : null), _asked.Zoom ?? TacticalCamera.DefaultDistance);
         _camera.Settle();
     }
 
@@ -854,7 +855,6 @@ public partial class RaidScene : Node3D
         _eye.Follow = _settings.Follow && _asked.Focus is null;
         // Without a screen the mouse is always in the corner, and would pan the camera away.
         _camera.EdgePanning = _settings.EdgePan && !_asked.Headless;
-        _marks.Style = (ReachStyle)Mathf.Clamp(_settings.ReachStyle, 0, 2);
         _sound[Volume.Master] = _settings.Master;
         _sound[Volume.Effects] = _settings.Effects;
         _sound[Volume.Music] = _settings.Music;
