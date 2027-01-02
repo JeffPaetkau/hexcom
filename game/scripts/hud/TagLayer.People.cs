@@ -30,6 +30,18 @@ public partial class TagLayer
         for (var i = 0; i < all; i++) on.DrawRect(new Rect2(at.Position.X + i * step, at.Position.Y, step - 1.2f, at.Size.Y), i < full ? colour : new Color(1, 1, 1, 0.13f * colour.A));
     }
 
+    /// <summary>The same with what a hit takes in red: full where it is certain, faint where it is the luck of the shot.</summary>
+    internal static void PipsHit(CanvasItem on, Rect2 at, int hp, int least, int worst, int most, Color kept, Color lost)
+    {
+        if (most <= 0) return;
+        var (all, full) = PipsOf(hp, most);
+        var (sure, safe) = (PipsOf(Mathf.Max(0, hp - least), most).Full, PipsOf(Mathf.Max(0, hp - worst), most).Full);
+        var step = (at.Size.X + 1.2f) / all;
+        on.DrawRect(at.Grow(1), new Color(Dark, 0.72f));
+        for (var i = 0; i < all; i++)
+            on.DrawRect(new Rect2(at.Position.X + i * step, at.Position.Y, step - 1.2f, at.Size.Y), i >= full ? new Color(1, 1, 1, 0.1f) : i < safe ? kept : lost.Fade(i < sure ? 0.5f : 1f));
+    }
+
     private static float PipsWide(int most) => PipsOf(0, most).All * (PipWide + PipGap) - PipGap;
 
     // ---- Theirs

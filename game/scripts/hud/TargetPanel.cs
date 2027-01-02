@@ -103,9 +103,7 @@ public partial class TargetPanel : HudPart
                 if (draw)
                 {
                     var bar = new Rect2(Pad, y + 2, W - 2 * Pad - 64, 8);
-                    TagLayer.Pips(this, bar, hp, max, Red.Fade(0.45f));
-                    TagLayer.Pips(this, bar, t.Drops is null ? Mathf.Max(0, hp - t.DamageMin) : 0, max, Red.Fade(0.75f));
-                    TagLayer.Pips(this, bar, t.Drops is null ? Mathf.Max(0, hp - t.DamageMax) : 0, max, Theirs);
+                    TagLayer.PipsHit(this, bar, hp, t.Drops is null ? t.DamageMin : hp, t.Drops is null ? t.DamageMax : hp, max, Theirs, Red);
                 }
                 Right(y - 3, $"{hp} of {max}", Strong, 15, Soft);
                 y += 19;
