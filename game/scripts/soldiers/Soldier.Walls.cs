@@ -82,8 +82,9 @@ public partial class Soldier
         {
             // With his shoulder turned all the way he is between a friend and a wall: kept as far from it as else he was pushed back out of the door frame.
             float room = Mathf.Lerp(WalkRoom, 0.14f, Mathf.Min(1, Mathf.Abs(Edge)));
-            if (covered > 0 && _drivenDir.LengthSquared() > 0.5f) { if (Drift(ground + Berth, room, covered)) return; }
-            _asideWanted = Away(ground + Berth, room) + Berth;
+            if (_arrive > 0 && _hold is { } hold) _asideWanted = hold.Aside;
+            else if (covered > 0 && _drivenDir.LengthSquared() > 0.5f) { if (Drift(ground + Berth, room, covered)) return; }
+            if (_arrive <= 0 || _hold == null) _asideWanted = Away(ground + Berth, room) + Berth;
         }
         // Making room for somebody he does not stand as he would for himself: that drew him back into the way.
         else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : Berth.LengthSquared() > 0.02f ? Berth : _rest.Aside + Berth;
@@ -157,6 +158,15 @@ public partial class Soldier
         if (((_stood += dt) < 0.04f || Leaning) && !_fresh) return;
         Vector3 at = Ground0;
         bool aims = _target != null;
+        if (_cover != null && !aims)
+        {
+            Holds(at);
+            _rest = new Rest { Aside = _hold!.Aside };
+            _restedFor.At = Vector3.Inf;
+            if (_fresh) Freshly();
+            return;
+        }
+
         if (at.DistanceTo(_restedFor.At) < 0.03f && Mathf.Abs(Mathf.AngleDifference(WantsYaw, _restedFor.Yaw)) < 0.12f
             && _restedFor.Stance == Stance && _restedFor.Mood == Mood && _restedFor.Aims == aims && _lying == (Fallen?.Count ?? 0)) return;
         if ((_probed -= dt) > 0 && !_fresh) return;
@@ -166,7 +176,12 @@ public partial class Soldier
         _rest = PlanRest(at, aims);
         if (!_fresh) return;
 
-        // Just put there: he stands like that already.
+        Freshly();
+    }
+
+    /// <summary>Just put there: he stands like that already.</summary>
+    private void Freshly()
+    {
         _fresh = false;
         _aside = _asideWanted = _rest.Aside;
         PutAside();
@@ -266,13 +281,13 @@ public partial class Soldier
     private Vector3 Spared(Vector3 boot) => Away == null ? boot : boot + Away(boot, BootRoom);
 
     private Pose _still;
-    private (Rest, int, float, SoldierStance, SoldierMood, bool)? _stillFor;
+    private (Rest, int, float, SoldierStance, SoldierMood, bool, Hold?)? _stillFor;
 
     /// <summary>The same, worked out only when something about it has changed.</summary>
     private Pose StillNow(Rest rest)
     {
         if (_target != null) return Still(rest);
-        var now = (rest, Way, _here, Stance, Mood, _leaning || _lean != null);
+        var now = (rest, Way, _here, Stance, Mood, _leaning || _lean != null, _hold);
         if (_stillFor != now) (_still, _stillFor) = (Still(rest), now);
         return _still;
     }
@@ -280,6 +295,7 @@ public partial class Soldier
     /// <summary>His posture at rest or taking aim, as he keeps it where he is.</summary>
     private Pose Still(Rest rest)
     {
+        if (_hold is { } hold && _target == null) return Held(hold);
         bool down = Stance == SoldierStance.Crouched;
         Pose p = _target != null ? Postures.Aiming(down, _aimUp, _weapon) : down ? Postures.Crouched(Carriage, _weapon) : Postures.Standing(Carriage, _weapon);
         if (!_leaning && _lean == null && Way < Ways.HowMany(down) && (down || Carriage != SoldierMood.Relaxed)) Ways.Take(ref p, Way, down, _weapon, _target != null, Carriage == SoldierMood.Relaxed, Carriage == SoldierMood.Combat);
@@ -314,7 +330,7 @@ public partial class Soldier
         _shot -= dt;
         PullIn(ref p, dt);
         if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
-            || (p.Aiming > 0.05f || _short > 0) && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForRoom(p))
+            || Behind && _keeps > 0.8f || (p.Aiming > 0.05f || _short > 0) && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForRoom(p))
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
             if (_guard <= 0 || _fallen != null) return;
@@ -498,7 +514,7 @@ public partial class Soldier
     /// <summary>What of him came to be in something after all, a knee or an elbow going past, moves him aside by so much. His boots stay where they are.</summary>
     private bool Squeeze()
     {
-        if (_close <= 0 || Barrier is not { } barrier || Away is not { } away || _lean != null || Seated || _target != null || _fallen != null || _motion?.Share != null) return false;
+        if (Behind || _close <= 0 || Barrier is not { } barrier || Away is not { } away || _lean != null || Seated || _target != null || _fallen != null || _motion?.Share != null) return false;
         Vector3 push = Vector3.Zero;
         foreach (int i in Squeezed) Out(_solver.Joints[i]);
         for (int i = 0; i <= 3; i++) Out(_solver.Gun * _weapon.Butt.Lerp(_weapon.Muzzle, i / 3f));

@@ -28,13 +28,15 @@ public sealed class RunLine
         var next = new Vector3[n + 1];
         bool Fixed(int i) => i == 0 || i == n || pinned != null && (i % Fine == 0 ? pinned(i / Fine) : pinned(i / Fine) && pinned(i / Fine + 1));
         // A band pulled straight, and bent no more sharply than it has to be.
-        for (int round = 0; round < 90; round++)
+        for (int round = 0; round < 180; round++)
         {
             for (int i = 0; i <= n; i++)
             {
                 if (Fixed(i)) { next[i] = _at[i]; continue; }
                 Vector3 to = (_at[i - 1] + _at[i + 1]) / 2;
                 if (i > 1 && i < n - 1) to = to * 0.6f + ((_at[i - 1] + _at[i + 1]) * 4 - _at[i - 2] - _at[i + 2]) / 6 * 0.4f;
+                // Half the way each time, or the points swing past each other.
+                to = (to + _at[i]) / 2;
                 Vector3 by = (to - own[i]) with { Y = 0 };
                 to = own[i] + by.LimitLength(off);
                 // The room he wants, and at the least what the middle of the hexes has.
