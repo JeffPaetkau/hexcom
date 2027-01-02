@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Hexcom.Game.Interface.HudStyle;
 
@@ -143,8 +144,15 @@ public partial class TurnSweep : HudPart
     {
         // Found first: it is the reason why it may be their turn at once.
         if (before.Hidden == true && now.Hidden == false) _waiting.Enqueue(new Word("No longer hidden", now.HiddenEndedBy, Red, true, 1.5f));
-        if (now.Team.Count > 0 && (before.Turn != now.Turn || before.Team.Count == 0))
-            _waiting.Enqueue(now.Turn == HudSide.Ours ? new Word("Your turn", $"Round {now.Round}", Ours, false, 0.75f) : new Word("Enemy turn", null, Theirs, false, 0.75f));
+        if (now.Team.Count == 0 || (before.Turn == now.Turn && before.Team.Count > 0)) return;
+        // A turn that is over before its word has been said is not told any more.
+        if (_waiting.Any(w => !w.Found))
+        {
+            var kept = _waiting.Where(w => w.Found).ToArray();
+            _waiting.Clear();
+            foreach (var word in kept) _waiting.Enqueue(word);
+        }
+        _waiting.Enqueue(now.Turn == HudSide.Ours ? new Word("Your turn", $"Round {now.Round}", Ours, false, 0.75f) : new Word("Enemy turn", null, Theirs, false, 0.75f));
     }
 
     public void Clear() { _waiting.Clear(); _now = null; Wanted = false; }

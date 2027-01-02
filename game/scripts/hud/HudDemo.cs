@@ -481,7 +481,7 @@ public partial class HudDemo : Node3D
             case "team": state = With(With(With(state with { Chosen = "voss", CanAct = 1 }, "reyes", m => m with { Hp = 0, Down = true }), "kade", m => m with { Hp = 8, Ap = 20, Seen = true, Core = true }), "voss", m => m with { Holds = Hold.Ambush, WithPistol = true, Pistol = Silenced8, Note = "Long run: 20 AP fewer next turn" }); break;
             case "spent": foreach (var one in new[] { "reyes", "kade", "voss" }) state = With(state, one, m => m with { Ap = 3, CanAct = false }); state = state with { CanAct = 0, Actions = Bar(0, 0, 0, "Not enough points") }; break;
             case "end-asks": _after = () => _hud.RaiseEndTurn(); break;
-            case "yours": _hud.Show(Theirs(state)); state = state with { Round = 4 }; break;
+            case "yours": _hud.Show(Theirs(state)); _hud.ClearFeedback(); state = state with { Round = 4 }; break;
             case "theirs": _hud.Show(state); _hud.ClearFeedback(); state = Theirs(state); break;
             case "found": _hud.Show(state with { Hidden = true }); _hud.ClearFeedback(); state = Theirs(state) with { Turn = HudSide.Ours, Phase = HudPhase.Busy, Hidden = false, HiddenEndedBy = "Sentry 1 saw Reyes" }; break;
             case "hover":
