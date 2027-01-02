@@ -34,26 +34,7 @@ public abstract record Order;
 
 /// <summary>Go there by the cheapest way, opening unlocked doors on the way. Goes to its end once ordered.</summary>
 /// <param name="KeepFacing">He goes on looking the way he does now: a step back or aside. Nobody runs backwards.</param>
-/// <param name="ByHand">It is a piece of a walk by hand, like a <see cref="StrideOrder"/>: until the <see cref="HaltOrder"/> nobody is asked twice about that walk, as in one long way.</param>
-public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk, bool KeepFacing = false, bool ByHand = false) : Order;
-
-/// <summary>
-/// Walk so far toward a bearing, from wherever he stands to wherever that takes him: for whoever is walked by hand. He slides along what is in his way and round
-/// whoever stands there, and pays for the metres he goes, exactly over the whole turn, so that many short orders cost what one long one does. One after the
-/// other they are one movement, which <see cref="HaltOrder"/> or any other order ends. Shut doors, low walls and ladders are for <see cref="MoveOrder"/>.
-/// Friends are no obstacle: he goes round them, and where there is no room they make some. Getting by like that is one movement, longer than what was asked, that ends where both
-/// have room again.
-/// </summary>
-/// <param name="Metres">Up to <see cref="Longest"/>. If something stops him, or his points do, he goes less far.</param>
-/// <param name="KeepFacing">He goes on looking the way he does now; otherwise he looks where he was told to go, also while he slides.</param>
-/// <param name="Facing">Where he looks instead, if it is neither: for whoever walks one way and is turned another. It goes before <paramref name="KeepFacing"/>.</param>
-public sealed record StrideOrder(double Bearing, double Metres = 0.25, Gait Gait = Gait.Walk, bool KeepFacing = false, double? Facing = null) : Order
-{
-    public const double Longest = 1;
-}
-
-/// <summary>The end of a walk by hand, for nothing. Refused when he is on none.</summary>
-public sealed record HaltOrder : Order;
+public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk, bool KeepFacing = false) : Order;
 
 /// <summary>
 /// Lean out to one side and look: past the corner he is beside, or, where there is none, a little aside. As long as he leans he sees and shoots from there, whichever way
@@ -169,7 +150,14 @@ public sealed record LeaveOrder : Order;
 /// <summary>Free: say what he is up to and why, for the opponents who can read him and for the summary.</summary>
 public sealed record DeclareOrder(Activity Activity, string Reason = "") : Order;
 
+/// <summary>
+/// The squad's turn is over, for all of them at once, whoever is chosen: each keeps a share of what he has left for acting out of turn. For a guard it ends his own
+/// turn, and the next one acts.
+/// </summary>
 public sealed record EndTurnOrder : Order;
+
+/// <summary>Free: this one of the squad has done for now and the others go on. He keeps his points and may be given another order as long as the turn lasts.</summary>
+public sealed record PassOrder : Order;
 
 /// <summary>Call the mission off: whoever is standing in an exit is out, and whoever is not is left behind. The squad's only.</summary>
 public sealed record WithdrawOrder : Order;

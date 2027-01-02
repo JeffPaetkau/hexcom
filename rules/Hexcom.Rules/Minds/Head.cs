@@ -141,7 +141,6 @@ internal sealed class Head
     public (int Subject, Hex Place, double Blur, int Round)? Trail;
     public Hex? SearchSpot;
     public int SearchSpotSince;
-    public bool WordToMate;
     public int Partner = -1;
 }
 

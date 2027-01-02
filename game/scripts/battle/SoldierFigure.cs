@@ -80,6 +80,14 @@ public sealed class SoldierFigure : IFigure
 
     public bool LeanedOut => _soldier.LeanedOut;
 
+    public void Covers(Cover? cover) => _soldier.TakeCover(cover);
+
+    public bool Suppressed { set => _soldier.Suppressed = value; }
+
+    public float? ShootsIn { set => _soldier.ShootsIn = value * _soldier.Speed; }
+
+    public bool OnTarget => _soldier.OnTarget;
+
     public bool Threw { get; private set; }
 
     /// <summary>How well his ears are covered: 0 for bare, 1 for a helmet that is shut.</summary>

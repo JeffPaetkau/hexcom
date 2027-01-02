@@ -171,7 +171,7 @@ public partial class Soldier : Node3D
         _drivenAt = feet; _drivenYaw = -Mathf.DegToRad(bearingDegrees);
         _drivenMoving = metresPerSecond > 0.01f;
         _drivenPace = metresPerSecond * Speed;
-        Stance = crouched ? SoldierStance.Crouched : SoldierStance.Standing;
+        Stance = crouched || GetsDown && (!_drivenMoving || _arrive > 0.6f) ? SoldierStance.Crouched : SoldierStance.Standing;
         if (_drivenMoving && _target != null) _target = null;
     }
 
@@ -226,7 +226,11 @@ public partial class Soldier : Node3D
     }
 
     /// <summary>Weapon up and on the target until <see cref="LowerWeapon"/>, a walk or a turn. Ends when it is there.</summary>
-    public Task AimAt(Vector3 target) => Do(new FaceMotion(s => s.YawTo(target)), begin: s => { s._target = target; s._leaning = false; });
+    public Task AimAt(Vector3 target)
+    {
+        if (!Dead && !_gait.Active && WayOut(target) is { } eye && LeanAt(target, eye)) return Task.CompletedTask;
+        return Do(new FaceMotion(s => s.YawTo(target)), begin: s => { s._target = target; s._leaning = false; });
+    }
 
     public Task LowerWeapon() => Do(new WaitMotion(0.3f, s => s._target = null));
 
@@ -642,7 +646,7 @@ public partial class Soldier : Node3D
         if (_walking <= 0.001f) return still;
         Pose walks = Postures.Walking(Stance == SoldierStance.Crouched, _pace, Mood, _weapon);
         if (_sprint > 0) Postures.Sprinting(ref walks, _sprint * (1 - _crouch));
-        return Pose.Lerp(still, walks, _walking);
+        return Pose.Lerp(still, walks, _walking * (1 - 0.6f * _arrive));
     }
 
     private void Tick(float dt, float act, float life)
@@ -677,6 +681,7 @@ public partial class Soldier : Node3D
         PutAside();
         LeanOn(dt);
         MindTheWall(dt);
+        KeepBehind();
 
         // Turning: quick to start and gentle to stop; the boots follow by stepping.
         // Going for his target he is as quick as the play; else no quicker than people turn.
@@ -705,6 +710,7 @@ public partial class Soldier : Node3D
         Pose p = _pose;
 
         if (_fallen == null) Live(ref p, life);
+        if (_fallen == null) CoverLife(ref p, life);
         if (_fallen == null) Moments(ref p, life);
         if (_motion is { } now) now.Shape(this, ref p);
         TurnAShoulder(ref p);

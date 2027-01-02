@@ -294,6 +294,7 @@ public partial class SoldierDemo
         if (Has("strolls")) return Strolls();
         if (Has("throws")) return Throws();
         if (Has("down")) return Down();
+        if (Has("cover")) return Covered();
         if (Has("moments")) return Moments();
         if (Has("low")) { TryLow(false); TryLow(true); return System.Threading.Tasks.Task.CompletedTask; }
         int many = (int)Number("falls", 200), bad = 0;

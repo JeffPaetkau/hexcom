@@ -27,6 +27,20 @@ public static class MatchRunner
     public static MatchResult Play(Site site, IReadOnlyList<RosterEntry> roster, IMind player, IMind hostile, int seed, RuleBook? rules = null, int roundLimit = 40, string? start = null)
         => Play(new Battle(site, roster, seed, rules, start), player, hostile, roundLimit);
 
+    /// <summary>
+    /// What a mind has the active soldier do. To a mind an <see cref="EndTurnOrder"/> is the end of this man's turn: in the squad's he waits then and the next is asked, and when all
+    /// of them wait it is over.
+    /// </summary>
+    public static Order Next(Battle battle, IMind mind)
+    {
+        if (battle.AllThrough) return new EndTurnOrder();
+        var active = battle.Active!;
+        return mind.Decide(battle.View(active.Side), active) is var order and not EndTurnOrder ? order : Through(battle);
+    }
+
+    /// <summary>What ends the active soldier's turn and nobody else's.</summary>
+    public static Order Through(Battle battle) => battle.Turn == Side.Player && !battle.AllThrough ? new PassOrder() : new EndTurnOrder();
+
     public static MatchResult Play(Battle battle, IMind player, IMind hostile, int roundLimit = 40)
     {
         var clock = Stopwatch.StartNew();
@@ -50,13 +64,13 @@ public static class MatchRunner
                 refused = declared = given = 0;
             }
 
-            var order = (active.Side == Side.Player ? player : hostile).Decide(battle.View(active.Side), active);
-            if (order is DeclareOrder && ++declared > Declared || ++given > PerTurn) order = new EndTurnOrder();
+            var order = Next(battle, active.Side == Side.Player ? player : hostile);
+            if (order is DeclareOrder && ++declared > Declared || ++given > PerTurn) order = Through(battle);
             orders++;
             if (battle.Commit(order).Allowed) continue;
 
             refusals++;
-            if (++refused >= Refused) battle.Commit(new EndTurnOrder());
+            if (++refused >= Refused) battle.Commit(Through(battle));
         }
 
         return new MatchResult(battle.Seed, battle.Mission.Verdict, battle.Mission.Statistics, orders, refusals, clock.Elapsed, battle.Phase != Phase.Over);

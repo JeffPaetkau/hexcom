@@ -13,10 +13,14 @@ public sealed class Footing
 {
     private readonly Dictionary<Hex, Vector3> _spots = new();
     private readonly SiteView _site;
+    private readonly Field _field;
+
+    /// <summary>What each side of a hex offers. This alone may be asked at any time: every hex it is asked of has its place already, and two who ask at once write the same down.</summary>
+    public HexCover CoverOf(Hex hex) => _field.CoverOf(hex);
 
     public Footing(Field field, SiteView site)
     {
-        _site = site;
+        (_site, _field) = (site, field);
         foreach (var hex in field.Standable())
         {
             var spot = field.Stand(hex).ToVector();
@@ -26,10 +30,10 @@ public sealed class Footing
         }
     }
 
-    /// <summary>Where one of ours stands: on the spot he was walked to, or on his hex's own place.</summary>
-    public Vector3 At(OwnState own) => own.Free is { } spot ? Sunk(spot.ToVector()) : At(own.Hex);
+    /// <summary>Where one of ours stands: on his hex.</summary>
+    public Vector3 At(OwnState own) => At(own.Hex);
 
-    public Vector3 At(Rules.Battles.Soldier soldier) => soldier.Free is { } spot ? Sunk(spot.ToVector()) : At(soldier.Hex);
+    public Vector3 At(Rules.Battles.Soldier soldier) => At(soldier.Hex);
 
     /// <summary>On the ground as it is drawn, like the hexes' own places.</summary>
     public Vector3 Sunk(Vector3 spot)

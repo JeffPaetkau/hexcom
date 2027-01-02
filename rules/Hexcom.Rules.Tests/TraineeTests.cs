@@ -57,22 +57,6 @@ public sealed class TraineeTests
     }
 
     [Fact]
-    public void Who_goes_first_is_nothing_but_the_dice()
-    {
-        var before = new Dictionary<int, int>();
-        const int rounds = 400;
-        for (var seed = 1; seed <= rounds; seed++)
-        {
-            var battle = new Battle(Rosters.Station, OutpostRoster.Build(Rosters.Station), seed);
-            var order = battle.TurnOrder.ToList();
-            for (var i = 0; i < order.Count; i++) before[order[i].Id] = before.GetValueOrDefault(order[i].Id) + i;
-        }
-
-        var middle = (before.Count - 1) / 2.0;
-        Assert.All(before.Values, sum => Assert.InRange((double)sum / rounds, middle - 1, middle + 1));
-    }
-
-    [Fact]
     public void Everybody_keeps_his_name_his_place_and_his_job()
     {
         var specialists = OutpostRoster.Build(Rosters.Station, 5, "rear", force: Force.Specialists);

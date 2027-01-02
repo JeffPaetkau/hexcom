@@ -60,9 +60,6 @@ public sealed record SoldierStats
 {
     public static readonly SoldierStats Default = new();
 
-    /// <summary>How early in a round he tends to act.</summary>
-    public int Initiative { get; init; } = 10;
-
     /// <summary>How well he looks and listens.</summary>
     public int Perception { get; init; } = 10;
 
@@ -121,7 +118,6 @@ public sealed class Soldier
         Smokes = entry.Smokes;
         Gases = entry.Gases;
         Listens = entry.Listens;
-        EverAlerted = entry.Alertness >= Alertness.Alert;
     }
 
     /// <summary>His number for the whole battle, from 0.</summary>
@@ -166,9 +162,6 @@ public sealed class Soldier
         get => _where.Hex;
         internal set => _where = value;
     }
-
-    /// <summary>Where his feet are if he was walked by hand to somewhere that is no hex's own place.</summary>
-    public Spot? Free => _where.Free;
 
     /// <summary>The place of his eyes while he leans out by order, or null: not of his feet, which stay where they are. See <see cref="LeanOrder"/>.</summary>
     public Spot? Lean
@@ -243,17 +236,12 @@ public sealed class Soldier
 
     public bool CarriesCore { get; internal set; }
 
-    /// <summary>Whether he has had his turn this round.</summary>
+    /// <summary>A guard: he has had his turn this round. One of the squad: he waits with what he has left, by a <see cref="PassOrder"/> or to watch, until the turn ends or he is told
+    /// something else.</summary>
     public bool Acted { get; internal set; }
 
     /// <summary>He has run this turn, and keeps less of what he has left.</summary>
     public bool Ran { get; internal set; }
-
-    /// <summary>What his walks by hand have cost him this turn, before it is rounded to points.</summary>
-    internal double Walked { get; set; }
-
-    /// <summary>Degrees he may still turn for nothing while he is walked by hand.</summary>
-    internal double Swivel { get; set; }
 
     /// <summary>Metres he has run this turn: see <see cref="PaceRules.LongRun"/>.</summary>
     public double MetresRun { get; internal set; }
@@ -289,10 +277,11 @@ public sealed class Soldier
     /// <summary>The round something last kept him on his toes.</summary>
     internal int LastTrouble { get; set; } = 1;
 
-    internal bool EverAlerted { get; set; }
+    /// <summary>A guard who has been suspicious once and found nothing: he notices from further off from then on.</summary>
+    public bool Warier { get; internal set; }
 
-    /// <summary>He was relaxed when this turn began, and nothing but his own eyes and small sounds has woken him since.</summary>
-    internal bool Dozing { get; set; }
+    /// <summary>What a guard knows: whether he has any idea of the squad.</summary>
+    public Awareness Awareness => MindReading.Of(Alertness);
 
     /// <summary>He expected nobody when this turn began, and has had no better reason since to than a noise.</summary>
     internal bool Unready { get; set; }

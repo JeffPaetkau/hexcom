@@ -33,9 +33,15 @@ public sealed partial class Battle
         var weapon = with ?? shooter.Weapon;
         var metres = Metres(from, at);
         var exposure = look.For(weapon.Family);
-        var chance = HitChance(weapon, metres, exposure, mode, shooter.Stats.Aim, stance, aim, moving);
+        var cover = CoverOf(field, from, at, look, off, out var side);
+        var aiming = new Aiming(weapon, mode, metres, shooter.Stats.Aim)
+        {
+            Cover = cover, Crouching = targetStance == Stance.Crouching, FromAbove = FromAbove(field, from, at), Moving = moving, Smoke = look.Haze, Held = aim - 1,
+            Fired = FiredBy(shooter), Winded = breath,
+        };
+        var line = exposure > 0 && metres <= weapon.Range;
 
-        // A round through something light does half: the exposure already counts it half, so the damage of a hit is left whole here.
+        // What is hidden and can still be hit is behind something light: a round comes through that with half its damage.
         var rounds = weapon.Magazine > 0 ? Math.Min(mode.Rounds, shooter.LoadedIn(weapon)) : mode.Rounds;
         if (look.Glass) rounds--;
         var eye = field.EyeOf(from, stance, look);
@@ -47,12 +53,23 @@ public sealed partial class Battle
         var clear = before is not null ? 0 : Math.Max(0, 1 - covering.Values.Sum());
         var left = HealthSeen(target);
         var hits = AsItHits(weapon, mode, metres, off);
-        var bare = Enumerable.Range(look.Glass ? 1 : 0, Math.Max(0, rounds)).Select(round => Settled(chance, FiredBy(shooter), round, breath)).ToArray();
+        if (weapon.Family == WeaponFamily.Kinetic && look.Rounds > look.Eyes + 0.01f)
+        {
+            double plain = look.Eyes, behind = 2 * (look.Rounds - look.Eyes), force = (plain + behind * Rules.Shooting.ThroughLight) / (plain + behind);
+            hits = hits with { Damage = Math.Max(1, (int)Math.Round(hits.Damage * force)) };
+        }
+
+        var glass = look.Glass ? 1 : 0;
+        double Of(int round) => line ? Chance(aiming, round) : 0;
+        var bare = Enumerable.Range(glass, Math.Max(0, rounds)).Select(Of).ToArray();
         var chances = clear >= 1 ? bare : bare.Select(c => c * clear).ToArray();
-        var worse = Settled(chance, 0, look.Glass ? 1 : 0) - Settled(chance, FiredBy(shooter), look.Glass ? 1 : 0, breath);
-        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, FiredBy(shooter), 0, breath) * clear, chances.Sum() * hits.Damage,
+        var first = chances.Length > 0 ? glass : 0;
+        var worse = line ? Chance(aiming with { Fired = 0, Winded = false }, first) - Of(first) : 0;
+        var most = covering.Count > 0 ? covering.MaxBy(c => c.Value).Key : before;
+        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Of(0) * clear, chances.Sum() * hits.Damage,
             Downs(hits, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family)) 
         {
+            How = line ? aiming : null, Terms = line ? Terms(aiming, first, most?.Name, 1 - clear) : Array.Empty<ChanceTerm>(), Behind = cover, BehindSide = side, Flanked = cover == Cover.None && off != OffGuard.Unsuspecting,
             Covered = 1 - clear, Risks = Risks(field, shooter, eye, head ?? Body.Chest(field.Stand(at), targetStance), metres, weapon.Family, bare, covering, bodies, before),
             LeansTo = look.Leaning ? eye : null, AtLeaning = look.AtLeaning,
             Weapon = weapon, Unsuspecting = Deadly(weapon, mode, metres, off),
@@ -64,33 +81,6 @@ public sealed partial class Battle
     private readonly Dictionary<int, int> _fired = new();
 
     internal int FiredBy(Soldier soldier) => _fired.GetValueOrDefault(soldier.Id);
-
-    /// <summary>A chance after the climb of the burst and the shots he has already loosed off this turn.</summary>
-    private double Settled(double chance, Soldier shooter, int round) => Settled(chance, FiredBy(shooter), round, shooter.Winded);
-
-    private double Settled(double chance, int fired, int round, bool winded = false)
-        => chance <= 0 ? 0 : Math.Max(Rules.Shooting.Least, chance - round * Rules.Shooting.PerFurtherRound - fired * Rules.Shooting.PerFurtherShot - (winded ? Rules.Paces.OutOfBreath : 0));
-
-    /// <summary>The chance of the first round that could hit, as <see cref="ShotPlan.Chance"/> has it: a pane in the way takes the one before. Asks nothing that a battle under way changes.</summary>
-    internal double FirstRound(Firearm weapon, double metres, Look look, FireMode mode, int skill, Stance stance, int fired, bool winded = false)
-        => Settled(HitChance(weapon, metres, look.For(weapon.Family), mode, skill, stance, 1, false), fired, look.Glass && mode.Rounds > 1 ? 1 : 0, winded);
-
-    internal double HitChance(Firearm weapon, double metres, double exposure, FireMode mode, int skill, Stance stance, double aim, bool moving)
-    {
-        var r = Rules.Shooting;
-        if (exposure <= 0 || metres > weapon.Range) return 0;
-        if (metres <= r.Adjacent && exposure > 0.6) return 1;
-
-        var reach = metres <= weapon.Optimal
-            ? 1 + r.CloseBonus * (1 - metres / weapon.Optimal)
-            : 1 - (1 - weapon.FarShare) * (metres - weapon.Optimal) / (weapon.Range - weapon.Optimal);
-        if (metres < weapon.Clumsy) reach *= 0.5 + 0.5 * metres / weapon.Clumsy;
-
-        var chance = weapon.Accuracy * reach * mode.Aim * aim * (1 + r.PerAim * (skill - 10)) * Math.Pow(exposure, r.ExposurePower);
-        if (stance == Stance.Crouching) chance *= r.CrouchedShooter;
-        if (moving) chance *= r.Moving;
-        return Math.Clamp(chance, r.Least, r.Most);
-    }
 
     /// <summary>The chance that a burst takes a man's last points, with the luck of each hit's damage counted.</summary>
     private static double Downs(Firearm weapon, int left, IReadOnlyList<double> chances)
@@ -174,8 +164,7 @@ public sealed partial class Battle
 
             var stands = Field.Stand(target.Where);
             var parts = Field.OpenParts(eye, stands, target.Stance, weapon.Family, head);
-            var plan = Shot(Field, shooter, shooter.Where, shooter.Stance, target, target.Where, target.Stance, mode, aim, moving, targetLeans);
-            var sure = HitChance(weapon, plan.Range, plan.Exposure, mode, shooter.Stats.Aim, shooter.Stance, aim, moving);
+            var plan = Shot(Field, shooter, shooter.Where, shooter.Stance, target, target.Where, target.Stance, mode, aim, moving, targetLeans, off: off);
             var chest = head ?? Body.Chest(stands, target.Stance);
 
             if (plan.BreaksGlass && Field.Fly(eye, parts.Count > 0 ? parts[0].At : chest, weapon.Family, stopsOnGlass: true) is { Struck: Struck.Glass } pane)
@@ -190,7 +179,7 @@ public sealed partial class Battle
                 continue;
             }
 
-            if (parts.Count > 0 && _dice.NextDouble() < Settled(sure, shooter, round - 1))
+            if (parts.Count > 0 && _dice.NextDouble() < (plan.How is { } how ? Chance(how, round - 1) : 0))
             {
                 var part = Pick(parts);
                 var luck = 1 + weapon.Spread * (2 * _dice.NextDouble() - 1);
@@ -347,7 +336,6 @@ public sealed partial class Battle
         victim.Bank = victim.Ap = 0;
         victim.Held = null;
         Tell(who => new WentDown(victim.Id, who) { OutCold = victim.OutCold, Quietly = quietly }, by, audience, knows.Value, at);
-        if (Rules.Turns.EveryEnemyInOrder && victim.Side == Side.Hostile) Note(new LeftTheOrder(OrderKey(victim)), Sides.Player, at);
         _downedBy[victim.Id] = by?.Id;
         MissAFriend(victim);
         foreach (var side in new[] { Side.Player, Side.Hostile })
@@ -402,13 +390,20 @@ public sealed partial class Battle
 
     // ---- grenades ----
 
-    private double BlastDamage(Field field, Where centre, Soldier victim, Where at, Stance stance)
+    internal double BlastDamage(Field field, Where centre, Soldier victim, Where at, Stance stance)
     {
         var g = Rules.Grenades;
         var metres = Metres(centre, at);
         if (metres > g.Radius) return 0;
         var burst = field.Stand(centre);
-        var open = metres < 0.7 ? 1 : field.Splinters(burst with { Y = burst.Y + 0.4 }, field.Stand(at), stance, Rules.Shooting.ThroughLight);
+        var open = 1.0;
+        if (metres >= 0.7)
+        {
+            // By the side of his hex towards it, as with a shot, if the splinters get at anything of him. A thin door that is shut only takes the edge off them.
+            if (!field.Splinters(burst with { Y = burst.Y + 0.4 }, field.Stand(at), stance, out var door)) return 0;
+            open = door ? Rules.Shooting.ThroughLight : field.CoverAgainst(at.Hex, burst.Plan, out _) switch { Cover.Full => Rules.Shooting.BlastBehindFull, Cover.Half => Rules.Shooting.BlastBehindHalf, _ => 1 };
+        }
+
         return open * (g.Damage + (g.EdgeDamage - g.Damage) * metres / g.Radius);
     }
 

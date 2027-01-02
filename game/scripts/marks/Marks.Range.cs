@@ -14,11 +14,10 @@ public partial class Marks
     public const float GoodChance = 0.55f, PoorChance = 0.25f;
 
     // Violet is nobody else's: the ways to move are cyan to amber, the enemy is red, the way out green and the smoke white.
-    private static bool Cool => Interface.HudStyle.Slate;
-    public static Color ShotGood => Cool ? new(0.60f, 0.88f, 0.94f) : new(0.84f, 0.62f, 0.90f);
-    public static Color ShotPoor => Cool ? new(0.52f, 0.74f, 0.80f) : new(0.68f, 0.60f, 0.86f);
-    public static Color ShotHardly => Cool ? new(0.50f, 0.62f, 0.67f) : new(0.60f, 0.62f, 0.80f);
-    public static Color InSight => Cool ? new(0.80f, 0.86f, 0.87f) : new(0.89f, 0.88f, 0.93f);
+        public static Color ShotGood => new(0.84f, 0.62f, 0.90f);
+    public static Color ShotPoor => new(0.68f, 0.60f, 0.86f);
+    public static Color ShotHardly => new(0.60f, 0.62f, 0.80f);
+    public static Color InSight => new(0.89f, 0.88f, 0.93f);
 
     private const int PicturesKept = 48;
 
@@ -149,18 +148,15 @@ public partial class Marks
         RangeTook = RangeTook with { PutUp = RangeTook.Made < 2 ? 0 : Math.Max(RangeTook.PutUp, (Time.GetTicksUsec() - began) / 1000.0) };
     }
 
-    private bool? _tinted;
 
     private void Tint(Projector range)
     {
-        _tinted = Cool;
-        range.Set("hatched", Cool ? 1f : 0f);
+        range.Set("hatched", 0f);
         foreach (var (name, colour) in new[] { ("good", ShotGood), ("poor", ShotPoor), ("hardly", ShotHardly), ("sight", InSight) }) range.Set(name, colour);
     }
 
     private void SlideRange(float delta)
     {
-        if (_range is not null && _tinted is not null && _tinted != Cool) Tint(_range);
         if (_rangeBlend >= 1f || _range is null) return;
         _rangeBlend = Mathf.MoveToward(_rangeBlend, 1f, delta * 7f);
         _range.Set("blend", _rangeBlend);

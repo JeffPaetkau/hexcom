@@ -37,7 +37,6 @@ public sealed class Pictures
         if (_asked.Shot is { } path)
         {
             Save(node, _looks++ == 0 ? path : Path.ChangeExtension(path, null) + $"-{_looks}.png", note);
-            if (Interface.HudStyle.TurnLook()) { (_ready, _settling) = (true, _asked.Settle - 0.7); return; }
         }
         done();
     }

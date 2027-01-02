@@ -25,11 +25,6 @@ public sealed class Actor
 
     public float Bearing { get; set; }
 
-    /// <summary>Set while he is turned by a key: he goes round evenly over all the slices of it, and not each at once.</summary>
-    public EvenTurn? Even { get; set; }
-
-    /// <summary>The key is down and he can pay for more: he does not slow down between two slices.</summary>
-    public bool TurnsOn { get; set; }
     public bool Crouched { get; set; }
 
     /// <summary>The friend he squeezes past on this step, as the rules have it, and on which side of him.</summary>
@@ -177,6 +172,7 @@ public sealed partial class Cast : Node3D
             actor.Crouched = contact.Stance == Stance.Crouching;
         }
         Look();
+        Take();
     }
 
     /// <summary>Whether an enemy may be drawn as a figure.</summary>
@@ -202,34 +198,11 @@ public sealed partial class Cast : Node3D
         }
     }
 
-    /// <summary>With the camera behind one of ours: who sees what is in the picture. Whom he does not see himself is not in it. Null for the squad together.</summary>
-    public int? Eyes
-    {
-        get => _eyes;
-        set
-        {
-            if (_eyes == value) return;
-            _eyes = value;
-            Look(true);
-            _stage.Touch();
-        }
-    }
-
-    private int? _eyes;
-
     private Showing How(Actor actor)
     {
         if (_stage.OwnOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
-        if (actor.Down) return Showing.Solid;
-        var known = _stage.Best(actor.Id) is { } best && Drawn(best);
-        if (Eyes is { } eyes) return (known || actor.Held) && _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Hidden;
-        if (actor.Held) return Showing.Solid;
-        if (_views is not null) return known ? Showing.Solid : Showing.Hidden;
-        if (!known) return Showing.Hidden;
-
-        // On the enemy's turn the player sees whatever any of ours sees; on ours it matters who.
-        if (_stage.Active is not { } active) return Showing.Solid;
-        return _stage.ContactOf(active, actor.Id) is { InView: true } ? Showing.Solid : Showing.Outline;
+        // Whoever one of ours sees, all see.
+        return actor.Down || actor.Held || _stage.Best(actor.Id) is { } best && Drawn(best) ? Showing.Solid : Showing.Hidden;
     }
 
     /// <summary>Change a stranger's figure for the right one once we know what he is.</summary>
@@ -324,7 +297,7 @@ public sealed partial class Cast : Node3D
             actor.Figure.Speed = Speed;
             var turn = Bearings.Difference(actor.Bearing, actor.Wanted);
             var most = TurnRate * Speed * (float)delta;
-            var by = actor.Even?.Step(turn, actor.TurnsOn, (float)delta * Mathf.Max(1f, Speed / 2f)) ?? Mathf.Clamp(turn, -most, most);
+            var by = Mathf.Clamp(turn, -most, most);
             actor.Bearing = Mathf.PosMod(actor.Bearing + by, 360f);
             var moving = frame - actor.MovedOn <= 1;
             if (actor.Down) continue;
@@ -344,7 +317,7 @@ public sealed partial class Cast : Node3D
         var nearest = limit;
         foreach (var actor in _actors.Values)
         {
-            if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down) || actor.Id == Eyes) continue;
+            if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down)) continue;
 
             var top = actor.Crouched ? 1.25f : 1.85f;
             // Where he is drawn, which beside a wall or leaning is not quite where he belongs.

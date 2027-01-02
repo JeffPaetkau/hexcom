@@ -23,7 +23,7 @@ public class StressTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Nothing_impossible_happens_in_random_battles_and_nobody_knows_what_he_could_not(bool byHand)
+    public void Nothing_impossible_happens_in_random_battles_and_nobody_knows_what_he_could_not(bool leans)
     {
         var range = (Environment.GetEnvironmentVariable("HEXCOM_STRESS") ?? "2-3").Split('-').Select(int.Parse).ToArray();
         var kinds = new SortedDictionary<string, int>();
@@ -32,7 +32,7 @@ public class StressTests
         {
             try
             {
-                Play(seed, kinds, byHand);
+                Play(seed, kinds, leans);
             }
             catch (InvalidOperationException e)
             {
@@ -44,8 +44,8 @@ public class StressTests
         Assert.True(failures.Count == 0, $"{failures.Count} failed\n" + string.Join("\n", failures.Take(12)));
     }
 
-    /// <param name="byHand">Half of those who go somewhere, on both sides, go there off the hexes.</param>
-    private static void Play(int seed, SortedDictionary<string, int> kinds, bool byHand)
+    /// <param name="leans">Some of those who stand still lean.</param>
+    private static void Play(int seed, SortedDictionary<string, int> kinds, bool leans)
     {
         var dice = new Random(seed);
         var site = Rosters.Station;
@@ -81,7 +81,7 @@ public class StressTests
 
             var me = battle.Active!;
             var view = battle.View(me.Side);
-            var order = Anything(view, me, dice, byHand);
+            var order = Anything(view, me, dice, leans);
             var before = battle.Log.Count;
             var plan = view.Plan(order);
             if (battle.Log.Count != before) throw new InvalidOperationException($"planning {order} did something");
@@ -99,7 +99,7 @@ public class StressTests
     }
 
     /// <summary>One order of any kind, likelier to be one that can be done than not.</summary>
-    private static Order Anything(SideView view, Soldier me, Random dice, bool byHand)
+    private static Order Anything(SideView view, Soldier me, Random dice, bool leans)
     {
         for (var tries = 0; tries < 8; tries++)
         {
@@ -113,14 +113,12 @@ public class StressTests
                 < 7 when doors.Count > 0 => new DoorOrder(doors[dice.Next(doors.Count)].Id, dice.Next(2) == 0 ? null : (DoorState)dice.Next(3)),
                 7 => new UseOrder(),
                 8 => dice.Next(4) == 0 ? new OverwatchOrder(dice.Next(360), 60 * dice.Next(1, 4)) : new TurnOrder(dice.Next(360)),
-                9 when byHand && dice.Next(2) == 0 => new LeanOrder((Hand)dice.Next(2), 0.25 * dice.Next(0, 5)),
+                9 when leans && dice.Next(2) == 0 => new LeanOrder((Hand)dice.Next(2), 0.25 * dice.Next(0, 5)),
                 9 => dice.Next(4) == 0 ? new ArmAmbushOrder(dice.Next(360)) : new StanceOrder((Stance)dice.Next(2)),
                 10 => new ReadyWeaponOrder(),
                 11 => new CallOrder((Channel)dice.Next(4)),
                 13 when dice.Next(4) == 0 => new ThrowOrder(view.Field.Nearest(new Point(me.Hex.Point().X + dice.Next(-12, 13), me.Hex.Point().Z + dice.Next(-12, 13))) ?? me.Hex, GrenadeKind.Smoke),
                 12 => dice.Next(6) == 0 ? new LeaveOrder() : new DeclareOrder((Activity)dice.Next(10), "for the test"),
-                14 or 15 when byHand => new StrideOrder(dice.Next(360), 0.25 * dice.Next(1, 5), (Gait)dice.Next(3), dice.Next(2) == 0),
-                13 when byHand && dice.Next(3) == 0 => new HaltOrder(),
                 _ => Somewhere(view, me, dice),
             };
             if (order is not null && view.Plan(order).Allowed) return order;

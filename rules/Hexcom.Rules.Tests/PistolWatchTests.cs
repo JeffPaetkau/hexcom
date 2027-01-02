@@ -43,7 +43,7 @@ public class PistolWatchTests
         Assert.Equal(62, me.Bank);
         Assert.NotNull(me.Held);
 
-        while (battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Id != 0 && !battle.Choose(0)) battle.Commit(new EndTurnOrder());
         // Taken up again it is with what he has in his hands.
         Assert.Equal(5, battle.Plan(new EndTurnOrder()).Cost);
         Assert.Equal(10, battle.Plan(new OverwatchOrder(90, 60, false)).Cost);

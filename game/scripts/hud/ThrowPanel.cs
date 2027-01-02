@@ -31,9 +31,6 @@ public abstract partial class ThrowPanel : HudPart
     /// <summary>The grenade panels say how surely one falls short from this chance up; less than that is noise.</summary>
     protected const float WorthSaying = 0.1f;
 
-    /// <summary>From behind his head the card has the short of it, and this is there for as long as Ctrl is held.</summary>
-    protected static bool Asked(HudState s) => s.Lands is null || Input.IsKeyPressed(Key.Ctrl);
-
     protected ThrowPanel() => Slide = new Vector2(26, 0);
 
     protected abstract float HeightOf();

@@ -159,7 +159,7 @@ public class SmokeTests
         Assert.Empty(battle.View(Side.Hostile).Field.Clouds);
         Assert.Equal(Alertness.Relaxed, battle.Everyone[1].Alertness);
 
-        while (battle.Active!.Id != 1) Pass(battle);
+        while (battle.Active!.Id != 1 && !battle.Choose(1)) Pass(battle);
         battle.Commit(new TurnOrder(260));
         battle.Commit(new MoveOrder(At(battle, 40, 13), Gait.Run));
         battle.Commit(new TurnOrder(300));

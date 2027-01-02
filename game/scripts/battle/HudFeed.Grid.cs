@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Hexcom.Game.Fx;
+using Hexcom.Rules;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Soldier = Hexcom.Rules.Battles.Soldier;
+
+namespace Hexcom.Game.Play;
+
+// What the grid on the ground says: where he can go, the way there, cover, and where a shot or a throw goes.
+public sealed partial class HudFeed
+{
+    private GridView _view = new();
+    private (Reach? Reach, GridReach? Shown) _gridReach;
+    private (Hex? Hex, int Field, Stance Stance, int Log, IReadOnlyList<CoverSide> Sides) _covers = (null, -1, Stance.Standing, -1, []);
+
+    private GridHex On(Hex hex) => new(hex, At(hex).Y);
+
+    private void Grid(Soldier? me)
+    {
+        using var part = Stalls.Of("feed.grid");
+        if (me is null)
+        {
+            if (_view != new GridView()) _marks.ShowGrid(_view = new GridView());
+            return;
+        }
+        var going = _intent.Mode == Mode.Move || _intent.Pinned is not null;
+        var plan = Pointed();
+        var way = _intent.Mode == Mode.Grenade ? Walk() : plan;
+        _view = new GridView
+        {
+            Reach = going || _intent.Mode == Mode.Knife ? ReachOf(me) : null,
+            Pointer = Pointer(me, plan),
+            Path = way is { Allowed: true, Move: { } move } ? move.Steps.Select(StepOf).ToList() : [],
+            Cover = CoverAround(me),
+            Zones = going || _intent.Mode == Mode.Knife ? Zones() : [],
+            Aim = Aimed(me, plan),
+            Blast = Bursts(plan),
+        };
+        _marks.ShowGrid(_view);
+    }
+
+    private (object? Of, IReadOnlyList<NoticedHex> Shown) _zones = (null, []);
+
+    /// <summary>Where he would be noticed at the pace he is set to, by those the squad has found. Those who know already mark nothing.</summary>
+    private IReadOnlyList<NoticedHex> Zones()
+    {
+        var marks = _survey.Noticed;
+        if (!ReferenceEquals(_zones.Of, marks))
+            _zones = (marks, marks.Where(m => m.Value != Rules.Battles.NoticeLevel.Nothing).Select(m => new NoticedHex(On(m.Key), m.Value == Rules.Battles.NoticeLevel.Alerted ? Fx.NoticeLevel.Alerted : Fx.NoticeLevel.Suspicious)).ToList());
+        return _zones.Shown;
+    }
+
+    private GridReach? ReachOf(Soldier me)
+    {
+        if (_survey.Reach is not { } reach) return null;
+        if (ReferenceEquals(reach, _gridReach.Reach)) return _gridReach.Shown;
+        var shot = me.Stats.Costs.Shot(Intent.Usual(me).Ap);
+        var hexes = reach.All.Select(r => new ReachHex(On(r.Hex), r.ApAfter >= shot ? ReachClass.Fires : ReachClass.Arrives)).ToList();
+        if (!reach.Contains(me.Hex)) hexes.Add(new ReachHex(On(me.Hex), me.Ap >= shot ? ReachClass.Fires : ReachClass.Arrives));
+
+        // Ring by ring outward, over ground one can stand on.
+        var known = hexes.Select(h => h.Place.Hex).ToHashSet();
+        var edge = known.ToList();
+        var beyond = new List<GridHex>();
+        for (var ring = 0; ring < 4; ring++)
+        {
+            var next = new List<Hex>();
+            foreach (var hex in edge)
+                for (var side = 0; side < 6; side++)
+                    if (hex.Neighbour(side) is var out_ && known.Add(out_) && _field.CanStand(out_)) next.Add(out_);
+            beyond.AddRange(next.Select(On));
+            edge = next;
+        }
+        var shown = new GridReach(hexes, beyond);
+        _gridReach = (reach, shown);
+        return shown;
+    }
+
+    private GridStep StepOf(PathStep step) => new(On(step.Hex), step.Kind switch
+    {
+        StepKind.Vault => StepBy.Vault, StepKind.Ladder => StepBy.Ladder, StepKind.Doorway => StepBy.Door, _ => StepBy.Walk,
+    });
+
+    private GridPointer? Pointer(Soldier me, OrderPlan? plan)
+    {
+        if (_intent.HoverUnit is { } unit && _stage.Best(unit) is { } enemy && !_stage.IsOurs(unit)) return new GridPointer(On(enemy.Place), PointerKind.Attack);
+        if (_intent.Mode is Mode.Aim or Mode.Knife) return _intent.Target is { } aimed && _stage.Best(aimed) is { } him ? new GridPointer(On(him.Place), PointerKind.Attack) : null;
+        if (_intent.Mode is Mode.Overwatch or Mode.Ambush) return null;
+        if (_intent.Mode == Mode.Grenade) return _intent.Landing is { } at ? new GridPointer(On(Hex.At(at.X, at.Z)), plan is { Allowed: true } ? PointerKind.Attack : PointerKind.Refused) : null;
+        if (_intent.Hover is not { } hex) return null;
+        var useful = _intent.Direct is not null || hex == me.Hex;
+        return new GridPointer(On(hex), useful ? PointerKind.Look : MovePlanned() is { Allowed: true } ? PointerKind.Move : PointerKind.Refused);
+    }
+
+    /// <summary>The sides with cover of the hex he would stand in and of those round it. Yellow where somebody in sight has him without any.</summary>
+    private IReadOnlyList<CoverSide> CoverAround(Soldier me)
+    {
+        Hex? about = _intent.Mode switch { Mode.Move => _intent.HoverUnit is null ? _intent.Hover : null, Mode.Grenade => _intent.ThrowsFrom, _ => null };
+        if (about is not { } hex) return [];
+        if (_covers.Hex == hex && _covers.Field == _field.Version && _covers.Stance == me.Stance && _covers.Log == _stage.Version) return _covers.Sides;
+        var sides = new List<CoverSide>();
+        foreach (var near in Within(hex, 2))
+        {
+            if (!_field.CanStand(near) && near != me.Hex) continue;
+            var cover = _field.CoverOf(near);
+            var flanked = near == hex && Flanked(near, me.Stance);
+            for (var side = 0; side < 6; side++)
+                if (cover[side] != Rules.Grounds.Cover.None || flanked)
+                    sides.Add(new CoverSide(On(near), side, cover[side] switch { Rules.Grounds.Cover.Half => CoverHeight.Half, Rules.Grounds.Cover.Full => CoverHeight.Full, _ => CoverHeight.None }, flanked));
+        }
+        _covers = (hex, _field.Version, me.Stance, _stage.Version, sides);
+        return sides;
+    }
+
+    /// <summary>Somebody in sight could shoot at him there and he would have nothing between them.</summary>
+    private bool Flanked(Hex hex, Stance stance)
+        => _survey.Report(hex, stance).Lines.Any(l => l.ToRounds > 0.02 && Cast.Drawn(l.Enemy) && l.Behind == Rules.Grounds.Cover.None);
+
+    private static IEnumerable<Hex> Within(Hex hex, int far)
+    {
+        for (var q = -far; q <= far; q++)
+            for (var r = Math.Max(-far, -q - far); r <= Math.Min(far, -q + far); r++) yield return new Hex(hex.Q + q, hex.R + r);
+    }
+
+    private AimLine? Aimed(Soldier me, OrderPlan? plan)
+    {
+        if (_intent.Mode != Mode.Aim || _intent.Target is not { } id || _cast.Of(id) is not { } target) return null;
+        var shot = plan?.Shot;
+        return new AimLine(shot?.LeansTo?.ToVector() ?? Eye(me), target.Chest, shot is { Chance: > 0.005 });
+    }
+
+    private BlastArea? Bursts(OrderPlan? plan)
+    {
+        if (_intent is not { Mode: Mode.Grenade, Selected: not ("smoke" or "gas") } || plan is not { Blast: { } blast }) return null;
+        var centre = On(blast.At);
+        // Not behind what stops it: what the burst sees at knee height or over it.
+        var hexes = Within(blast.At, (int)Math.Ceiling(blast.Radius)).Where(h => _field.CanStand(h) && At(h).DistanceTo(centre.At) <= blast.Radius && _field.LookAt(blast.At, Stance.Crouching, h, Stance.Standing).Eyes > 0.02).Select(On).ToList();
+        return new BlastArea(centre.At, (float)blast.Radius, hexes, blast.Victims.Any(v => _stage.IsOurs(v.Soldier) && v.Chance > 0.05));
+    }
+}

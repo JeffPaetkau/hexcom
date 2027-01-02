@@ -79,16 +79,8 @@ public sealed partial class Battle
         var off = OffHisGuard(him, reactor, lands - run.Tick);
         if (off == OffGuard.No || Startled(run.Subject, lands - run.Tick)) return off;
 
-        // What he has seen of him since he set out counts as well, and once he is wary he looks harder.
-        var (awake, sure, n) = (him.Mind.Alertness ?? Alertness.Wary, off == OffGuard.Unready ? Rules.Noticing.Suspicious : 0.0, Rules.Noticing);
-        for (var i = 1; i < run.Way.Count && run.Way[i].Tick <= lands; i++)
-        {
-            sure += Glimpse(run.Subject, reactor, awake, run.Way[i].Where, run.Way[i].Facing, run.Way[i].Tick - run.Way[i - 1].Tick);
-            if (sure >= n.Searching) return OffGuard.No;
-            if (sure >= n.Suspicious && awake < Alertness.Wary) awake = Alertness.Wary;
-        }
-
-        return sure >= n.Suspicious ? OffGuard.Unready : off;
+        // What he makes of him on the way counts as well.
+        return WillNotice(run, reactor, MindOf(him).Alertness ?? Alertness.Relaxed, lands) switch { NoticeLevel.Alerted => OffGuard.No, NoticeLevel.Suspicious => OffGuard.Unready, _ => off };
     }
 
     /// <summary>The same as it is.</summary>
@@ -112,7 +104,7 @@ public sealed partial class Battle
         }
 
         var contact = Contact(Of(s, target));
-        var stroke = Stroke(step?.Where ?? s.Where, contact.Place, contact.Heading, contact.Mind.Alertness ?? Alertness.Alert, SeemsToHaveNoIdeaOf(contact, s), Stares(target));
+        var stroke = Stroke(step?.Where ?? s.Where, contact.Place, contact.Heading, SeemsToHaveNoIdeaOf(contact, s), Stares(target));
         if (stroke is not { } told) return No(knife, "He is looking straight at him");
         return Priced(s, knife, s.Stats.Costs.Handle(Rules.Quiet.KnifeAp) + (step?.Tick ?? 0), Hearers(s, contact.Place, Rules.Quiet.Fall).Where(w => w.Enemy != target.Id).ToList()) with
         {
@@ -156,19 +148,19 @@ public sealed partial class Battle
     }
 
     /// <summary>How it stands to go for a man in the next hex. Null when he looks at his attacker and is ready for him.</summary>
-    private (double Chance, KnifeFrom From)? Stroke(Where from, Where at, double? facing, Alertness awake, bool noIdea, bool stares)
+    private (double Chance, KnifeFrom From)? Stroke(Where from, Where at, double? facing, bool noIdea, bool stares)
     {
         var q = Rules.Quiet;
         if (noIdea) return (1, KnifeFrom.Unawares);
         var off = facing is { } way && Bearing.Of(at, from) is { } toward ? Bearing.Apart(way, toward) : 0;
-        if (Rules.Noticing.Beyond(off, awake)) return (q.FromBehind, KnifeFrom.Behind);
+        if (off > 120) return (q.FromBehind, KnifeFrom.Behind);
         if (off > Rules.Noticing.FrontArc / 2) return (q.FromTheSide, KnifeFrom.TheSide);
         return stares ? (q.WhileHeStares, KnifeFrom.InFront) : null;
     }
 
     private void Stab(Soldier s, Soldier target, int began, int at)
     {
-        var known = Stroke(s.Where, target.Where, target.Facing, target.Alertness, NoIdeaOf(target, s), Stares(target));
+        var known = Stroke(s.Where, target.Where, target.Facing, NoIdeaOf(target, s), Stares(target));
 
         // He had looked round in the meantime, or was not as far away in his thoughts as he seemed.
         var (chance, from) = known ?? (Rules.Quiet.WhileHeStares / 2, KnifeFrom.InFront);
@@ -179,7 +171,7 @@ public sealed partial class Battle
         var witnessed = InViewOf(target.Side, s) || !down;
         Note(new Knifed(s.Id, target.Id, from != KnifeFrom.Unawares, down, at - began), s.Side.Flag() | (witnessed ? target.Side.Flag() : Sides.None), began);
         CutShort(target, at);
-        if (from != KnifeFrom.Unawares) Sound(s, s.Where, NoiseKind.Struggle, Rules.Quiet.Struggle, Rules.Noise.SmallGain);
+        if (from != KnifeFrom.Unawares) Sound(s, s.Where, NoiseKind.Struggle, Rules.Quiet.Struggle);
         if (down)
         {
             Injure(target, target.HitPoints, s, at, quietly: true);

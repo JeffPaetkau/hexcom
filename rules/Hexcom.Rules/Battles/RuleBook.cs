@@ -56,9 +56,6 @@ public sealed record PaceRules
 
 public sealed record TurnRules
 {
-    /// <summary>The luck in a round's order: up to this much on top of a soldier's initiative.</summary>
-    public int Luck { get; init; } = 6;
-
     /// <summary>The share of unspent points kept for acting out of turn.</summary>
     public double BankShare { get; init; } = 0.7;
 
@@ -67,12 +64,6 @@ public sealed record TurnRules
 
     /// <summary>What everybody has banked before the first round.</summary>
     public int OpeningBank { get; init; } = 35;
-
-    /// <summary>
-    /// The squad's turn order has everybody in it who is up, those it has not found as strangers, and whoever falls leaves it at once, seen or not.
-    /// The one place where the squad is told more than it knows.
-    /// </summary>
-    public bool EveryEnemyInOrder { get; init; } = true;
 
     public int Banked(int left)
     {
@@ -122,124 +113,75 @@ public sealed record PriceList
     public double Leave { get; init; } = 5;
 }
 
-/// <summary>What a look is worth, and what is made of it.</summary>
+/// <summary>
+/// Who sees whom, and what a guard makes of it. No dice and nothing that builds up: distance, the way he looks, the stance of whoever goes there, light and a line.
+/// </summary>
 public sealed record NoticeRules
 {
+    // The rungs of what somebody holds about an opponent.
     public double Suspicious { get; init; } = 25;
     public double Searching { get; init; } = 50;
     public double Alerted { get; init; } = 75;
     public double Engaged { get; init; } = 100;
     public double Ceiling { get; init; } = 130;
 
-    /// <summary>
-    /// Certainty a relaxed man gains each tick about somebody walking upright in the open, straight ahead at <see cref="ReferenceMetres"/>.
-    /// Everything else is a multiplier on it. At 0.4 he is suspicious after twelve or thirteen metres' walk.
-    /// </summary>
-    public double Rate { get; init; } = 0.4;
+    /// <summary>How far ours see, and guards who are alerted: all round, at once, whatever they have a line to.</summary>
+    public double FarthestMetres { get; init; } = 40;
 
-    public double ReferenceMetres { get; init; } = 30;
-
-    /// <summary>How steeply a look loses its worth with distance.</summary>
-    public double DistancePower { get; init; } = 1.7;
-
-    /// <summary>Beyond this nobody is made out at all.</summary>
-    public double FarthestMetres { get; init; } = 120;
-
-    /// <summary>Less of a man than this showing is nothing to see.</summary>
+    /// <summary>Less of somebody than this is no line to him.</summary>
     public double LeastExposure { get; init; } = 0.05;
 
+    /// <summary>How wide somebody looks who is not alerted, degrees.</summary>
     public double FrontArc { get; init; } = 120;
-    public double SideArc { get; init; } = 200;
 
-    /// <summary>
-    /// Whether somebody awake looks about him, or sees only the way his feet point, as it was until 27 December 2026. Everything down to
-    /// <see cref="BehindRate"/> hangs on it.
-    /// </summary>
-    public bool TurnsHead { get; init; } = true;
+    /// <summary>The same for the beam of an energy weapon that goes by him.</summary>
+    public double SideArc { get; init; } = 120;
 
-    /// <summary>
-    /// What somebody alert or fighting takes in without moving his feet: he turns his head. A man he has once made out he keeps in view beyond that
-    /// too, for as long as there is a line to him.
-    /// </summary>
-    public double AwakeArc { get; init; } = 240;
+    /// <summary>What he notices of whatever is not before him, by looking.</summary>
+    public double RearShare => 0;
 
-    /// <summary>
-    /// Nearer than this, and with this much of him showing, a man is in the open, and whoever is awake makes him out quickly: at least so much
-    /// certainty a tick within <see cref="AwakeArc"/>. Behind his back he gets no more than that something moves.
-    /// </summary>
-    public double OpenMetres { get; init; } = 40;
+    /// <summary>A guard is alerted by one of ours this near before him.</summary>
+    public double AlertedMetres { get; init; } = 12;
 
-    public double OpenExposure { get; init; } = 0.5;
-    public double OpenRate { get; init; } = 3;
-    public double BehindRate { get; init; } = 1;
-    public double SideShare { get; init; } = 0.45;
-    public double RearShare { get; init; } = 0.02;
+    /// <summary>The same for one who crouches.</summary>
+    public double AlertedLowMetres { get; init; } = 7;
 
-    /// <summary>How near a place must be, metres, for a look at it to say by itself that nobody is there.</summary>
-    public double PlainlyEmpty { get; init; } = 14;
+    /// <summary>He is suspicious of one this near before him.</summary>
+    public double SuspiciousMetres { get; init; } = 25;
 
-    /// <summary>
-    /// Behind him, further off than this he notices nothing at all. Nearer, somebody alert knows of a man all round him as well as from the corner of
-    /// his eye: he hears him move and looks over his shoulder. Somebody at his ease does not, so that he can still be crept up on.
-    /// </summary>
-    public double RearMetres { get; init; } = 4;
+    public double SuspiciousLowMetres { get; init; } = 15;
 
-    public double Relaxed { get; init; } = 1;
-    public double Wary { get; init; } = 2.5;
-    public double Alert { get; init; } = 8;
-    public double Combat { get; init; } = 40;
+    /// <summary>He is alerted by one this near on any side of him, if that one is upright.</summary>
+    public double AllRoundMetres { get; init; } = 3;
 
-    /// <summary>
-    /// Straight in front and nearer than this, even a man half asleep takes in at once what he is looking at. Otherwise somebody relaxed who had
-    /// no idea of an opponent gets no further than searching for him before the turn is over: it takes a moment to believe one's eyes.
-    /// </summary>
-    public double UnmissableMetres { get; init; } = 6;
+    /// <summary>The same for one who crouches: nothing, so that somebody can creep up behind him with a knife.</summary>
+    public double AllRoundLowMetres { get; init; }
 
-    /// <summary>What a look out of a lit room into the night is worth, beyond <see cref="LitRoomMetres"/>.</summary>
+    /// <summary>Times these distances for a guard who has been suspicious once and found nothing.</summary>
+    public double WarierBy { get; init; } = 1.5;
+
+    /// <summary>Times these distances for somebody looking out of a lit room into the dark.</summary>
     public double LitRoom { get; init; } = 0.5;
 
     public double LitRoomMetres { get; init; } = 8;
 
-    /// <summary>
-    /// How near somebody must be, and how much of him must show, to be made out at once by a man who is looking straight at him while a mate who has
-    /// him in view says where. An ordinary fighting distance and a fair part of the man: far off, or behind a sill, he has to be found.
-    /// </summary>
-    public double PointedOutMetres { get; init; } = 40;
+    /// <summary>What a guard makes of one of ours he is only suspicious of: he goes to see, and does not know yet what it was.</summary>
+    public double Glimpsed { get; init; } = 45;
 
-    /// <summary>
-    /// How far out the place may be of something that moved and was not made out: so much for each metre off, from about one hex to about two. Nothing
-    /// is said then of how he stands or which way he faces.
-    /// </summary>
-    public double GlimpseBlur(double metres) => Math.Clamp(metres * GlimpsePerMetre, GlimpseLeast, GlimpseMost);
-
-    public double GlimpsePerMetre { get; init; } = 0.05;
-    public double GlimpseLeast { get; init; } = 1.2;
-    public double GlimpseMost { get; init; } = 2.2;
-
-    public double PointedOutExposure { get; init; } = 0.4;
-
-    public double RunningUpright { get; init; } = 1;
-
-    /// <summary>Slower than a run, so that he may go as far before he is noticed as somebody who runs.</summary>
-    public double WalkingUpright { get; init; } = 0.75;
-    public double WalkingCrouched { get; init; } = 0.35;
-    public double StillUpright { get; init; } = 0.5;
-    public double StillCrouched { get; init; } = 0.2;
-
-    /// <summary>Extra worth of a look down an arc somebody is holding.</summary>
-    public double HeldArc { get; init; } = 1.5;
-
-    /// <summary>The least time a look round at the end of a turn is worth; unspent points are worth more.</summary>
-    public int LeastLook { get; init; } = 25;
-
-    /// <summary>Certainty lost each of his turns in which nothing confirmed it.</summary>
+    /// <summary>What an alerted guard forgets in a round without news of somebody.</summary>
     public double Fades { get; init; } = 12;
 
-    /// <summary>Rounds of quiet before combat cools to alert.</summary>
+    /// <summary>Rounds for which what was last known of a guard's mind is taken to hold.</summary>
     public int CombatCools { get; init; } = 2;
 
-    /// <summary>Rounds of quiet before alert cools to wary, and wary to relaxed for those who were never sure.</summary>
-    public int AlertCools { get; init; } = 5;
+    /// <summary>A suspicious guard who has found nothing for so many of his turns gives it up, and is the warier from then on.</summary>
+    public int AlertCools { get; init; } = 2;
+
+    /// <summary>After this many rounds the squad makes nothing of a sound any more.</summary>
+    public int SoundsLast { get; init; } = 3;
+
+    /// <summary>How much of somebody standing in a room must show for the room to have been looked into.</summary>
+    public double RoomExposure { get; init; } = 0.4;
 
     /// <summary>How far off it can be told whether a door is open or a window whole.</summary>
     public double OpeningMetres { get; init; } = 60;
@@ -278,56 +220,23 @@ public sealed record NoticeRules
         _ => 0,
     };
 
-    public double Of(Alertness alertness) => alertness switch
+    /// <summary>
+    /// What a guard who is not alerted makes of somebody he has a line to. This is the one place where it is settled: the battle goes by it, and so do the marks on
+    /// the ground and every forecast.
+    /// </summary>
+    /// <param name="offFacing">How far he is from the way the guard looks, degrees.</param>
+    /// <param name="low">He crouches or creeps.</param>
+    /// <param name="share">Times the distances: for a warier guard, for one who looks out of the light.</param>
+    public NoticeLevel At(double metres, double offFacing, bool low, double share)
     {
-        Alertness.Relaxed => Relaxed,
-        Alertness.Wary => Wary,
-        Alertness.Alert => Alert,
-        _ => Combat,
-    };
-
-    public double Of(Gait gait) => gait switch { Gait.Run => RunningUpright, Gait.Crouched => WalkingCrouched, _ => WalkingUpright };
-
-    public double Of(Stance stance, bool moving) => (stance, moving) switch
-    {
-        (Stance.Standing, true) => WalkingUpright,
-        (Stance.Crouching, true) => WalkingCrouched,
-        (Stance.Standing, false) => StillUpright,
-        _ => StillCrouched,
-    };
-
-    /// <summary>How well he attends to a place so far off, that far round from where he faces.</summary>
-    public double Attention(double offFacing, double metres, Alertness awake)
-    {
-        var share = Attention(offFacing);
-        if (share > RearShare) return share;
-        if (!Beyond(offFacing, awake)) return SideShare;
-        if (metres > RearMetres) return 0;
-        return awake >= Alertness.Alert ? SideShare : share;
+        if (metres <= (low ? AllRoundLowMetres : AllRoundMetres)) return NoticeLevel.Alerted;
+        if (Attention(offFacing) <= 0) return NoticeLevel.Nothing;
+        return metres <= (low ? AlertedLowMetres : AlertedMetres) * share ? NoticeLevel.Alerted
+            : metres <= (low ? SuspiciousLowMetres : SuspiciousMetres) * share ? NoticeLevel.Suspicious : NoticeLevel.Nothing;
     }
 
-    public double Attention(double offFacing)
-        => offFacing <= FrontArc / 2 + 0.01 ? 1 : offFacing <= SideArc / 2 + 0.01 ? SideShare : RearShare;
-
-    /// <summary>Whether that is further round than he can look without turning his body, as he must to shoot.</summary>
-    public bool Beyond(double offFacing, Alertness awake) => offFacing > (TurnsHead && awake >= Alertness.Alert ? AwakeArc : SideArc) / 2 + 0.01;
-
-    /// <summary>Whether somebody awake would get only a stir behind his back out of a look with so much attention.</summary>
-    public bool OnlyStirs(double attention, Alertness awake) => TurnsHead && attention <= RearShare && awake >= Alertness.Alert;
-
-    /// <summary>What a look makes of the certainty before it: behind his back nobody is made out.</summary>
-    public double Sum(double before, double gain, double attention, Alertness awake)
-        => OnlyStirs(attention, awake) ? Math.Max(before, Math.Min(before + gain, Searching - 1)) : before + gain;
-
-    /// <summary>The certainty a look brings.</summary>
-    public double Worth(double ticks, double exposure, double metres, double attention, double conspicuous, Alertness alertness, int perception)
-    {
-        if (exposure < LeastExposure || metres > FarthestMetres) return 0;
-        var gain = Rate * ticks * exposure * Math.Pow(ReferenceMetres / Math.Max(metres, 1.5), DistancePower)
-             * attention * conspicuous * Of(alertness) * perception / 10.0;
-        if (!TurnsHead || alertness < Alertness.Alert || metres > OpenMetres || exposure < OpenExposure) return gain;
-        return Math.Max(gain, ticks * (attention > RearShare ? OpenRate : BehindRate) * perception / 10.0);
-    }
+    /// <summary>Whether something lies before him: 1, or 0.</summary>
+    public double Attention(double offFacing) => offFacing <= FrontArc / 2 + 0.01 ? 1 : 0;
 }
 
 /// <summary>How far things are heard, metres, and what hearing them is worth.</summary>
@@ -335,7 +244,7 @@ public sealed record NoiseRules
 {
     public double Run { get; init; } = 12;
     public double Walk { get; init; } = 6;
-    public double CrouchedWalk { get; init; } = 2.5;
+    public double CrouchedWalk { get; init; }
 
     public double Of(Gait gait) => gait switch { Gait.Run => Run, Gait.Crouched => CrouchedWalk, _ => Walk };
     public double Door { get; init; } = 8;
@@ -359,14 +268,8 @@ public sealed record NoiseRules
     public double Glass { get; init; } = 30;
     public double Blast { get; init; } = 400;
 
-    /// <summary>What each metre walked beside him is worth; it falls to nothing at the edge of hearing.</summary>
-    public double FootfallGain { get; init; } = 20;
-
-    /// <summary>What a door, a voice or a magazine is worth beside him.</summary>
-    public double SmallGain { get; init; } = 40;
-
-    /// <summary>The surest small sounds alone can make anybody.</summary>
-    public double SmallCeiling { get; init; } = 60;
+    /// <summary>What a small sound makes of whoever hears it, be it a step, a door, a voice or a magazine: somebody is about over there.</summary>
+    public double Heard { get; init; } = 45;
 
     /// <summary>A shot or a blast this near is somebody over there. From further off it is only shooting, that way, far.</summary>
     public double ShotNear { get; init; } = 35;
@@ -388,7 +291,7 @@ public sealed record NoiseRules
 
     /// <summary>What a shot or a blast at a distance tells whoever hears it.</summary>
     public (double Certainty, double Blur, Alertness Rouses) OfShot(double metres)
-        => metres <= ShotNear ? (ShotCertainty, BlurPerMetre * metres, Alertness.Alert) : (FarShotCertainty, FarBlurPerMetre * metres, Alertness.Wary);
+        => metres <= ShotNear ? (ShotCertainty, BlurPerMetre * metres, Alertness.Combat) : (FarShotCertainty, FarBlurPerMetre * metres, Alertness.Alert);
 
     public double RelaxedEars { get; init; } = 0.8;
     public double WaryEars { get; init; } = 1.1;
@@ -422,8 +325,26 @@ public sealed record ShootingRules
     /// <summary>Each point of aim over ten.</summary>
     public double PerAim { get; init; } = 0.03;
 
-    /// <summary>On how much of the target shows: less than one makes a sliver easier than its size.</summary>
-    public double ExposurePower { get; init; } = 0.85;
+    /// <summary>Points off against somebody with half cover towards the shooter: see <see cref="Grounds.Field.CoverOf"/>.</summary>
+    public int HalfCover { get; init; } = 20;
+
+    public int FullCover { get; init; } = 40;
+
+    /// <summary>Points more off if he crouches in it. In the open crouching is no use against a shot.</summary>
+    public int CrouchedInCover { get; init; } = 10;
+
+    /// <summary>Points for shooting down at somebody, from so many metres above him.</summary>
+    public int HighGround { get; init; } = 10;
+
+    public double HighGroundMetres { get; init; } = 2;
+
+    /// <summary>Points off through smoke that all but hides him; less of it takes less. Two metres of thick smoke hide him altogether.</summary>
+    public int Smoke { get; init; } = 40;
+
+    /// <summary>The share of a blast's damage that somebody takes with half cover towards it, and with full. At the very centre no cover is any use.</summary>
+    public double BlastBehindHalf { get; init; } = 0.5;
+
+    public double BlastBehindFull { get; init; } = 0.25;
 
     /// <summary>Added up close, falling to nothing at the weapon's best distance.</summary>
     public double CloseBonus { get; init; } = 0.2;
@@ -431,18 +352,17 @@ public sealed record ShootingRules
     /// <summary>How many shots from its end a move's forecast names.</summary>
     public int ShotsForecast { get; init; } = 3;
 
-    public double CrouchedShooter { get; init; } = 1.05;
-
     /// <summary>Off the chance of each round of a burst after the first, and again for each after that: the muzzle climbs.</summary>
     public double PerFurtherRound { get; init; } = 0.12;
 
     /// <summary>Off the chance of a man's every shot after his first in the same turn, whoever's turn it is. A grenade that hurts counts as a shot.</summary>
     public double PerFurtherShot { get; init; } = 0.20;
 
-    /// <summary>Against somebody on the move.</summary>
-    public double Moving { get; init; } = 0.85;
+    /// <summary>Points off against somebody on the move.</summary>
+    public int Moving { get; init; } = 10;
 
-    public double Least { get; init; } = 0.02;
+    /// <summary>However bad it is, if there is a line there is this much.</summary>
+    public double Least { get; init; } = 0.05;
     public double Most { get; init; } = 0.95;
 
     /// <summary>Within this distance, in the open, nobody misses.</summary>
@@ -456,6 +376,19 @@ public sealed record ShootingRules
 
     /// <summary>Points a near miss takes out of a man's bank.</summary>
     public int Suppression { get; init; } = 5;
+
+    /// <summary>What a weapon does at a distance in the open, fired that way by somebody so good with it, in points of a hundred.</summary>
+    public int WeaponPoints(Firearm weapon, FireMode mode, double metres, int skill)
+    {
+        if (metres > weapon.Range) return 0;
+        var reach = metres <= weapon.Optimal
+            ? 1 + CloseBonus * (1 - metres / weapon.Optimal)
+            : 1 - (1 - weapon.FarShare) * (metres - weapon.Optimal) / (weapon.Range - weapon.Optimal);
+        if (metres < weapon.Clumsy) reach *= 0.5 + 0.5 * metres / weapon.Clumsy;
+        return (int)Math.Round(100 * Math.Clamp(weapon.Accuracy * reach * mode.Aim * (1 + PerAim * (skill - 10)), 0, Most));
+    }
+
+    public int CoverPoints(Grounds.Cover cover) => cover switch { Grounds.Cover.Half => HalfCover, Grounds.Cover.Full => FullCover, _ => 0 };
 }
 
 public sealed record ReactionRules
@@ -493,7 +426,7 @@ public sealed record ReactionRules
     /// </summary>
     public double SecondThought { get; init; } = 2;
 
-    /// <summary>Getting down must hide this much of a man to be worth asking about.</summary>
+    /// <summary>Getting down must take this share of the other's chance to be worth asking about.</summary>
     public double WorthDucking { get; init; } = 0.1;
 
     /// <summary>The aim bonus of a held arc: 60 degrees, 120, 180.</summary>
