@@ -12,7 +12,7 @@ internal sealed class Struggle : Motion
     /// <summary>When they have hold of each other, when it is decided, and when it is over; if he wins it, when the other gives and when he lies.</summary>
     public const float Meets = 0.34f, Ends = 1.16f, Over = 1.80f, Gives = 1.42f, Laid = 2.35f, Rises = 3.05f;
 
-    private const float Close = 0.58f;
+    private const float Close = 0.53f;
     private readonly Soldier _him;
     private readonly bool _wins;
     private readonly Action? _stroke, _lays;
@@ -25,6 +25,9 @@ internal sealed class Struggle : Motion
     public Struggle(Soldier him, bool wins, Action? stroke = null, Action? laid = null) => (_him, _wins, _stroke, _lays) = (him, wins, stroke, laid);
 
     public override bool AsInLife => true;
+
+    /// <summary>How they stand to each other, for the tests.</summary>
+    public string Tells(Soldier s) => $"{Time:0.00} s, {Soldier.Flat(_him.GlobalPosition - s.GlobalPosition):0.00} m apart, comes {_near:0.00}, heads {s.At(Rig.Head, new Vector3(0, 0.07f, 0.01f)).DistanceTo(_him.At(Rig.Head, new Vector3(0, 0.07f, 0.01f))) * 100:0} cm, hips {Soldier.Flat(_him.At(Rig.Pelvis, default) - s.At(Rig.Pelvis, default)):0.00} m";
 
     public override void Begin(Soldier s) => s.WantsYaw = s.YawTo(_him.GlobalPosition);
 
@@ -47,6 +50,8 @@ internal sealed class Struggle : Motion
         Time += dt;
         float heads = s.At(Rig.Head, new Vector3(0, 0.07f, 0.01f)).DistanceTo(_him.At(Rig.Head, new Vector3(0, 0.07f, 0.01f)));
         _clear = Mathf.MoveToward(_clear, Mathf.Clamp(_clear + 0.345f - heads, 0, 0.30f), dt * 1.6f);
+        // The other starts as he sees him, and is a little further off than he was.
+        if (Time < Meets) _near = Mathf.MoveToward(_near, Mathf.Clamp(Soldier.Flat(_him.GlobalPosition - s.GlobalPosition) - Close, 0, 1.3f), dt);
         bool At(float t) => Time >= t && was < t;
         if (At(Meets + 0.1f)) _stroke?.Invoke();
         if (!_wins) return Time >= Over;
@@ -105,7 +110,7 @@ internal sealed class Struggle : Motion
         Pose q = p;
         q.Aiming = 0; q.RightOn = q.LeftOn = 0; q.Tense = 1; q.DownL = 0; q.DownR = Mathf.SmoothStep(0.6f, 0.95f, low);
         q.Hold(new(0.25f, -0.50f + 0.08f * low, 0.02f), 6, -80 + 25 * low, 0);
-        q.Hip = new(11 - 14 * parts + 18 * low, -6 + twist * 0.4f, 0); q.Chest = new(22 - 34 * parts + 44 * low, -14 + twist + 12 * low, 4 * side / 0.05f); q.Head = new(10 - 4 * parts + 26 * low, 0, 0);
+        q.Hip = new(11 - 14 * parts + 18 * low, -6 + twist * 0.4f, 0); q.Chest = new(15 - 27 * parts + 51 * low, -14 + twist + 12 * low, 4 * side / 0.05f); q.Head = new(10 - 4 * parts + 26 * low, 0, 0);
         q.Pelvis = new Vector3(side, 0.885f - 0.42f * low - 0.03f * parts + (_near > 0 ? _rises * near / _near : 0), -near - push + 0.14f * low + 0.6f * _clear);
         q.Chest.X -= 40 * _clear; q.Chest.Z -= 30 * _clear;
         float steps = _near * (Time > 0.04f ? 1 : 0) * (1 - (_wins ? 0.5f * Mathf.SmoothStep(Gives + 0.1f, Laid - 0.3f, Time) : 0));
@@ -158,7 +163,7 @@ internal sealed class Struggle : Motion
         q.Hold(new(0.22f, -0.46f, -0.08f), 20, -66, 0);
         // First he shrinks from it, then he puts his weight against him.
         float shrinks = 1 - Mathf.SmoothStep(Meets, Meets + 0.22f, Time);
-        q.Hip = new(-4 * shrinks + 9 * (1 - shrinks) + 8 * parts, twist * 0.4f, 0); q.Chest = new(-12 * shrinks + 18 * (1 - shrinks) + 12 * parts + 16 * struck, twist, -4 * side / 0.05f - 7 * struck); q.Head = new(6 + 10 * (1 - shrinks) + 8 * struck, -8, 0);
+        q.Hip = new(-4 * shrinks + 9 * (1 - shrinks) + 8 * parts, twist * 0.4f, 0); q.Chest = new(-12 * shrinks + 12 * (1 - shrinks) + 14 * parts + 16 * struck, twist, -4 * side / 0.05f - 7 * struck); q.Head = new(6 + 10 * (1 - shrinks) + 8 * struck, -8, 0);
         Basis b = him.GlobalBasis.Orthonormalized();
         // The same way in the world as the other, who stands before him.
         q.Pelvis = new Vector3(-side, 0.875f - 0.05f * struck, push + 0.05f * shrinks + 0.14f * parts);

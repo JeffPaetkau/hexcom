@@ -50,6 +50,9 @@ public partial class RaidScene
         if (_actFrame == 2) _lensStill.Pose = From(act);
         if (_actFrame == Waits) act.Begin();
         if (_actFrame > Waits) act.During?.Invoke();
+        if (_actFrame > Waits && _actFrame % 6 == 0)
+            foreach (var s in _cast.All.Select(a => a.Figure.Node).OfType<Soldiers.Soldier>().Where(s => s.TakesOne))
+                GD.Print($"act {act.Name}: {s.TakesHow}{(s.HoldsOff is var (l, r) ? $"; palms off {l * 100:0} {r * 100:0} cm" : "")}");
         // He goes down where he likes, and the lens follows him with a hand's lag.
         if (act.Looks is { } looks && _lensStill.Pose is { } lens && _actFrame > 3)
         {
@@ -150,6 +153,30 @@ public partial class RaidScene
                 }
 
                 break;
+            case "cuts":
+                // The core and a knife that fails as the game shows them, through its own lens.
+                {
+                    var middle = new Vector3(_site.CoreAt!.Value.X, 0, _site.CoreAt.Value.Z);
+                    var stands = middle - Bearings.Ahead(120) * 1.05f;
+                    stands.Y = _site.HeightAt(stands.X, stands.Z);
+                    yield return new Act("cut-core", stands, 120, 150, () =>
+                    {
+                        (hand.Feet, hand.Crouched, hand.Bearing, hand.Wanted) = (stands, false, 90, 90);
+                        Seen(hand);
+                    }, () => { _camera.Holder = _action; _playback.Stage(new CoreTaken(hand.Id)); }, () => _camera.Holder = _lensStill);
+                    var p = Places().First(at => at.Kind == "open" && at.Off == 0);
+                    var prey = Plays(SoldierLook.Enemy(SoldierRole.Patrolman), 6301);
+                    var ahead = Bearings.From(p.By, p.Him);
+                    yield return new Act("cut-struggle", p.By, ahead, 84, () =>
+                    {
+                        hand.Figure.CarryCore(false);
+                        (hand.Feet, hand.Crouched, hand.Bearing, hand.Wanted) = (p.By, true, ahead, ahead);
+                        (prey.Feet, prey.Bearing, prey.Wanted) = (p.Him, ahead, ahead);
+                        Seen(prey); Seen(hand);
+                    }, () => { _camera.Holder = _action; _playback.Stage(new Knifed(hand.Id, prey.Id, true, false, 4)); }, () => { _camera.Holder = _lensStill; Gone(prey); });
+                }
+
+                break;
             case "pane":
                 // Windows with a sill one can climb over, from outside.
                 foreach (var pane in _site.Site.Walls.Where(w => w.Matter == Hexcom.Rules.Sites.Matter.Glass && w.Foot is > 0.5 and < 1.3 && w.Height > 0.8).OrderBy(w => w.Id, StringComparer.Ordinal).Take(3).ToList())
@@ -190,7 +217,7 @@ public partial class RaidScene
                     var id = glass is not null ? $"pane:{glass.Id}" : "use";
                     if (_actFrame % 24 == 0) GD.Print($"act order: open {_intent.Open}, {id} {_intent.Actions.FirstOrDefault(a => a.Id == id)?.Refusal ?? "allowed"}; there are {string.Join(" ", _intent.Actions.Select(a => a.Id))}");
                     if (!_intent.Open) return;
-                    if (glass is not null) _intent.Give(new WindowOrder(glass.Id)); else _intent.Choose(id);
+                    if (glass is not null) _intent.Give(new WindowOrder(glass.Id)); else _intent.Give(new UseOrder());
                     given = !_intent.Open;
                 });
                 break;

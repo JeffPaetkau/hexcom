@@ -76,7 +76,7 @@ public partial class Soldier
     /// <summary>How far his left hand is from the mouth it lies on, and his right one from where the knife goes in or he bears him; metres, null while he does neither.</summary>
     public (float Left, float Right)? HoldsOff => _motion is Takedown t ? t.Off(this) : _motion is Soldiers.Struggle g ? g.Off(this) : null;
 
-    public string TakesHow => (_motion as Takedown)?.Tells ?? "";
+    public string TakesHow => (_motion as Takedown)?.Tells ?? (_motion as Soldiers.Struggle)?.Tells(this) ?? "";
 
     /// <summary>The middle of a palm, in the world.</summary>
     internal Vector3 Palm(int side) => GlobalTransform * _solver.PalmOf(side == 1).Origin;

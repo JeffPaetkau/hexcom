@@ -79,9 +79,9 @@ public sealed partial class Playback
                 // Long enough to read who fires at whom.
                 Hold(0.35);
                 return true;
-            case Knifed { Down: true } k when Drawn(k.By) is { } hand && Drawn(k.Soldier) is { Down: false } other:
-                if (!action.Beside(hand, other)) { Note($"no cut: {action.Told}; knife"); return false; }
-                Note($"{action.Told}; knife");
+            case Knifed k when Drawn(k.By) is { } hand && Drawn(k.Soldier) is { Down: false } other:
+                if (!action.Beside(hand, other)) { Note($"no cut: {action.Told}; {(k.Down ? "knife" : "knife that fails")}"); return false; }
+                Note($"{action.Told}; {(k.Down ? "knife" : "knife that fails")}");
                 // A breath before it, and nothing written over it.
                 Hold(0.4);
                 return true;
