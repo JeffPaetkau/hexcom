@@ -19,7 +19,7 @@ public partial class Marks
 
     private GridView _grid = new();
     private Projector? _hexes, _pointer, _walk, _hurdles, _shields, _aim, _struck, _units;
-    private readonly MultiMesh _rings = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = new BoxMesh { Size = new Vector3(1.48f, 0.6f, 1.48f) } };
+    private readonly MultiMesh _rings = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, UseColors = true, Mesh = new BoxMesh { Size = new Vector3(1.48f, 0.6f, 1.48f) } };
     private Task<GridField?>? _gridding;
 
     /// <summary>Draw the grid as it is at this moment; see <see cref="GridView"/>. Null takes all of it away.</summary>
@@ -229,6 +229,7 @@ public partial class Marks
             };
             // Less than nothing says that there is an arrowhead.
             _rings.SetInstanceCustomData(i, one.Facing is null ? look : look with { A = -look.A });
+            _rings.SetInstanceColor(i, one.Next is { } next ? new Color(0.5f + 0.5f * Mathf.Sin(Mathf.DegToRad(next)), 0.5f - 0.5f * Mathf.Cos(Mathf.DegToRad(next)), 1f) : Colors.Black);
         }
         // Under the borders, which it must not break; and both under the smoke.
         if (_units is null)
