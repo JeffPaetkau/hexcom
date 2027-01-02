@@ -373,7 +373,7 @@ public sealed record ShootingRules
     /// <summary>Within this distance, in the open, nobody misses.</summary>
     public double Adjacent { get; init; } = 1.8;
 
-    /// <summary>The share of its damage a round keeps through something light.</summary>
+    /// <summary>The share of its damage a round keeps through something light, when nothing of the man shows past it.</summary>
     public double ThroughLight { get; init; } = 0.5;
 
     /// <summary>The chance that a stray round hits somebody it passes within a hand's breadth of.</summary>

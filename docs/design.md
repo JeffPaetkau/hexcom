@@ -44,6 +44,7 @@ Each of the six sides of a hex gives **none, half or full** cover: something up 
 - Chance to hit = what the weapon and mode do at that range, less 20 points behind half cover and 40 behind full, less 10 more if the target crouches in cover
   [trial], between 5 and 95 %. High ground helps by 10. A friend in the line takes his share as decided ("May hit Reyes 35%") [Jeff].
 - There is a shot only if there is a line: geometry decides that as before, leaning out at corners included, whoever stands at a corner in full cover can be shot and can shoot.
+- Cover takes points and nothing else. Only a round that goes through a light thing with the man wholly behind it does half, and the card says through what [ours, 2 January 2027].
 - The same numbers for both sides, and the panel lists them: "Standard 75, half cover -20, height +10".
 
 ## Sight [Jeff: "squad based visible enemies (but unit based shooting solution)"]
