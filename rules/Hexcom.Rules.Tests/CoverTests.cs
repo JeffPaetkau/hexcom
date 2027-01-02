@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+using Xunit.Abstractions;
+
+namespace Hexcom.Rules.Tests;
+
+/// <summary>Cover by the side of the hex.</summary>
+public class CoverTests
+{
+    private readonly ITestOutputHelper _out;
+
+    public CoverTests(ITestOutputHelper output) => _out = output;
+
+    private static Site With(Site site, params Prop[] props) => site with { Props = props };
+
+    /// <summary>The direction straight out over a side, in degrees from +X towards +Z.</summary>
+    private static (double X, double Z) Out(int side) => (Math.Cos((60 * side + 30) * Math.PI / 180), Math.Sin((60 * side + 30) * Math.PI / 180));
+
+    [Fact]
+    public void A_wall_covers_the_side_it_is_on_and_not_the_one_away_from_it()
+    {
+        for (var side = 0; side < 6; side++)
+        {
+            var (x, z) = Out(side);
+            foreach (var (height, gives) in new[] { (0.4, Cover.None), (1.0, Cover.Half), (1.35, Cover.Half), (1.5, Cover.Full), (3.0, Cover.Full) })
+            {
+                var wall = new Wall("w", new Point(0.6 * x - 6 * z, 0.6 * z + 6 * x), new Point(0.6 * x + 6 * z, 0.6 * z - 6 * x), height, Thickness: 0.2);
+                var cover = new Field(Plans.Empty(20, wall)).CoverOf(Hex.At(0, 0));
+                Assert.Equal(gives, cover[side]);
+                Assert.Equal(gives, cover.Best);
+                foreach (var far in new[] { 2, 3, 4 }) Assert.Equal(Cover.None, cover[(side + far) % 6]);
+            }
+        }
+    }
+
+    [Fact]
+    public void Whoever_stands_nearest_a_wall_has_cover_from_it_whatever_its_angle()
+    {
+        for (var turn = 0.0; turn < 180; turn += 11.3)
+            for (var shift = 0.0; shift < 1; shift += 0.17)
+            {
+                var place = Plans.Turned(turn, shift, shift / 2);
+                var field = new Field(Plans.Empty(20, new Wall("w", place(-9, 0), place(9, 0), 2.5, Thickness: 0.2)));
+                var all = field.Standable().Where(h => Math.Abs(Across(field.Stand(h).Plan)) < 2).ToList();
+                for (var along = -6.0; along <= 6; along += 0.5)
+                    foreach (var off in new[] { -0.45, 0.45 })
+                    {
+                        // Of the hexes along this bit of the wall the nearest on this side of it.
+                        var at = place(along, off);
+                        var mine = all.Where(h => field.Stand(h).Plan is var p && p.DistanceTo(at) < 1.1 && Math.Sign(Across(p)) == Math.Sign(off)).ToList();
+                        if (mine.Count == 0) continue;
+                        var nearest = mine.MinBy(h => Math.Abs(Across(field.Stand(h).Plan)));
+                        var toward = (place(0, -off * 2) is var t && place(0, 0) is var o) ? Math.Atan2(t.Z - o.Z, t.X - o.X) * 180 / Math.PI : 0;
+                        var side = (int)Math.Floor(((toward % 360 + 360) % 360) / 60);
+                        Assert.True(field.CoverOf(nearest)[side] == Cover.Full, $"wall turned {turn:0.0}, shifted {shift:0.00}: {nearest} has {field.CoverOf(nearest)}, not on side {side}");
+                    }
+
+                double Across(Point p)
+                {
+                    Point a = place(0, 0), b = place(1, 0);
+                    return (b.X - a.X) * (p.Z - a.Z) - (b.Z - a.Z) * (p.X - a.X);
+                }
+            }
+    }
+
+    [Fact]
+    public void A_window_is_half_cover_for_its_sill_and_stays_so_when_the_glass_is_gone()
+    {
+        var field = new Field(Plans.Empty(20,
+            new Wall("sill", new Point(0.7, -4), new Point(0.7, 4), 0.95, Thickness: 0.2), new Wall("pane", new Point(0.7, -4), new Point(0.7, 4), 1.3, Matter.Glass, 0.05, Foot: 0.95)));
+        Assert.Equal(Cover.Half, field.CoverOf(Hex.At(0, 0)).Best);
+        field.SetOpening("pane", true);
+        Assert.Equal(Cover.Half, field.CoverOf(Hex.At(0, 0)).Best);
+    }
+
+    [Fact]
+    public void A_door_is_cover_while_it_is_shut_and_a_mesh_or_energy_fence_never()
+    {
+        var site = Plans.Empty(20) with { Doors = new[] { new Door("d", new Point(0.7, -1.5), new Point(0.7, 1.5)) } };
+        var field = new Field(site);
+        Assert.Equal(Cover.Full, field.CoverOf(Hex.At(0, 0)).Best);
+        field.SetOpening("d", true);
+        Assert.False(field.CoverOf(Hex.At(0, 0)).Any);
+        field.SetOpening("d", false);
+        Assert.Equal(Cover.Full, field.CoverOf(Hex.At(0, 0)).Best);
+
+        foreach (var matter in new[] { Matter.Mesh, Matter.Field })
+            Assert.False(new Field(Plans.Empty(20, new Wall("f", new Point(0.7, -4), new Point(0.7, 4), 2.8, matter, 0.1))).CoverOf(Hex.At(0, 0)).Any);
+    }
+
+    [Fact]
+    public void A_crate_in_the_next_hex_covers_that_side_whichever_way_it_is_turned()
+    {
+        for (var side = 0; side < 6; side++)
+            for (var turn = 0; turn < 90; turn += 15)
+            {
+                var (x, z) = Out(side);
+                var field = new Field(With(Plans.Empty(20), new Prop("c", "crate", new Point(1.05 * x, 1.05 * z), 0.9, 0.9, 1.1, turn)));
+                var cover = field.CoverOf(Hex.At(0, 0));
+                Assert.Equal(Cover.Half, cover[side]);
+                Assert.Equal(Cover.None, cover[(side + 2) % 6]);
+                Assert.Equal(Cover.None, cover[(side + 3) % 6]);
+            }
+    }
+
+    /// <summary>
+    /// The whole site against a reckoning made another way: how much of a man's own breadth what is close to him hides from somebody twelve metres off, over the
+    /// middle of each side. The two have to agree nearly everywhere; HEXCOM_COVER_MAP names a folder for a map to look at.
+    /// </summary>
+    [Fact]
+    public void All_over_the_outpost_the_sides_are_what_the_eye_would_say()
+    {
+        var site = Rosters.Station;
+        var field = new Field(site);
+        int sides = 0, beside = 0, wrong = 0, hexes = 0;
+        var kinds = new Dictionary<string, int>();
+        var bad = new HashSet<Hex>();
+        foreach (var hex in field.Standable())
+        {
+            var cover = field.CoverOf(hex);
+            var close = Close(field, site, hex);
+            var any = false;
+            for (var side = 0; side < 6; side++)
+            {
+                var (truth, sure) = Truth(field, close, hex, side);
+                sides++;
+                if (truth == Cover.None && cover[side] == Cover.None) continue;
+                beside++;
+                any = true;
+                if (truth == cover[side] || !sure) continue;
+                wrong++;
+                bad.Add(hex);
+                var key = $"{truth} taken for {cover[side]}";
+                kinds[key] = kinds.GetValueOrDefault(key) + 1;
+            }
+
+            if (any) hexes++;
+        }
+
+        _out.WriteLine($"{hexes} hexes have something beside them, {beside} sides of {sides}; clearly wrong {wrong} sides in {bad.Count} hexes: {string.Join(", ", kinds.Select(k => $"{k.Key} {k.Value}"))}");
+        foreach (var h in bad.Take(25)) _out.WriteLine($"  {h.Point().X:0.0} {h.Point().Z:0.0}: {field.CoverOf(h)} not {string.Concat(Enumerable.Range(0, 6).Select(s => Truth(field, site, h, s).Is switch { Cover.Full => 'F', Cover.Half => 'h', _ => '.' }))}");
+        if (Environment.GetEnvironmentVariable("HEXCOM_COVER_MAP") is { Length: > 0 } folder) File.WriteAllText(Path.Combine(folder, "cover.svg"), Map(field, site, bad));
+        Assert.True(wrong < beside * 0.03, $"{wrong} of {beside}");
+    }
+
+    /// <summary>What is near him, as boxes of height, and how much of him it hides from that side. Not sure where it is about half.</summary>
+    private static (Cover Is, bool Sure) Truth(Field field, Site site, Hex hex, int side)
+    {
+        var feet = field.Stand(hex);
+        if (site.Walls.Count + site.Doors.Count + site.Props.Count == 0) return (Cover.None, true);
+        double low = 0, high = 0, n = 0;
+        foreach (var turn in new[] { -22, -15, -8, 0, 8, 15, 22 })
+        {
+            var a = (60 * side + 30 + turn) * Math.PI / 180;
+            double x = Math.Cos(a), z = Math.Sin(a);
+            foreach (var off in new[] { -0.22, 0, 0.22 })
+            {
+                // Along the line from him outward, in small steps, to where nobody would call it his cover any more.
+                double top = 0;
+                for (var t = 0.0; t <= 1.27; t += 0.06) top = Math.Max(top, TopAt(field, site, hex, feet, new Point(feet.X + t * x - off * z, feet.Z + t * z + off * x)));
+                n++;
+                if (top >= 0.6) low++;
+                if (top > 1.35) high++;
+            }
+        }
+
+        (low, high) = (low / n, high / n);
+        var sure = Math.Abs(low - 0.4) > 0.15 && (low < 0.4 || Math.Abs(high - 0.4) > 0.15);
+        return (high > 0.4 ? Cover.Full : low > 0.4 ? Cover.Half : Cover.None, sure);
+    }
+
+    private static Site Close(Field field, Site site, Hex hex)
+    {
+        var at = field.Stand(hex).Plan;
+        bool Near(Point a, Point b) => a.DistanceTo(at) + b.DistanceTo(at) < a.DistanceTo(b) + 3;
+        return site with
+        {
+            Walls = site.Walls.Where(w => Near(w.A, w.B)).ToList(), Doors = site.Doors.Where(d => Near(d.A, d.B)).ToList(),
+            Props = site.Props.Where(q => q.Centre.DistanceTo(at) < 2 + q.Width / 2 + q.Depth / 2).ToList(),
+        };
+    }
+
+    private static double TopAt(Field field, Site site, Hex hex, Spot feet, Point p)
+    {
+        var top = 0.0;
+        foreach (var w in site.Walls) if (w.Matter is Matter.Solid or Matter.Light && field.GroundAt(p.X, p.Z) + w.Foot - feet.Y < 0.6 && In(w.A, w.B, w.Thickness, p)) top = Math.Max(top, field.GroundAt(p.X, p.Z) + w.Top - feet.Y);
+        foreach (var d in site.Doors) if (!field.IsOpen(d.Id) && In(d.A, d.B, 0.1, p)) top = Math.Max(top, field.GroundAt(p.X, p.Z) + d.Height - feet.Y);
+        foreach (var q in site.Props)
+        {
+            if (q.Matter is not (Matter.Solid or Matter.Light) || q.Centre.DistanceTo(p) > 6) continue;
+            var a = q.TurnDegrees * Math.PI / 180;
+            double dx = p.X - q.Centre.X, dz = p.Z - q.Centre.Z;
+            if (Math.Abs(dx * Math.Cos(a) + dz * Math.Sin(a)) > q.Width / 2 || Math.Abs(dz * Math.Cos(a) - dx * Math.Sin(a)) > q.Depth / 2) continue;
+            // A thing on a deck stands as high as whoever stands on it beside it; from below it is out of reach.
+            var deck = q.Centre.Hex() is var on && field.OnDeck(on) || field.OnDeck(hex) && field.GroundAt(p.X, p.Z) + q.Height < feet.Y;
+            top = Math.Max(top, deck ? field.OnDeck(hex) ? q.Height : 0 : field.GroundAt(q.Centre.X, q.Centre.Z) + q.Height - feet.Y);
+        }
+
+        return top;
+    }
+
+    private static bool In(Point a, Point b, double thick, Point p)
+    {
+        double length = a.DistanceTo(b), ux = (b.X - a.X) / length, uz = (b.Z - a.Z) / length, along = (p.X - a.X) * ux + (p.Z - a.Z) * uz;
+        return along >= 0 && along <= length && Math.Abs((p.Z - a.Z) * ux - (p.X - a.X) * uz) <= thick / 2;
+    }
+
+    private static string Map(Field field, Site site, HashSet<Hex> bad)
+    {
+        static Point At((double X, double Z) c) => new(c.X, c.Z);
+        static string N(double v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        var svg = new StringBuilder("<svg xmlns='http://www.w3.org/2000/svg' viewBox='-55 -46 114 92' width='2850' height='2300'><rect x='-55' y='-46' width='114' height='92' fill='#1c2024'/>");
+        string Box(Point c, double w, double d, double turn, string fill) => $"<rect x='{N(-w / 2)}' y='{N(-d / 2)}' width='{N(w)}' height='{N(d)}' fill='{fill}' transform='translate({N(c.X)} {N(c.Z)}) rotate({N(turn)})'/>";
+        string Line(Point a, Point b, double thick, string fill) => $"<line x1='{N(a.X)}' y1='{N(a.Z)}' x2='{N(b.X)}' y2='{N(b.Z)}' stroke='{fill}' stroke-width='{N(Math.Max(0.1, thick))}'/>";
+        foreach (var hex in field.Standable())
+        {
+            svg.Append($"<polygon points='{string.Join(" ", Enumerable.Range(0, 6).Select(i => hex.Corner(i)).Select(c => $"{N(c.X)},{N(c.Z)}"))}' fill='{(bad.Contains(hex) ? "#703050" : "#2a3036")}' stroke='#3a4148' stroke-width='0.03'/>");
+            var cover = field.CoverOf(hex);
+            var m = hex.Point();
+            for (var i = 0; i < 6; i++)
+            {
+                if (cover[i] == Cover.None) continue;
+                Point a = At(hex.Corner(i)), b = At(hex.Corner((i + 1) % 6));
+                Point In(Point p) => new(m.X + (p.X - m.X) * 0.84, m.Z + (p.Z - m.Z) * 0.84);
+                svg.Append(Line(In(a), In(b), 0.11, cover[i] == Cover.Full ? "#58b0ff" : "#ffd050"));
+            }
+        }
+
+        foreach (var w in site.Walls) svg.Append(Line(w.A, w.B, w.Thickness, w.Matter switch { Matter.Glass => "#80ffff", Matter.Mesh => "#888888", Matter.Field => "#ff60ff", _ => w.Height <= 1.35 ? "#a08050" : "#d8d8d8" }));
+        foreach (var d in site.Doors) svg.Append(Line(d.A, d.B, 0.12, d.Open ? "#305030" : "#60c060"));
+        foreach (var q in site.Props) svg.Append(Box(q.Centre, q.Width, q.Depth, q.TurnDegrees, q.Height <= 1.35 ? "#a0805099" : "#b0b0b099"));
+        return svg.Append("</svg>").ToString();
+    }
+}
