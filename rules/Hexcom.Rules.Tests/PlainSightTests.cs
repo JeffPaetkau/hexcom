@@ -156,6 +156,7 @@ public class PlainSightTests
                     return _ => idle.Look();
                 });
                 insight += idle!.InSight;
+                found.AddRange(idle.Ran.Select(i => $"{way} {seed}, ran before them: {i}"));
                 found.AddRange(idle.Found.Where(i => i.Shot >= 0.24 || i.Cover || i.Call).Select(i => $"{way} {seed}: {i}"));
             }
 

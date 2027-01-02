@@ -34,13 +34,13 @@ public static class OutpostRoster
 
     /// <summary>
     /// The same people in the same places with the same orders, and nothing to choose between them. A harder raid has more of them and more of them with
-    /// grenades, never better ones.
+    /// grenades, never better ones; an easy one has worse shots.
     /// </summary>
     private static IReadOnlyList<RosterEntry> Trainees(Site site, int night, string? way, MindModel model)
         => Squad(site, way).Select(e => e with { Title = e.Role == Role.Leader ? "Trainee, leading" : "Trainee", Grenades = 1, Smokes = 1, Sidearm = Armoury.QuietPistol, SidearmMagazines = 1, Gases = e.Name is "Morgan" or "Reyes" ? 1 : 0 })
             .Concat(Garrison(site, night, way).Concat(Relief(site)).Where(e => !SecondMen.Take(Everybody - model.Men).Contains(e.Name))
                 .Select(e => WithKit(e, model)))
-            .Select(e => e with { Stats = Trainee, Weapon = Armoury.ServiceRifle }).ToList();
+            .Select(e => e with { Stats = e.Side == Side.Player ? Trainee : Trainee with { Aim = Trainee.Aim + model.TraineeAim }, Weapon = Armoury.ServiceRifle }).ToList();
 
     private const int Everybody = 13;
 
