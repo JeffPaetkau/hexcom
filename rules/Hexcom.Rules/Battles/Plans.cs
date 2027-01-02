@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Hexcom.Rules.Grounds;
 
@@ -221,6 +222,17 @@ public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Ran
 
     /// <summary>What it is fired with, which need not be what he has in his hands.</summary>
     public Firearm Weapon { get; init; } = Armoury.ServiceRifle;
+
+    /// <summary>What a hit does before luck, and the least and the most it may do. No hit does less or more than that.</summary>
+    public int Damage { get; init; }
+
+    public int Least => Of(1 - Weapon.Spread);
+    public int Most => Of(1 + Weapon.Spread);
+
+    internal int Of(double luck) => Math.Max(1, (int)Math.Round(Damage * luck));
+
+    /// <summary>He is wholly behind something light, and the round does half its damage by the time it has gone through: "through the crate". Null if any of him shows, for then the cover's points are the whole price.</summary>
+    public string? Through { get; init; }
 
     /// <summary>
     /// The man suspects nothing, is only just startled or has not made anybody out, and this is the weapon, the care and the distance for it: a hit puts an ordinary man down. As far as the shooter's side can tell; <see cref="DownChance"/> has it in it.
