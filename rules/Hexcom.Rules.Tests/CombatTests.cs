@@ -43,13 +43,13 @@ public class CombatTests
             {
                 var row = new List<double>();
                 foreach (var metres in new[] { 2.0, 5, 10, 20, 30, 40, 60, 80 })
-                    row.Add(Seen(5).HitChance(weapon, metres, 1, mode, 10, Stance.Standing, 1, false));
+                    row.Add(RuleBook.Default.Shooting.WeaponPoints(weapon, mode, metres, 10) / 100.0);
                 _out.WriteLine($"   {mode.Name,-9}{string.Join(" ", row.Select(c => $"{c,5:P0}"))}");
                 for (var i = 4; i < row.Count; i++) Assert.True(row[i] <= row[i - 1] + 1e-9);
             }
         }
 
-        var low = new Wall("w", new Point(18.5, -5), new Point(18.5, 5), 1.05);
+        var low = new Wall("w", new Point(19.1, -5), new Point(19.1, 5), 1.05, Thickness: 0.2);
         double open = Seen(20).Plan(new FireOrder(1)).Shot!.Chance, behind = Seen(20, walls: low).Plan(new FireOrder(1)).Shot!.Chance;
         Assert.True(behind < open - 0.1, $"{behind} against {open}");
         Assert.True(Seen(20).Plan(new FireOrder(1, "Aimed")).Shot!.Chance > open);

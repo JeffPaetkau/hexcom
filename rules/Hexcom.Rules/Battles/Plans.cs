@@ -157,6 +157,12 @@ public sealed record ShotAfter(int Enemy, FireMode Mode, double Chance, double D
 {
     /// <summary>He would take it leaning past a corner or over something, with only his head and shoulder showing.</summary>
     public bool Leaning { get; init; }
+
+    /// <summary>What the other would have between them.</summary>
+    public Grounds.Cover Behind { get; init; }
+
+    /// <summary>He would have nothing: the move gets round him, or catches him in the open.</summary>
+    public bool Flanked { get; init; }
 }
 
 /// <summary>An opponent who already knows of him, as far as can be told, and has or would have a line to him.</summary>
@@ -179,6 +185,20 @@ public sealed record Threat(int Enemy, double Chance, double OnTheWay, Stopper S
 /// <param name="DownChance">That it puts him down. Known only as far as his state is: a fresh man is assumed.</param>
 public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Range, double Exposure, double Chance, double ExpectedDamage, double DownChance, bool BreaksGlass, IReadOnlyList<double> Rounds, Stopper StoppedBy = Stopper.None)
 {
+    /// <summary>What the chance of the first round that can hit is made of: the weapon's points first, then all that is added to them or taken off. They add up to <see cref="Chance"/> in points. Empty if there is no shot.</summary>
+    public IReadOnlyList<ChanceTerm> Terms { get; init; } = System.Array.Empty<ChanceTerm>();
+
+    internal Battle.Aiming? How { get; init; }
+
+    /// <summary>What the target has between himself and the shooter, as the shields on the ground show it. Nothing for somebody who suspects nothing, whatever he stands beside.</summary>
+    public Grounds.Cover Behind { get; init; }
+
+    /// <summary>Which side of his hex that is, in the order of <see cref="Hex.Directions"/>, or -1.</summary>
+    public int BehindSide { get; init; } = -1;
+
+    /// <summary>He has nothing towards the shooter, and would if he knew of him: in the open, or got round.</summary>
+    public bool Flanked { get; init; }
+
     /// <summary>What it is fired with, which need not be what he has in his hands.</summary>
     public Firearm Weapon { get; init; } = Armoury.ServiceRifle;
 

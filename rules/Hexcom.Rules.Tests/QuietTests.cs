@@ -404,7 +404,7 @@ public class QuietTests
         Assert.True(battle.Plan(new FireOrder(1, "Standard", true)).InTime);
         Assert.False(battle.Plan(new FireOrder(1, "Aimed", false)).InTime);
         // Three metres from him and still at a loss, he goes down if he is hit at all; the rifle is no better than ever.
-        Assert.True(battle.Plan(new FireOrder(1, "Snap", true)).Shot is { Unsuspecting: true } quick && quick.DownChance == quick.Chance);
+        Assert.True(battle.Plan(new FireOrder(1, "Snap", true)).Shot is { Unsuspecting: true } quick && Math.Abs(quick.DownChance - quick.Chance) < 1e-9);
         Assert.True(battle.Plan(new FireOrder(1, "Snap", false)).Shot is { Unsuspecting: false, DownChance: 0 });
         battle.Commit(new FireOrder(1, "Standard", true));
         Settle(battle);
