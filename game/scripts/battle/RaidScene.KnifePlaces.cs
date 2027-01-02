@@ -22,6 +22,7 @@ public partial class RaidScene
 
     private void KnifePlaces()
     {
+        Playback.KnifeFromNear = true;
         if (!_started) return;
         _places ??= Places();
         const int Before = 40, Till = 40 + 240;

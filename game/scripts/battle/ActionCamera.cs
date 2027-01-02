@@ -29,6 +29,15 @@ public sealed class ActionCamera : ILensHolder
 
     private (LensPose From, LensPose To)? _shot;
     private float _since, _left;
+
+    /// <summary>Past whose shoulder it looks, and how far the lens has gone aside for his head.</summary>
+    private Actor? _by;
+    private Vector3 _gone;
+    private bool _fresh;
+
+    /// <summary>It is of a burst; how long it has stayed on for its dust, and how long he has been out of that.</summary>
+    private bool _bursts;
+    private float _stays, _clear;
     private bool _waits;
     private Func<bool>? _until;
     private float? _over;
@@ -86,10 +95,24 @@ public sealed class ActionCamera : ILensHolder
         _since += delta;
         if (_until is { } over && ((_patience -= delta) <= 0 || over())) (_until, _waits, _over) = (null, false, _since);
         if (!_waits) _left -= delta;
-        if (_since > AtMost || !_waits && _left <= 0) { CutBack(); return null; }
+        var ends = !_waits && _left <= 0;
+        if (InDust(shot.To.At, delta, ends)) ends = false;
+        if (_since > AtMost || ends) { CutBack(); return null; }
         // Two seconds take it half the way, and it never stops: a picture that stands quite still looks as if the game did.
         var t = 1f - Mathf.Exp(-_since * 0.35f);
-        return shot.From with { At = shot.From.At.Lerp(shot.To.At, t), Yaw = Mathf.LerpAngle(shot.From.Yaw, shot.To.Yaw, t), Pitch = Mathf.Lerp(shot.From.Pitch, shot.To.Pitch, t) };
+        var at = shot.From.At.Lerp(shot.To.At, t);
+        MakeWay(at, delta);
+        return shot.From with { At = at + _gone, Yaw = Mathf.LerpAngle(shot.From.Yaw, shot.To.Yaw, t), Pitch = Mathf.Lerp(shot.From.Pitch, shot.To.Pitch, t) };
+    }
+
+    /// <summary>Whoever a burst hit is seen before the picture goes, and for a moment; but it stays no more than a second longer for that.</summary>
+    private bool InDust(Vector3 at, float delta, bool over)
+    {
+        if (!_bursts || Of is not { } man) return false;
+        var head = HeadOf(man);
+        // By any of him, for where he lies or stands in it is not the same all the way up.
+        _clear = new[] { head, man.Feet.Lerp(head, 0.5f) }.Any(one => _haze(at, one) < 0.75f) ? _clear + delta : 0;
+        return over && _clear < 0.4f && (_stays += delta) <= 1f;
     }
 
     /// <summary>From behind him, past the shoulder that gives the better view, with his target in the picture.</summary>
@@ -106,11 +129,52 @@ public sealed class ActionCamera : ILensHolder
         var wide = Mathf.Clamp(Mathf.RadToDeg(1.8f / Mathf.Max(far, 1f)) * 5f, 13f, 40f);
         var longer = 40f / wide;
         // Past either shoulder, and if something low is in the way from a little higher, before it is given up.
-        return Best(from up in new[] { 0.16f, 0.5f, 0.9f, 1.3f } from side in new[] { 1f, -1f } from back in new[] { 1.5f * longer, 1.15f * longer, 1.9f * longer, 1.3f } from aside in new[] { 0.62f, 0.45f, 0.95f, 0.22f }
+        var any = Best(from up in new[] { 0.16f, 0.5f, 0.9f, 1.3f } from side in new[] { 1f, -1f } from back in new[] { 1.5f * longer, 1.15f * longer, 1.9f * longer, 1.3f } from aside in new[] { 0.62f, 0.45f, 0.95f, 0.22f }
                     let stand = head - ahead * back + right * side * aside + Vector3.Up * up
                     // What he shoots at a little beside the middle, and he himself on the other side of it.
                     let look = target + right * side * Mathf.Min(0.10f * far, 0.9f * longer) / longer + Vector3.Up * 0.1f
-                    select (stand, look, wide, stand + ahead * 0.35f + right * side * 0.06f), new[] { (seen, 0.35f) }, shooter, at ?? shooter, far > 3f, seen);
+                    let to = stand + ahead * 0.35f + right * side * 0.06f
+                    where Past(stand, head, seen) && Past(to, head, seen)
+                    select (stand, look, wide, to), new[] { (seen, 0.35f) }, shooter, at ?? shooter, far > 3f, seen);
+        if (any && at is not null) _by = shooter;
+        return any;
+    }
+
+    /// <summary>
+    /// The place is chosen before he raises his weapon, and then he takes up to half a metre from whatever he stands beside: his helmet was before his target in most of
+    /// such a shot. So the lens goes aside for his head, to whichever side is nearer and free, or over it.
+    /// </summary>
+    private void MakeWay(Vector3 at, float delta)
+    {
+        const float least = 0.28f, room = 0.33f;
+        if (_by is not { Down: false } by || Of is not { Down: false } man) return;
+        Vector3 head = HeadOf(by), to = HeadOf(man), way = Level(to - at), right = way.Cross(Vector3.Up);
+        float deep = (head - at).Dot(way), far = (to - at).Dot(way);
+        if (deep < 0.2f || deep > far - 0.5f) return;
+        var share = deep / far;
+        bool Hides(Vector3 off, out float aside, out float over)
+        {
+            var line = (at + off).Lerp(to, share);
+            (aside, over) = ((head - line).Dot(right), line.Y - head.Y);
+            return Mathf.Abs(aside) < least && over < least;
+        }
+        if (Hides(_gone, out _, out _))
+        {
+            _ = Hides(Vector3.Zero, out var aside, out var over);
+            // To the side it is on already, if it is not much further.
+            var ways = new[] { right * ((aside - room) / (1 - share)), right * ((aside + room) / (1 - share)), Vector3.Up * ((room - over) / (1 - share)) };
+            var wants = ways.Where(w => w.Length() < 1f && _solids.First(at, w.Normalized(), w.Length() + OffWalls) is null && Clear(at + w, to, 0.35f, by, Opens))
+                .OrderBy(w => w.DistanceTo(_gone)).Cast<Vector3?>().FirstOrDefault();
+            if (wants is { } there) _gone = _fresh ? there : _gone + ((there - _gone) * (1 - Mathf.Exp(-delta / 0.1f))).LimitLength(1.8f * delta);
+        }
+        _fresh = false;
+    }
+
+    /// <summary>The shooter's own helmet and back do not stand before the one he shoots at.</summary>
+    private bool Past(Vector3 from, Vector3 head, Vector3 to)
+    {
+        float Off(Vector3 high, Vector3 low) => Geometry3D.GetClosestPointsBetweenSegments(from, to, high, low) is { Length: 2 } two ? two[0].DistanceTo(two[1]) : 0;
+        return Off(head + Vector3.Up * 0.05f, head + Vector3.Down * 0.15f) > 0.27f && Off(head + Vector3.Down * 0.35f, head + Vector3.Down * 0.9f) > 0.34f || No("his own back");
     }
 
     /// <summary>Close to somebody, from the side things come from, so that who did it may be seen behind him or what hit him before him.</summary>
@@ -140,7 +204,7 @@ public sealed class ActionCamera : ILensHolder
             if (Best(from turn in new[] { 28f, -28f, 55f, -55f, 85f, -85f, 120f, -120f, 0f, 155f, -155f } from back in new[] { 3.4f, 4.4f, 2.6f, 5.6f }
                      let way = away.Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Chest + way * back + Vector3.Up * 0.3f
-                     select (at, man.Chest + aside, 46f, at - way * 0.4f), PointsOf(man), null, man, true)) { Blocked = before; return true; }
+                     select (at, man.Chest + aside, 46f, at - way * 0.4f), PointsOf(man), null, man, true)) { (Blocked, _bursts) = (before, true); return true; }
         }
         foreach (var man in hurt)
         {
@@ -148,12 +212,37 @@ public sealed class ActionCamera : ILensHolder
             if (Best(from high in new[] { 6.5f, 8f, 5f } from off in new[] { 4f, 2.5f } from turn in new[] { 40f, -40f, 90f, -90f, 140f, -140f, 0f, 180f }
                      let way = Level(thrown - place).Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Feet + way * off + Vector3.Up * high
-                     select (at, man.Chest.Lerp(place, 0.3f), 42f, at - way * 0.3f), PointsOf(man), null, man, true, null, home)) { Blocked = before; return true; }
+                     select (at, man.Chest.Lerp(place, 0.3f), 42f, at - way * 0.3f), PointsOf(man), null, man, true, null, home)) { (Blocked, _bursts) = (before, true); return true; }
         }
         Blocked = before + 1;
         return false;
 
         static (Vector3, float)[] PointsOf(Actor man) => new[] { (man.Chest, 0.35f), (HeadOf(man), 0.3f) };
+    }
+
+    /// <summary>Two close together, one of whom does something to the other: low, and from the side, so that it is seen what. He is laid down, and is still in the picture there.</summary>
+    public bool Beside(Actor one, Actor other)
+    {
+        var across = Level(other.Chest - one.Chest);
+        var gap = new Vector2(other.Chest.X - one.Chest.X, other.Chest.Z - one.Chest.Z).Length();
+        var middle = one.Chest.Lerp(other.Chest, 0.55f) with { Y = Mathf.Min(one.Feet.Y, other.Feet.Y) + 0.8f };
+        var near = Mathf.Max(2.9f, (gap / 2 + 0.7f) / 0.62f);
+        // In a narrow place from nearer by, with a wider lens.
+        return Best(from place in new (float Far, float Wide)[] { (1f, 44f), (1.25f, 40f), (0.85f, 50f), (0.62f, 64f), (1.6f, 36f) } from turn in new[] { 82f, -82f, 62f, -62f, 105f, -105f, 42f, -42f, 128f, -128f, 20f, -20f, 155f, -155f } from up in new[] { 0.05f, 0.45f, 0.9f }
+                    let way = across.Rotated(Vector3.Up, Mathf.DegToRad(turn))
+                    let at = middle + way * near * place.Far + Vector3.Up * up
+                    select (at, middle, place.Wide, at - way * 0.2f), new[] { (other.Chest, 0.35f), (one.Chest, 0.35f), (HeadOf(other), 0.3f), (middle with { Y = other.Feet.Y + 0.35f }, 0.3f) }, one, other, true, middle);
+    }
+
+    /// <summary>Somebody at work on a thing before him: from the side, past neither, as high as his hands. It is in a room, and a stand has little room behind it.</summary>
+    public bool At(Actor who, Vector3 thing)
+    {
+        var toward = Level(thing - who.Chest);
+        var middle = (thing + Vector3.Up * 0.35f).Lerp(HeadOf(who), 0.45f);
+        return Best(from place in new[] { (2.6f, 46f), (2.1f, 54f), (3.3f, 40f), (1.6f, 66f) } from turn in new[] { 70f, -70f, 50f, -50f, 88f, -88f, 104f, -104f, 32f, -32f } from up in new[] { 0.1f, 0.5f, 0.9f }
+                    let way = toward.Rotated(Vector3.Up, Mathf.DegToRad(turn))
+                    let at = middle + way * place.Item1 + Vector3.Up * up
+                    select (at, middle, place.Item2, at - way * 0.2f), new[] { (HeadOf(who), 0.3f), (thing + Vector3.Up * 0.4f, 0.8f) }, null, who, true, HeadOf(who));
     }
 
     /// <param name="ways">Where the lens could stand, at what it looks, how wide, and where it drifts to; the best first.</param>
@@ -167,14 +256,16 @@ public sealed class ActionCamera : ILensHolder
         var began = Time.GetTicksUsec();
         // With nothing near at the edges of the picture either; a wall at one side is better than no picture, but only just.
         (Vector3 At, Vector3 Look, float Wide, Vector3 To)? found = null;
+        var rank = -1;
         if (wanted)
             foreach (var (at, look, wide, to) in ways)
             {
                 if (sees.Any(s => !Framed(at, look, wide, s.At) || !Framed(to, look, wide, s.At))) continue;
-                var open = Open(at, look, wide);
-                if (!open && found is not null || !Stands(at, his, opens) || !Stands(to, his, opens) || sees.Any(s => !Clear(at, s.At, s.Slack, his, opens) || !Clear(to, s.At, s.Slack, his, opens))) continue;
-                found = (at, look, wide, to);
-                if (open) break;
+                // How near the nearest thing is at its edges: far enough, a good step off, or right before the lens.
+                var open = Open(at, look, wide, 2.2f) ? 2 : Open(at, look, wide, 1.1f) ? 1 : 0;
+                if (open <= rank || !Stands(at, his, opens) || !Stands(to, his, opens) || sees.Any(s => !Clear(at, s.At, s.Slack, his, opens) || !Clear(to, s.At, s.Slack, his, opens))) continue;
+                (found, rank) = ((at, look, wide, to), open);
+                if (open == 2) break;
             }
         if (found is { } best)
         {
@@ -182,6 +273,7 @@ public sealed class ActionCamera : ILensHolder
             Focus = sharp is { } man ? ShotFocus.On(best.At, man, Mathf.Max(1.6f, best.At.DistanceTo(man) * 0.2f)) : null;
             (_until, _over, Opens, Of) = (null, null, opens, of);
             (_since, _left, _waits, CutOn) = (0, 0, true, Engine.GetProcessFrames());
+            (_by, _gone, _fresh, _bursts, _stays, _clear) = (null, Vector3.Zero, true, false, 0, 0);
             Cuts++;
             return true;
         }
@@ -191,11 +283,11 @@ public sealed class ActionCamera : ILensHolder
     }
 
     /// <summary>Nothing solid close before the lens at either side of the picture, at the height it looks.</summary>
-    private bool Open(Vector3 at, Vector3 look, float wide)
+    private bool Open(Vector3 at, Vector3 look, float wide, float near)
     {
         var way = at.DirectionTo(look);
         foreach (var share in new[] { -1.5f, -0.8f, 0.8f, 1.5f })
-            if (_solids.First(at, way.Rotated(Vector3.Up, Mathf.DegToRad(wide * 0.5f * share)), 2.2f) is not null) return false;
+            if (_solids.First(at, way.Rotated(Vector3.Up, Mathf.DegToRad(wide * 0.5f * share)), near) is not null) return false;
         return true;
     }
 

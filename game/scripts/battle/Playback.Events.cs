@@ -61,22 +61,25 @@ public sealed partial class Playback
             case Stepped s when _stage.IsOurs(s.Soldier):
                 if (TurnedTo is null || TurnedTo == s.Soldier) _eye.Keep(s.ToSpot.ToVector());
                 return false;
+            case Stepped s when Drawn(s.Soldier) is null:
+                return false;
             case Stepped s:
                 _eye.Look(s.FromSpot.ToVector());
                 break;
             case ShotFired { Round: <= 1 } s:
                 // Where a miss ends up is no place to look.
-                var from = Drawn(s.Shooter)?.Feet ?? s.Muzzle.ToVector();
-                _eye.LookAtBoth(from, Drawn(s.Aimed)?.Feet ?? (s.Struck == Struck.Nothing ? from : s.End.ToVector()));
+                // And nobody is gone to whom the squad does not see: then it is where it strikes.
+                if (Drawn(s.Shooter)?.Feet is { } from) _eye.LookAtBoth(from, Drawn(s.Aimed)?.Feet ?? (s.Struck == Struck.Nothing ? from : s.End.ToVector()));
+                else if (s.Struck != Struck.Nothing) _eye.Look(s.End.ToVector());
                 break;
             case ShotGlimpsed s:
                 if (s.Struck == Struck.Nothing) return false;
                 _eye.Look(s.End.ToVector());
                 break;
             case GrenadeThrown g:
-                _eye.LookAtBoth(g.To.ToVector(), g.From.ToVector());
+                if (Drawn(g.Soldier) is { } throws) _eye.LookAtBoth(g.To.ToVector(), throws.Feet); else _eye.Look(g.To.ToVector());
                 break;
-            case WentDown d when _cast.Of(d.Soldier) is { } lost:
+            case WentDown d when Drawn(d.Soldier) is { } lost:
                 _eye.Look(lost.Feet);
                 break;
             case ContactChanged c when Cast.Drawn(c.Contact) && !_announced.Contains(c.Subject) && Worth(c) && !WillMeet(c):
@@ -343,20 +346,27 @@ public sealed partial class Playback
             case CoreLoosened c:
                 if (_cast.Of(c.By) is { } worker)
                 {
-                    worker.Figure.Do(Deed.Use, 0.9f);
+                    WorksAtCore(worker);
                     Ear?.PlayAt(Cue.DataCore, worker.Chest, -6f);
                 }
                 if (c.Left > 0) _hud.AddLog(new LogLine($"{NameOf(c.By)} works at the core: {c.Left} points of work left.", LogKind.Ours));
                 Hold(0.7);
                 break;
 
+            // The lamps have dipped as it came out of its stand.
+            case RelaySilent:
+                _hud.AddLog(new LogLine("The relay falls silent. Whoever is near it will notice.", LogKind.Warning));
+                break;
+
             case CoreTaken c:
                 _site.SetCoreTaken(true);
                 if (_cast.Of(c.By) is { } taker) Ear?.PlayAt(Cue.DataCore, taker.Chest);
                 _cast.Of(c.By)?.Figure.CarryCore(true);
-                _hud.Announce(new Banner("CORE TAKEN", "Now get it out"));
-                _hud.AddLog(new LogLine($"{NameOf(c.By)} has the core.", LogKind.Ours));
-                Hold(0.6);
+                Lifted(c, () =>
+                {
+                    _hud.Announce(new Banner("CORE TAKEN", "Now get it out"));
+                    _hud.AddLog(new LogLine($"{NameOf(c.By)} has the core.", LogKind.Ours));
+                });
                 break;
 
             case RelaySilent:
@@ -1019,7 +1029,7 @@ public sealed partial class Playback
                 _fell[k.Soldier] = Time.GetTicksMsec();
                 _cast.Taken(other);
                 hand.Grips = true;
-                HoldUntil(() => !hand.Figure.TakesOne, 6 * Rate, () => { hand.Grips = false; if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0); });
+                HoldUntil(() => !hand.Figure.TakesOne, 6 * Rate, () => { hand.Grips = false; Laid(); if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0); });
                 return;
             }
             hand.Figure.Do(Deed.Use, 0.6f);

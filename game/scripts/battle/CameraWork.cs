@@ -116,6 +116,25 @@ public sealed class CameraWork
         _camera.GlideTo(was.Focus, was.Distance, firm: true);
     }
 
+    /// <summary>Him in the lower half, and before him the way he has to go; by eighths, as the player turns it.</summary>
+    /// <param name="atOnce">The picture is somewhere else, and comes back to it so.</param>
+    public void Toward(Vector3 him, Vector3 goal, bool atOnce)
+    {
+        var along = Mathf.Round(Mathf.DegToRad(Bearings.From(him, goal)) / (Mathf.Pi / 4f)) * (Mathf.Pi / 4f);
+        var ahead = him + (goal - him).LimitLength(5f);
+        var (_, _, distance) = _camera.Stand;
+        (_before, _glanced) = (null, null);
+        if (atOnce)
+        {
+            _camera.Set(new Vector2(ahead.X, ahead.Z), Mathf.RadToDeg(along), null, distance);
+            _camera.Settle();
+            return;
+        }
+        if (!Follow) return;
+        _camera.Face(along);
+        _camera.GlideTo(new Vector2(ahead.X, ahead.Z), distance);
+    }
+
     /// <summary>Where it was before the player looked over to somebody, and whether it has gone at all.</summary>
     private (Vector2 Focus, float Distance, ulong At)? _glanced;
 

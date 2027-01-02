@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
+    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors lifting core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -83,6 +83,7 @@ public static class Scenarios
         "stopping" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player } && b.View(Side.Player).Pressing.Any(p => b.Everyone[p.Soldier].Side == Side.Hostile),
         // One of ours is down already, and the others go on.
         "fallen" => b => Ours(b) && b.View(Side.Player).Own.Any(o => o.Down),
+        "lifting" => b => Ours(b) && b.Mission.Core == CoreState.InPlace && b.Mission.WorkLeft < b.Mission.WorkInAll,
         "core" => b => Ours(b) && b.Mission.Core == CoreState.Carried,
         "debrief" or "account" => b => b.Phase == Phase.Over,
         // The first turn of ours in that round, for what is known to come soon after it with that seed.
