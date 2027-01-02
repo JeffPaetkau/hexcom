@@ -101,7 +101,7 @@ internal sealed class GridField
         var inside = new Half[width * height * 4];
         var open = new byte[width * height * 4];
         var borders = new[] { fires, all, noticed, alerted };
-        System.Threading.Tasks.Parallel.For(0, borders.Length, b => Border(borders[b], free, b, low, texel, width, height, inside, open));
+        System.Threading.Tasks.Parallel.For(0, borders.Length, b => Border(borders[b], free, all, b, low, texel, width, height, inside, open));
 
         return new GridField
         {
@@ -115,12 +115,13 @@ internal sealed class GridField
         };
     }
 
-    private static void Border(HashSet<Hex> set, HashSet<Hex> free, int channel, Vector2 low, float texel, int width, int height, Half[] inside, byte[] open)
+    /// <param name="reach">Everything he reaches, whichever border it is.</param>
+    private static void Border(HashSet<Hex> set, HashSet<Hex> free, HashSet<Hex> reach, int channel, Vector2 low, float texel, int width, int height, Half[] inside, byte[] open)
     {
         for (var i = channel; i < inside.Length; i += 4) { inside[i] = (Half)(-Near); open[i] = 255; }
         if (set.Count == 0) return;
 
-        var loops = Loops(set, free);
+        var loops = Loops(set, free, reach, channel > 1);
         var nearest = new float[width * height];
         Array.Fill(nearest, Near * Near);
         foreach (var (points, openness) in loops)
@@ -169,7 +170,7 @@ internal sealed class GridField
     }
 
     /// <summary>The borders of a set of hexes as closed curves.</summary>
-    private static List<(Vector2[] Points, float[] Open)> Loops(HashSet<Hex> set, HashSet<Hex> free)
+    private static List<(Vector2[] Points, float[] Open)> Loops(HashSet<Hex> set, HashSet<Hex> free, HashSet<Hex> reach, bool zone)
     {
         var loops = new List<(Vector2[], float[])>();
         var left = new HashSet<(Hex Hex, int Side)>();
@@ -182,6 +183,7 @@ internal sealed class GridField
             var at = start;
             List<Vector2> middle = new(), outwards = new();
             List<float> openness = new();
+            var (turned, goes, stands) = (0f, false, false);
             do
             {
                 left.Remove(at);
@@ -191,12 +193,19 @@ internal sealed class GridField
                 middle.Add(new Vector2((float)x, (float)z) + out_ / 2f);
                 outwards.Add(out_);
                 openness.Add(free.Contains(at.Hex.Neighbour(at.Side)) ? 1f : 0f);
+                goes |= reach.Contains(at.Hex.Neighbour(at.Side));
+                stands |= free.Contains(at.Hex.Neighbour(at.Side));
+                if (middle.Count > 1) turned += middle[^2].Cross(middle[^1]);
 
                 // At the corner: round the same hex, or over into the one that comes in from the side.
                 var turn = at.Hex.Neighbour((at.Side + 1) % 6);
                 at = set.Contains(turn) ? (turn, (at.Side + 5) % 6) : (at.Hex, (at.Side + 1) % 6);
             }
             while (at != start);
+
+            // A hole of a hex or two that is only taken or blocked has no border of its own: that there are no lines in it says enough, and a ring there would lie round somebody's boots.
+            // A zone is open for a place where somebody could stand, if it is more than the one somebody stands in.
+            if (!goes && middle.Count <= (zone && stands ? 6 : 10) && turned + middle[^1].Cross(middle[0]) < 0f) continue;
 
             var n = middle.Count;
             var slip = new float[n];

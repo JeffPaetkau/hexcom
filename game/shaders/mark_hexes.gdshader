@@ -34,7 +34,7 @@ void fragment() {
 	vec2 p = g.at.xz - vec2(0.8660254 * r.x, r.y + r.x * 0.5);
 	vec2 here = hex_at(h);
 	float px = g.pixel;
-	float slope = 0.6 * sqrt(max(1.0 - g.up * g.up, 0.0)) / max(g.up, 0.3);
+	float slope = min(0.6 * sqrt(max(1.0 - g.up * g.up, 0.0)) / max(g.up, 0.3), 0.30);
 
 	// Just inside its hexes, so that a border on the same side is not covered by it.
 	float outline = 0.0, seam = 0.0, within = 0.0, faint = 0.0;

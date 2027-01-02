@@ -59,8 +59,8 @@ void fragment() {
 
 	// Only what one stands on: not the top of a crate beside it, nor somebody's helmet. Steep ground may be further from the middle's height.
 	float level = mine ? here.r : there.r;
-	float slope = 0.6 * sqrt(max(1.0 - g.up * g.up, 0.0)) / max(g.up, 0.3);
-	float stray = 0.24 + slope + (mine && here.a > 0.5 ? 0.25 : 0.0);
+	float slope = min(0.6 * sqrt(max(1.0 - g.up * g.up, 0.0)) / max(g.up, 0.3), 0.30);
+	float stray = 0.24 + slope + (mine && here.a > 0.5 ? 0.12 : 0.0);
 	float on_ground = (1.0 - smoothstep(stray, stray + 0.14, abs(g.at.y - level))) * smoothstep(0.45, 0.7, g.up);
 	if (on_ground <= 0.0) discard;
 

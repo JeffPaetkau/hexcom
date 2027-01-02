@@ -20,7 +20,7 @@ internal sealed partial class Litter : Node3D
 
     public Litter()
     {
-        foreach (var (many, shader, priority) in new[] { (_prints, "fx_tread", -3), (_chips, "fx_litter", 0) })
+        foreach (var (many, shader, priority) in new[] { (_prints, "fx_tread", -4), (_chips, "fx_litter", 0) })
             AddChild(new MultiMeshInstance3D
             {
                 Multimesh = many, MaterialOverride = new ShaderMaterial { Shader = Projector.Load(shader), RenderPriority = priority },
