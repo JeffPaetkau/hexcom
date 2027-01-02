@@ -228,7 +228,7 @@ public partial class Soldier : Node3D
     /// <summary>Weapon up and on the target until <see cref="LowerWeapon"/>, a walk or a turn. Ends when it is there.</summary>
     public Task AimAt(Vector3 target)
     {
-        if (!Dead && !_gait.Active && WayOut(target) is { } eye && LeanAt(target, eye)) return Task.CompletedTask;
+        if (!Dead && !_gait.Active && WayOut(target) is { } eye && LeanAt(target, eye, clear: true)) return Task.CompletedTask;
         return Do(new FaceMotion(s => s.YawTo(target)), begin: s => { s._target = target; s._leaning = false; });
     }
 

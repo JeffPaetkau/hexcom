@@ -383,7 +383,7 @@ public partial class Soldier
     private bool _high;
 
     /// <summary>For checks: how he carries his weapon for want of room.</summary>
-    internal string Room => $", raised {_guard:0.0} short {_short:0.0} crowded {Crowded:0.0}{(_shot > 0 ? $" shoots {_shot:0.0}" : "")}{(_target != null ? " on target" : "")}{(Leaning ? " leans" : "")}{(Seated ? " sits" : "")} {Doing}, muzzle {(Others is { } o ? o(Barrel.Muzzle) : 0) * 100:0} middle {(Others is { } m ? m(Barrel.Muzzle.Lerp(Barrel.Butt, 0.4f)) : 0) * 100:0}";
+    internal string Room => $", raised {_guard:0.0} short {_short:0.0} crowded {Crowded:0.0}{(_shot > 0 ? $" shoots {_shot:0.0}" : "")}{(_target != null ? " on target" : "")}{(Leaning ? " leans" : "")}{(Seated ? " sits" : "")} {Doing}, muzzle {(Others is { } o ? o(Barrel.Muzzle) : 0) * 100:0} middle {(Others is { } m ? m(Barrel.Muzzle.Lerp(Barrel.Butt, 0.4f)) : 0) * 100:0} [{HowHeHolds} {Gives} out {_out:0.00}{(_lean is { } l ? $" eye {l.Eye - Post:0.00} shift {l.Shift:0.00} rise {l.Rise:0.00}" : "")}]";
 
     /// <summary>For checks: each boot, whether it is in the air, how deep in one who lies there, and how far it would have to go to be beside him.</summary>
     internal string Boots() => string.Join("; ", new[] { 0, 1 }.Select(i =>

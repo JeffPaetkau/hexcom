@@ -31,6 +31,8 @@ public partial class Soldier
         /// <summary>Where his eyes are at home, degrees to his left of where his feet point.</summary>
         public float Looks;
         public Vector3 Aside;
+        /// <summary>How much of him is in something there, summed; and the room behind him.</summary>
+        public float Within, Room = 9;
     }
 
     private Cover? _cover;
@@ -94,6 +96,16 @@ public partial class Soldier
         if (_holdFor is { } was && was.Of == cover && was.Stance == now.Item3 && was.Down == _suppressed && was.At.DistanceTo(at) < 0.03f) return;
         _holdFor = now;
         _hold = PlanHold(at, cover, low);
+        if (Barrier != null && cover.Kind != CoverKind.None && _hold.Within > 0.05f)
+        {
+            // Another wall in the way, a corner of the room or a crate behind him: the other way round, or less far along it.
+            foreach ((int turns, float along) in Others1)
+            {
+                Hold other = PlanHold(at, cover, low, turns, along);
+                if (other.Within + 0.01f * turns + 0.01f * (1 - along) < _hold.Within) _hold = other;
+                if (_hold.Within < 0.02f) break;
+            }
+        }
         if (_hold.Of.Kind != CoverKind.None) _beside = _hold;
         _keeps = 0;
         _stillFor = null;
@@ -120,7 +132,11 @@ public partial class Soldier
         return null;
     }
 
-    private Hold PlanHold(Vector3 at, Cover cover, bool low)
+    private static readonly (int Turns, float Along)[] Others1 = { (0, 0.4f), (0, 0), (1, 1), (1, 0), (2, 1), (2, 0) };
+
+    /// <param name="turns">1: with his other side to it, 2: with his face to it, or his back where it is high.</param>
+    /// <param name="far">How much of the way along it to its end he goes.</param>
+    private Hold PlanHold(Vector3 at, Cover cover, bool low, int turns = 0, float far = 1)
     {
         using var part = Stalls.Of("soldier.rest");
         float bearing = -Mathf.DegToRad(cover.Bearing);
@@ -132,6 +148,8 @@ public partial class Soldier
         // Where it stands: the nearest face the way he was told, or a little to either side of that.
         float high = cover.Kind == CoverKind.Half ? 0.35f : 1.0f;
         Vector3 chest = at + Vector3.Up * high;
+        float touch = 0;
+        bool found = false;
         if (Barrier != null)
         {
             float best = 9;
@@ -143,15 +161,19 @@ public partial class Soldier
                 // Square to it: two feelers beside each other.
                 Vector3 beside = way.Cross(Vector3.Up) * 0.10f;
                 Vector3 square = way;
-                if (FaceOf(chest + beside, way) is { } r && FaceOf(chest - beside, way) is { } l && Mathf.Abs(r - l) < 0.17f) square = way.Rotated(Vector3.Up, Mathf.Atan2(r - l, 0.20f));
+                float? r = FaceOf(chest + beside, way), l = FaceOf(chest - beside, way);
+                // Near its end only one of them meets it.
+                if (r is { } r0 && Mathf.Abs(r0 - face) > 0.12f) r = null;
+                if (l is { } l0 && Mathf.Abs(l0 - face) > 0.12f) l = null;
+                if (r != null || l != null) square = way.Rotated(Vector3.Up, Mathf.Atan2((r ?? face) - (l ?? face), r != null && l != null ? 0.20f : 0.10f));
                 float straight = face * Mathf.Max(0.3f, way.Dot(square)), bad = straight + Mathf.Abs(turn) * 0.35f;
                 if (bad >= best) continue;
-                best = bad; hold.Wall = square; hold.Face = straight;
+                best = bad; found = true; hold.Wall = square; hold.Face = face * way.Dot(square); touch = (way * face).Dot(square.Cross(Vector3.Up));
             }
 
             wall = hold.Wall;
             float up = high;
-            Vector3 within = at + wall * (hold.Face + 0.04f);
+            Vector3 within = at + wall * (hold.Face + 0.03f) + wall.Cross(Vector3.Up) * touch;
             while (up < 2.6f && Deep(within + Vector3.Up * up) > -0.005f) up += 0.03f;
             float under = up - 0.03f;
             for (int i = 0; i < 5; i++) { float m = (under + up) / 2; if (Deep(within + Vector3.Up * m) > -0.002f) under = m; else up = m; }
@@ -163,24 +185,32 @@ public partial class Soldier
         float rightEnd = EndOf(right), leftEnd = EndOf(-right);
         float EndOf(Vector3 way)
         {
+            if (Barrier != null && !found) return 9;
             if (Barrier == null) return cover.Corner == (way == right ? Corner.Right : Corner.Left) ? 0.45f : 9;
-            for (float on = -0.3f; on < 1.25f; on += 0.03f) if (Deep(at + wall * (hold.Face + 0.05f) + way * on + Vector3.Up * high) < 0) { if (on > -0.25f) return on; }
+            // From where he would touch it on: thin as it may be and a little askew, somewhere in the first hand's breadth there is something of it.
+            for (float on = way == right ? touch : -touch; on < 1.25f; on += 0.04f)
+            {
+                bool there = false;
+                for (float into = -0.03f; into < 0.14f && !there; into += 0.03f) there = Deep(at + wall * (hold.Face + into) + way * on + Vector3.Up * high) > 0;
+                if (!there) return on;
+            }
+
             return 9;
         }
 
         Corner corner = cover.Corner != Corner.None ? cover.Corner : rightEnd >= 9 && leftEnd >= 9 ? Corner.None : rightEnd <= leftEnd ? Corner.Right : Corner.Left;
-        bool toRight = corner != Corner.None ? corner == Corner.Right : chance % 2 == 0;
+        bool toRight = (corner != Corner.None ? corner == Corner.Right : chance % 2 == 0) ^ turns == 1;
         hold.Side = toRight ? 1 : -1; hold.Along = toRight ? right : -right; hold.End = toRight ? rightEnd : leftEnd; hold.Ends = hold.End < 9; hold.Right = rightEnd; hold.Left = leftEnd;
         float along = Route.Heading(hold.Along);
         hold.Way = (int)(chance / 8 % 4);
         float quarter;
         if (cover.Kind == CoverKind.Half)
         {
-            hold.Faces = hold.Way is 0 or 1 or 3 && hold.Top is > 0.62f and < 1.4f;
+            hold.Faces = (hold.Way is 0 or 1 or 3 || turns == 2) && hold.Top is > 0.62f and < 1.4f;
             quarter = hold.Way == 2 ? 24 : 38;
         }
         // His shoulder to it, or the blade of it; with nothing to look past, his back.
-        else quarter = hold.Ends ? hold.Way switch { 0 => 12, 1 => 24, 2 => 36, _ => 18 } : 66;
+        else quarter = turns == 2 ? 66 : hold.Ends ? hold.Way switch { 0 => 12, 1 => 24, 2 => 36, _ => 18 } : 66;
         hold.Yaw = hold.Faces ? Route.Heading(wall) + Mathf.DegToRad(hold.Way == 1 ? -14 : 8) : along - hold.Side * Mathf.DegToRad(quarter);
         hold.Looks = hold.Faces ? 0 : cover.Kind == CoverKind.Half ? hold.Side * (quarter + 62) : hold.Side * (quarter + (hold.Ends ? 14 : -8));
 
@@ -206,7 +236,33 @@ public partial class Soldier
         float reach = Mathf.Clamp(hold.Face - (to + 0.006f) * size, -0.42f, 0.36f), by = 0;
         if (hold.Ends) by = Mathf.Clamp(hold.End - 0.05f - on * size, -0.45f, 0.38f);
         if (hold.Ends && cover.Kind == CoverKind.Half && by > 0) by = 0;
-        hold.Aside = (wall * reach + hold.Along * by).LimitLength(0.55f);
+        hold.Aside = (wall * reach + hold.Along * (by * far)).LimitLength(0.55f);
+        Vector3 before = hold.Aside;
+        if (Barrier is { } barrier)
+        {
+            // What stands there is not always as straight as it felt: off it by what is still in it.
+            for (int turn = 0; turn < 3; turn++)
+            {
+                var frame = new Transform3D(facing.Scaled(Scale), at + hold.Aside);
+                float deep = 0, sum = 0;
+                for (int i = 0; i < Rig.Count; i++) In(frame * _trial.Joints[i], Thick(i) * 0.5f);
+                for (int i = 0; i <= 6; i++) In(frame * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f)), 0.03f);
+                if (turn > 0 && sum >= hold.Within) { hold.Aside = before; break; }
+                hold.Within = sum; before = hold.Aside;
+                if (deep < 0.01f || turn == 2) break;
+                hold.Aside = (hold.Aside - wall * (deep + 0.01f)).LimitLength(0.55f);
+
+                void In(Vector3 part, float thick)
+                {
+                    float into = barrier(part) + thick;
+                    if (into <= 0) return;
+                    sum += into; deep = Mathf.Max(deep, into);
+                }
+            }
+        }
+
+        // How far he may give way before he is in what is behind him.
+        hold.Room = (FaceOf(at + Vector3.Up * 0.5f, -wall, 0.8f) ?? 9) - 0.26f;
         return hold;
 
         (float To, float On) Feel(in Pose p, out Vector3 eye)
@@ -421,6 +477,7 @@ public partial class Soldier
         }
 
         need = Mathf.Min(need, 0.34f);
+        if (_beside is { } before) need = Mathf.Min(need, Mathf.Max(0, before.Room + _aside.Dot(before.Wall)));
         float stiff = need > _off ? 17 : 6;
         _offSpeed += ((need - _off) * stiff * stiff - _offSpeed * 2 * stiff) * dt;
         _off += _offSpeed * dt;
@@ -474,5 +531,5 @@ public partial class Soldier
     }
 
     /// <summary>For checks.</summary>
-    internal string HowHeHolds => _hold is not { } h ? "no hold" : $"{h.Of.Kind} face {h.Face:0.00} top {h.Top:0.00} end {h.End:0.00} way {h.Way} side {h.Side:0} faces {h.Faces} drop {h.Drop:0.00} bend {h.Bend:0} aside {h.Aside.X:0.00},{h.Aside.Z:0.00} eye {EyePosition.Y - GlobalPosition.Y:0.00}";
+    internal string HowHeHolds => _hold is not { } h ? "no hold" : $"{h.Of.Kind} face {h.Face:0.00} top {h.Top:0.00} end {h.End:0.00} way {h.Way} side {h.Side:0} faces {h.Faces} in {h.Within:0.00} room {h.Room:0.00} drop {h.Drop:0.00} bend {h.Bend:0} aside {h.Aside.X:0.00},{h.Aside.Z:0.00} eye {EyePosition.Y - GlobalPosition.Y:0.00}";
 }

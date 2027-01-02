@@ -236,6 +236,7 @@ public partial class SoldierDemo
                 cameras.Add((who + "top", at + down, at + Vector3.Up * 0.6f, 16f));
                 cameras.Add((who + "a", at + new Vector3(1.9f, 1.75f, 2.6f), at + Vector3.Up * 0.75f, 42f));
                 cameras.Add((who + "b", at + new Vector3(-2.2f, 1.5f, 2.2f), at + Vector3.Up * 0.75f, 42f));
+                cameras.Add((who + "s", at + new Vector3(3.6f, 1.1f, 0.1f), at + Vector3.Up * 0.85f, 38f));
             }
 
             foreach ((string name, Vector3 cam, Vector3 to, float fov) in cameras)
