@@ -235,10 +235,12 @@ public partial class RaidScene : Node3D
 
         _madeFor = Wanted;
         _roster = OutpostRoster.Build(_plan, _seed, Way, Model, Force);
+        if (_asked.Place is { } put && _roster.FirstOrDefault(r => r.Side == Side.Player) is { } first)
+            _roster = _roster.Select(r => r == first ? r with { At = new(put.X, put.Y), Stance = Stance.Standing } : r).ToList();
         var again = false;
         for (var attempt = 0; ; attempt++)
         {
-            _battle = new Battle(_plan, _roster, _seed, Book, start: Way);
+            _battle = new Battle(_plan, _roster, _seed, Book, start: _asked.Place is null ? Way : null);
             _referee = new Referee(_battle, Opponent()) { Keeps = _asked.Lead is { } led ? System.IO.Path.Combine(led, "orders.txt") : null };
             if (reached is null)
             {

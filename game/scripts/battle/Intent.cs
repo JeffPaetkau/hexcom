@@ -670,7 +670,7 @@ public sealed partial class Intent : Node
         }
         foreach (var pane in _survey.Panes())
             if (_survey.Plan(new WindowOrder(pane.Id, Pace)) is { Allowed: true } through)
-                return new ActionView { Id = $"pane:{pane.Id}", Kind = ActionKind.Door, Name = ThroughGlass, Cost = through.Cost, Detail = through.Warning };
+                return new ActionView { Id = $"pane:{pane.Id}", Kind = ActionKind.Window, Name = ThroughGlass, Cost = through.Cost, Detail = through.Warning };
         return null;
     }
 
@@ -747,9 +747,9 @@ public sealed partial class Intent : Node
         }
         else Cursor = null;
 
-        // The ground right behind the glass means the same, unless he can walk there.
-        if (Open && Mode == Mode.Move && HoverPane is null && Cursor is { } behind && Hex.At(behind.X, behind.Z) is var far && !Reaches(far))
-            HoverPane = _survey.Panes().FirstOrDefault(p => _survey.Plan(new WindowOrder(p.Id, Pace)).Move?.Steps[^1].Hex == far)?.Id;
+        // The foot of its wall means the window as well, and so does the ground right behind it, unless he can walk there.
+        if (Open && Mode == Mode.Move && HoverPane is null && HoverDoor is null && Cursor is { } behind && Hex.At(behind.X, behind.Z) is var far)
+            HoverPane = _survey.Panes().FirstOrDefault(p => Plan.DistanceTo(p.A, p.B, new(behind.X, behind.Z)) < 0.35 || !Reaches(far) && _survey.Plan(new WindowOrder(p.Id, Pace)).Move?.Steps[^1].Hex == far)?.Id;
 
         if (!Open || Mode != Mode.Grenade) Pinned = null;
         else if (PinAt is { } pin) Pinned = pin;

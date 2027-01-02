@@ -704,7 +704,7 @@ public partial class BattleHud : CanvasLayer
             case Key.H: Pick(ActionKind.Pace); break;
             case Key.V: Pick(ActionKind.Overwatch); break;
             case Key.B: Pick(ActionKind.Ambush); break;
-            case Key.X: Pick(ActionKind.TakeCore, ActionKind.Use, ActionKind.Door, ActionKind.Leave); break;
+            case Key.X: Pick(ActionKind.TakeCore, ActionKind.Use, ActionKind.Door, ActionKind.Window, ActionKind.Leave); break;
             default:
                 if (Digit(key) is { } n)
                 {
