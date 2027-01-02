@@ -234,6 +234,7 @@ public sealed partial class Playback : Node
                 // What the last frame of a step went past its end belongs to the next one: put back to the full tick he would lose a piece of a frame on every hex.
                 if (!(_clock > snapshot.Clock && _stage.Active is { } him && _strode == him && _clock - snapshot.Clock < 0.05 * TicksPerSecond * Math.Max(1, ClockRate))) _clock = snapshot.Clock;
                 using (Stalls.Of("stage")) _stage.Set(snapshot);
+                if (!_waiting.Any(w => w is Snapshot)) _stage.CatchUp();
                 Minds();
                 _cast.Settle();
                 continue;
@@ -251,6 +252,7 @@ public sealed partial class Playback : Node
 
             _waiting.RemoveAt(0);
             if (next is not (Stepped or MoveEnded)) _strode = null;
+            if (!OfAWalk(next)) _stage.CatchUp();
             Stalls.Doing = next.GetType().Name;
             using (Stalls.Of("play:" + Stalls.Doing)) Play(next);
             LastPlayed = next.GetType().Name;

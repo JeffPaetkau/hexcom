@@ -52,7 +52,7 @@ public sealed partial class Playback
                 // Long enough to read who fires at whom.
                 Hold(0.35);
                 return true;
-            case ContactChanged c when Cast.Drawn(c.Contact) && !_announced.Contains(c.Subject) && !_stage.Fighting && Drawn(c.Subject) is { Down: false } met && _stage.OwnOf(c.Observer) is { } observer:
+            case ContactChanged c when Cast.Drawn(c.Contact) && !_announced.Contains(c.Subject) && !_stage.Fighting && Drawn(c.Subject) is { Down: false } met && _stage.ArrivedOf(c.Observer) is { } observer:
                 // His face, and not his back; or past the shoulder of whoever saw him.
                 var face = action.CloseOn(met, met.Chest + Bearings.Ahead(met.Bearing) * 3f);
                 if (!face && !(_cast.Of(observer.Id) is { Down: false } finder && action.OverShoulder(finder, met.Chest, null, met))) return false;

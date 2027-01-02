@@ -52,7 +52,8 @@ public sealed class CommandLine
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
         Trials = Has("--trials");
-        HandTest = Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--cut-test");
+        Lead = Text("--lead");
+        HandTest = Lead is not null || Has("--hand-test") || Has("--camera-test") || Has("--point-test") || Has("--cut-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
@@ -186,6 +187,9 @@ public sealed class CommandLine
 
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }
+
+    /// <summary>A raid is played from outside, by words in this folder; the orders are kept there and played again at the next start.</summary>
+    public string? Lead { get; }
 
     /// <summary>Play part of a turn with made-up mouse and key events and say what came of each.</summary>
     public bool HandTest { get; }

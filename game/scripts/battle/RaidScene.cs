@@ -193,7 +193,7 @@ public partial class RaidScene : Node3D
         if (_asked.NoHud) (_hud.Visible, _marks.Visible) = (false, false);
         if (_asked.Trials) AddChild(new Trials(_site, _marks, _cast, _hud, GetViewport()));
         if (_asked.UnseenTest) TestUnseen();
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Place = () => _site, Way = () => Way });
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Place = () => _site, Way = () => Way, LedFrom = _asked.Lead });
     }
 
     private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };
@@ -221,6 +221,9 @@ public partial class RaidScene : Node3D
         if (!_started && _hud.PageOpen) _hud.OpenBriefing(Brief());
     }
 
+    /// <summary>Kept orders were played first: it begins in the middle.</summary>
+    private bool _resumed;
+
     private HostileMind Opponent() => new(_seed, Model);
 
     /// <summary>The battle itself, wound on to a scenario's moment if one was asked for: a seed that never gets there is passed over for the next.</summary>
@@ -235,10 +238,11 @@ public partial class RaidScene : Node3D
         for (var attempt = 0; ; attempt++)
         {
             _battle = new Battle(_plan, _roster, _seed, Book, start: Way);
-            _referee = new Referee(_battle, Opponent());
+            _referee = new Referee(_battle, Opponent()) { Keeps = _asked.Lead is { } led ? System.IO.Path.Combine(led, "orders.txt") : null };
             if (reached is null)
             {
                 _referee.Ready(Opponent());
+                _resumed = _referee.Resume();
                 return;
             }
             _referee.Wind(_asked.Scenario switch
@@ -395,7 +399,7 @@ public partial class RaidScene : Node3D
         if (_battle.Mission.PowerCut) _site.SetPower(false);
 
         _stage.Set(_referee.Look());
-        if (_asked.Scenario is not null)
+        if (_asked.Scenario is not null || _resumed)
         {
             foreach (var e in _referee.SoFar()) _stage.Apply(e);
             _stage.Set(_referee.Look());
@@ -1055,6 +1059,7 @@ public partial class RaidScene : Node3D
         _lap = began;
         _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null && Time.GetTicksMsec() - _askedAt > 500);
         _playback.Paused = _menu || !_started;
+        _playback.TurnedTo = _intent.Chosen;
         // A picture of its own: nothing is written over it, and nothing drawn on the ground.
         var elsewhere = _camera.Holder is { Holding: true };
         if (elsewhere && _hud.PageOpen) { _action!.CutBack(); elsewhere = false; }
@@ -1130,7 +1135,12 @@ public partial class RaidScene : Node3D
         if (!_playback.Idle)
         {
             _still = 0;
-            if (_bot is null && !_intent.Open && _stage.Active is { } walker && _playback.OnlyWalking(walker) && _battle.Phase == Phase.Order && _battle.Active!.Id == walker) Open();
+            // While one of ours walks and nothing else is going on, the next may be chosen and sent off: he goes when the first is there.
+            if (_bot is null && !_intent.Open && _playback.OnlyWalking() && _battle is { Phase: Phase.Order, Active: { Side: Side.Player } next })
+            {
+                _stage.GoAhead(_referee.View.Own.Select(OwnState.Of), next.Id);
+                Open();
+            }
             return;
         }
 

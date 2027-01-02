@@ -59,7 +59,7 @@ public sealed partial class Playback
                 _eye.Look(At(n.Place));
                 break;
             case Stepped s when _stage.IsOurs(s.Soldier):
-                _eye.Keep(s.ToSpot.ToVector());
+                if (TurnedTo is null || TurnedTo == s.Soldier) _eye.Keep(s.ToSpot.ToVector());
                 return false;
             case Stepped s:
                 _eye.Look(s.FromSpot.ToVector());
@@ -93,7 +93,7 @@ public sealed partial class Playback
     /// <summary>Whether a man just seen is worth going to look at: always while it is quiet, and in a fight only when he is close.</summary>
     private bool Worth(ContactChanged c)
         => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting
-            || _stage.OwnOf(c.Observer) is { } observer && At(observer).DistanceTo(At(c.Contact.Place)) < 22f;
+            || _stage.ArrivedOf(c.Observer) is { } observer && At(observer).DistanceTo(At(c.Contact.Place)) < 22f;
 
     /// <summary>How long the siren is heard at full strength, and how long it takes to die away: real seconds, whatever the speed of play.</summary>
     private const float SirenSeconds = 3.5f, SirenFades = 3.5f;
@@ -366,7 +366,7 @@ public sealed partial class Playback
         // One of the others puts a hand to his ear, another one every time.
         if (ours && channel == Channel.Radio)
         {
-            var others = _stage.Own.Select(o => _cast.Of(o.Id)).Where(a => a is { Down: false } && a != caller).ToList();
+            var others = _stage.Arrived.Select(o => _cast.Of(o.Id)).Where(a => a is { Down: false } && a != caller).ToList();
             for (var i = 0; i < others.Count; i++)
                 if (others[(i + _heard) % others.Count]!.Figure.Hears()) break;
             _heard++;
@@ -385,7 +385,7 @@ public sealed partial class Playback
     /// <summary>What the garrison says to one another on the radio, where one of ours can hear it: by it the squad knows how long the silent stay unmissed.</summary>
     private void Overhear(RadioTalk t)
     {
-        if (_stage.OwnOf(t.Listener) is not { } own) return;
+        if (_stage.ArrivedOf(t.Listener) is not { } own) return;
         var met = t.Silent.Select(NameOf).ToList();
         // Those the squad has met by name, the others only as so many.
         var others = t.Unanswered - met.Count;
@@ -811,9 +811,9 @@ public sealed partial class Playback
         }
         var ours = _stage.IsOurs(first.Shooter);
         var mode = first.Mode.ToLowerInvariant();
-        if (_stage.OwnOf(first.Shooter) is { } own && own.Main.Name != first.Weapon) mode = $"{first.Weapon.ToLowerInvariant()}, {mode}";
+        if (_stage.ArrivedOf(first.Shooter) is { } own && own.Main.Name != first.Weapon) mode = $"{first.Weapon.ToLowerInvariant()}, {mode}";
         if (_reaction is { } inTurn && inTurn.Soldier == first.Shooter) mode = $"{inTurn.Kind.ToString().ToLowerInvariant()}, {mode}";
-        var had = _stage.OwnOf(target) is { } his ? (his.Hp, his.HpMax) : _stage.HealthOf(target) is { } known ? (known.Left, known.Most) : ((int, int)?)null;
+        var had = _stage.ArrivedOf(target) is { } his ? (his.Hp, his.HpMax) : _stage.HealthOf(target) is { } known ? (known.Left, known.Most) : ((int, int)?)null;
         return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target))
         {
             // Whoever is not drawn is not marked either; the round went where everybody saw it go.
@@ -1141,7 +1141,7 @@ public sealed partial class Playback
             NoiseKind.Fall => Cue.LaidDown, NoiseKind.Canister => Cue.GasPop, NoiseKind.Cough => Cue.Cough, _ => (Cue?)null,
         };
         if (cue is { } heard && !(n.Noise == NoiseKind.Voice && Talks(n.At))) Ear?.Heard(heard, at + Vector3.Up, (float)n.Blur, n.Noise == NoiseKind.Footsteps ? 6f : 0f, n.Listeners.Contains, n.Behind is not null);
-        if (_stage.OwnOf(n.Listener) is { } listener)
+        if (_stage.ArrivedOf(n.Listener) is { } listener)
         {
             // Somebody walking on is one thing heard, not one for each of his strides.
             var line = $"{listener.Name} hears {Words.Of(n.Noise, n.Behind is not null)} to the {Bearings.Words(Bearings.From(At(listener), at))}.";
@@ -1170,7 +1170,7 @@ public sealed partial class Playback
 
         if (Cast.Drawn(contact) && _announced.Add(c.Subject))
         {
-            var observer = _stage.OwnOf(c.Observer);
+            var observer = _stage.ArrivedOf(c.Observer);
             var at = At(contact.Place);
             var line = observer is null ? null : $"{Capital(NameOf(c.Subject))}, {At(observer).DistanceTo(at):0} m {Bearings.Words(Bearings.From(At(observer), at))}";
             Reveal(at);
