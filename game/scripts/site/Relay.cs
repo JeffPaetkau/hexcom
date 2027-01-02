@@ -15,6 +15,9 @@ internal sealed partial class Relay : Node3D
 
     public MeshInstance3D Mast { get; }
 
+    /// <summary>What hangs on it, and is not drawn while the mast is seen through: it would hang in the air.</summary>
+    public Node3D? Sock { get; set; }
+
     public Relay(Paints paints, float foot)
     {
         Name = "relay";

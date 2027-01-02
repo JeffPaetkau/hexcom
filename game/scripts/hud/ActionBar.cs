@@ -113,7 +113,7 @@ public partial class ActionBar : HudPart
             Zone(cell, id, refused ? () => Hud.Refuse(id) : () => Hud.RaiseAction(id));
             x += cell.Size.X;
         }
-        if (told is not null && Hud.HeadHot is null) PaintLine(told, x);
+        if (told is not null && Hud.HeadHot is null) PaintLine(told, Mathf.Min(x, Hud.Cards - 14 - Home.Position.X));
     }
 
     private void PaintCell(Rect2 cell, ActionView action, bool selected, bool hot, bool refused)

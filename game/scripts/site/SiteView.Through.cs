@@ -103,6 +103,7 @@ public partial class SiteView
                 thing.Whole.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             }
             thing.Shadow!.Visible = thing.Ghost.Visible = thing.Thin > 0;
+            if (thing.Whole.GetParent() is Relay { Sock: { } sock }) sock.Visible = thing.Thin < 0.5f;
             thing.Ghost.SetInstanceShaderParameter("thin", thing.Thin);
             thing.Whole.SetInstanceShaderParameter("fade", thing.Thin);
         }
