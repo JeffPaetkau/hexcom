@@ -112,7 +112,7 @@ public class SmokeTests
         Assert.Equal("No smoke left", battle.Plan(toss).Refusal);
         Assert.False(battle.View(Side.Player).ContactOn(1)!.InView);
         Assert.False(battle.View(Side.Hostile).ContactOn(0)!.InView);
-        Assert.Equal("He cannot see him", battle.Plan(new FireOrder(1)).Refusal);
+        Assert.Equal("Nobody sees him", battle.Plan(new FireOrder(1)).Refusal);
         Assert.Equal(0, battle.View(Side.Player).Report(battle.Everyone[0].Hex, Stance.Standing).Worst, 3);
         foreach (var side in new[] { Side.Player, Side.Hostile }) Assert.Single(battle.View(side).EventsFrom(0).OfType<SmokeGrew>());
     }
@@ -136,14 +136,14 @@ public class SmokeTests
     }
 
     [Fact]
-    public void A_guard_who_sees_smoke_is_wary_and_looks_that_way_and_knows_nothing_of_who_threw_it()
+    public void A_guard_who_sees_smoke_is_suspicious_and_looks_that_way_and_knows_nothing_of_who_threw_it()
     {
         // He stands with a wall between him and the thrower, looking past where the smoke comes down.
         var wall = new Wall("w", new Point(15, -3), new Point(15, 3), 3);
         var battle = new Battle(Plans.Empty(60, wall), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 0), 0) }, 1);
         Assert.True(battle.Commit(new ThrowOrder(At(battle, 14, -14), GrenadeKind.Smoke)).Allowed);
         var guard = battle.Everyone[1];
-        Assert.Equal(Alertness.Wary, guard.Alertness);
+        Assert.Equal(Alertness.Alert, guard.Alertness);
         Assert.True(Bearing.Apart(guard.Facing, Bearing.Of(guard.Hex, At(battle, 14, -14))!.Value) < 10);
         Assert.Empty(battle.View(Side.Hostile).Contacts);
         Assert.DoesNotContain(battle.View(Side.Hostile).EventsFrom(0), e => e is GrenadeThrown);

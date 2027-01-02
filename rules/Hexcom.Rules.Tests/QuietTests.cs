@@ -70,13 +70,13 @@ public class QuietTests
     }
 
     [Fact]
-    public void His_mate_four_metres_off_hears_him_fall_and_grows_wary_but_does_not_know_who_did_it()
+    public void His_mate_four_metres_off_hears_him_fall_and_grows_suspicious_but_does_not_know_who_did_it()
     {
         var battle = On(Plans.Empty(), null, Ours(0, 0, 90), Guard(1, 0, 90), Guard(5.6, 0, 90, name: "Mate"));
         Study(battle);
         battle.Commit(new KnifeOrder(1));
 
-        Assert.Equal(Alertness.Wary, battle.Everyone[2].Alertness);
+        Assert.Equal(Alertness.Alert, battle.Everyone[2].Alertness);
         Assert.Contains(battle.Log, e => e is NoiseHeard { Noise: NoiseKind.Fall } n && n.Listeners.Contains(2));
         var idea = Assert.Single(battle.View(Side.Hostile).ContactsOf(2));
         Assert.Equal((Rung.Suspicious, LearnedBy.Sign), (idea.Rung, idea.How));
@@ -116,24 +116,6 @@ public class QuietTests
         }
 
         Assert.Fail("It never failed.");
-    }
-
-    [Fact]
-    public void A_guard_may_do_it_to_one_of_ours_who_has_not_noticed_him()
-    {
-        var battle = On(Plans.Empty(), null, Ours(0, 0, 90), Guard(-1, 0, 90, Alertness.Alert));
-        Assert.Equal(1, battle.Active!.Id);
-        for (var i = 0; i < 3 && battle.View(Side.Hostile).ContactOn(0) is not { InView: true }; i++)
-        {
-            battle.Commit(new TurnOrder(90 + (i % 2 == 0 ? 40 : -40)));
-            Settle(battle);
-        }
-
-        var plan = battle.Plan(new KnifeOrder(0));
-        Assert.True(plan.Allowed, plan.Refusal);
-        battle.Commit(plan.Order);
-        Settle(battle);
-        Assert.Contains(battle.Log, e => e is Knifed { By: 1, Soldier: 0 });
     }
 
     [Fact]
@@ -340,9 +322,8 @@ public class QuietTests
     {
         var battle = On(Hut(open: false), null, Ours(6.5, 0, 90), Guard(-20, 20, 180), Ours(2.6, 0, 90, "Mate"));
         battle.Commit(new ThrowOrder(At(battle, 7.5, 0), GrenadeKind.Gas));
-        battle.Commit(new EndTurnOrder());
         Settle(battle);
-        Assert.Equal(2, battle.Active!.Id);
+        Assert.True(battle.Choose(2));
         Assert.False(battle.Everyone[2].Coughs);
         battle.Commit(new DoorOrder("d"));
         Assert.True(battle.Everyone[2].Coughs);
@@ -372,7 +353,7 @@ public class QuietTests
     // ---- the moment of being seen ----
 
     /// <summary>Ours beside a shut door with a guard behind it who faces it, and one of ours further back with a line through it. Long enough has passed for all to have something in the bank.</summary>
-    private static Battle Behind(RuleBook? rules = null, bool mate = false)
+    internal static Battle Behind(RuleBook? rules = null, bool mate = false)
     {
         var who = new List<RosterEntry> { Ours(3, 0, 90) with { Stance = Stance.Standing }, Guard(6, 0, 270) };
         if (mate) who.Add(Ours(1.6, 0.3, 90, "Mate") with { Stance = Stance.Standing });

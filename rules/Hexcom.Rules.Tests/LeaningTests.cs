@@ -68,10 +68,10 @@ public sealed class LeaningTests
     [Theory]
     [InlineData(Alertness.Relaxed, 270, false)]
     [InlineData(Alertness.Wary, 270, false)]
-    [InlineData(Alertness.Alert, 270, true)]
+    [InlineData(Alertness.Alert, 270, false)]
     [InlineData(Alertness.Combat, 270, true)]
-    [InlineData(Alertness.Combat, 90, false)]
-    public void Only_somebody_awake_leans_and_only_the_way_he_looks(Alertness awake, double looks, bool leans)
+    [InlineData(Alertness.Combat, 90, true)]
+    public void Only_a_guard_who_is_alerted_leans_and_then_whichever_way_he_looks(Alertness awake, double looks, bool leans)
     {
         // The guard is the one at the corner now, and ours is out in the open and makes no secret of it.
         var wall = new Wall("w", new(-0.9, -30), new(-0.9, 0.5), 3);

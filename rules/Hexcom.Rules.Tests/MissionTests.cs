@@ -98,9 +98,7 @@ public class MissionTests
         Assert.Empty(battle.View(Side.Hostile).ContactsOf(3));
 
         // His mate goes on where he left off, and has points over.
-        battle.Commit(new EndTurnOrder());
-        battle.AnswerSuggested();
-        Assert.Equal(1, battle.Active!.Id);
+        Assert.True(battle.Choose(1));
         plan = battle.Commit(new UseOrder("core"));
         Assert.Equal((150 - had, 0), (plan.Cost, plan.WorkLeft));
         Assert.Equal((CoreState.Carried, 1), (battle.Mission.Core, battle.Mission.Carrier));
@@ -116,8 +114,7 @@ public class MissionTests
         Assert.Equal((50, 45), (first.Cost, first.WorkLeft));
         Assert.Equal("45 of 95 points of work left after this, no more than 50 in a round. What is done stays done", first.Warning);
         Assert.Equal((45, 0), (battle.Mission.WorkLeft, battle.Mission.WorkNow));
-        battle.Commit(new EndTurnOrder());
-        Assert.Equal(1, battle.Active!.Id);
+        Assert.True(battle.Choose(1));
         Assert.Equal("The next lock lets go next round: 45 of 95 left", battle.Plan(new UseOrder("core")).Refusal);
         while (battle.Round == 1) battle.Commit(new EndTurnOrder());
         while (battle.Active!.Side != Side.Player) battle.Commit(new EndTurnOrder());
@@ -131,6 +128,7 @@ public class MissionTests
         var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0)), Rosters.Ours(new(5, 0), name: "Mate"), Rosters.Theirs(new(20, 0), 90) }, 1, rules ?? RuleBook.Default with { Mission = new MissionRules { StandLocks = true } });
         while (battle.Active!.Id != 2 && !battle.Choose(2)) Next(battle);
         Assert.True(battle.Commit(new UseOrder()).Allowed);
+        Next(battle);
         Assert.True(battle.Mission.AlarmRaised);
         while (battle.Active!.Id != 0 && !battle.Choose(0)) Next(battle);
         return battle;
@@ -326,7 +324,6 @@ public class MissionTests
             Rosters.Ours(new(0, 0), weapon: Armoury.AutoRifle), Rosters.Theirs(new(1.7, 0), 90) with { Stats = new SoldierStats { HitPoints = 5 } },
             Rosters.Theirs(new(8, 3), 90, name: "Near"), Rosters.Theirs(new(50, 0), 90, name: "Far"),
         }, 1);
-        battle.Commit(new TurnOrder(92));
         Assert.True(battle.Commit(new FireOrder(1)).Allowed);
         Hold(battle);
         Assert.True(battle.Everyone[1].Down);

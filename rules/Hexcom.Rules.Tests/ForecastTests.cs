@@ -60,7 +60,7 @@ public sealed class ForecastTests
     [InlineData(Matter.Glass, Stopper.Glass)]
     public void What_can_be_seen_through_and_not_shot_through_is_named(Matter matter, Stopper stopper)
     {
-        var battle = Seen(20, Alertness.Alert, new Wall("w", new(10, -20), new(10, 20), 3, matter));
+        var battle = Seen(20, Alertness.Combat, new Wall("w", new(10, -20), new(10, 20), 3, matter));
         var shot = battle.Plan(new MoveOrder(At(battle, 0, 2), Gait.Walk)).Move!.Shots.Single();
         Assert.Equal(stopper, shot.StoppedBy);
         var line = battle.View(Side.Player).Report(At(battle, 0, 2), Stance.Standing).Lines.Single();
@@ -78,7 +78,7 @@ public sealed class ForecastTests
         foreach (var quiet in new Order[] { new EndTurnOrder(), new StanceOrder(Stance.Crouching), new TurnOrder(0) }) Assert.Empty(unaware.Plan(quiet).Threats);
 
         // This one has shot at him, and there is nothing left to guess.
-        var battle = Seen(20, Alertness.Alert, new Wall("w", new(10, -30), new(10, -3), 3), new Wall("low", new(0.6, -3), new(0.6, 3), 1, Thickness: 0.2));
+        var battle = Seen(20, Alertness.Combat, new Wall("w", new(10, -30), new(10, -3), 3), new Wall("low", new(0.6, -3), new(0.6, 3), 1, Thickness: 0.2));
         battle.Commit(new EndTurnOrder());
         for (var i = 0; i < 400 && !battle.Log.OfType<ShotFired>().Any(s => s.Shooter == 1); i++)
         {
@@ -214,14 +214,14 @@ public sealed class ForecastTests
     }
 
     [Fact]
-    public void A_dash_across_the_open_past_an_alert_man_warns_of_the_shot_and_not_only_of_being_noticed()
+    public void A_dash_across_the_open_past_an_alerted_man_warns_of_the_shot_and_not_only_of_being_noticed()
     {
         // He is behind the first wall, seen by a mate; the way to the second is in the open before him.
         var walls = new[] { new Wall("a", new(8, -3), new(8, 3), 3), new Wall("b", new(8, 14), new(8, 20), 3) };
         var battle = new Battle(Plans.Empty(60, walls), new[]
         {
-            Rosters.Ours(new(5, 0), 90), Rosters.Ours(new(5, -25), 90, alertness: Alertness.Combat, name: "Mate"),
-            Rosters.Theirs(new(35, 5), 270, alertness: Alertness.Alert),
+            Rosters.Ours(new(5, 0), 90), Rosters.Ours(new(9, -20), 90, alertness: Alertness.Combat, name: "Mate"),
+            Rosters.Theirs(new(35, 5), 270, alertness: Alertness.Combat),
         }, 1);
         CombatTests.Until(battle, 0);
         Assert.True(battle.View(Side.Player).ContactOn(2) is { InView: true, Mind.Alertness: >= Alertness.Alert });
