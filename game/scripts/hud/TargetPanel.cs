@@ -103,7 +103,7 @@ public partial class TargetPanel : HudPart
         }
         y += 5;
 
-        if (t.WhyNot is null && (t.Hp is not null || t.Drops is not null || t.HitsToDrop is not null))
+        if (t.WhyNot is null && (t.Hp is not null || t.Drops is not null || t.NotAtOnce is not null || t.HitsToDrop is not null))
         {
             Rule(y);
             y += 9;
@@ -118,6 +118,7 @@ public partial class TargetPanel : HudPart
                 Right(y - 3, $"{hp} of {max}", Strong, 15, Soft);
                 y += 19;
             }
+            if (t.NotAtOnce is { } not) { Say(Pad, y, not, Strong, 16, Amber); y += Row; }
             if (t.Drops is { } drops) { Say(Pad, y, drops, Strong, 16, Good); y += Row; }
             else if (t.HitsToDrop is { } hits) { Say(Pad, y, Hits(hits, t.HitsToDropAtWorst), Strong, 16, hits <= 1 ? Good : Ink); y += Row; }
             y += 4;

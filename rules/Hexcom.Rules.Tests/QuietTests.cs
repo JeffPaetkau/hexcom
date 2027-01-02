@@ -325,6 +325,7 @@ public class QuietTests
         Settle(battle);
         Assert.True(battle.Choose(2));
         Assert.False(battle.Everyone[2].Coughs);
+        Assert.True(battle.Plan(new DoorOrder("d")).Door?.Gas is { ReachesHim: true, Others.Count: 0 });
         battle.Commit(new DoorOrder("d"));
         Assert.True(battle.Everyone[2].Coughs);
         Assert.Contains(battle.View(Side.Player).Gas.Single().Cloud.Covers, h => h == battle.Everyone[2].Hex);

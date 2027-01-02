@@ -207,9 +207,10 @@ public class CombatTests
     [Fact]
     public void Somebody_surprised_has_half_his_bank_and_a_beat_to_lose()
     {
-        // Ours has banked; a hostile comes round the corner in front of him.
+        // Ours has banked; a hostile comes round the corner in front of him. There is a fight already: before that nobody is asked about a man who walks by.
         var wall = new Wall("w", new Point(10, 1), new Point(10, 30), 3);
-        var battle = new Battle(Plans.Empty(40, wall), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(15, 8), 0) }, 5);
+        var battle = new Battle(Plans.Empty(40, wall), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(15, 8), 0), Rosters.Ours(new(-15, -25), 270) }, 5);
+        Assert.True(battle.Choose(2) && battle.Commit(new ThrowOrder(battle.Field.Nearest(new(-30, -25))!.Value)).Allowed);
         Until(battle, 1);
         battle.Commit(new MoveOrder(battle.Field.Nearest(new(15, -5))!.Value));
 
@@ -220,9 +221,7 @@ public class CombatTests
         Assert.Equal(35, offer.Purse);
         Assert.All(offer.Options.Where(o => o.Action != ReactionAction.Hold), o => Assert.Equal(battle.Window.Tick + 5, o.Starts));
 
-        // He is not known of, so the suggestion is to let the man walk by.
-        Assert.Equal(ReactionAction.Hold, offer.Suggested.Action);
-        battle.AnswerSuggested();
+        battle.Answer(0, offer.Options.First(o => o.Action == ReactionAction.Hold));
         Assert.Equal(Phase.Order, battle.Phase);
         Assert.Contains(battle.Log, e => e is MoveEnded { Soldier: 1 });
     }

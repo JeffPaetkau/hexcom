@@ -60,7 +60,7 @@ player, ask; if hostile, let its mind answer. After the last `Answer` the move g
 The player is only asked when it matters (below); every offer has a `Suggested` option and a `Hold` option.
 
 **When the player is asked.** The squad's soldiers settle most moments themselves, without a window. One opens only for
-- a shot of at least 15% (`ReactionRules.AskChance`);
+- a shot of at least 15% (`ReactionRules.AskChance`); while nobody knows of the squad (`view.Hidden`) only for whoever has been told to watch or lie in ambush;
 - getting down, when the mover is a danger to him: he is alerted (and getting down would hide some of him), or on the way he is going he will notice him;
 - a call, when this is the first opponent he has met and none of the others has an inkling of him;
 - an ambush, which closes only on a shot of 15% or more, or on the signal;
@@ -146,7 +146,7 @@ Half of it out of a lit room, one and a half times for a warier one (not the 3 m
 of ours stands when our turn ends.
 
 - `view.EndsBlind(move)`: its way ends with a room before him that nobody of the squad has looked into in this round or the two before, and none is in, by an open door, an arch or a window (`Battle.Unlooked.cs`).
-  A door the move itself opens is in `OrderPlan.Door`. `view.NoticesHim(soldier)` is what each known guard sees of one of ours where he stands.
+  A door the move itself opens is in `OrderPlan.Door`; `Door.Gas` says that gas the squad knows of comes out (`ReachesHim`, `Others`), and `OrderPlan.IntoGas` that the way goes into some. `view.NoticesHim(soldier)` is what each known guard sees of one of ours where he stands.
 - `view.Notices(hex, gait)` says which known guards would make what of the chosen one there (`Guard`, `Notice`, `ByEar`, and `InView`: if false it holds if he is still there), and
   `view.NoticeMarks(hexes, gait)` the worst for each hex: the marks on the ground. The battle asks the same question, so **what is marked is what happens**. `Plan(...).Witnesses` is the same
   for a whole order. Nothing is said of guards nobody has found.
@@ -173,7 +173,7 @@ opens, or smoke it throws, is not reckoned with there.
 overwatch, for the squad cannot know.
 `Back`, on a shot, the knife, a throw, a door, a lean and a move, has the known guards who could **fire at him for it before their own turn**, the worst first (`ShotBack`): `Chance` and `DownChance` with the
 health he has, `Damage` of one hit, `Mode`, `InView`, `IfLooking`, and for a move `At`, where on the way it is worst. In it are the alerted ones with a line, who may be waiting for him and may take aim, and
-those whom the order itself would alert: these have a snap shot at most, and stare for two seconds first if they were shot at. `view.MayFireBack(enemy)` is false once he has been seen to fire out of turn
+those whom the order itself would alert: these have a snap shot at most, and stare for two seconds first if they were shot at. `view.MayFireBack(enemy)` is No once he has been seen to fire out of turn
 since his last turn, and null for somebody nobody has a place for. It is not said who is waiting or has the points, for the squad cannot know. It says all that `CouldFire` does, and more.
 `Witnesses` of a shot and of the knife name those who have the shooter plainly before them, and those who would see or hear the man fall, if it may well put him down.
 `Door`, on an order that opens one and on a move through one (the first on the way), has in `Lines` the known opponents who get a line to him only through
@@ -349,7 +349,7 @@ side by side.
   and the most it may do him, the chance that it hurts him and the chance that it puts him down. The warning says if one of ours could be caught.
   An opponent out of view may have gone: `StillThere` (0.8 this round, 0.6 of that for each round since; 0.95 and 0.9 for a post not known to be
   roused; less for a rough place) is in the chances and the expected damage already, and `RoundsOld` says how old the sighting is.
-- Putting the power out brings the relief 10 rounds later, unless the alarm brings it sooner. The plan's warning says so, and `PowerCut.ReliefRound`.
+- Putting the power out brings the relief 5 rounds later, unless the alarm brings it sooner. The plan's warning says so, and `PowerCut.ReliefRound`.
 - The squad knows from the start which way the relief will come: `Mission.ReliefBy` is the place, and `From` on `AlarmRaised`, `PowerCut` and
   `ReliefArrived` its name. How long it takes is `MissionRules.ReliefAfter`: whoever sets up the battle gives it by difficulty and way in.
 - Out of a lit room (a lamp of the same building reaches him) he sees half as well beyond 8 m, anybody outside it, until the power is cut. Both sides.
@@ -407,7 +407,7 @@ side by side.
 - `Nobody_in_a_whole_match_knows…` plays 21 raids with the audit. `HEXCOM_NIGHTS=1-50` plays that range of seeds by all four ways instead.
 - **The relay falls silent.** When the core comes out of its stand with the power on, `RelaySilent` is noted: whoever is within 4 m of his post, of a place with a panel or of the switch, and everybody in
   the building, knows that it is gone (`MissionRules.SilenceNoticed`), and nobody who has it or where. The rest are told by radio, which takes its time and can be stopped. With the power off the relay is
-  silent already, so nobody notices anything. The hum and the lamps on the sets stop; the lamps of the yard do not.
+  silent already, so nobody notices it at once (see "The dark" below). The hum and the lamps on the sets stop; the lamps of the yard do not.
 - Whoever leads then sends his people to the ways out by what he heard last, one or two of them after the core by the likeliest way (`MindModel.OnTheTrail`). With nobody leading, whoever knows it goes by
   himself. The relief still comes by its own road, as the briefing says, and goes from there to the nearest way out.
 - `MayFireBack` is No, Perhaps or Yes. What a guard has been seen to spend in his own turn counts against him; Yes needs somebody who had him in view all through it. Only what is seen counts, so he may have
@@ -416,3 +416,14 @@ side by side.
   is alerted.
 - `LooksNext`: a guard at his post settles a turn ahead where he will look, so what the squad is told of it is what he does, unless something disturbs him. It is told only of one in view who was watched all
   through his last turn.
+- **Their radio is overheard.** `OrdersHeard(Round, Channel, Listener, Orders)` comes at the end of their turn, at most one a turn, only after the alarm or once the core is out, if one of ours has a set or is
+  near a handset (that of a fallen guard counts), or is within earshot of whoever gives the orders by voice. `OrderSaid`: `Close` a way out (`ExitId`, `People`), `Follow` from a landmark, `GoTo` a landmark;
+  `Close` first. It is what was said and nothing more: no place of anybody, no answer, no word of who arrived. Of a second order only what is new is said. Whoever leads settles who goes where before he
+  speaks, so what is heard is what is ordered; if it is cut short, nobody hears it and nobody goes.
+- `view.WaysOut(soldier)`: every way out by walking distance, the nearest first. `Manned`: one of them was seen or heard within 12 m of its last 30 m in the last four rounds and is not known to be down; false
+  says nothing. `OrderedClosed`: the round in which the squad heard it ordered closed. Which one to take is for the player.
+- **Who has no idea of us does not fire.** `MayFireBack` is No for a guard who was not alerted when he was last read, as long as there is no alarm. He is in `Back` only if the order gives him away, and then
+  with `IfHeNotices`: what there is to name is the notice (`Witnesses`). Whoever a grenade would hurt, or burst within 10 m of, is in `Back` with a snap shot.
+- **The dark.** With the power off every guard is suspicious at once and the warier for good (`MissionRules.InTheDark`), they carry lamps (within 15 m before him a guard sees one who crouches as one who
+  stands, `NoticeRules.LampMetres`), one of them goes to look to the core and calls it in if the stand is empty, and the relief comes 5 rounds later.
+- Nobody gets up and down again and again for a shot he does not get: once from each place.

@@ -31,8 +31,10 @@ public sealed partial class Battle
         var reactor = _everyone[offer.Reactor];
         if (reactor.Side != Side.Player || offer.Kind == ReactionKind.Ambush) return true;
 
+        // While nobody knows of the squad a guard who walks past is what it is waiting for, and no question of a shot: whoever should fire at one has been told to watch for
+        // him, and a guard who sees one of them after all is an interruption, asked about as such. Only getting down before somebody who is about to see him is still asked.
         var chance = BestChance(offer);
-        if (chance >= Rules.Reactions.AskChance
+        if (!(offer.Kind == ReactionKind.Surprise && Hidden) && chance >= Rules.Reactions.AskChance
             && (!_passedUp.TryGetValue((offer.Reactor, offer.Subject), out var before) || chance >= before + Rules.Reactions.AskAgain)) return true;
 
         return offer.Options.Any(o => o.Action == ReactionAction.Crouch) && DuckingHelps(run, reactor, DangerTo(run, reactor));

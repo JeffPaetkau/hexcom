@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Hexcom.Game.Interface.HudStyle;
 
@@ -49,8 +50,8 @@ public partial class LogPanel : HudPart
     private double _clock;
     private const float Stamp = 56f;
 
-    /// <summary>Where its lines lie while there are any, for the tags to keep off; nothing once they have gone.</summary>
-    internal Rect2 Reach { get; private set; }
+    /// <summary>Where what was overheard stands, for the tags to keep off: unlike the other lines it stays.</summary>
+    internal Rect2 Voice { get; private set; }
 
     public bool Open { get; private set; }
 
@@ -93,10 +94,12 @@ public partial class LogPanel : HudPart
     {
         var y = Home.Size.Y - (Open ? 14 : 2);
         var floor = Open ? 40f : 0f;
-        Reach = default;
+        Voice = default;
+        if (!Open && State.Overheard is { } heard) Overhear(heard, ref y);
         for (var i = _lines.Count - 1; i >= 0; i--)
         {
             var (line, at, clock) = _lines[i];
+            if (line.Listed && !Open) continue;
             var age = (float)(_clock - at);
             var alpha = Open ? 1f : Mathf.Clamp((12f - age) / 3f, 0f, 1f) * Mathf.Clamp(1f - (_lines.Count - 1 - i) * 0.14f, 0.3f, 1f);
             if (alpha <= 0.02f) break;
@@ -114,8 +117,6 @@ public partial class LogPanel : HudPart
                     var line_ = new Rect2(Home.Size.X - HudStyle.Width(broken[k], Body, 15), y, HudStyle.Width(broken[k], Body, 15), 18);
                     // Over pale concrete an edge round the letters is not enough.
                     DrawRect(line_.GrowIndividual(5, 1, 5, 1), new Color(Dark, 0.34f * alpha));
-                    var on = new Rect2(Home.Position + line_.Position, line_.Size);
-                    Reach = Reach.HasArea() ? Reach.Merge(on) : on;
                     this.WordsOver(line_.Position, broken[k], Body, 15, colour.Fade(alpha));
                 }
             }
@@ -126,6 +127,26 @@ public partial class LogPanel : HudPart
             this.Words(new Vector2(16, 12), "What happened", Strong, 16, Ink);
             this.Key(new Vector2(Home.Size.X - 34, 10), "L", Soft);
         }
+    }
+
+    /// <summary>
+    /// Below the rest and not going faint: theirs, and said in their turn, when nobody looks down here; but it is in ours that one goes by it. A voice, in quotation marks, so that
+    /// nobody takes it for something the squad has seen.
+    /// </summary>
+    private void Overhear(OverheardView heard, ref float y)
+    {
+        var lines = Break($"“{heard.Words}”", Strong, 16, 290);
+        var head = $"Overheard, round {heard.Round}";
+        y -= lines.Count * 20 + 20;
+        var wide = Mathf.Max(lines.Max(l => HudStyle.Width(l, Strong, 16)), HudStyle.Width(head, Body, 13) + 22);
+        var all = new Rect2(Home.Size.X - wide, y, wide, lines.Count * 20 + 18);
+        DrawRect(all.GrowIndividual(7, 2, 5, 2), new Color(Dark, 0.66f));
+        Voice = new Rect2(Home.Position + all.Position, all.Size);
+        var left = Home.Size.X - HudStyle.Width(head, Body, 13);
+        this.Icon(heard.Radio ? "radio" : "ear", new Vector2(left - 12, y + 8), 14, Amber);
+        this.WordsOver(new Vector2(left, y), head, Body, 13, Amber);
+        for (var i = 0; i < lines.Count; i++) this.WordsOver(new Vector2(Home.Size.X - HudStyle.Width(lines[i], Strong, 16), y + 17 + i * 20), lines[i], Strong, 16, Ink);
+        y -= 6;
     }
 }
 

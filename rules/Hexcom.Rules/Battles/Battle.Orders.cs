@@ -185,8 +185,9 @@ public sealed partial class Battle
             Back = BackOnTheWay(s, steps, move.Gait, stanceAfter, spotted),
             Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Where, stanceAfter)).FirstOrDefault(),
             Move = new MovePlan(move.Gait, steps, stance, shots) { EndFacing = steps[^1].Facing },
+            IntoGas = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)),
             Running = move.Gait == Gait.Run ? $"Running: heard to {Rules.Noise.Run * s.Stats.Loudness:0} m, no aimed shot this turn{(s.CarriesCore && !Rules.Moving.CarrierRuns ? ", and no faster with the core" : "")}" : null,
-            Warning = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)) ? InKnownGas(s.Side, move.To) ? "Into the gas: he will cough, and is out cold if he is still there next turn" : "Through the gas: he will cough"
+            Warning = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)) ? InKnownGas(s.Side, move.To) ? "Into the gas: half his points gone, out cold if he stays" : "Through the gas: half his points gone"
                 : steps.Skip(1).Any(p => p.Door is not null) ? NothingLeft(s, plan) : null,
         };
     }

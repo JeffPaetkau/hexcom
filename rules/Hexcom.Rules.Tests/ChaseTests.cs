@@ -148,7 +148,7 @@ public class ChaseTests
                     foreach (var b in back)
                     {
                         Assert.NotEqual(FiresBack.No, b.May);
-                        Assert.NotEqual(FiresBack.No, view.MayFireBack(b.Enemy));
+                        Assert.Equal(b.IfHeNotices, view.MayFireBack(b.Enemy) == FiresBack.No);
                         if (b.Near is null) Assert.True(b.Chance > 0);
                         else
                         {
@@ -174,5 +174,121 @@ public class ChaseTests
         var straight = exit.At.DistanceTo(battle.Field.Stand(battle.Everyone[Id(battle, "Morgan")].Hex).Plan);
         Assert.InRange(metres, straight - exit.Radius - 2, straight * 2);
         Assert.Null(battle.View(Side.Hostile).NearestExit(Id(battle, "Morgan")));
+
+        // All of them, and the nearest is the first. Of a way where nobody of theirs has been seen nothing is said.
+        var ways = battle.View(Side.Player).WaysOut(Id(battle, "Morgan"));
+        Assert.Equal(Station.Places.Count(p => p.Kind == PlaceKind.Exit), ways.Count);
+        Assert.Equal((exit, metres), (ways[0].Exit, ways[0].Metres));
+        Assert.Equal(ways.OrderBy(w => w.Metres), ways);
+        Assert.All(ways, w => Assert.True(w is { Manned: false, OrderedClosed: null }));
+        Assert.Empty(battle.View(Side.Hostile).WaysOut(Id(battle, "Morgan")));
+    }
+
+    [Fact]
+    public void A_way_out_by_which_somebody_of_theirs_is_seen_is_marked_as_manned()
+    {
+        var exit = Station.Places.First(p => p.Kind == PlaceKind.Exit);
+        var squad = OutpostRoster.Build(Station, 1, force: Force.Trainees);
+        var beside = new Point(exit.At.X * 0.93, exit.At.Z * 0.93);
+        var battle = new Battle(Station, squad.Where(e => e.Name is "Morgan" or "Vasik").Select(e => e.Name == "Morgan" ? e with { At = exit.At } : e with { At = beside }).ToList(), 1);
+        var ways = battle.View(Side.Player).WaysOut(0);
+        Assert.True(ways[0].Exit.Id == exit.Id && ways[0].Manned, string.Join(", ", ways));
+        Assert.All(ways.Skip(1), w => Assert.False(w.Manned));
+    }
+
+    [Fact]
+    public void The_squad_hears_on_the_radio_what_is_ordered_once_the_core_is_out_and_never_where_anybody_is()
+    {
+        var closed = 0;
+        foreach (var seed in new[] { 1, 2, 3 })
+        {
+            var squad = new Puppet().Do("Morgan", 1, new UseOrder("core-stand")).Do("Morgan", 2, new UseOrder("core-stand")).Do("Morgan", 3, new UseOrder("core-stand"));
+            var play = new Rehearsal(Station, Inside(), squad, new HostileMind(seed), seed, roundLimit: 9);
+            var heard = play.Battle.View(Side.Player).EventsFrom(0).OfType<OrdersHeard>().ToList();
+            Assert.NotEmpty(heard);
+            Assert.DoesNotContain(play.Battle.View(Side.Hostile).EventsFrom(0), e => e is OrdersHeard);
+            Assert.Equal(heard.Count, heard.Select(h => h.Round).Distinct().Count());
+            var silent = play.Battle.Log.OfType<RelaySilent>().First().At;
+            Assert.All(heard, h => Assert.True(h.At > silent));
+            foreach (var order in heard.SelectMany(h => h.Orders))
+            {
+                Assert.Equal(order.What == Said.Close, order.ExitId is not null && order.Where is null);
+                if (order.What == Said.Close) Assert.True(order.People > 0);
+                else Assert.False(string.IsNullOrEmpty(order.Where));
+            }
+
+            // Ways to be closed come first, and what was said is what the ways out show from then on, with the round.
+            Assert.All(heard, h => Assert.Equal(h.Orders.OrderBy(o => o.What), h.Orders));
+            var last = heard.SelectMany(h => h.Orders.Where(o => o.What == Said.Close).Select(o => (o.ExitId, h.Round))).GroupBy(x => x.ExitId!).ToDictionary(g => g.Key, g => g.Max(x => x.Round));
+            closed += last.Count;
+            if (play.Battle.Everyone[0].InPlay) Assert.All(play.Battle.View(Side.Player).WaysOut(0), w => Assert.Equal(last.TryGetValue(w.Exit.Id, out var round) ? round : null, w.OrderedClosed));
+        }
+
+        Assert.True(closed >= 3, $"{closed}");
+    }
+
+    [Fact]
+    public void What_they_order_before_the_alarm_and_the_core_is_not_heard_and_with_nobody_left_to_lead_there_is_silence()
+    {
+        foreach (var seed in new[] { 1, 2, 3, 4 })
+        {
+            var battle = MindsPlay.Raid(seed, "gap").Battle;
+            var from = battle.Log.Where(e => e is RelaySilent or AlarmRaised or CoreTaken).Select(e => (int?)e.At).FirstOrDefault() ?? int.MaxValue;
+            Assert.DoesNotContain(battle.Log, e => e is OrdersHeard && e.At < from);
+            var orders = battle.Log.OfType<WordPassed>().Where(w => w.Topic == Topic.Orders).Select(w => w.At).ToList();
+            Assert.All(battle.Log.OfType<OrdersHeard>(), h => Assert.Contains(orders, at => at <= h.At));
+        }
+    }
+
+    [Fact]
+    public void With_the_lights_out_everybody_is_suspicious_and_somebody_goes_to_look_to_the_core_and_calls_it_in_if_it_is_gone()
+    {
+        var found = 0;
+        foreach (var seed in new[] { 1, 2, 3 })
+        {
+            var power = Station.Places.First(p => p.Kind == PlaceKind.Power);
+            var squad = new Puppet().Do("Reyes", 1, new UseOrder(power.Id)).Do("Morgan", 1, new UseOrder("core-stand")).Do("Morgan", 2, new UseOrder("core-stand")).Do("Morgan", 3, new UseOrder("core-stand"));
+            var play = new Rehearsal(Station, Inside().Select(e => e.Name == "Reyes" ? e with { At = power.At } : e).ToList(), squad, new HostileMind(seed), seed, roundLimit: 9);
+            var cut = play.Battle.Log.OfType<PowerCut>().First();
+            Assert.Equal(play.Battle.Log.OfType<PowerCut>().First().ReliefRound, 1 + play.Battle.Rules.Mission.ReliefAfterPower);
+            var guards = play.Battle.Everyone.Where(s => s.Side == Side.Hostile && !s.Waiting).Select(s => s.Id).ToList();
+            Assert.Contains(play.Battle.Log.OfType<AlertnessChanged>(), a => a.At == cut.At && a.After == Alertness.Alert);
+            if (play.Hostile.Trace.Thoughts.Any(t => t.Reason.Contains("the stand is empty", StringComparison.Ordinal))) found++;
+        }
+
+        Assert.True(found > 0);
+
+        // With nobody about it is the one who should be with it, or whoever is nearest if he is down.
+        foreach (var without in new[] { "", "Ilic" })
+        {
+            var power = Station.Places.First(p => p.Kind == PlaceKind.Power);
+            var play = new Rehearsal(Station, OutpostRoster.Build(Station, 1, force: Force.Trainees).Where(e => e.Name != without && (e.Side != Side.Player || e.Name == "Reyes")).Select(e => e.Name == "Reyes" ? e with { At = power.At } : e).ToList(),
+                new Puppet().Do("Reyes", 1, new UseOrder(power.Id)), new HostileMind(1), 1, roundLimit: 5);
+            var looks = play.Hostile.Trace.Thoughts.Where(t => t.Reason.Contains("looking to the core", StringComparison.Ordinal)).ToList();
+            Assert.True(looks.Count > 0, string.Join("\n", play.Hostile.Trace.Thoughts.Where(t => t.Name != "Drum").Take(30)));
+        }
+    }
+
+    [Fact]
+    public void With_lamps_in_the_dark_a_guard_sees_one_who_crouches_before_him_as_if_he_stood()
+    {
+        foreach (var lamps in new[] { 15.0, 0 })
+        {
+            // One is at the switch behind the guard's back, the other crouches 13 m before him: too far for one who crouches, near enough for one who stands.
+            var site = Plans.Empty(60) with { Places = new[] { new Place("power", PlaceKind.Power, new(-20, 20)) } };
+            var book = new RuleBook();
+            var battle = QuietTests.On(site, book with { Noticing = book.Noticing with { LampMetres = lamps } },
+                Rosters.Ours(new(-20, 20), 90, name: "Reyes"), QuietTests.Guard(0, 0, 90), Rosters.Ours(new(13, 0), 270, name: "Other") with { Stance = Stance.Crouching });
+            CombatTests.Turn(battle, 0);
+            Assert.NotEqual(Alertness.Combat, battle.Everyone[1].Alertness);
+            Assert.True(battle.Commit(new UseOrder("power")).Allowed);
+            while (battle.Turn == Side.Player)
+            {
+                battle.Commit(new EndTurnOrder());
+                QuietTests.Settle(battle);
+            }
+
+            Assert.Equal(lamps > 0, battle.Everyone[1].Alertness == Alertness.Combat);
+        }
     }
 }

@@ -39,12 +39,21 @@ public class AskingTests
     }
 
     [Fact]
-    public void A_fair_shot_at_him_is_worth_asking_about_and_watching_is_still_the_advice()
+    public void A_guard_who_walks_by_while_nobody_knows_of_the_squad_is_no_question_and_a_fair_shot_at_him_is_one_once_there_is_a_fight()
     {
-        var battle = Passing(new(-5, 0), 140, 100);
-        var offer = Assert.Single(battle.Window!.Offers);
-        Assert.Contains(offer.Options, o => o.Shot?.Chance >= 0.15);
-        Assert.Equal(ReactionAction.Hold, offer.Suggested.Action);
+        Battle Walks(bool loud)
+        {
+            var battle = new Battle(Plans.Empty(60, Corner), new[] { Rosters.Ours(new(-5, 0), 140), Rosters.Theirs(new(15, 8), 0), Rosters.Ours(new(-25, -25), 270) }, 5);
+            Assert.True(battle.Choose(2));
+            if (loud) Assert.True(battle.Commit(new ThrowOrder(battle.Field.Nearest(new(-40, -25))!.Value)).Allowed);
+            battle.Commit(new EndTurnOrder());
+            CombatTests.Turn(battle, 1);
+            WalkOut(battle, -5);
+            return battle;
+        }
+
+        Assert.Equal(Phase.Order, Walks(false).Phase);
+        Assert.Contains(Assert.Single(Walks(true).Window!.Offers).Options, o => o.Shot?.Chance >= 0.15);
     }
 
     [Fact]
@@ -112,13 +121,13 @@ public class AskingTests
             return battle;
         }
 
-        foreach (var overwatch in new[] { false, true })
-        {
-            var offer = Assert.Single(Watching(false, overwatch).Window!.Offers);
-            Assert.Equal(overwatch ? ReactionKind.Overwatch : ReactionKind.Surprise, offer.Kind);
-            Assert.Contains(offer.Options, o => o.Shot?.Chance >= 0.15);
-            Assert.NotEqual(ReactionAction.Fire, offer.Suggested.Action);
-        }
+        var offer = Assert.Single(Watching(false, true).Window!.Offers);
+        Assert.Equal(ReactionKind.Overwatch, offer.Kind);
+        Assert.Contains(offer.Options, o => o.Shot?.Chance >= 0.15);
+        Assert.NotEqual(ReactionAction.Fire, offer.Suggested.Action);
+
+        // Nor is it asked about where nobody has been told to watch.
+        Assert.Null(Watching(false, false).Window);
 
         Assert.Equal(ReactionAction.Fire, Assert.Single(Watching(true, true).Window!.Offers).Suggested.Action);
     }

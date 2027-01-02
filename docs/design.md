@@ -226,9 +226,11 @@ alarm makes it harder and does not end it.
 - **The way home** [trial, 2 January 2027; the play-tester met nobody for six rounds]. Lifting the core silences the relay, and the player is told so beforehand. Whoever is at his post, by a panel or in the
   building knows that it is gone, and not who has it or where; the others are told by radio. Whoever leads sends people to the ways out by what he heard last, and two after the core. No more people than
   before, and the relief comes by the road named in the briefing. In 40 raids begun in the core room with nobody alerted there was one fight on the way home in 29, two in 9, three in 2, and the bot won 30.
-  With the power off the relay is silent already, and nobody notices: that is a way to go quietly, for its price.
-- A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 10
-  rounds, because the station no longer answers [ours].
+  The squad overhears on the radio what is ordered, and never where anybody is or whether he got there.
+- A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 5
+  rounds, because the station no longer answers; everybody is suspicious at once, they carry lamps, and one goes to look to the core [ours, trial].
+  Measured with one at the switch who throws it in round 1, by all four ways. Begun in the core room, 60 raids each: won 97 % with the power cut against 82 % without before, 85 against 78 now. Whole
+  raids, 80 each: 45 % with it before, 30 now, against 38 without (good to about 11 points each). So it is another way and no longer the better one.
 - Easy, Normal and Hard change how fast the guards settle on something, when the relief comes and, among trainees, **how many there are and how many
   have grenades**: never how good they are, and never what they are allowed to know [ours]. (Among specialists it is how well they shoot.)
 
