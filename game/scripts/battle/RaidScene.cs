@@ -624,7 +624,7 @@ public partial class RaidScene : Node3D
         }
         // A scenario is already at an order, and has its own things on the ground.
         var rehearsing = !_started && !_wanted && _asked.Scenario is null && !_referee.Busy;
-        if (rehearsing && _referee.View.Own.FirstOrDefault() is { } first) _feed.Rehearse(first, _referee.View.Reach(first, Gait.Crouched));
+        if (rehearsing && _referee.View.Own.FirstOrDefault() is { } first) _feed.Rehearse(first, _referee.View.Reach(first, first.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk));
         // One of each of them as well: making the first is dear, and he would come into view in the middle of somebody's turn.
         var strangers = new List<SoldierFigure>();
         var theirs = rehearsing ? _wardrobe.Theirs.ToList() : new List<Soldiers.SoldierLook>();
@@ -1259,8 +1259,8 @@ public partial class RaidScene : Node3D
         _tips.Opens(_battle.Round, pressed, _feed.State.CanAct == 0 || _battle.Active.Ap < 30);
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
-        if (_asked is { When: "Heard by" or "turns this way next", Scenario: not null }) _survey.SetPace(Gait.Walk); // creeping, nobody hears him
-        if (_asked is { When: "Heard on the way", Scenario: not null }) _survey.SetPace(Gait.Run);
+        if (_asked is { When: "Heard by" or "turns this way next", Scenario: not null }) _survey.Pretends = Gait.Walk; // sneaking, nobody hears him
+        if (_asked is { When: "Heard on the way", Scenario: not null }) _survey.Pretends = Gait.Run;
         // For a picture of a text that hangs on where one points: the first place it holds.
         if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
             && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)

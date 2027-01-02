@@ -25,7 +25,7 @@ public sealed class Survey
     private readonly Dictionary<(Hex, ThrowOrder), OrderPlan> _throws = new();
     private readonly Dictionary<(string, GrenadeKind), OrderPlan> _throwsIn = new();
     private readonly Dictionary<(Hex, Stance), HexReport> _reports = new();
-    private Reach? _reach;
+    private readonly Dictionary<Gait, Reach> _reaches = new();
     private List<Barrier> _tall = new();
     private int _tallOf = -1;
 
@@ -124,34 +124,39 @@ public sealed class Survey
         _peaks.Clear();
         _reports.Clear();
         _noticed.Clear();
-        _reach = null;
+        _reaches.Clear();
     }
 
-    /// <summary>He goes as he stands: a crouching soldier creeps.</summary>
-    public Gait Gait => Active is { CarriesCore: true, Stance: Stance.Standing } carrier && !_runsWithCore.Contains(carrier.Id) && Chosen == Gait.Run ? Gait.Walk : Chosen;
+    /// <summary>At what pace he goes as he is: crouching he sneaks, and there is no other way; standing he walks or runs as he was last told to.</summary>
+    public Gait Going => GoingAs(Active?.Stance ?? Stance.Standing);
 
-    /// <summary>Whoever takes the core walks with it until he is told to run again: it is no quicker then, and heard much further.</summary>
-    private readonly HashSet<int> _runsWithCore = new();
+    private Gait GoingAs(Stance stance) => stance == Stance.Crouching ? Gait.Crouched : Active is { } me && !BoundToWalk(me) ? _upright.GetValueOrDefault(me.Id, Gait.Walk) : Gait.Walk;
 
-    private Gait Chosen => Active is not { } me ? Gait.Walk : _paces.TryGetValue(me.Id, out var p) && p.At == me.Stance ? p.Pace : me.Stance == Stance.Crouching ? Gait.Crouched : p.Upright is { } up ? up : Gait.Walk;
+    /// <summary>With the core he is no quicker at a run, only heard much further.</summary>
+    public bool BoundToWalk(Soldier me) => me.CarriesCore && !_view.Rules.Moving.CarrierRuns;
 
-    /// <summary>The pace chosen for each of ours, and how he stood then: when he has ducked or got up since, he goes as he stands.</summary>
-    private readonly Dictionary<int, (Gait Pace, Stance At, Gait? Upright)> _paces = new();
+    /// <summary>Walk or run, for each of ours as last chosen. It outlasts his getting down and up again.</summary>
+    private readonly Dictionary<int, Gait> _upright = new();
 
     public void SetPace(Gait pace)
     {
-        if (Active is not { } me) return;
-        if (me.CarriesCore && pace == Gait.Run) _runsWithCore.Add(me.Id);
-        else _runsWithCore.Remove(me.Id);
-        _paces[me.Id] = (pace, me.Stance, pace == Gait.Crouched ? _paces.GetValueOrDefault(me.Id).Upright : pace);
-        _reach = null;
+        if (Active is { } me && pace != Gait.Crouched) _upright[me.Id] = pace;
     }
 
-    /// <summary>He is told to duck or to get up: from then on he goes as he stands.</summary>
-    public void KeepPace()
-    {
-        if (Active is { } me && _paces.TryGetValue(me.Id, out var p)) _paces[me.Id] = p with { At = me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing, Pace = me.Stance == Stance.Standing ? Gait.Crouched : p.Upright ?? Gait.Walk };
-    }
+    /// <summary>
+    /// What is asked about ways is answered as if he had got down, or up, already, at what that costs: for the ground to show it while the button for it is pointed at. He is
+    /// not to be sent anywhere meanwhile.
+    /// </summary>
+    public bool Foreshows { get; set; }
+
+    /// <summary>For a picture: at this pace, however he stands.</summary>
+    public Gait? Pretends { get; set; }
+
+    /// <summary>How he holds himself for what is shown.</summary>
+    public Stance Stands => (Active?.Stance ?? Stance.Standing) is var now && !Foreshows ? now : now == Stance.Standing ? Stance.Crouching : Stance.Standing;
+
+    /// <summary>The pace of what is shown, which is <see cref="Going"/> unless <see cref="Foreshows"/>.</summary>
+    public Gait Gait => Pretends ?? GoingAs(Stands);
 
     /// <summary>How often a man may fire out of turn before his own next turn; 0 for as often as he can pay for.</summary>
     public double FrontArc => _view.Rules.Noticing.FrontArc;
@@ -210,7 +215,7 @@ public sealed class Survey
 
     private readonly Dictionary<Order, bool> _blind = new();
 
-    public Reach? Reach => Active is { } a ? _reach ??= Timed("reach", () => _view.Reach(a, Gait)) : null;
+    public Reach? Reach => Active is not { } a ? null : _reaches.TryGetValue(Gait, out var known) ? known : _reaches[Gait] = Timed("reach", () => _view.Reach(a, Gait));
 
     /// <summary>Out to that side to look: past a corner, or to the gap of the door before him.</summary>
     public OrderPlan Peek(Hand side) => Told(_view.Peek(side));

@@ -14,11 +14,12 @@ public sealed class Tips
     {
         ["move"] = ("Left click chooses, right click goes", "Left click one of the four, or F1 to F4; right click the ground to send him there. When you are done with all of them: End turn, or Backspace."),
         ["end"] = ("Points you keep are not lost", "Most of what is left at the end of a turn is saved for reactions while others move."),
-        ["guard"] = ("He does not know yet", "The mark over his head shows what he makes of you. Out of his sight, behind him and crouched, you can get close."),
+        ["guard"] = ("He does not know yet", "The mark over his head shows what he makes of you. Out of his sight, and behind him if you sneak, you can get close."),
         ["noticed"] = ("Somebody is on to you", "He tells the others by shout or radio. Stop him first, or be somewhere else when they come looking."),
         ["smoke"] = ("Smoke breaks their view of you", "7 or T, point between him and you, and click. For three rounds nobody sees through it, you neither, but bullets still pass. Then move."),
         ["reaction"] = ("Act during his move", "The bar is his move in seconds. Each answer lands where its line ends: quick ones catch him in the open."),
         ["core"] = ("Any of the marked exits will do", "Whoever carries the core has to get out. The others should leave too."),
+        ["pace"] = ("Crouch to sneak, stand to walk or run", "9 gets him down or up and costs points; point at the button to see how far he would get then. Crouching he sneaks, slow and hardly heard. Standing, H changes between walk and run."),
     };
 
     private readonly BattleHud _hud;
@@ -85,6 +86,8 @@ public sealed class Tips
                 if (stage.Contacts.All(o => o.Subject == c.Contact.Subject || o.Mind.Awareness is not Awareness.Alerted)) Say("noticed");
                 break;
             case ContactChanged c when stage.Hidden && stage.IsOurs(c.Observer) && Cast.Drawn(c.Contact) && c.Contact.Mind.Awareness is Awareness.Unaware: Say("guard"); break;
+            case MoveEnded m when stage.IsOurs(m.Soldier): Say("pace"); break;
+            case StanceChanged s when stage.IsOurs(s.Soldier) && _up == "pace": Done("pace"); break;
             case CoreTaken c when stage.IsOurs(c.By): Say("core"); break;
         }
     }

@@ -279,6 +279,13 @@ public sealed partial class Intent : Node
     public bool Give(Order order)
     {
         if (!Open || _referee.Busy) return false;
+        // What is shown is how far he would get once he is down, or up: no order changes that by itself.
+        if (order is MoveOrder && _survey.Foreshows)
+        {
+            Refuse(_survey.Stands == Stance.Crouching ? "He has to crouch first" : "He has to stand up first");
+            return false;
+        }
+        _survey.Foreshows = false;
         var plan = _survey.Plan(order);
         if (!plan.Allowed)
         {
@@ -286,7 +293,6 @@ public sealed partial class Intent : Node
             return false;
         }
         Sound.Instance?.Play(Cue.Tick);
-        if (order is StanceOrder) _survey.KeepPace();
         Shut();
         _referee.Submit(order);
         Given?.Invoke(order);
@@ -339,7 +345,7 @@ public sealed partial class Intent : Node
     {
         if (!Open || Me is not { } me) return;
         if (Actions.FirstOrDefault(a => a.Id == id) is not { } action) return;
-        if (id == "pace") { SetPace(Paces[(Paces.ToList().IndexOf(Pace) + 1) % Paces.Count]); return; }
+        if (id == "pace") { if (action.Refusal is { } fixedTo) Refuse(fixedTo); else SetPace(Pace == Gait.Run ? Gait.Walk : Gait.Run); return; }
         // A shot that cannot be taken still opens the panel, which says why, so long as there is somebody to aim at.
         var kind = id.Split(':')[0];
         if (action.Refusal is { } refusal && (kind is not ("fire" or "pistol") || Targets().Count == 0) && (kind != "knife" || KnifeTargets().Count == 0))
@@ -393,7 +399,7 @@ public sealed partial class Intent : Node
                 }
                 break;
             case "stance":
-                Give(new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing));
+                Give(Changed(me));
                 break;
             case "ready":
                 Give(new ReadyWeaponOrder());
@@ -553,11 +559,7 @@ public sealed partial class Intent : Node
                 Badge = Mode == Mode.Ambush ? $"{Arc:0}°" : null,
             };
 
-        yield return new ActionView
-        {
-            Id = "pace", Kind = ActionKind.Pace, Name = "Pace", Paces = Paces.Select(Named).ToList(), Pace = Named(Pace),
-            Detail = "Crouched he is heard and seen least and goes slowest; running he is quickest, and a long run costs points of his next turn.",
-        };
+        yield return PaceOf(me);
 
         if (Handy(me) is { } handy) yield return handy;
 
@@ -594,13 +596,7 @@ public sealed partial class Intent : Node
             Detail = kinetic ? "Change the magazine." : "Let the cell cool so it does not lock.",
         };
 
-        var stance = _survey.Plan(new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing));
-        yield return new ActionView
-        {
-            Id = "stance", Kind = me.Stance == Stance.Standing ? ActionKind.Crouch : ActionKind.Stand, Name = me.Stance == Stance.Standing ? "Crouch" : "Stand",
-            Cost = stance.Cost, Refusal = stance.Refusal,
-            Detail = me.Stance == Stance.Standing ? "Lower, quieter and harder to hit; slower to move." : "Quicker to move, and easier to see.",
-        };
+        yield return StanceOf(me);
 
         var call = _survey.Plan(new CallOrder());
         yield return new ActionView { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = call.Cost, Refusal = call.Refusal, Detail = "Tell the others where everybody he knows of is." };
@@ -614,7 +610,7 @@ public sealed partial class Intent : Node
         return kind switch
         {
             "ready" => new ReadyWeaponOrder(),
-            "stance" => new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing),
+            "stance" => Changed(me),
             "use" => new UseOrder(),
             "door" => new DoorOrder(what),
             "pane" => new WindowOrder(what, Pace),
@@ -719,6 +715,7 @@ public sealed partial class Intent : Node
     {
         // The camera is away looking at somebody the card names: what lies under the cursor meanwhile is not meant.
         if (_hud.Glancing && Open) return;
+        Foreshow();
         var before = (Hover, HoverUnit, HoverDoor, HoverPane, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn);
         Hover = null;
         HoverUnit = null;

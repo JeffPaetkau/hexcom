@@ -28,7 +28,8 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | K, P | knife, silenced pistol |
 | 6, 7, N | grenade, smoke, gas (also G, T), and a left click throws. With a shut door in reach it goes in there, and the door is pulled shut: the same key again is an ordinary throw, a third time puts it away. The line in red ends at what is in the way |
 | Shift, held with one of them in hand | it still lands where the cursor was, and the cursor now chooses the place to throw it from: whether it clears from there, and a click goes there with it in hand |
-| 8 (or R), 9 | reload, stand or crouch |
+| 8 (or R) | reload |
+| 9 | crouch or stand up, for points. Held, or with the pointer on its button, it only shows how far he would get then |
 | 0 | call it in |
 | X | the thing in reach: door, core, panel, switch, way out |
 | Space | confirm, or take the suggested answer; held while things happen, hurries them (a walk becomes a run) |
@@ -36,7 +37,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Ctrl | show everything that is known |
 | Z | how far he can shoot and see, from here or from the end of the move pointed at: a tap switches it, or hold it |
 | L | the log |
-| H | at which pace he goes: crouched, walking, running |
+| H | standing: walk or run. Crouching he sneaks, and there is no other pace; with the core he walks |
 | Tab, during a question | the next answer, as if pointed at; Space gives it |
 | W A S D, arrows, screen edges | push the camera (Shift: faster) |
 | Q, E | turn it an eighth of a circle; held it goes on. The middle button held turns it freely |
