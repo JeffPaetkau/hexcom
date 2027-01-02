@@ -1,9 +1,20 @@
-# Where it stands (2 January 2027, 2:55 AM)
+# Where it stands (2 January 2027, 7:15 AM)
 
 **The game close to classic XCOM 2 is playable from briefing to debrief**: `play.cmd`. What it is: [design.md](design.md). Jeff has not seen it yet.
 The game before it (his own eyes, initiative, walking by hand) and this file as it was then are on tag `tonight-joined-14h`.
 
-**Version fifteen-c (2 January 2027, 2:55 AM, tag `tonight-joined-15c`)**
+**New in fifteen-d (2 January 2027, 7:15 AM, tag `tonight-joined-15d`)**
+- **A hunted way out**: lifting the core silences the relay. Who is at his post, by a panel or in the building knows that it is gone, not who has it; he says so, the ways out are manned by what was heard last, two follow
+  the trail. The card and the briefing say so beforehand. With the power cut first the relay is silent already, and nobody notices.
+- **Warnings**: the worst line stands on top and is never cut; no green tick over a room nobody has looked into; "may still fire" without a number for who may have points, nothing for who has spent them before our eyes;
+  where a guard looks next, if somebody has watched his beat.
+- **Damage as the card says it** (534 of 534 hits): cover costs the chance only; half the damage only through something light with the man wholly behind it.
+- Gas and grenades in at a shut door he stands at, pointing anywhere into the room. A window is broken and climbed as one order (X). Who takes the core walks by himself. Overwatch is shown to go on.
+- From near by: the knife, its failure as a struggle, the core lifted with both hands, the silenced pistol. Hands fitted to all eight weapons, seven ways of kneeling, gloves of 10,000 triangles.
+- Guards with visor, lamp at the temple, pale plate over the crown; new coat; cloth that bends cleanly. Blasts that fill rooms and go out by the doors. The mast and the windsock become see-through.
+- Checked on master: `tools/check.sh` 19 of 19, no second tries; a whole raid drawn, seed 12, won in round 28, no fault, its 20 action shots looked at. At 4K in a firefight 58 to 60 frames a second, card about 11 ms.
+
+**Since fifteen-c (2:55 AM)**
 - Our turn and theirs, free switching, 100 AP each, the next man may be sent while one walks; whoever one sees all see; half and full cover with shields; guards unaware, suspicious or alerted, each for himself.
 - Camera from above (Q E, middle mouse, W A S D, wheel; C and F roofs; O looks at whom the card names). Left click chooses, right click goes. Grid, blue and yellow border, red and yellow ground where he would be
   noticed, an arrow for the way each known guard looks. What stands before the chosen man becomes see-through.
@@ -19,10 +30,13 @@ The game before it (his own eyes, initiative, walking by hand) and this file as 
 - **`tonight-joined-15c2`, 5 AM**: whoever came into or went out of sight under the pointer stood there as a white shell for a third of a second, most of all in an action shot; mended, drawing only. Checked on master: all 17
   hand, cut and bot jobs; the two long jobs of the rules tests ran out of time twice on the overloaded computer, but no rules file differs from 15c, where they passed.
 
-**Known, for 15d**
-- A blast indoors: dust with straight edges, one cut with nothing but dust. The mast can stand before the camera. The pistol's tip runs under "End turn". The clock goes back 3 s between two shots of an ambush.
+**Known, for 15e** (the first four are built already and wait: `xcom-hud` 8f512116, `xcom-soldiers` d78aff6c)
+- The briefing page is drawn whole at every frame, 11 to 17 ms, and marks show through while it fades in. No movement yet for breaking a pane. The guard's rifle upright before his face after a struggle. Falls that end on knees and face.
+- Ours show a black gap between jacket and trousers when they stoop, plain in the knife's shot.
+- Runs of frames of 34 ms in drawn raids, with the card at 5 to 9 ms: cause not known, to be measured on a quiet computer. Single frames up to 84 ms in play.
+- An action shot with almost nothing but dust in it still happens.
 - Three tests of the minds failed once on a joined state and never again; cause not known.
-- The gate by stealth: nobody has tried it. "Holds fire" and the shadows while zooming not seen in motion. Nobody has listened to the sound.
+- The gate by stealth: to the sentry yes, with patience and luck; beyond it nobody has tried. Not seen in a played raid: a knife stroke that succeeds, "Holds fire", the clock in an ambush. Nobody has listened to the sound.
 
 **The new game, measured on 2 January 2027** (branch `xcom-rules`: team turns, shared sight, three states of a guard, cover, a station that does not calm down after a loss. 200 raids by the careful bot, trainees, Normal; a figure for
 all of them is good to 7 points, one for a single way in to 14)
