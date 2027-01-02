@@ -1,7 +1,11 @@
-# Where it stands (2 January 2027, 7:15 AM)
+# Where it stands (2 January 2027, 8:15 AM)
 
 **The game close to classic XCOM 2 is playable from briefing to debrief**: `play.cmd`. What it is: [design.md](design.md). Jeff has not seen it yet.
 The game before it (his own eyes, initiative, walking by hand) and this file as it was then are on tag `tonight-joined-14h`.
+
+**New in fifteen-e (2 January 2027, 8:15 AM, tag `tonight-joined-15e`)**: small mends. No black gap between jacket and trousers (new in 15d); the pane broken with the butt, its lower edge swept clear, then the climb; nobody
+raises his muzzle when he turns beside a wall unless it would hit; falls that do not end on knees and face; the briefing page holds 60 frames a second once loaded. Checked on master: `tools/check.sh` 19 of 19, no second tries;
+a whole raid drawn, seed 21, won in round 22, two out and two down, no fault, its 24 action shots looked at.
 
 **New in fifteen-d (2 January 2027, 7:15 AM, tag `tonight-joined-15d`)**
 - **A hunted way out**: lifting the core silences the relay. Who is at his post, by a panel or in the building knows that it is gone, not who has it; he says so, the ways out are manned by what was heard last, two follow
@@ -30,11 +34,11 @@ The game before it (his own eyes, initiative, walking by hand) and this file as 
 - **`tonight-joined-15c2`, 5 AM**: whoever came into or went out of sight under the pointer stood there as a white shell for a third of a second, most of all in an action shot; mended, drawing only. Checked on master: all 17
   hand, cut and bot jobs; the two long jobs of the rules tests ran out of time twice on the overloaded computer, but no rules file differs from 15c, where they passed.
 
-**Known, for 15e** (the first four are built already and wait: `xcom-hud` 8f512116, `xcom-soldiers` d78aff6c)
-- The briefing page is drawn whole at every frame, 11 to 17 ms, and marks show through while it fades in. No movement yet for breaking a pane. The guard's rifle upright before his face after a struggle. Falls that end on knees and face.
-- Ours show a black gap between jacket and trousers when they stoop, plain in the knife's shot.
+**Known, for 15f**
+- Action shots in which nobody is to be seen: almost nothing but dust, or "Hit 14" over somebody behind a generator or on the watchtower. The camera builder is at it (`xcom-camera`).
+- The first five seconds of the briefing are slow at 4K, about 24 frames a second. Beside a wall without cover somebody standing can still hold the rifle upright.
+- Raids by the careful bot can be long: 28 rounds (seed 12), 37 (seed 733); 21 on average.
 - Runs of frames of 34 ms in drawn raids, with the card at 5 to 9 ms: cause not known, to be measured on a quiet computer. Single frames up to 84 ms in play.
-- An action shot with almost nothing but dust in it still happens.
 - Three tests of the minds failed once on a joined state and never again; cause not known.
 - The gate by stealth: to the sentry yes, with patience and luck; beyond it nobody has tried. Not seen in a played raid: a knife stroke that succeeds, "Holds fire", the clock in an ambush. Nobody has listened to the sound.
 
