@@ -144,9 +144,11 @@ public partial class SiteView : Node3D
         {
             var mast = new Relay(_paints, (float)stand.Height);
             AddChild(mast);
-            mast.AddChild(mast.Sock = new Windsock(_paints) { Position = new Vector3(0, 5.2f, 0) });
+            var sock = new Windsock(_paints) { Position = new Vector3(0, 5.2f, 0) };
+            mast.Mast.AddChild(mast.Sock = sock);
             mast.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
             AddMast(stand, mast);
+            AddSock(stand, mast, sock);
         }
 
         Stalls.Note("works and lamps");
@@ -315,6 +317,12 @@ public partial class SiteView : Node3D
 
     /// <summary>The core is gone from its cradle, or back.</summary>
     public void SetCoreTaken(bool taken) => _core.Visible = !taken;
+
+    /// <summary>Where it stands; null once it has been taken, or where there is none.</summary>
+    public Vector3? CoreAt => _core.Visible && _core.GetChildCount() > 0 ? _core.GlobalPosition : null;
+
+    /// <summary>The lamps dip and flicker, and come back.</summary>
+    public void Falter() { if (_powerTo > 0) _power = 0.1f; }
 
     /// <summary>The alarm: beacons turn red and sweep, strips go red.</summary>
     public void SetAlarm(bool on) => _alarmTo = on ? 1 : 0;

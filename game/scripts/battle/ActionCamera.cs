@@ -156,6 +156,31 @@ public sealed class ActionCamera : ILensHolder
         static (Vector3, float)[] PointsOf(Actor man) => new[] { (man.Chest, 0.35f), (HeadOf(man), 0.3f) };
     }
 
+    /// <summary>Two close together, one of whom does something to the other: low, and from the side, so that it is seen what. He is laid down, and is still in the picture there.</summary>
+    public bool Beside(Actor one, Actor other)
+    {
+        var across = Level(other.Chest - one.Chest);
+        var gap = new Vector2(other.Chest.X - one.Chest.X, other.Chest.Z - one.Chest.Z).Length();
+        var middle = one.Chest.Lerp(other.Chest, 0.55f) with { Y = Mathf.Min(one.Feet.Y, other.Feet.Y) + 0.8f };
+        var near = Mathf.Max(2.9f, (gap / 2 + 0.7f) / 0.62f);
+        // In a narrow place from nearer by, with a wider lens.
+        return Best(from place in new (float Far, float Wide)[] { (1f, 44f), (1.25f, 40f), (0.85f, 50f), (0.62f, 64f), (1.6f, 36f) } from turn in new[] { 82f, -82f, 62f, -62f, 105f, -105f, 42f, -42f, 128f, -128f, 20f, -20f, 155f, -155f } from up in new[] { 0.05f, 0.45f, 0.9f }
+                    let way = across.Rotated(Vector3.Up, Mathf.DegToRad(turn))
+                    let at = middle + way * near * place.Far + Vector3.Up * up
+                    select (at, middle, place.Wide, at - way * 0.2f), new[] { (other.Chest, 0.35f), (one.Chest, 0.35f), (HeadOf(other), 0.3f), (middle with { Y = other.Feet.Y + 0.35f }, 0.3f) }, one, other, true, middle);
+    }
+
+    /// <summary>Somebody at work on a thing before him: from the side, past neither, as high as his hands. It is in a room, and a stand has little room behind it.</summary>
+    public bool At(Actor who, Vector3 thing)
+    {
+        var toward = Level(thing - who.Chest);
+        var middle = (thing + Vector3.Up * 0.35f).Lerp(HeadOf(who), 0.45f);
+        return Best(from place in new[] { (2.6f, 46f), (2.1f, 54f), (3.3f, 40f), (1.6f, 66f) } from turn in new[] { 70f, -70f, 50f, -50f, 88f, -88f, 104f, -104f, 32f, -32f } from up in new[] { 0.1f, 0.5f, 0.9f }
+                    let way = toward.Rotated(Vector3.Up, Mathf.DegToRad(turn))
+                    let at = middle + way * place.Item1 + Vector3.Up * up
+                    select (at, middle, place.Item2, at - way * 0.2f), new[] { (HeadOf(who), 0.3f), (thing + Vector3.Up * 0.4f, 0.8f) }, null, who, true, HeadOf(who));
+    }
+
     /// <param name="ways">Where the lens could stand, at what it looks, how wide, and where it drifts to; the best first.</param>
     /// <param name="sees">What has to be in clear view, and how far before it something may stand.</param>
     /// <param name="his">Past whose shoulder: he may be near, and in the way.</param>
@@ -167,14 +192,16 @@ public sealed class ActionCamera : ILensHolder
         var began = Time.GetTicksUsec();
         // With nothing near at the edges of the picture either; a wall at one side is better than no picture, but only just.
         (Vector3 At, Vector3 Look, float Wide, Vector3 To)? found = null;
+        var rank = -1;
         if (wanted)
             foreach (var (at, look, wide, to) in ways)
             {
                 if (sees.Any(s => !Framed(at, look, wide, s.At) || !Framed(to, look, wide, s.At))) continue;
-                var open = Open(at, look, wide);
-                if (!open && found is not null || !Stands(at, his, opens) || !Stands(to, his, opens) || sees.Any(s => !Clear(at, s.At, s.Slack, his, opens) || !Clear(to, s.At, s.Slack, his, opens))) continue;
-                found = (at, look, wide, to);
-                if (open) break;
+                // How near the nearest thing is at its edges: far enough, a good step off, or right before the lens.
+                var open = Open(at, look, wide, 2.2f) ? 2 : Open(at, look, wide, 1.1f) ? 1 : 0;
+                if (open <= rank || !Stands(at, his, opens) || !Stands(to, his, opens) || sees.Any(s => !Clear(at, s.At, s.Slack, his, opens) || !Clear(to, s.At, s.Slack, his, opens))) continue;
+                (found, rank) = ((at, look, wide, to), open);
+                if (open == 2) break;
             }
         if (found is { } best)
         {
@@ -191,11 +218,11 @@ public sealed class ActionCamera : ILensHolder
     }
 
     /// <summary>Nothing solid close before the lens at either side of the picture, at the height it looks.</summary>
-    private bool Open(Vector3 at, Vector3 look, float wide)
+    private bool Open(Vector3 at, Vector3 look, float wide, float near)
     {
         var way = at.DirectionTo(look);
         foreach (var share in new[] { -1.5f, -0.8f, 0.8f, 1.5f })
-            if (_solids.First(at, way.Rotated(Vector3.Up, Mathf.DegToRad(wide * 0.5f * share)), 2.2f) is not null) return false;
+            if (_solids.First(at, way.Rotated(Vector3.Up, Mathf.DegToRad(wide * 0.5f * share)), near) is not null) return false;
         return true;
     }
 

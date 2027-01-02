@@ -16,7 +16,7 @@ public sealed partial class Cast
     private void Take()
     {
         foreach (var actor in _actors.Values)
-            if (!actor.Down && actor.Showing != Showing.Hidden) actor.Figure.Covers(CoverFor(actor, Hex.At(actor.Feet.X, actor.Feet.Z), actor.Wanted));
+            if (!actor.Down && actor.Showing != Showing.Hidden) actor.Figure.Covers(actor.Works ? null : CoverFor(actor, Hex.At(actor.Feet.X, actor.Feet.Z), actor.Wanted));
     }
 
     /// <summary>What he takes cover by in a hex, if he does.</summary>
