@@ -174,13 +174,6 @@ public partial class RaidScene
         if (_passed > 42) _passing = null;
     }
 
-    /// <summary>For <c>--shot-when</c>: one of theirs leaves the turn order, seen ("falls") or not ("falls unseen").</summary>
-    private bool Leaving(string when) => when switch
-    {
-        "falls" or "falls unseen" => _hud.StrikesOut(when != "falls"),
-        _ => false,
-    };
-
     private void FilmKills()
     {
         if (_dies is not { } man) return;

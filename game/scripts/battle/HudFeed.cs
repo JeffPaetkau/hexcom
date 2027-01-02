@@ -91,7 +91,6 @@ public sealed partial class HudFeed
         using var part = Stalls.Of("feed.build");
         var open = _intent.Open;
         var me = open ? _survey.Active : null;
-        var own = _stage.OwnOf(_stage.Active ?? _stage.Viewer);
         var move = open && _intent.Mode == Mode.Move && MovePlanned() is { } planned ? planned : null;
         var plan = open ? Pointed() : null;
         var sights = Sights();
@@ -100,16 +99,12 @@ public sealed partial class HudFeed
         {
             Phase = phase,
             Round = _stage.Round,
-            Soldier = own is null ? null : SoldierOf(own, sights),
             Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
             Turn = _stage.Turn == Side.Player ? HudSide.Ours : HudSide.Theirs, Team = Team(sights), Chosen = (_intent.Chosen ?? _stage.Active) is { } chosen ? Id(chosen) : null,
             Heads = Heads(me), CanAct = CanStill(), Hidden = _stage.Hidden, HiddenEndedBy = _stage.EndedBy,
             // In at a door it costs more than thrown, and one price is to stand everywhere.
             Actions = open ? _intent.Actions.Select(a => _intent.ThrowsIn is { } inside && a.Id == _intent.Selected ? a with { Cost = inside.Cost } : a).Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
-            EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
-            EndTurnKeepsWhat = me is null ? null : _survey.Plan(new EndTurnOrder()).Keeps is { } kept ? (kept.Ambush ? "ambush" : "overwatch") + (ReferenceEquals(me.Weapon, me.Sidearm) ? ", pistol," : "") : null,
-            EndTurnDanger = open ? TooLate() : null,
             Blast = open && _intent is { Mode: Mode.Grenade, Selected: not ("smoke" or "gas") } ? Throwing() : null,
             Smoke = open && _intent is { Mode: Mode.Grenade, Selected: "smoke" } ? Smoking() : null,
             Gas = open && _intent is { Mode: Mode.Grenade, Selected: "gas" } ? Gassing() : null,
@@ -165,32 +160,6 @@ public sealed partial class HudFeed
             Mode.Overwatch or Mode.Ambush => _survey.Plan(_intent.Watch(me, _intent.Mode == Mode.Ambush)),
             Mode.Move => _intent.Direct is { } direct ? _survey.Plan(direct.Order) : MovePlanned(),
             _ => null,
-        };
-    }
-
-    /// <summary>What a stride costs each of ours on his feet and creeping, kept because the rules may only be asked while they are idle.</summary>
-    private readonly Dictionary<int, (double Walking, double Creeping)> _strides = new();
-
-    private double StrideOf(OwnState o)
-    {
-        if (_intent.Open && _survey.Active is { } me) _strides[me.Id] = (_survey.StrideOf(me, _survey.Gait == Gait.Run ? Gait.Run : Gait.Walk), _survey.StrideOf(me, Gait.Crouched));
-        var (walking, creeping) = _strides.TryGetValue(o.Id, out var known) ? known : (6.5, 9.0);
-        return o.Stance == Stance.Crouching ? creeping : walking;
-    }
-
-    private SoldierView SoldierOf(OwnState o, Dictionary<int, (Notice Notice, List<string> By, string? Words)> sights)
-    {
-        return new SoldierView
-        {
-            Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role, o.Title), Portrait = Portrait(o.Id, Side.Player, o.Role),
-            // While orders open during a walk the picture is behind the battle: what he has to spend is what the battle says.
-            Ap = _intent.Open && _survey.Active is { } me && me.Id == o.Id ? me.Ap : o.Ap, ApMax = Soldier.FullTurn, Hp = o.Hp, HpMax = o.HpMax,
-            Stance = o.Stance == Stance.Crouching ? HudStance.Crouching : HudStance.Standing, StrideCost = StrideOf(o), TiredBy = _intent.Open && _survey.Active is { } he && he.Id == o.Id ? he.TiredBy : 0, TiresBy = _intent.Open && _survey.Active is { } him && him.Id == o.Id ? _survey.TiresBy(him) : 0,
-            Weapon = WeaponOf(o),
-            Grenades = o.Grenades > 0 ? o.Grenades : null, Smokes = o.Smokes > 0 ? o.Smokes : null, Gases = o.Gases > 0 ? o.Gases : null,
-            Pistol = PistolOf(o),
-            Overwatch = o.Held is { Ambush: false }, OverwatchArc = o.Held is { Ambush: false } arc ? (int)arc.Degrees : null, AmbushSet = o.Held is { Ambush: true }, WithPistol = WithPistol(o),
-            CarryingCore = o.CarriesCore, Notice = sights.TryGetValue(o.Id, out var s) ? s.Notice : Notice.Hidden, NoticeWords = s.Words,
         };
     }
 
@@ -834,7 +803,7 @@ public sealed partial class HudFeed
         _hud.Show(state with
         {
             Actions = Enum.GetValues<ActionKind>().Take(10).Select((k, i) => new ActionView { Id = $"{k}", Kind = k, Name = $"{k} shot", Cost = 8 + 7 * i, Badge = "x3", Detail = "The quick brown fox jumps over the lazy dog, 0123456789 %." }).ToList(),
-            Selected = $"{ActionKind.Grenade}", Preview = new ApPreview(38, 41), EndTurnBanks = 70,
+            Selected = $"{ActionKind.Grenade}", Preview = new ApPreview(38, 41),
             Hover = new HexView { At = At(far.Hex), Cost = far.Cost, Strides = 12, Banked = 27, KnownEnemies = 2, CoveredFrom = 1, Cover = CoverGrade.Low, SeenBy = 1, Risks = new[] { "Too little left to react" } },
             Smoke = new SmokeView { Cost = 30, ThinsRound = 5, GoneRound = 6 },
         });

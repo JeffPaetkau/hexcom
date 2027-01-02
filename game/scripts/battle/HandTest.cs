@@ -362,26 +362,6 @@ public sealed partial class HandTest : Node
         }
     }
 
-    /// <summary>The other screen in the middle of a turn and back again, as from the options page: the order in hand stays, and the button is where it is drawn.</summary>
-    private async Task Looks()
-    {
-        await Ours();
-        var (was, mode, end) = (HudStyle.Slate, _intent.Mode, _hud.PlaceOf("end"));
-        _hud.Ranging = true;
-        await Frames(6);
-        var before = _hud.State.Range?.Bands[0].Item1;
-        _hud.RaiseOption("screen", was ? 0 : 1);
-        await Frames(12);
-        Check("the legend has the colours of the ground on it", before is not null && _hud.State.Range?.Bands[0].Item1 is { } now && now == Fx.Marks.ShotGood && now != before, $"{before} {_hud.State.Range?.Bands[0].Item1}");
-        var there = _hud.PlaceOf("end");
-        Check("the other screen comes up while playing", HudStyle.Slate != was && there.DistanceTo(end) > 8 && _intent.Mode == mode, $"{HudStyle.Slate} {end} {there} {_intent.Mode}");
-        await Picture();
-        _hud.RaiseOption("screen", was ? 1 : 0);
-        _hud.Ranging = false;
-        await Frames(12);
-        Check("and goes again", HudStyle.Slate == was && _hud.PlaceOf("end").DistanceTo(end) < 1, $"{end} {_hud.PlaceOf("end")}");
-    }
-
     private async Task Picture()
     {
         // Saving one takes a tenth of a second, which would be all that a measurement saw.

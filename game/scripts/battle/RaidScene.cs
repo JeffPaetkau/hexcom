@@ -62,7 +62,6 @@ public partial class RaidScene : Node3D
     {
         _asked = new CommandLine();
         _settings = _asked.Unattended ? new Settings { Kept = false } : Settings.Load();
-        if (!Interface.HudStyle.LookGiven) Interface.HudStyle.Wear(_settings.Slate);
         _pictures = new Pictures(_asked);
         if (_asked.Stalls) Stalls.Begin(this);
         Stalls.Note("the scene begins");
@@ -92,8 +91,6 @@ public partial class RaidScene : Node3D
         _hud.WayChosen += Move;
         _hud.Paused += open => _menu = open;
         _hud.Options = _settings.Pages();
-        _hud.LookChanged += () => { if (_started) _feed.Refresh(PhaseNow(), true); };
-        _hud.PaceChosen += id => _intent.SetPace(Enum.Parse<Gait>(id));
         _hud.OptionChanged += (id, value) =>
         {
             if (!_settings.Change(id, value)) return;
@@ -190,7 +187,6 @@ public partial class RaidScene : Node3D
         Stalls.Note("may begin");
         _built = true;
         _hud.SceneIsUp();
-        _hud.Ground = Papers.PlanOf(_plan).Photo;
         if (!briefed || _wanted) Start();
         if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
@@ -1062,7 +1058,7 @@ public partial class RaidScene : Node3D
         Lap("uncover");
         Listen();
         Overhear(delta);
-        if (_asked.When is { } when && !_pictures.Waiting && (_playback.Sign == when || Leaving(when) || _feed.State.Soldier?.NoticeWords == when || _feed.State.Hover?.Risks.Any(r => r.Contains(when)) == true || _feed.State.Markers.Any(m => m.Label == when) || when == _feed.State.EndTurnKeepsWhat || _feed.State.Hover?.Shot?.Note?.Contains(when) == true || when == "perhaps" && _feed.State.Hover?.Perhaps.Count > 0 || when == "ago" && (_feed.State.Blast?.Caught.Any(c => c.SeenAgo > 0) == true || _feed.State.Smoke?.Cuts.Any(c => c.SeenAgo > 0) == true) || when == "keeps" && _feed.State.EndTurnKeeps)) _pictures.Ready();
+        if (_asked.When is { } when && !_pictures.Waiting && (_playback.Sign == when || _feed.State.Hover?.Risks.Any(r => r.Contains(when)) == true || _feed.State.Markers.Any(m => m.Label == when) || _feed.State.Hover?.Shot?.Note?.Contains(when) == true || when == "perhaps" && _feed.State.Hover?.Perhaps.Count > 0 || when == "ago" && (_feed.State.Blast?.Caught.Any(c => c.SeenAgo > 0) == true || _feed.State.Smoke?.Cuts.Any(c => c.SeenAgo > 0) == true))) _pictures.Ready();
         Lap("listen");
         if (_asked.Unattended && !_asked.HandTest && !_asked.Headless && _intent.CursorAt is { } at) _hud.PointAt(_camera.Lens.UnprojectPosition(at));
         Lap("point");

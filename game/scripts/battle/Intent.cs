@@ -658,7 +658,6 @@ public sealed partial class Intent : Node
         HoverDoor = null;
         HoverPlace = null;
 
-        _hud.GroundMeant = Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade;
         if (CursorAt is { } given)
         {
             Cursor = given;
