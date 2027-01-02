@@ -124,7 +124,7 @@ public sealed partial class Battle
     /// <summary>At the start of every turn: who expects nobody, and of whom nobody has any idea.</summary>
     private void MarkTheUnaware()
     {
-        foreach (var s in _everyone) s.Unready = s.Alertness < Alertness.Alert;
+        foreach (var s in _everyone) (s.Unready, s.Startled) = (s.Alertness < Alertness.Alert, null);
         foreach (var track in _tracks)
             if (track is not null) track.New = track.Certainty < Rules.Noticing.Suspicious;
     }
@@ -253,6 +253,7 @@ public sealed partial class Battle
 
         if (track.InView)
         {
+            if (!had && Turn == Side.Hostile && observer == Active && observer.Unready && track.New) observer.Startled ??= subject.Id;
             if (!had || track.Certainty < Rules.Noticing.Engaged) Raise(track, Rules.Noticing.Engaged, LearnedBy.Sight, subject.Hex, 0);
             track.Lost = null;
             track.Place = subject.Hex;
