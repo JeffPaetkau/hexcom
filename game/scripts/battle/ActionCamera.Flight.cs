@@ -112,6 +112,7 @@ public sealed partial class ActionCamera
             var on = f.Leg == Leg.There ? Mathf.SmoothStep(0f, 0.6f, s) : s;
             var him = Pose(at, Heart(f.Met), f.To.Lens);
             (yaw, pitch) = (him.Yaw + Mathf.LerpAngle(was.X, comes.X, on), him.Pitch + Mathf.Lerp(was.Y, comes.Y, on));
+            if (f.Leg == Leg.There) pitch = Mathf.Lerp(pitch, Headroom(at, pitch, f), Mathf.SmoothStep(0.5f, 1f, s));
         }
         return _last = new LensPose(at, yaw, pitch, Mathf.Lerp(f.From.Lens, f.To.Lens, s), Mathf.Min(f.From.Near, f.To.Near));
     }
@@ -130,8 +131,12 @@ public sealed partial class ActionCamera
     private static LensPose Follows(LensPose lens, Flight f)
     {
         var (off, him) = (Off(lens, f.Stood), Pose(lens.At, Heart(f.Met), lens.Lens));
-        return lens with { Yaw = him.Yaw + off.X, Pitch = him.Pitch + off.Y };
+        return lens with { Yaw = him.Yaw + off.X, Pitch = Headroom(lens.At, him.Pitch + off.Y, f) };
     }
+
+    /// <summary>He may come nearer as well: his helmet is not to touch the edge of the picture.</summary>
+    private static float Headroom(Vector3 at, float pitch, Flight f)
+        => Mathf.Min(pitch, Pose(at, f.Met.Figure.HeadTop, f.To.Lens).Pitch + Mathf.DegToRad(f.To.Lens / 2) * 0.8f);
 
     /// <summary>It is home, and nothing was cut: what fades goes on fading.</summary>
     private void Ends() => (_flight, _shot, _focus, Opens, Of, _last) = (null, null, null, null, null, default);

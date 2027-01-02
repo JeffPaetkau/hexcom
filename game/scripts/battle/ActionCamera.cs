@@ -101,6 +101,7 @@ public sealed partial class ActionCamera : ILensHolder
         // Nobody has him in sight any more: then it is a picture of nobody.
         if (_bursts && Of is { Showing: Showing.Hidden }) { CutBack(); return null; }
         if (InDust(shot.To.At, delta, ends)) ends = false;
+        ends |= Gone(shot.From.At, delta);
         if (_since > AtMost || ends) { CutBack(); return null; }
         return Drift(shot, delta);
     }
@@ -112,6 +113,17 @@ public sealed partial class ActionCamera : ILensHolder
         var at = shot.From.At.Lerp(shot.To.At, t);
         MakeWay(at, delta);
         return shot.From with { At = at + _gone, Yaw = Mathf.LerpAngle(shot.From.Yaw, shot.To.Yaw, t), Pitch = Mathf.Lerp(shot.From.Pitch, shot.To.Pitch, t) };
+    }
+
+    private float _away;
+
+    /// <summary>It is over, and he has drawn back behind something: of nobody the picture need not stay.</summary>
+    private bool Gone(Vector3 at, float delta)
+    {
+        if (_since <= delta) _away = 0;
+        if (_bursts || _waits || Of is not { } of) return false;
+        _away = _drawn(at, of.Chest, Opens) is not null && _drawn(at, HeadOf(of), Opens) is not null ? _away + delta : 0;
+        return _away > 0.25f;
     }
 
     /// <summary>Whoever a burst hit is seen before the picture goes, and for a moment; but it stays no more than a second longer for that.</summary>

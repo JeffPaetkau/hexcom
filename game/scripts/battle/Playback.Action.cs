@@ -180,7 +180,7 @@ public sealed partial class Playback
         action.FlyTo(met, finder, others);
         Join.Of(met, finder, others, alone: false);
         if (finder is not null) _hud.Sights(_stage.ArrivedOf(all[0].Observer)?.Name ?? "Somebody", NameOf(met.Id), Mathf.RoundToInt(from.DistanceTo(met.Feet)), Whereabouts(from, met.Feet));
-        Note($"{(found ? "" : "no place for a picture of him, ")}{action.Told}; first seen at {from.DistanceTo(met.Feet):0} m with {others.Count} more");
+        Note($"{(found ? "" : "no place for a picture of him, ")}{action.Told}; {NameOf(met.Id)}{(met.Feet.Y - _site.GroundAt(met.Feet.X, met.Feet.Z) > 1.5f ? " up there" : "")} first seen at {from.DistanceTo(met.Feet):0} m with {others.Count} more");
     }
 
     /// <summary>By a house if he is at one, and else which way from him who sees him.</summary>
