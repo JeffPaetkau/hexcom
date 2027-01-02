@@ -91,7 +91,7 @@ void fragment() {
 	// From here he still gets away: a tile of each hex, so that it is no border among the borders. Where he would be seen only its frame, and the wash within.
 	if (leaving) {
 		float tile = smoothstep(0.055 - px * 0.5, 0.055 + px * 0.5, to_side), frame = tile * (1.0 - smoothstep(0.145 - px * 0.5, 0.145 + px * 0.5, to_side));
-		float green = mix(tile * 0.24 + frame * 0.12, frame * 0.60, seen);
+		float green = mix(tile * 0.11 + frame * 0.12, frame * 0.50, seen);
 		glow += leaves * green * mix(0.14, 0.62, day);
 		cover = max(cover, green);
 	}
