@@ -411,7 +411,7 @@ internal sealed partial class Net
     private readonly HashSet<int> _alarmFor = new();
     private bool _alarmOrdered, _alarmUp;
     private int _given;
-    private (int Round, int Caller, List<int> Reached)? _toSend;
+    private (int Round, int Caller, List<int> Reached, bool Counted)? _toSend;
 
     /// <summary>
     /// Whoever is in charge has said that somebody is to go and see: one or two of the nearest who are free, and with every order after that one or two more as long as there
@@ -421,7 +421,8 @@ internal sealed partial class Net
     {
         if (_toSend is not { } order) return;
         _toSend = null;
-        _given++;
+        var again = order.Counted;
+        if (!again) _given++;
         if (_given >= _model.AlarmOnOrder || KnowsCoreGone(order.Caller))
         {
             _alarmOrdered = true;
@@ -431,6 +432,9 @@ internal sealed partial class Net
         if (fronts.Count == 0 || view.Mission.AlarmRaised) return;
         var go = people.Where(p => order.Reached.Contains(p.Id) && p.Alertness < Alertness.Combat && !_sent.ContainsKey(p.Id) && DutyOf(p.Id) is Role.Trooper or Role.Patrolman && _known[p.Id].Count > 0)
             .OrderBy(p => _lay.Walk(p.Hex, _known[p.Id][0].At) ?? 999).ThenBy(p => p.Id).Take(_model.SentAtOnce).ToList();
+
+        // Nobody who is free has made anything of it yet: whoever does first is the one to go.
+        if (go.Count == 0 && view.Round - order.Round < 2) _toSend = order with { Counted = true };
         foreach (var p in go) _sent[p.Id] = _given;
         if (go.Count > 0) _orders = $"sending {string.Join(" and ", go.Select(p => p.Name))} to see {_marks.Of(fronts[0].At)}";
     }

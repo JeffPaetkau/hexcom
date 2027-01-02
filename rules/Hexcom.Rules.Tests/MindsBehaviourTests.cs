@@ -467,7 +467,7 @@ public class MindsBehaviourTests
             }
 
             var down = new StanceOrder(Stance.Crouching);
-            return me.Stance != Stance.Crouching && view.Plan(down).Allowed ? down : new EndTurnOrder();
+            return me.Stance != Stance.Crouching && view.Plan(down).Allowed ? down : view.AllThrough ? new EndTurnOrder() : new PassOrder();
         }
 
         public ReactionOption React(SideView view, ReactionOffer offer) => offer.Options.First(o => o.Action == ReactionAction.Hold);
