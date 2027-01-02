@@ -318,6 +318,7 @@ public sealed partial class Intent : Node
     {
         if (!Open || Me is not { } me) return;
         if (Actions.FirstOrDefault(a => a.Id == id) is not { } action) return;
+        if (id == "pace") { SetPace(Paces[(Paces.ToList().IndexOf(Pace) + 1) % Paces.Count]); return; }
         // A shot that cannot be taken still opens the panel, which says why, so long as there is somebody to aim at.
         var kind = id.Split(':')[0];
         if (action.Refusal is { } refusal && (kind is not ("fire" or "pistol") || Targets().Count == 0) && (kind != "knife" || KnifeTargets().Count == 0))
@@ -508,7 +509,7 @@ public sealed partial class Intent : Node
         yield return new ActionView
         {
             Id = "overwatch", Kind = ActionKind.Overwatch, Name = "Overwatch" + with, Cost = watch.Cost > 0 ? watch.Cost : null, Refusal = watch.Refusal,
-            Detail = "End the turn covering an arc: whoever moves in it can be shot on the spot. Press again for a wider or narrower arc.",
+            Detail = "He waits, covering an arc: in their turn whoever moves in it can be shot on the spot. Press again for a wider or narrower arc.",
             Badge = Mode == Mode.Overwatch ? $"{Arc:0}°" : null,
         };
 
@@ -523,9 +524,15 @@ public sealed partial class Intent : Node
             yield return new ActionView
             {
                 Id = "ambush", Kind = ActionKind.Ambush, Name = "Ambush" + with, Cost = trap.Cost > 0 ? trap.Cost : null, Refusal = trap.Refusal,
-                Detail = "End the turn lying in wait: nobody fires until one of you gives the signal or somebody walks into an arc.",
+                Detail = "He lies in wait: nobody fires until one of you gives the signal or somebody walks into an arc.",
                 Badge = Mode == Mode.Ambush ? $"{Arc:0}°" : null,
             };
+
+        yield return new ActionView
+        {
+            Id = "pace", Kind = ActionKind.Pace, Name = "Pace", Paces = Paces.Select(Named).ToList(), Pace = Named(Pace),
+            Detail = "Crouched he is heard and seen least and goes slowest; running he is quickest, and a long run costs points of his next turn.",
+        };
 
         if (Handy(me) is { } handy) yield return handy;
 

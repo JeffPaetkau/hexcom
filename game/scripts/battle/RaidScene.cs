@@ -369,6 +369,7 @@ public partial class RaidScene : Node3D
         _intent.Given += order =>
         {
             _ordered = true;
+            if (_asked.Pitch is null) _camera.LookDown();
             if (order is MoveOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
         };
@@ -1119,6 +1120,8 @@ public partial class RaidScene : Node3D
         }
     }
 
+    private bool _greeting;
+
     private void Open()
     {
         using var part = Stalls.Of("raid.open");
@@ -1129,7 +1132,9 @@ public partial class RaidScene : Node3D
         if (_battle.Active is { } up && _greeted != (_battle.Round, up.Id))
         {
             _greeted = (_battle.Round, up.Id);
-            _eye.Greet(_footing.At(up), settled: true);
+            // The very first is before the camera already, and what it opens on is not to be swept away.
+            if (_greeting || _asked.Scenario is not null) _eye.Greet(_footing.At(up), settled: true);
+            _greeting = true;
         }
         Lap("reopen");
         // Somebody who knows of him has him in view: that is what the smoke is for.
@@ -1371,9 +1376,6 @@ public partial class RaidScene : Node3D
         if (@event is not InputEventKey { Echo: false } key || (_asked.Unattended && !_asked.HandTest)) return;
         if (key.Pressed) switch (key.Keycode)
         {
-            case Key.H when !key.CtrlPressed:
-                _intent.SetPace(_intent.Pace switch { Gait.Crouched => Gait.Walk, Gait.Walk => Gait.Run, _ => Gait.Crouched });
-                break;
             case Key.F11:
                 _settings.Windowed = !_settings.Windowed;
                 Resize();

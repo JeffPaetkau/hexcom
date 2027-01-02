@@ -97,6 +97,7 @@ public sealed partial class HandTest
         // What the squad was told of their turn: if that is nothing at all, it has to be over at once.
         var told = _referee.View.EventsFrom(log).Count(e => e is not (SideTurnBegan or SideTurnEnded or RoundBegan or TurnEnded or ArcDropped or ArcHeld) && !(e is ContactChanged));
         var took = _playback.TheirsTook;
+        if (Drawn) GD.Print($"hand: their turn in round {round}: {took:0.00} s, {told} things told");
         if (told == 0) { _idle.Add(took); if (Drawn && took > 2) Check("a turn of theirs in which nobody sees or hears anything is soon over", false, $"{took:0.0} s"); }
         else _busy.Add(took);
     }
@@ -116,7 +117,7 @@ public sealed partial class HandTest
         await Frames(4);
     }
 
-    private async Task Still() { await Frames(2); if (!Drawn) _camera.Settle(); for (var began = Time.GetTicksMsec(); _camera.Gliding && Time.GetTicksMsec() - began < 3000;) await Frames(1); }
+    private async Task Still() { await Frames(2); if (!Drawn) _camera.Settle(); for (var began = Time.GetTicksMsec(); (_camera.Gliding || _camera.Bowing) && Time.GetTicksMsec() - began < 3000;) await Frames(1); }
 
     private int _byHand;
     private readonly Dictionary<string, int> _straight = new();

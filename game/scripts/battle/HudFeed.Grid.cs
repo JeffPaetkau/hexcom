@@ -114,10 +114,10 @@ public sealed partial class HudFeed
     private IReadOnlyList<CoverSide> CoverAround(Soldier me)
     {
         Hex? about = _intent.Mode switch { Mode.Move => _intent.HoverUnit is null ? _intent.Hover : null, Mode.Grenade => _intent.ThrowsFrom, _ => null };
-        if (about is not { } hex) return [];
+        if (about is not { } hex || hex != me.Hex && _survey.Reach?.Contains(hex) != true) return [];
         if (_covers.Hex == hex && _covers.Field == _field.Version && _covers.Stance == me.Stance && _covers.Log == _stage.Version) return _covers.Sides;
         var sides = new List<CoverSide>();
-        foreach (var near in Within(hex, 2))
+        foreach (var near in Within(hex, 1))
         {
             if (!_field.CanStand(near) && near != me.Hex) continue;
             var cover = _field.CoverOf(near);

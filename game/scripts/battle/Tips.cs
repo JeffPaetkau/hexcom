@@ -12,7 +12,7 @@ public sealed class Tips
 {
     private static readonly Dictionary<string, (string Title, string Text)> Words = new()
     {
-        ["move"] = ("Right click sends him", "He goes at once. Inside the inner line he still has points saved for reactions afterwards. Left click or Tab chooses another."),
+        ["move"] = ("Left click chooses, right click goes", "Left click one of the four, or F1 to F4; right click the ground to send him there. When you are done with all of them: End turn, or Backspace."),
         ["end"] = ("Points you keep are not lost", "Most of what is left at the end of a turn is saved for reactions while others move."),
         ["guard"] = ("He does not know yet", "The mark over his head shows what he makes of you. Out of his sight, behind him and crouched, you can get close."),
         ["noticed"] = ("Somebody is on to you", "He tells the others by shout or radio. Stop him first, or be somewhere else when they come looking."),

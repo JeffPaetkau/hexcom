@@ -83,6 +83,9 @@ public sealed partial class TacticalCamera : Node3D
 
     private const float GlideDone = 0.6f;
 
+    /// <summary>It is still on its way down to how it usually looks.</summary>
+    public bool Bowing => Mathf.Abs(_tilt.Now - _tilt.To) > 0.004f;
+
     private float _chosenDistance = DefaultDistance;
 
     /// <summary>The distance the player last chose, by the wheel or by <see cref="Set"/>.</summary>
@@ -223,7 +226,7 @@ public sealed partial class TacticalCamera : Node3D
     {
         if (_pitch is not { } given) return;
         _pitch = null;
-        _tilt.Shift(given - PitchFrom(Distance));
+        _tilt.Now += given - PitchFrom(Distance);
     }
 
     /// <summary>Be there now. What a capture does instead of waiting.</summary>
