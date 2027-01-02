@@ -164,7 +164,10 @@ public sealed partial class Battle
         return witnesses;
     }
 
-    private IReadOnlyList<Witness> ShotWitnesses(Soldier s, Soldier target, Firearm weapon)
+    /// <summary>
+    /// Who would know of a shot, and how well: by hearing it, by the flash, by having the shooter plainly before him, and if it may well put the man down by seeing him fall.
+    /// </summary>
+    private IReadOnlyList<Witness> ShotWitnesses(Soldier s, Soldier target, Firearm weapon, ShotPlan shot)
     {
         var witnesses = new List<Witness>();
         foreach (var contact in Contacts(s.Side))
@@ -175,9 +178,36 @@ public sealed partial class Battle
 
             // A flash before him is as good as a man.
             var sees = weapon.Flash > 0 && contact.Heading is { } way && Attention(contact.Place, way, s.Where, allRound: false) > 0
-                       && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Where, s.Stance, false, true) >= Rules.Noticing.LeastExposure;
+                       && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Where, s.Stance, false, true) >= Rules.Noticing.LeastExposure
+                       || WatcherOf(contact) is { } guard && Notices(FieldOf(s.Side), guard, s.Where, s.Stance) == NoticeLevel.Alerted;
             Rung was = RungOf(MindOf(contact).Alertness ?? Alertness.Relaxed), now = sees || contact.Subject == target.Id ? Rung.Alerted : rouses;
             if (now > was) witnesses.Add(new Witness(contact.Subject, sees, hears, was, now, !SeenNow(contact), IfLooking: sees && contact.MayHaveTurned));
+        }
+
+        return shot.DownChance < LikelyEnough || ContactOf(s.Side, target) is not { } him ? witnesses : WhoMissesHim(s, target, him, witnesses, weapon.Silenced);
+    }
+
+    /// <summary>A fall less likely than this is not worth a warning of who would see it.</summary>
+    private const double LikelyEnough = 0.05;
+
+    /// <summary>Adds those who would see him go down, or hear it if it is not done quietly: that alerts anybody, however well hidden the one is who did it.</summary>
+    private IReadOnlyList<Witness> WhoMissesHim(Soldier s, Soldier target, Contact him, List<Witness> witnesses, bool quietly)
+    {
+        foreach (var contact in Contacts(s.Side).Where(c => c.Subject != target.Id))
+        {
+            var was = RungOf(MindOf(contact).Alertness ?? Alertness.Relaxed);
+            if (was >= Rung.Alerted) continue;
+            var metres = Metres(contact.Place, him.Place);
+            bool Looks(double heading) => metres <= Rules.Noticing.BodyMetres && Attention(contact.Place, heading, him.Place, allRound: false) > Rules.Noticing.RearShare
+                && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, him.Place, Stance.Crouching) >= Rules.Noticing.LeastExposure;
+            var sees = contact.Heading is { } way && Looks(way);
+            var maySee = sees || contact.MayHaveTurned && Bearing.Of(contact.Place, him.Place) is { } toward && Looks(toward);
+            var hears = !quietly && metres <= Rules.Noticing.FallMetres;
+            if (!maySee && !hears) continue;
+            var had = witnesses.FirstOrDefault(w => w.Enemy == contact.Subject);
+            if (had is { After: >= Rung.Alerted, IfLooking: false }) continue;
+            if (had is not null) witnesses.Remove(had);
+            witnesses.Add(new Witness(contact.Subject, maySee, hears || had is { Hears: true }, was, Rung.Alerted, !SeenNow(contact), IfLooking: !sees && !hears));
         }
 
         return witnesses;

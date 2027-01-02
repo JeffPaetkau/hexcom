@@ -159,6 +159,7 @@ public sealed partial class Battle
         return plan with
         {
             CouldFire = FiredAtBy(s, steps, stanceAfter, spotted),
+            Back = BackOnTheWay(s, steps, stanceAfter, spotted),
             Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Where, stanceAfter)).FirstOrDefault(),
             Move = new MovePlan(move.Gait, steps, stance, shots) { EndFacing = steps[^1].Facing },
             TiresBy = move.Gait == Gait.Run && TiresBy(s) == 0 ? TiresAfter(s.MetresRun + steps.Zip(steps.Skip(1), (a, b) => a.Where.Plan.DistanceTo(b.Where.Plan)).Sum()) : 0,
@@ -233,7 +234,7 @@ public sealed partial class Battle
 
         return plan with
         {
-            Witnesses = ShotWitnesses(s, target, weapon),
+            Witnesses = ShotWitnesses(s, target, weapon, shot),
             Warning = shot.Risk >= 0.01 ? "May hit " + string.Join(", ", shot.Risks.Where(r => r.Chance >= 0.01).Select(r => $"{r.Name} {100 * r.Chance:0}%")) : shot.BreaksGlass ? "The first round only breaks the glass" : null,
         };
     }
@@ -341,6 +342,7 @@ public sealed partial class Battle
         }
 
         _startled.Clear();
+        MarkTheAlerted();
         if (order is not (LeanOrder or Battles.TurnOrder or FireOrder or ThrowOrder or CallOrder or ReadyWeaponOrder or DrawOrder or SpringAmbushOrder or DeclareOrder or DoorOrder { To: DoorState.Crack })) LeanBack(s);
         Carry(s, order, plan);
         Flush();

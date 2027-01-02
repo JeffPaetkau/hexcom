@@ -196,6 +196,7 @@ public sealed partial class Battle
 
             _bodiesFound.Add((observer.Id, body));
             LearnNews(observer, Topic.ManDown);
+            Shake(observer);
             Rouse(observer, Alertness.Combat);
             if (by is { } killer && _everyone[killer].InPlay && _everyone[killer].Side != observer.Side) Suspect(observer, _everyone[killer], Rules.Noticing.Searching, friend.Hex, 15, LearnedBy.Body);
         }
@@ -366,6 +367,7 @@ public sealed partial class Battle
             if (far >= reach) continue;
             if (fight) LearnNews(listener, Topic.Shooting);
             if (shot) listener.Unready = false;
+            if (fight && listener.Side != source.Side) Shake(listener);
             var bang = Rules.Noise.OfShot(far);
 
             // Whoever has a grenade go off beside him needs nobody to tell him.

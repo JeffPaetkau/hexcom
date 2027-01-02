@@ -48,6 +48,15 @@ public sealed partial class HostileMind
         if (head.Pottered) return End(Activity.Guarding, doing);
         head.Pottered = true;
 
+        // Nobody looks the same way all night. After a round or two of it he has a look to the one side, and the next time to the other: whoever waits for that waits no longer.
+        if (Bearing.Apart(me.Facing, head.LooksTo) > 25) (head.LooksTo, head.LooksSince) = (me.Facing, view.Round);
+        if (view.Round - head.LooksSince >= Model.SameWayFor)
+        {
+            head.OtherSide = !head.OtherSide;
+            var aside = head.HomeFacing + (head.OtherSide ? 1 : -1) * Model.HeadSwing * (0.8 + 0.5 * head.Luck.NextDouble());
+            return Face(view, me, Bearing.Wrap(aside), Activity.Guarding, doing);
+        }
+
         var restless = Wary(head) ? 0.95 : Model.Restless;
         if (head.Luck.NextDouble() > restless)
         {
@@ -219,13 +228,26 @@ public sealed partial class HostileMind
         var bearing = Towards(me, place);
         if (_lay.Metres(me.Hex, place) > 1.5 && Bearing.Apart(me.Facing, bearing) > 15 && Can(view, new TurnOrder(bearing))) return Face(view, me, bearing, Activity.Looking, words);
 
-        var leash = IsLastAtCore(view, me) ? 4 : head.Route.Count > 0 || head.Duty == Role.Trooper ? 999 : Model.GuardLeash;
+        // With one of theirs down whoever has a post keeps to it, and nobody walks straight up to anything.
+        var posted = head.Route.Count == 0 && head.Duty != Role.Trooper;
+        var leash = IsLastAtCore(view, me) ? 4 : !posted ? 999 : me.Shaken ? Model.PostRoom + 2 : Model.GoesToSee;
         var left = Model.LooksAp - (head.StartAp - me.Ap);
-        if (head.Moves < 2 && left > 12 && _lay.Metres(me.Hex, place) > 2
-            && _mover.Straight(view, me, place, left, Gait.Walk, h => _lay.Metres(h, head.Home) <= leash) is { } leg && Can(view, new MoveOrder(leg)))
+        bool Allowed(Hex h) => _lay.Metres(h, head.Home) <= leash;
+        if (head.Moves < 2 && left > 12 && _lay.Metres(me.Hex, place) > 2)
         {
-            head.Moves++;
-            return new Act(new MoveOrder(leg), Activity.Looking, $"going to see {(heard ? "what he heard" : "what moved")} {_marks.Of(place)}");
+            var leg = me.Shaken ? _mover.Covered(view, me, place, left, contacts.Select(Threat.From).ToList(), Mates(view, me), 0.8) : _mover.Straight(view, me, place, left, Gait.Walk, Allowed);
+            if (leg is { } to && to != me.Hex && Allowed(to) && _lay.Metres(to, place) < _lay.Metres(me.Hex, place) - 0.5 && Can(view, new MoveOrder(to)))
+            {
+                head.Moves++;
+                return new Act(new MoveOrder(to), Activity.Looking, $"going to see {(heard ? "what he heard" : "what moved")} {_marks.Of(place)}");
+            }
+        }
+
+        // No nearer than this can he get. He gives it one good look and no more.
+        if (head.Moves == 0 && _lay.Metres(me.Hex, place) > 2)
+        {
+            if (head.Stared is { } before && before.Round < view.Round && view.Round - before.Round <= 2 && _lay.Metres(before.At, place) < 8) return GiveUp(view, me, head, subject, place);
+            head.Stared = (place, view.Round);
         }
 
         // He is there, and looks about him.
