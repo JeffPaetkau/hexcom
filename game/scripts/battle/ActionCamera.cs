@@ -92,6 +92,7 @@ public sealed partial class ActionCamera : ILensHolder
 
     public LensPose? Carry(float delta, LensPose free)
     {
+        _free = free;
         if (_flight is not null) return Fly(delta, free);
         if (_shot is not { } shot) return null;
         _since += delta;
@@ -112,7 +113,7 @@ public sealed partial class ActionCamera : ILensHolder
         var t = 1f - Mathf.Exp(-_since * 0.35f);
         var at = shot.From.At.Lerp(shot.To.At, t);
         MakeWay(at, delta);
-        return shot.From with { At = at + _gone, Yaw = Mathf.LerpAngle(shot.From.Yaw, shot.To.Yaw, t), Pitch = Mathf.Lerp(shot.From.Pitch, shot.To.Pitch, t) };
+        return Aside(shot.From with { At = at + _gone, Yaw = Mathf.LerpAngle(shot.From.Yaw, shot.To.Yaw, t), Pitch = Mathf.Lerp(shot.From.Pitch, shot.To.Pitch, t) }, delta);
     }
 
     private float _away;
@@ -244,8 +245,9 @@ public sealed partial class ActionCamera : ILensHolder
     /// is in the room. If nobody can be seen so, from above, and a house has its roof off for it.
     /// </summary>
     /// <param name="hurt">Whom it may be of, those it matters most for first.</param>
+    /// <param name="harmed">How many of them it does something to. Of the others there is a picture only with the burst itself in it: without, it would be of a man who stands there.</param>
     /// <param name="dust">How much of what is at the other end will be lost in the dust of it. It is half a second in the air and a good second hangs there: whoever is not seen through that is not seen for the better part.</param>
-    public bool Burst(Vector3 place, Vector3 thrown, IReadOnlyList<Actor> hurt, Func<Vector3, Vector3, float> dust)
+    public bool Burst(Vector3 place, Vector3 thrown, IReadOnlyList<Actor> hurt, int harmed, Func<Vector3, Vector3, float> dust)
     {
         var before = Blocked;
         foreach (var man in hurt)
@@ -256,7 +258,7 @@ public sealed partial class ActionCamera : ILensHolder
                      let way = away.Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Chest + way * back + Vector3.Up * 0.3f
                      where Seen(man, at)
-                     select (at, man.Chest + aside, 46f, at - way * 0.4f), PointsOf(man), null, man, true)) { (Blocked, _bursts) = (before, true); return true; }
+                     select (at, man.Chest + aside, 46f, at - way * 0.4f), Wanted(man), null, man, true)) { (Blocked, _bursts) = (before, true); return true; }
         }
         foreach (var man in hurt)
         {
@@ -265,14 +267,27 @@ public sealed partial class ActionCamera : ILensHolder
                      let way = Level(thrown - place).Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Feet + way * off + Vector3.Up * high
                      where Seen(man, at)
-                     select (at, man.Chest.Lerp(place, 0.3f), 42f, at - way * 0.3f), PointsOf(man), null, man, true, null, home)) { (Blocked, _bursts) = (before, true); return true; }
+                     select (at, man.Chest.Lerp(place, Hurts(man) ? 0.3f : 0.5f), 42f, at - way * 0.3f), Wanted(man), null, man, true, null, home)) { (Blocked, _bursts) = (before, true); return true; }
         }
         Blocked = before + 1;
         return false;
 
         bool Seen(Actor man, Vector3 at) => dust(at, man.Chest) < 0.45f || dust(at, HeadOf(man)) < 0.45f || No("its own dust");
 
-        static (Vector3, float)[] PointsOf(Actor man) => new[] { (man.Chest, 0.35f), (HeadOf(man), 0.3f) };
+        bool Hurts(Actor man) => hurt.Take(harmed).Contains(man);
+
+        (Vector3, float)[] Wanted(Actor man)
+        {
+            var his = new[] { (man.Chest, 0.35f), (HeadOf(man), 0.3f) };
+            return Hurts(man) ? his : his.Append((place + Vector3.Up * 0.5f, 0.8f)).ToArray();
+        }
+    }
+
+    /// <summary>Whether what bursts there reaches him past walls and whatever else stands between, his head at least.</summary>
+    public bool Reaches(Vector3 place, Actor man)
+    {
+        var from = place + Vector3.Up * 0.6f;
+        return new[] { man.Chest, HeadOf(man) }.Any(at => at.DistanceTo(from) is var far && (far < 0.3f || _solids.First(from, from.DirectionTo(at), far) is null));
     }
 
     /// <summary>Two close together, one of whom does something to the other: low, and from the side, so that it is seen what. He is laid down, and is still in the picture there.</summary>

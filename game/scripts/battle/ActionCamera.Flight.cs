@@ -35,6 +35,9 @@ public sealed partial class ActionCamera
 
     private Flight? _flight;
     private LensPose _last;
+
+    /// <summary>Where the player's own view is.</summary>
+    private LensPose _free;
     private float _flown;
 
     /// <summary>It is on its way, or looks at both from above: the houses, the things in the way and the sharpness are as they are for the player's own view.</summary>
@@ -42,6 +45,9 @@ public sealed partial class ActionCamera
 
     /// <summary>On the way to him.</summary>
     public bool Comes => _flight is { Leg: Leg.There };
+
+    /// <summary>About to go up from him: the roof over the lens begins to open, or it would go through it.</summary>
+    public bool Leaves => _flight is { Leg: Leg.With } f && f.Gone > Lasts[(int)Leg.With] - 0.15f;
 
     /// <summary>All of it, the picture of him in the middle as well.</summary>
     public bool Meeting => _flight is not null;
@@ -71,6 +77,8 @@ public sealed partial class ActionCamera
         // It is no cut: nothing changes at once.
         CutOn = 0;
         Of = met;
+        // Before anything is shown of it: where no way is clear it is cut to him, and only the way back is flown.
+        if (_flight.Leg == Leg.There && !Plans(_flight, _free)) (_flight.Leg, _since, CutOn) = (Leg.With, 0, Engine.GetProcessFrames());
     }
 
     private LensPose? Fly(float delta, LensPose free)
@@ -79,9 +87,12 @@ public sealed partial class ActionCamera
         _flown += delta;
         if (f.Way is null && f.Leg != Leg.With)
         {
-            f.From = _last == default ? free : _last;
-            f.To = f.Leg switch { Leg.There => _shot!.Value.From, Leg.Home => free, _ => Overlooking(f, free) };
-            (f.Way, f.Lengths) = WayBetween(f.From.At, f.To.At, f.Leg == Leg.There ? f.Finder : null, f);
+            if (!Plans(f, free))
+            {
+                CutOn = Engine.GetProcessFrames();
+                if (f.Leg == Leg.Home) { Ends(); return null; }
+                (f.Leg, f.Gone, f.Way) = (Leg.Both, 0, new[] { f.To.At });
+            }
         }
         f.Gone += delta;
         if (f.Gone >= Lasts[(int)f.Leg])
@@ -138,6 +149,16 @@ public sealed partial class ActionCamera
     private static float Headroom(Vector3 at, float pitch, Flight f)
         => Mathf.Min(pitch, Pose(at, f.Met.Figure.HeadTop, f.To.Lens).Pitch + Mathf.DegToRad(f.To.Lens / 2) * 0.8f);
 
+    /// <summary>Looks for the way of this leg; false if none is clear of walls.</summary>
+    private bool Plans(Flight f, LensPose free)
+    {
+        f.From = _last == default ? free : _last;
+        f.To = f.Leg switch { Leg.There => _shot!.Value.From, Leg.Home => free, _ => Overlooking(f, free) };
+        if (WayBetween(f.From.At, f.To.At, f.Leg == Leg.There ? f.Finder : null, f) is not { } clear) return false;
+        (f.Way, f.Lengths) = clear;
+        return true;
+    }
+
     /// <summary>It is home, and nothing was cut: what fades goes on fading.</summary>
     private void Ends() => (_flight, _shot, _focus, Opens, Of, _last) = (null, null, null, null, null, default);
 
@@ -175,14 +196,15 @@ public sealed partial class ActionCamera
     /// A way through the air from here to there, by somebody if he is given: straight if it can be, and else over whatever stands there, as little higher as it must. A house that
     /// somebody is seen in has no roof while it goes, but it has its walls.
     /// </summary>
-    private (Vector3[] Way, float[] Lengths) WayBetween(Vector3 from, Vector3 to, Actor? by, Flight f)
+    private (Vector3[] Way, float[] Lengths)? WayBetween(Vector3 from, Vector3 to, Actor? by, Flight f)
     {
         var (home, his) = (((IRoom)_solids).Inside(f.Met.Feet), f.Finder is { } finder ? ((IRoom)_solids).Inside(finder.Feet) : null);
-        Vector3[]? found = null;
         var hit = new List<string>();
+        // Well clear of the tops of walls if it can be, and if not, just so.
+        foreach (var wall in new[] { 0.75f, 0.4f })
         foreach (var lift in new[] { 0f, 1f, 2.2f, 3.5f, 5f, 7f, 10f, 14f })
         {
-            foreach (var sheer in new[] { false, true })
+            foreach (var (sheer, plumb) in new[] { (false, false), (true, false), (true, true) })
             {
                 if (sheer && lift == 0) continue;
                 var knots = new List<Vector3> { from };
@@ -194,21 +216,25 @@ public sealed partial class ActionCamera
                 }
                 // Over what is between: straight up from him at one end if it is a room, and never higher than it starts from, unless that is too low.
                 var (low, high) = (from.Y < to.Y ? from : to, from.Y < to.Y ? to : from);
-                if (sheer) { var over = low + Vector3.Up * Mathf.Min(lift, 4.5f); if (low == to) knots.Add(over); else knots.Insert(1, over); }
+                if (sheer)
+                {
+                    var over = low + Vector3.Up * Mathf.Min(lift, plumb ? 6f : 4.5f);
+                    if (low == to) knots.Add(over); else knots.Insert(1, over);
+                    // In a narrow room straight down the last piece, or the bend would take it through the wall beside it.
+                    if (plumb) { if (low == to) knots.Add(low.Lerp(over, 0.5f)); else knots.Insert(1, low.Lerp(over, 0.5f)); }
+                }
                 else if (lift > 0) knots.Add(knots[^1].Lerp(to, 0.6f) with { Y = Mathf.Max(Mathf.Max(knots[^1].Y, to.Y) * 0.5f + Mathf.Min(knots[^1].Y, to.Y) * 0.5f, low.Y + lift) });
                 knots.Add(to);
                 var way = Curve(knots);
-                found ??= way;
-                if (!Free(way)) continue;
-                Ways += $" {f.Leg} {lift:0.#}{(sheer ? " sheer" : "")}";
+                if (!Free(way, wall)) continue;
+                Ways += $" {f.Leg} {lift:0.#}{(plumb ? " plumb" : sheer ? " sheer" : "")}";
                 return Measured(way);
             }
         }
-        // None is clear, as where the lens stands between two walls and a lamp: then high over it all, which at worst is a moment in a wall and not a minute's search.
         Ways += $" {f.Leg} NONE CLEAR ({string.Join("; ", hit.Distinct())})";
-        return Measured(found!);
+        return null;
 
-        bool Free(Vector3[] way)
+        bool Free(Vector3[] way, float wall)
         {
             for (var i = 1; i < way.Length; i++)
             {
@@ -218,7 +244,7 @@ public sealed partial class ActionCamera
                 if (b.Y < _ground(b.X, b.Z) + (near ? 0.15f : Berth) || _solids.Depth(b) > (near ? 0f : -Berth)) return Hits(b, _solids.Inside(b).Name);
                 var far = a.DistanceTo(b);
                 if (far > 0.01f && _solids.First(a, (b - a) / far, far) is not null) return Hits(b, "a thing");
-                if (_solids.Parapet(a, b)) return Hits(b, "the top of a wall");
+                if (_solids.Parapet(a, b, wall)) return Hits(b, "the top of a wall");
                 if (_solids.Roof(a, b, home) is { } roof && roof != his) return Hits(b, "the roof of " + roof);
             }
             return true;

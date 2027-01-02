@@ -418,7 +418,7 @@ public sealed partial class HudFeed
         {
             At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? Metres(way) : 0, Left = here ? null : move?.ApAfter, StillFires = !here && move is { Allowed: true } after && StillFires(me, after.ApAfter), Banked = here ? null : move?.BankAfter,
             BeforeDoor = !here && lines.Count > 0 && move is { Allowed: true } && _field.CoverOf(hex).BeforeDoor,
-            Exit = Leaving && _survey.WayOut(hex) is not null && (here ? me.Ap : move is { Allowed: true } ? move.ApAfter : (int?)null) is { } then1 ? Out(then1) : null,
+            Exit = Leaving && _survey.WayOut(hex) is not null && (here ? me.Ap : move is { Allowed: true } ? move.ApAfter : (int?)null) is { } then1 ? Out(then1, _survey.ToLeave(me.Id)) : null,
             Watchers = watchers.Select(Id).ToList(), Risks = risks, Perhaps = perhaps.Where(p => !named.Contains(p.Id ?? "")).ToList(),
             Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
             Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, _survey.Stands) : null,
@@ -430,8 +430,8 @@ public sealed partial class HudFeed
         };
     }
 
-    private (string, bool) Out(int left)
-        => left >= _survey.ToLeave ? ($"Out from here: {_survey.ToLeave} AP, {left - _survey.ToLeave} left after it", true) : ($"Too few left to leave: {_survey.ToLeave} AP, he would have {left}", false);
+    private (string, bool) Out(int left, int leaving)
+        => left >= leaving ? ($"Out from here: {leaving} AP, {left - leaving} left after it", true) : ($"Too few left to leave: {leaving} AP, he would have {left}", false);
 
     /// <summary>Whether he could look past something there with little of himself showing: worth knowing before he goes, and nothing in the picture tells it.</summary>
     private string? Leans(Hex hex, Stance stance)
@@ -738,14 +738,14 @@ public sealed partial class HudFeed
     /// <summary>In how many turns he is out, walking: this one counts with what he has left of it.</summary>
     private string Turns(OwnState who, WayOut way)
     {
-        var more = way.Cost + _survey.ToLeave - who.Ap;
+        var more = way.Cost + _survey.ToLeave(who.Id) - who.Ap;
         return more <= 0 ? "this turn" : $"{1 + (more + Soldier.FullTurn - 1) / Soldier.FullTurn} turns";
     }
 
     /// <summary>Who stands where he can leave and has the points, once the core is ours: to end the turn there is most likely a slip.</summary>
     private string? MayLeave()
         => _stage.Turn != Side.Player || _stage.Mission is not { Core: CoreState.Carried or CoreState.Out } ? null
-            : _stage.Own.FirstOrDefault(o => o is { InPlay: true, Acted: false } && o.Ap >= _survey.ToLeave && _survey.WayOut(o.Hex) is not null)?.Name;
+            : _stage.Own.FirstOrDefault(o => o is { InPlay: true, Acted: false } && o.Ap >= _survey.ToLeave(o.Id) && _survey.WayOut(o.Hex) is not null)?.Name;
 
     private MissionView? Mission()
     {

@@ -79,8 +79,18 @@ public sealed partial class Playback
                     || target is not null && ((!hits || kills) && action.CloseOn(target, shooter.Chest, kills) || hits && action.CloseOnHit(target, shooter.Chest)))) return false;
                 Note($"{(close ? "close wanted, " : "")}{(s.Leaning ? "leaning, " : "")}{action.Told}; {(kills ? "kill" : "shot")} of {(ours ? "ours" : "theirs")} at {shooter.Chest.DistanceTo(at):0} m");
                 _hud.CutTo(Tell(s, new List<ShotFired> { s }, false));
-                // Long enough to read who fires at whom.
-                Hold(0.35);
+                // Long enough to read who fires at whom. Whoever has ducked meanwhile behind what he stands at is gone to, for a hit belongs to somebody who is seen.
+                Hold(0.35, () =>
+                {
+                    if (!hits || target is not { } struck || !action.Loses(struck)) return;
+                    // Two pictures in a fifth of a second would be a flicker: each is there long enough to be read.
+                    HoldUntil(() => action.Since > 0.5f || !action.Holding, 2 * Rate, () =>
+                    {
+                        if (!action.Loses(struck) || !action.CloseOnHit(struck, shooter.Chest)) return;
+                        Note($"{action.Told}; he has ducked, so to him");
+                        Hold(0.3 * Rate);
+                    });
+                });
                 return true;
             case Knifed k when Drawn(k.By) is { } hand && Drawn(k.Soldier) is { Down: false } other:
                 if (!action.Beside(hand, other)) { Note($"no cut: {action.Told}; {(k.Down ? "knife" : "knife that fails")}"); return false; }
@@ -212,14 +222,21 @@ public sealed partial class Playback
     private void SeesItBurst(Vector3 from, Vector3 to)
     {
         if (Action is not { } action || Hurrying || Instant || _waiting.Count == 0) return;
-        // Those it hurts first, and of them those it kills; if it hurts nobody, whoever had it fall beside him.
+        // Those it hurts first, and of them those it kills; if it hurts nobody, whoever had it fall beside him, and not behind a wall.
         var comes = _waiting.TakeWhile(w => w is not Snapshot).ToList();
-        var near = _cast.All.Where(a => !a.Down && Seen(a.Id) && a.Feet.DistanceTo(to) < 6f)
-            .OrderBy(a => comes.Any(c => c is WentDown { FoundSo: false } d && d.Soldier == a.Id) ? 0 : comes.Any(c => c is Hurt h && h.Soldier == a.Id) ? 1 : 2).ThenBy(a => a.Feet.DistanceTo(to)).ToList();
-        if (near.Count == 0 || comes.OfType<GrenadeBurst>().FirstOrDefault() is not { } bang) return;
+        var ranked = _cast.All.Where(a => !a.Down && Seen(a.Id) && a.Feet.DistanceTo(to) < 6f)
+            .Select(a => (Man: a, Rank: comes.Any(c => c is WentDown { FoundSo: false } d && d.Soldier == a.Id) ? 0 : comes.Any(c => c is Hurt h && h.Soldier == a.Id) ? 1 : 2))
+            .Where(a => a.Rank < 2 || action.Reaches(to, a.Man)).OrderBy(a => a.Rank).ThenBy(a => a.Man.Feet.DistanceTo(to)).ToList();
+        var (near, harmed) = (ranked.Select(a => a.Man).ToList(), ranked.Count(a => a.Rank < 2));
+        if (comes.OfType<GrenadeBurst>().FirstOrDefault() is not { } bang) return;
+        if (near.Count == 0)
+        {
+            Note($"no cut: grenade at {to:0.0} that reaches nobody in sight");
+            return;
+        }
         action.Told = "";
         _ofBurst = true;
-        var any = action.Burst(to, from, near.Take(3).ToList(), _effects.HazeToCome(to, (float)bang.Radius));
-        Note(any ? $"{action.Told}; grenade among {near.Count}, of {action.Of!.Id}{(action.Opens is { } home ? $", {home} open" : "")}" : $"no cut: {action.Told}; grenade among {near.Count}");
+        var any = action.Burst(to, from, near.Take(3).ToList(), harmed, _effects.HazeToCome(to, (float)bang.Radius));
+        Note(any ? $"{action.Told}; grenade among {near.Count}, {harmed} hurt, of {action.Of!.Id}{(action.Opens is { } home ? $", {home} open" : "")}" : $"no cut: {action.Told}; grenade among {near.Count}, {harmed} hurt");
     }
 }

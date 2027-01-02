@@ -267,14 +267,14 @@ public sealed class Solids : IRoom
     }
 
     /// <summary>Whether a line goes through the top of an outer wall, which stands a little over its roof and is no box: with the roof off it is there all the same.</summary>
-    public bool Parapet(Vector3 a, Vector3 b)
+    public bool Parapet(Vector3 a, Vector3 b, float room)
     {
         Vector2 start = new(a.X, a.Z), end = new(b.X, b.Z);
         foreach (var (_, outline, round, top) in _buildings)
         {
             if (Math.Max(a.Y, b.Y) < top - 0.8f || Math.Min(a.Y, b.Y) > top + 1f || !round.Grow(0.5f).Intersects(new Rect2(start, Vector2.Zero).Expand(end).Grow(0.05f))) continue;
             for (var i = 0; i < outline.Length; i++)
-                if (Geometry2D.GetClosestPointsBetweenSegments(start, end, outline[i], outline[(i + 1) % outline.Length]) is { Length: 2 } near && near[0].DistanceTo(near[1]) < 0.4f) return true;
+                if (Geometry2D.GetClosestPointsBetweenSegments(start, end, outline[i], outline[(i + 1) % outline.Length]) is { Length: 2 } near && near[0].DistanceTo(near[1]) < room) return true;
         }
         return false;
     }
