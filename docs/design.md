@@ -2,142 +2,72 @@
 
 Marks: **[Jeff]** they said it, settled. **[trial]** agreed as a start, may change. **[ours]** our choice, for Jeff to review.
 
+**Since 1 January 2027 this is a game close to classic XCOM 2** [Jeff: "I think there is a good game here ... but not the game I want to make. I want it to
+feel closer to classic XCOM2"]. The game before it (his own eyes, initiative, walking by hand) is on tag `tonight-joined-14h`; its rules are in that
+tag's design.md. Where a section further down still speaks of it, this part wins.
+
 ## The idea
 
-A squad tactics game whose improvement on the genre is **how enemies behave** [Jeff]. The two things to avoid:
+Squad tactics on a grid, seen from above, our turn and then theirs. What sets it apart is **how enemies behave** [Jeff]: "Keep the realistic enemy unit
+behavior ... still no random mob pulls". So never:
 
-- You sneak up on an enemy, and the moment you see them they see you.
-- Enemies oblivious to the war happening next door, until you step in the wrong place and fight a legion.
+- a group that wakes as one and gets a free move because you came near;
+- enemies oblivious to the war next door, until you step in the wrong place and fight a legion.
 
-It is **not a stealth game** [Jeff], but awareness is a major component. Fighting is expected; who knows what decides
-how the fight goes. Each unit has its own field of view, awareness and place in the turn order [Jeff]. It is an
-action-point game that **rewards caution and punishes hasty orders** [Jeff].
+It is not a stealth game [Jeff], but you begin unseen and choose the first blow. Theme: science fiction, about 2060, worn and photographic [Jeff].
 
-Theme: science fiction, about the year 2060, worn and photographic [Jeff, 2026-12-27]; energy and kinetic weapons side by side [Jeff].
+## Turns [Jeff: "Classic our turn / enemy turn"]
 
-### How a contact should play [Jeff: "fine for now"]
-1. You see a guard. His mind is off duty, so he is slow to notice, and you get time to act on it.
-2. Each step in his view builds his suspicion. He pauses, turns, then comes to look.
-3. You fire. Everyone in earshot knows there is a fight and roughly where, not where each soldier is.
-4. They react by job: one holds his post, one takes cover, a team moves to flank. They arrive when they have had time
-   to walk there.
-5. Break contact and they search where they last saw you.
+- **Our turn**: all of ours have 100 AP. Any of them, in any order, switching freely, each spending a part now and a part later. It ends for all at once, by
+  the button or when nobody can do anything more and the player confirms.
+- **Their turn**: the guards act one after another, those who are fighting or nearest first, then the rest. What the squad does not see or hear takes
+  no time on the screen beyond a short "enemy turn" [ours]; what it sees is shown from the camera above.
+- The AP stay, and the 1 m hex [Jeff: "for now ... can adjust later"]. 1 AP is still a tenth of a second, so what is late or in time inside a turn is as before.
+- No initiative. Skill shows in the price of actions.
+- **Out of turn as it was** [Jeff: "keep current for now"]: 70 % of what is left when the turn ends is banked and spent in the other side's turn: overwatch,
+  ambush, surprise, and the question to the player when one of theirs has a real choice. See "Acting out of turn".
 
-## Scale
+## The grid [Jeff: "Make the grid more apparent"]
 
-A hex is 1 m, centre to centre; one soldier standing or crouching fills it. 100 action points (AP) is a turn and stands
-for ten seconds, so **1 AP is a tenth of a second**. A stride is 5 AP. The grid is how the game works, not something it
-shows [Jeff]: walls, buildings and props stand at any angle and size, and the hexes work underneath.
+Hexes of 1 m, one soldier each, and nobody stands anywhere else: no walking by hand. The screen shows them [trial]:
+- thin hex lines over all the ground the chosen soldier can reach, fading out beyond it, and the hex under the pointer plainly;
+- two borders: as far as he can go and still fire a standard shot, and as far as he can go at all;
+- the path, its price and what is left;
+- on the hex pointed at and those round it, a shield for each side that has cover: half or full.
 
-One of ours who is walked by hand keeps to no hexes [Jeff]: he goes to any spot, at any angle, pays for the metres, slides along walls and round people,
-and is seen, heard and shot at where he really stands. Guards go by hexes for now, and what anybody remembers of an opponent is a hex.
+Walls and things still stand at any angle; a hex is free or it is not, and what is drawn must make plain which.
 
-Stances: standing (eye 1.65, body 1.80 m) and crouching (eye 1.10, body 1.25; strides cost 1.6 times; changing costs 8).
-No prone for now [ours].
+## Cover [Jeff: yes to half and full cover with shields]
 
-Nobody walks through anybody [Jeff]. A way goes round a friend if that is no more than about two hexes longer; in a passage he squeezes past, for 4 points. One
-who has fallen is walked round or stepped over, and nobody ends his walk on him. Whoever puts his hand to a door, a switch or the core turns to it first, within
-its price, so that he looks in as the door opens [Jeff].
+Each of the six sides of a hex gives **none, half or full** cover: something up to 1.35 m high close by is half, anything higher is full [trial].
+- Against a shooter it is the side towards him that counts (two sides when he stands between them: the better one). No cover towards him: **flanked**, and it is said so in yellow.
+- Chance to hit = what the weapon and mode do at that range, less 20 points behind half cover and 40 behind full, less 10 more if the target crouches in cover
+  [trial], between 5 and 95 %. High ground helps by 10. A friend in the line takes his share as decided ("May hit Reyes 35%") [Jeff].
+- There is a shot only if there is a line: geometry decides that as before, leaning out at corners included, whoever stands at a corner in full cover can be shot and can shoot.
+- The same numbers for both sides, and the panel lists them: "Standard 75, half cover -20, height +10".
 
-The ways out are 8 m wide, and all the ground beyond them toward the edge of the map counts as well [Jeff].
+## Sight [Jeff: "squad based visible enemies (but unit based shooting solution)"]
 
-## Turn order
+- **Whoever one of ours sees, all see**: he is drawn solid, with his health and his state, whoever is chosen.
+- Ours see all round, at once, whatever they have a line to within 40 m [trial]. No building up of certainty, no facing for ours.
+- **A shot needs the shooter's own line.** An enemy in the squad's sight whom the chosen man cannot hit is shown greyed in the row of targets, with the reason.
+- Nobody sees him any more: his faded figure stays where he was last seen, with how long ago, until somebody has seen the place empty. Heard only: a sound marker.
+- The ground is always clear: no fog of war [Jeff].
 
-Individual initiative: everybody acts once a round, in an order rerolled each round from skill plus a little luck, shown on
-screen [Jeff: "yes, mostly"]. The strip shows only units the squad knows about, and never leaks how many it does not.
-A quick soldier pays less for some actions, as a skill [Jeff].
+## What they know [Jeff: "Simplify the awareness system"]
 
-Time the squad sees nothing of **passes on screen** instead of being leapt over: the mission clock and the strip run on through it, about a second
-or two, longer when more time went by [Jeff missed the sense of it]. How long depends on the clock alone, never on who acted.
+Each guard is in one of three states, shown over his head, and it is his own: **unaware, suspicious, alerted**.
 
-A move, once ordered, **runs to its end** even if the soldier spots somebody on the way [Jeff].
-
-If he comes upon somebody new on his way and can still see him from where he stops, he ends the move facing him, at no cost, but only if that is
-the one opponent in sight [Jeff]. New means not in his own view as the move began. He can still be turned afterwards. The same for both sides, but not
-for somebody relaxed.
-
-## Sight
-
-Sight is geometry: lines from the eye to several points on the body, through ground, walls and props. The share that gets
-through is the **exposure** (0 to 1). Cover is what is not exposed. Glass and energy fences are seen through but stop
-kinetic rounds as their material says. Facing matters: 120° watched properly, out to 200° in the corner of the eye, almost
-nothing behind.
-
-**Leaning.** A soldier right beside a corner, or crouched close behind a low wall, looks and shoots past it with only about a fifth of the body
-showing; somebody standing farther back gets no such help, and guards do it too [Jeff]. How it is done [trial]:
-- "Right beside" is a corner within 0.95 m of where he stands: the end of a wall or prop, a door frame, the corner of a building. Over the top it is
-  something no higher than 1.35 m, and only crouching. The head has to have room there and a free way to it.
-- He takes whichever is the clearly better look at that one opponent, from where he stands or leaning. Then his head and shoulder show there, a share of
-  0.2, seen and as a target, unless more of him shows anyway. The line to the head must itself be open.
-- Only somebody Alert or in Combat leans, and only within the 120° he faces. Relaxed and wary guards do not, so they can still be crept up on, and
-  somebody hiding at a corner who faces away from it is not given away. Somebody who takes aim turns to it, and so may always lean for it.
-- He leans at every step of a move as well as at its end.
-- Grenades and smoke are thrown round corners too [Jeff], ours and theirs. How it is done [trial]: from where he stands if any arc goes, the usual one
-  (3 m) first, flatter under a roof, higher (to 7 m) over something close by; only if none does, leaning out. The throw turns him, so his facing does
-  not matter. Nothing goes through a roof, a deck, a wall or glass, and nothing bounces.
-
-**There is no fog of war on the ground** [Jeff: "abandon all of that"]. The ground is always clear [trial]:
-- an enemy the active soldier sees is drawn solid;
-- one only a squadmate sees is an outline;
-- one the squad has recognised and does not see now always has one sign: a flat faded figure of a standing man at the best place known, with his
-  name and how old the news is ("seen 2 rounds ago"). It pales with age. If he is heard elsewhere the same figure goes there, with a ring as wide
-  as the doubt. It has no weapon and no front, because which way he faces now is not known, and it cannot be aimed at [trial];
-- somebody never recognised is a "movement" or "sound" marker, not a figure: somebody, we do not know who [trial];
-- pointing at a hex draws lines from there to every known enemy who could see you there.
-
-**How far he can shoot and see** is drawn as the way he can go is, on Z, and by itself while a shot, overwatch or an ambush is chosen [trial, for
-Jeff: "movement range is shown really clear but sight and shooting range not so much"]. Violet, in bands by the chance of his shot at a man standing
-there: 55% and up, 25% and up, hardly any; past them pale strokes where he only sees. It is the rules' own chance with walls and cover in it, and is
-reckoned from the end of the move being pointed at. The walking range is put away meanwhile. Light only: nothing out of sight is darkened.
-
-On the enemy's turn you see whatever any of your soldiers sees [Jeff].
-
-**Seeing with the soldier** [Jeff, 27 December; beside the free camera, which is still the default]: tight behind his head, helmet and shoulder at the edge
-of the picture, and locked. "The player sees what the unit sees": it turns only when he does, aims or walks; no hand moves it. At the side of the
-picture the pointer has him turn his head, up to 60 degrees and for nothing, until it leaves there [ours]. An enemy only a mate sees
-is not in the picture, only his mark by radio; roofs and walls stay whole. With a wall close behind him it comes nearer, at the last to his own eyes.
-From man to man it cuts. On the enemy's turn it stays with whoever of ours sees best, never goes to the enemy, and does not stir for what nobody saw.
-The player hears with him too [Jeff's "what the unit sees", taken on; ours in detail]: from where his head is and as it turns, through walls and by open doors, with
-his own cloth, boots and breath close by. A noise only another of ours heard is in the log and not in his ears; what he heard comes from where he takes it to be.
-
-## Noticing
-
-Every unit keeps a **contact** on each opponent: a certainty from 0 up, where he last was, how it was learned, how old it is.
-Rungs: suspicious 25, searching 50, alerted 75, engaged 100. The same rules bind both sides [Jeff]; your squad simply starts
-alert, and bored guards do not.
-
-- **Noticing happens as things happen, not on the watcher's turn.** Each step of a move gives everybody with a view of it a
-  look worth its duration. Someone standing still is looked at as each observer's own turn ends.
-- A look is worth: time × exposure × distance × facing × how conspicuous the target is (stance, moving, firing) × the
-  observer's **alertness** (relaxed, wary, alert, combat).
-- Feel to aim for: a relaxed guard ahead of you at 30 m lets you cross 10 to 15 m before he is suspicious; at 8 m, facing you, he
-  has you within a few strides; from behind, he does not notice until you are nearly on him or he hears you. A soldier in combat
-  sees a man in the open at 40 m at once.
-- **Sound** is immediate and gives a place, not a view, blurred by distance. Footsteps carry a few metres, a crouched walk
-  less; a kinetic shot is heard over the whole map, but past about 35 m only as "shooting, that way"; an energy shot carries a short way but its beam shows the shooter to anyone
-  looking.
-- Certainty decays when nothing confirms it. An alerted unit never goes back to relaxed.
-- A relaxed man gets no further than "searching" about somebody new within one turn, unless he is shot at, told, or bumped into. From
-  a lit room into the dark, beyond 8 m, he notices half as well [ours].
-- **Whoever is alert or fighting turns his head** [Jeff, 27 December 2026: "Enemies lost sight of too easy. This enemy should be trivial to see"]. He takes in
-  240 degrees, makes out a man in the open within 40 m in about 25 points, and keeps in view whom he has once made out for as long as there is a line,
-  even behind him. A new man behind him is only something that moves. What breaks sight is walls, cover, smoke, light and distance, not the way his feet
-  point. Both sides; relaxed and wary guards are as before, so creeping up on them works. To shoot behind him he turns, and pays for it.
-- **Something that only moved** (under 50) is a place, out by one or two hexes, and nothing else: not which way he looks, nor how he stands [Jeff: "Is this
-  leaking info about the enemy position?"]. The screen may say that somebody there might see you, never that he does. The same of a man last seen a round ago.
-- A soldier who is alert, has the place before him or to his side and a clear line within 40 m makes out at once whoever a mate has in view [ours].
-- Within 4 m, somebody alert knows of a man all round him, without turning. Somebody relaxed does not, and can be crept up on [ours, after
-  Jeff found a man right beside him unseen].
-- A known man on a fixed post stays as a faint mark, and in the forecasts, until somebody has seen the place empty [ours].
-- A man killed where none of ours could see goes on being reckoned with: his mark, his place in the turn order and in the forecast of a grenade stay as they
-  would for one who lives, and fade as his would, until somebody finds him [ours, after a play-test]. A cry says neither who nor how badly, but if he is
-  known to be about, his mark moves to where it came from. So does a voice.
-- What is left of an opponent is reckoned by the state he was in when last seen, whoever hurt him and whenever [ours].
-- A burst, a body or a broken pane tells where *it* is, never where the one who caused it stands.
-
-**Knowing his mind** [Jeff]. As your certainty about an enemy grows, so does what you know of *his* awareness: first a shape,
-then who he is, then what he is doing, then whether he has noticed anyone, and whom. A man hidden in a tower who watches an enemy
-cross a field knows he has no idea. The screen shows words and a marker for where he thinks you are, never his numbers.
+- Every guard looks 120 degrees to his front. **Alerted at once** by one of ours within 12 m before him, or 3 m all round; **suspicious** by one within 25 m before him. Crouched
+  or creeping: 7 and 15 m. Looking out of a lit room into the dark: half. It counts at every step and at the end of our turn. No dice, no build-up over single points [all trial].
+- As long as nobody is alerted the squad is **hidden**, and the hexes where a known guard would notice the chosen man are marked on the ground, red and yellow, for the
+  pace he is set to. What is marked is what happens; a guard nobody has found yet marks nothing, and the screen says no more than that.
+- **Suspicious**: he stops, looks that way, then goes to see, tells the next man only if he finds something. Finds nothing for two turns: back to his post, and wary from then on (he notices at 1.5 times the distance).
+- **Alerted**: he has seen one of ours, was shot at, found a body, or was told. He acts on what he knows: where he saw, heard or was told somebody is, never on where they are.
+- Nobody is alerted because another is, but only by what reaches him: a shout (25 m), the radio, shots and blasts, the siren. That takes the caller his points and can be stopped.
+  So a fight draws them in by ones and twos, as they hear of it and have walked there; some hold their posts.
+- Alerted guards see ours as ours see them: all round, 40 m, with a line.
+- Shots at somebody unaware: no cover counts for him, and the quiet ways work as before (knife, silenced pistol, gas).
 
 ## Passing it on
 
@@ -160,10 +90,8 @@ What arrives is second hand: a rough place at a share of the caller's certainty.
 
 ## Acting out of turn
 
-Taken from version 1 [Jeff: "as per old system"]. **Unspent points are banked at the end of a turn (70%) and spent during
-other people's moves, on one clock: AP are time.** A move is committed and known; a reaction that starts at tick *t* and
-costs *k* lands at *t + k*, against wherever the mover is by then. A snap shot catches a runner in the open; an aimed one may
-land after he reaches cover.
+**Unspent points are banked at the end of a turn (70%) and spent in the other side's turn: AP are time.** A move is committed; a reaction that starts at
+tick *t* and costs *k* lands at *t + k*, against wherever the mover is by then.
 
 - **Surprise**: a contact crossing into being noticed. Everyone has it. Half the bank, a beat late: fire, turn, crouch, call it in.
 - **Overwatch**: declared arc (60/120/180°), the whole bank, on time, with an aim bonus for a narrow arc.
