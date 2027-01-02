@@ -141,7 +141,7 @@ public sealed partial class HandTest
     private static string InWords(object of, int deep)
     {
         var all = new List<string>();
-        foreach (var p in of.GetType().GetProperties().Where(p => p.GetIndexParameters().Length == 0 && p.Name is not ("EqualityContract" or "Portrait")))
+        foreach (var p in of.GetType().GetProperties().Where(p => p.GetIndexParameters().Length == 0 && p.Name != "EqualityContract" && !p.Name.EndsWith("Portrait")))
         {
             var value = p.GetValue(of);
             if (value is null or false or "" or 0 or 0f) continue;

@@ -33,8 +33,8 @@ public sealed partial class HudFeed
         {
             var by = _survey.HalfSeen(own.Id).Where(n => How(n.Guard) != Known.Stranger).OrderByDescending(n => n.InView).ToList();
             _halfBy[own.Id] = Ids(by.Select(n => n.Guard));
-            _half[own.Id] = by.Count == 0 ? null : by.Count > 1 ? $"{_stage.NameOf(by[0].Guard)} and {by.Count - 1} more half see him"
-                : by[0].InView ? $"{_stage.NameOf(by[0].Guard)} half sees him" : $"{_stage.NameOf(by[0].Guard)} half sees him if still there";
+            _half[own.Id] = by.Count == 0 ? null : by.Count > 1 ? $"{Playback.Capital(_stage.Called(by[0].Guard))} and {by.Count - 1} more half see him"
+                : by[0].InView ? $"{Playback.Capital(_stage.Called(by[0].Guard))} half sees him" : $"{Playback.Capital(_stage.Called(by[0].Guard))} half sees him if still there";
         }
     }
 
@@ -48,7 +48,7 @@ public sealed partial class HudFeed
 
     private string? HalfSeen(OwnState o)
         => !_stage.Hidden ? null : _half.GetValueOrDefault(o.Id)
-            ?? (_stage.Contacts.FirstOrDefault(c => c is { InView: true, Mind.Awareness: Rules.Battles.Awareness.Suspicious } && c.Mind.ThinksOf == o.Id) is { } one ? $"{_stage.NameOf(one.Subject)} suspects him" : null);
+            ?? (_stage.Contacts.FirstOrDefault(c => c is { InView: true, Mind.Awareness: Rules.Battles.Awareness.Suspicious } && c.Mind.ThinksOf == o.Id) is { } one ? $"{Playback.Capital(_stage.Called(one.Subject))} suspects him" : null);
 
     private IReadOnlyList<MemberView> Team(Dictionary<int, (Notice Notice, List<string> By, string? Words)> sights)
         => _stage.Own.OrderBy(o => o.Id).Select(o => new MemberView

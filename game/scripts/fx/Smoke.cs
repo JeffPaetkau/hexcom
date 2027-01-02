@@ -64,25 +64,40 @@ internal sealed partial class SmokeCloud : MeshInstance3D
     /// <summary>The noise all clouds are cut from: asked for early, or the first of them waits for it.</summary>
     public static ImageTexture3D Billows() => Noise.Value;
 
-    public void Place(Vector3 centre, float radius, float height, Func<float, float, bool> over, Func<float, float, float>? ground, bool thin, bool grown)
+    public void Place(Vector3 centre, float radius, float height, Func<float, float, bool> over, Func<float, float, float>? ground, bool thin, bool grown, Func<float, float, float>? solid = null)
     {
-        var shape = SmokeShape.Of(centre, radius, over);
-        var data = new float[shape.Side * shape.Side * 2];
+        (_gas, _over, _centre, _height) = (_growing == Creeping, over, centre, height);
+        // The rules tell it in squares that end short of a wall. It goes up to the face of it, and into it, where nobody sees that; but not out on the far side.
+        bool UpToWalls(float x, float z)
+        {
+            if (over(x, z)) return true;
+            var deep = solid!(x, z);
+            if (deep < -0.30f) return false;
+            for (var i = 0; i < 8; i++)
+            {
+                var (dz, dx) = MathF.SinCos(i * Mathf.Tau / 8f);
+                if (!over(x + dx * 0.38f, z + dz * 0.38f)) continue;
+                if (deep > 0f || solid(x + dx * 0.13f, z + dz * 0.13f) <= 0f && solid(x + dx * 0.26f, z + dz * 0.26f) <= 0f) return true;
+            }
+            return false;
+        }
+        var shape = SmokeShape.Of(centre, radius, solid is null ? over : UpToWalls);
+        var data = new Half[shape.Side * shape.Side * 2];       // whole ones the card takes four times as long over
         float lowest = 0f, highest = 0f;
         for (var y = 0; y < shape.Side; y++)
             for (var x = 0; x < shape.Side; x++)
             {
                 var i = y * shape.Side + x;
                 var floor = ground?.Invoke(shape.Area.Position.X + (x + 0.5f) * shape.Area.Size.X / shape.Side, shape.Area.Position.Y + (y + 0.5f) * shape.Area.Size.Y / shape.Side) - centre.Y ?? 0f;
-                data[i * 2] = shape.Inside[i];
+                data[i * 2] = (Half)shape.Inside[i];
                 if (Math.Abs(floor) > 1.3f) floor = 0f;      // on a roof or a deck the ground below is not its floor
-                data[i * 2 + 1] = floor;
+                data[i * 2 + 1] = (Half)floor;
                 if (shape.Inside[i] <= 0f) continue;
                 lowest = Math.Min(lowest, floor);
                 highest = Math.Max(highest, floor);
             }
 
-        _look.SetShaderParameter("shape", ImageTexture.CreateFromImage(Image.CreateFromData(shape.Side, shape.Side, false, Image.Format.Rgf, MemoryMarshal.AsBytes(data.AsSpan()))));
+        _look.SetShaderParameter("shape", ImageTexture.CreateFromImage(Image.CreateFromData(shape.Side, shape.Side, false, Image.Format.Rgh, MemoryMarshal.AsBytes(data.AsSpan()))));
         _look.SetShaderParameter("floors", new Vector2(lowest, highest));
         _look.SetShaderParameter("billows", Billows());
         _look.SetShaderParameter("area", new Vector4(shape.Area.Position.X, shape.Area.Position.Y, shape.Area.Size.X, shape.Area.Size.Y));
@@ -95,6 +110,16 @@ internal sealed partial class SmokeCloud : MeshInstance3D
         _age = centre.X * 3.1f + centre.Z * 1.7f;       // so no two look the same
         Tick(0f);
     }
+
+    private bool _gas;
+    private Func<float, float, bool>? _over;
+    private Vector3 _centre;
+    private float _height;
+
+    /// <summary>How much of the light it takes at a place, to the metre. Gas lies low and can be looked through.</summary>
+    /// <param name="soon">As it is when it has grown.</param>
+    public float Thick(Vector3 at, bool soon = false)
+        => at.Y < _centre.Y - 0.5f || at.Y > _centre.Y + _height || _over?.Invoke(at.X, at.Z) != true ? 0 : (_gas ? 0.25f : 1.4f) * _density * (soon ? 1f : _grown) * Mathf.Max(0f, 1f - _going);
 
     public const float SmokeThin = 0.4f;
 

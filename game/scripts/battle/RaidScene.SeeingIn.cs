@@ -49,7 +49,11 @@ public partial class RaidScene
             var (opens, sinks) = (was.Goes(open || low, pointed, delta), lower.Goes(low, false, delta));
             _reasons[building.Id] = (was, lower);
             // Through somebody's own eyes, or close past his shoulder, roofs and walls are whole.
-            if (_camera.Holder is { Holding: true }) continue;
+            if (_camera.Holder is { Holding: true })
+            {
+                if (_action?.Opens == building.Id) _openBuildings.Add(building.Id);
+                continue;
+            }
             if (opens) _openBuildings.Add(building.Id);
             if (sinks) _lowBuildings.Add(building.Id);
         }

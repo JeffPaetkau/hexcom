@@ -56,6 +56,7 @@ public partial class Sound
     public void ListenWith(Ears his)
     {
         _placed = true;
+        _near = false;
         if (_muted) return;
         if (_he?.Who != his.Who)
         {

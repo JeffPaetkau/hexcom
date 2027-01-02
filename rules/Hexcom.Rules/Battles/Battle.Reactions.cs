@@ -169,11 +169,10 @@ public sealed partial class Battle
             Clock = Math.Max(Clock, began);
             if (to.Door is not null && Field.ShutBetween(from.Hex, to.Hex) is { } between)
             {
-                // The door comes first: it is open now, and there he stands.
+                // The door comes first: it is open now, and there he stands. The time for it is in the step he was about to take, and has gone by.
                 var price = s.Stats.Costs.Handle(Rules.Prices.Door);
                 back = Math.Max(0, back - price);
-                Clock += price;
-                MoveDoor(s, between, DoorState.Open, Clock);
+                MoveDoor(s, between, DoorState.Open, Math.Min(Clock, began + price));
             }
 
             GiveBack(run, back);

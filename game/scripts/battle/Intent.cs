@@ -514,11 +514,12 @@ public sealed partial class Intent : Node
         };
 
         var lying = _stage.Own.Any(o => o.Held is { Ambush: true } && o.InPlay);
-        if (lying && targets.Count > 0)
+        // The next of ours can still join them; the signal is for one who lies there himself, or can no longer.
+        if (lying && targets.Count > 0 && (me.Held is { Ambush: true } || trap.Refusal is not null))
             yield return new ActionView
             {
                 Id = "spring", Kind = ActionKind.Ambush, Name = "Spring ambush", Refusal = _survey.Plan(new SpringAmbushOrder(targets[0])).Refusal,
-                Detail = "Give the signal: everybody lying in wait who can see him fires at once.",
+                Detail = "Give the signal: all the others lying in wait who can see him fire at once. He himself can still shoot after it.",
             };
         else
             yield return new ActionView
@@ -658,7 +659,25 @@ public sealed partial class Intent : Node
     }
 
     /// <summary>The place on the ground, or on a deck, that a point of the screen shows. What stands on it is not in the way.</summary>
-    public Vector3? Meant(Vector2 screen) => OnDeck(_camera.Lens.ProjectRayOrigin(screen), _camera.Lens.ProjectRayNormal(screen)) ?? _camera.GroundUnder(screen);
+    public Vector3? Meant(Vector2 screen)
+    {
+        var (origin, way) = (_camera.Lens.ProjectRayOrigin(screen), _camera.Lens.ProjectRayNormal(screen));
+        return OnDeck(origin, way) ?? (_camera.GroundUnder(screen) is { } rough ? Exactly(origin, way, rough) : null);
+    }
+
+    /// <summary>The camera goes by the rules' grid of heights, which cuts the edge of a bank; the ground as it is drawn is looked for close to what that says.</summary>
+    private Vector3 Exactly(Vector3 origin, Vector3 way, Vector3 rough)
+    {
+        float Above(float at) { var p = origin + way * at; return p.Y - _site.GroundAt(p.X, p.Z); }
+        var about = origin.DistanceTo(rough);
+        for (float at = Math.Max(0, about - 1f), last = at; at < about + 1f; last = at, at += 0.1f)
+        {
+            if (Above(at) > 0.001f) continue;
+            for (var i = 0; i < 6; i++) { var mid = (last + at) / 2; if (Above(mid) > 0.001f) last = mid; else at = mid; }
+            return origin + way * at;
+        }
+        return rough;
+    }
 
     /// <summary>What a guard the squad has found would make of him there.</summary>
     public Rules.Battles.NoticeLevel NoticedAt(Hex hex) => _survey.Noticed.GetValueOrDefault(hex, Rules.Battles.NoticeLevel.Nothing);

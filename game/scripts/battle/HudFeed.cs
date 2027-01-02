@@ -261,8 +261,8 @@ public sealed partial class HudFeed
             reasons.AddRange(shot.Terms.Select(t => new ChanceReason(t.Label, t.Points)));
             if (!ReferenceEquals(me.Weapon, w)) reasons.Add(new ChanceReason(_intent.Pistol ? "Drawing it is in the price" : "Taking the rifle back is in the price"));
         }
-        // Whom of ours it may hit has a line of its own.
-        if (plan.Warning is { } warning && !(MatesOf(shot) is not null && warning.StartsWith("May hit "))) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
+        // Whom of ours it may hit has a line of its own, and so has the glass.
+        if (plan.Warning is { } warning && !OnlyGlass(shot) && !(MatesOf(shot) is not null && warning.StartsWith("May hit "))) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
 
         var gives = new List<GivesAway>();
         if (w.Family == Rules.Battles.WeaponFamily.Kinetic) gives.Add(new GivesAway(GiveawayKind.Noise, w.Loudness >= 200 ? "Heard by everyone" : $"Heard out to {w.Loudness:0} m", true));
@@ -481,11 +481,11 @@ public sealed partial class HudFeed
     }
 
     /// <summary>What opening a door lets in: a line for somebody known, or a room nobody has looked into.</summary>
-    private List<string> AtTheDoor(OrderPlan plan)
+    private List<string> AtTheDoor(OrderPlan plan, IReadOnlySet<string>? named = null)
     {
         var words = new List<string>();
         if (plan.Door is not { } door) return words;
-        var those = door.Lines.Where(t => t.Chance >= 0.05 && How(t.Enemy) != Known.Stranger).ToList();
+        var those = door.Lines.Where(t => t.Chance >= 0.05 && How(t.Enemy) != Known.Stranger && named?.Contains(Id(t.Enemy)) != true).ToList();
         if (those.Count > 0)
             words.Add($"An open door {(those.Any(t => t.InView) ? "gives" : "may give")} {_stage.Called(those[0].Enemy)}{(those.Count > 1 ? $" and {those.Count - 1} more" : "")} a shot at him, {those.Max(t => t.Chance) * 100:0}%");
         if (door.Unseen) words.Add(plan.Move is null ? Unlooked : "Nobody has looked behind the door yet");
@@ -514,16 +514,20 @@ public sealed partial class HudFeed
     {
         var risks = new List<Danger>();
         var all = move.Witnesses.Where(w => w.Sees && Certain(w) && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
-        if (Back(move) is { } back) risks.Add(back);
-        if (InSights(move, true) is { } danger) risks.Add(danger);
-        risks.AddRange(AtTheDoor(move).Select(w => new Danger(w)));
+        // One man is said once, by the worst he could do: the same of him in his own turn, or through the door, is no second danger.
+        var back = Back(move);
+        if (back is not null) risks.Add(back);
+        if (InSights(move, true) is { } danger && !(back is not null && danger.Who.All(back.Who.Contains))) risks.Add(danger);
+        risks.AddRange(AtTheDoor(move, risks.SelectMany(r => r.Who).ToHashSet()).Select(w => new Danger(w)));
         if (move.Door is not { Unseen: true } && _survey.EndsBlind(move)) risks.Add(Unlooked);
         // Why the hex is yellow or red, and by whom.
         var marked = _survey.NoticedBy(hex).Where(n => How(n.Guard) != Known.Stranger).ToList();
+        // Who finds him on the way and fires does not grow suspicious at its end.
+        if (back is not null) marked.RemoveAll(n => n.Notice == Rules.Battles.NoticeLevel.Suspicious && back.Who.Contains(Id(n.Guard)));
         foreach (var group in marked.GroupBy(n => (n.Notice, n.ByEar)).OrderByDescending(g => g.Key.Notice).ThenBy(g => g.Key.ByEar)) risks.Add(Why(group.Key.Notice, group.Key.ByEar, group.ToList()));
         all.RemoveAll(id => marked.Any(n => n.Guard == id));
         all.RemoveAll(id => move.Back.Any(t => t.Enemy == id));
-        if (all.Count > 0) risks.Add(new Danger(all.Count == 1 ? $"{_stage.NameOf(all[0])} would notice on the way" : $"{all.Count} would notice on the way", DangerLevel.Noticed) { Who = Ids(all) });
+        if (all.Count > 0) risks.Add(new Danger(all.Count == 1 ? $"{Playback.Capital(_stage.Called(all[0]))} would notice on the way" : $"{all.Count} would notice on the way", DangerLevel.Noticed) { Who = Ids(all) });
         if (Survey.Band(me, move.BankAfter) == ReachBand.Spent && risks.Count < 2) risks.Add(new Danger(Little, DangerLevel.Minor));
         return risks;
     }
@@ -531,10 +535,10 @@ public sealed partial class HudFeed
     /// <summary>What a guard makes of him there: whether he hears or sees him is the difference between going slower and going round.</summary>
     private Danger Why(Rules.Battles.NoticeLevel notice, bool byEar, List<Noticed> by)
     {
-        var who = _stage.NameOf(by[0].Guard) + (by.Count > 1 ? $" and {by.Count - 1} more" : "");
+        var who = _stage.Called(by[0].Guard) + (by.Count > 1 ? $" and {by.Count - 1} more" : "");
         var still = by.Any(n => n.InView) ? "" : ", if still there";
-        if (notice == Rules.Battles.NoticeLevel.Alerted) return new Danger($"{who} would see him{still}", DangerLevel.Found) { Who = Ids(by.Select(n => n.Guard)) };
-        return new Danger(byEar ? $"Heard by {who}{still}" : $"{who} would grow suspicious{still}", DangerLevel.Noticed) { Who = Ids(by.Select(n => n.Guard)) };
+        if (notice == Rules.Battles.NoticeLevel.Alerted) return new Danger($"{Playback.Capital(who)} would see him{still}", DangerLevel.Found) { Who = Ids(by.Select(n => n.Guard)) };
+        return new Danger(byEar ? $"Heard by {who}{still}" : $"{Playback.Capital(who)} would grow suspicious{still}", DangerLevel.Noticed) { Who = Ids(by.Select(n => n.Guard)) };
     }
 
     private const string Little = "Too little left to react";

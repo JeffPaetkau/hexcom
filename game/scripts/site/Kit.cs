@@ -458,7 +458,7 @@ internal sealed class Kit
     /// </summary>
     public void Corrugated(Vector3 corner, Vector3 along, Vector3 up, Vector3 outward, Finish f, Random rng, float pitch = 0.085f, float deep = 0.011f)
     {
-        const int each = 6;
+        const int each = 5;
         var length = along.Length();
         var sheets = Mathf.Max(1, Mathf.RoundToInt(length / 0.85f));
         var step = along / length;
@@ -469,14 +469,12 @@ internal sealed class Kit
             var tone = f.Darker(0.90f + 0.16f * (float)rng.NextDouble());
             foreach (var face in new[] { 1f, -1f })
             {
-                var p = new Vector3[n + 1, 3];
+                var p = new Vector3[n + 1, 2];
                 for (var i = 0; i <= n; i++)
-                for (var j = 0; j < 3; j++)
+                for (var j = 0; j < 2; j++)
                 {
                     var x = Mathf.Lerp(from, to, i / (float)n);
-                    // It has been leaned on.
-                    var bent = j == 1 ? 0.006f * Mathf.Sin(x * 2.3f + s) : 0;
-                    p[i, j] = corner + step * x + up * (j / 2f) + Vector3.Up * rise + outward * (deep * Mathf.Sin(Mathf.Tau * x / pitch) + lie + bent + face * 0.0012f);
+                    p[i, j] = corner + step * x + up * j + Vector3.Up * rise + outward * (deep * Mathf.Sin(Mathf.Tau * x / pitch) + lie + face * 0.0012f);
                 }
                 Net(p, face > 0 ? tone : tone.Darker(0.88f), corner + along / 2 + up / 2 - outward * face * 50, wear: 0.10f);
             }
@@ -580,6 +578,9 @@ internal sealed class Kit
 
     // Out --------------------------------------------------------------------------------------------------------------------------
 
+    /// <summary>The solid parts of every mesh made, by its id, until they are fetched (<see cref="SiteView.Shapes"/>): to read them back from the card would hold it up.</summary>
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, (Vector3[] Points, int[] Order)> Shapes = new();
+
     /// <summary>The mesh: solid parts first, decals second.</summary>
     /// <param name="welded">With a bare shape of it for shadows and depth. Not for what its shader bends or cuts.</param>
     public ArrayMesh Build(Material solid, Material decals, bool welded = false)
@@ -589,14 +590,16 @@ internal sealed class Kit
         {
             var a = new Godot.Collections.Array();
             a.Resize((int)Mesh.ArrayType.Max);
-            a[(int)Mesh.ArrayType.Vertex] = _v.ToArray();
+            var (points, order) = (_v.ToArray(), _i.ToArray());
+            a[(int)Mesh.ArrayType.Vertex] = points;
             a[(int)Mesh.ArrayType.Normal] = _n.ToArray();
             a[(int)Mesh.ArrayType.Tangent] = _t.ToArray();
             a[(int)Mesh.ArrayType.Color] = _c.ToArray();
             a[(int)Mesh.ArrayType.TexUV] = _uv.ToArray();
             a[(int)Mesh.ArrayType.TexUV2] = _uv2.ToArray();
             a[(int)Mesh.ArrayType.Custom0] = _x.ToArray();
-            a[(int)Mesh.ArrayType.Index] = _i.ToArray();
+            a[(int)Mesh.ArrayType.Index] = order;
+            Shapes[mesh.GetInstanceId()] = (points, order);
             var format = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift);
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a, flags: format);
             mesh.SurfaceSetMaterial(0, solid);

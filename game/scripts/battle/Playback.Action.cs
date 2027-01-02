@@ -19,7 +19,10 @@ public sealed partial class Playback
 
     private readonly Random _cuts = new(7);
 
-    private void Note(string what) { if (EveryShot) GD.Print($"cut {Action?.Cuts}: {what}, {Action?.Blocked} without a place so far"); }
+    /// <summary>The picture is of something that bursts. In one of a shot a burst has no business: who threw it nobody saw, and its dust would hide the man.</summary>
+    private bool _ofBurst;
+
+    private void Note(string what) { if (EveryShot) GD.Print($"cut {Action?.Cuts}: {what}, {Action?.Blocked} without a place so far; the last one stayed {Action?.After:0.00} s after a fall"); }
 
     /// <summary>
     /// Nothing but what the picture is of goes on while it is somewhere else: who is alerted by a shot, sees us or comes up is told when it is back, for
@@ -39,7 +42,7 @@ public sealed partial class Playback
         return true;
 
         // Another thing altogether, with what comes of it.
-        static bool Starts(object item) => item is ShotFired { Round: <= 1 } or ShotGlimpsed or GrenadeThrown or Knifed or TurnBegan or Stepped or Reacted;
+        bool Starts(object item) => !_ofBurst && item is (GrenadeBurst or GasGrew or SmokeGrew) || item is ShotFired { Round: <= 1 } or ShotGlimpsed or GrenadeThrown or Knifed or TurnBegan or Stepped or Reacted;
     }
 
     /// <summary>A cut for what is about to be shown. True when it was made: the event begins a moment later, so that one sees first who it is.</summary>
@@ -47,6 +50,7 @@ public sealed partial class Playback
     {
         if (Action is not { } action || Hurrying || Instant) return false;
         action.Told = "";
+        _ofBurst = false;
         switch (e)
         {
             case ShotFired { Round: <= 1 } s when Drawn(s.Shooter) is { } shooter:
@@ -77,6 +81,7 @@ public sealed partial class Playback
     {
         if (Action is not { } action || Hurrying || Drawn(subject) is not { Down: false } met) return;
         action.Told = "";
+        _ofBurst = false;
         var finder = _cast.Of(observer);
         var face = action.CloseOn(met, met.Chest + Bearings.Ahead(met.Bearing) * 3f);
         if (face || finder is { Down: false } && action.OverShoulder(finder, met.Chest, null, met))
@@ -100,7 +105,15 @@ public sealed partial class Playback
     /// <summary>Something to burst is on its way there: seen from near by, if it comes down among people.</summary>
     private void SeesItBurst(Vector3 from, Vector3 to)
     {
-        if (Action is not { } action || Hurrying || Instant || !_cast.All.Any(a => !a.Down && Seen(a.Id) && a.Feet.DistanceTo(to) < 6f)) return;
-        if (action.On(to, from)) Note("grenade");
+        if (Action is not { } action || Hurrying || Instant || _waiting.Count == 0) return;
+        // Those it hurts first, and of them those it kills; if it hurts nobody, whoever had it fall beside him.
+        var comes = _waiting.TakeWhile(w => w is not Snapshot).ToList();
+        var near = _cast.All.Where(a => !a.Down && Seen(a.Id) && a.Feet.DistanceTo(to) < 6f)
+            .OrderBy(a => comes.Any(c => c is WentDown { FoundSo: false } d && d.Soldier == a.Id) ? 0 : comes.Any(c => c is Hurt h && h.Soldier == a.Id) ? 1 : 2).ThenBy(a => a.Feet.DistanceTo(to)).ToList();
+        if (near.Count == 0) return;
+        action.Told = "";
+        _ofBurst = true;
+        var any = action.Burst(to, from, near.Take(3).ToList());
+        Note(any ? $"{action.Told}; grenade among {near.Count}, of {action.Of!.Id}{(action.Opens is { } home ? $", {home} open" : "")}" : $"no cut: {action.Told}; grenade among {near.Count}");
     }
 }

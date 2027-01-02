@@ -128,10 +128,39 @@ public partial class Sound : Node
     public void Listen(Vector3 looked, Vector3 camera, string? into = null)
     {
         _placed = true;
+        if (_near) Leap(false);
         if (_he is not null) Cut(null);
         _into = into;
         Hear(looked, camera);
     }
+
+    /// <summary>The same for a lens that stands among them, as in an action shot: then the ear is at it, and a rifle two metres off is another thing than one at twenty.</summary>
+    /// <param name="building">Which one it stands in, or null under the sky.</param>
+    public void ListenAt(Transform3D lens, string? building)
+    {
+        _placed = true;
+        if (_muted) return;
+        if (_he is not null) Cut(null);
+        if (!_near) Leap(true);
+        (_into, _looked, _ear) = (building, lens.Origin, lens.Origin);
+        var ahead = (-lens.Basis.Z) with { Y = 0f };
+        Put(new Transform3D(ahead.LengthSquared() < 0.01f ? Basis.Identity : Basis.LookingAt(ahead.Normalized()), _ear));
+    }
+
+    private bool _near;
+
+    /// <summary>From above to a place among them or back: cut in the picture, but slid over in the ear, or it clicks.</summary>
+    private void Leap(bool near)
+    {
+        _near = near;
+        if (_listener is null) return;
+        (_from, _since) = (_listener.GlobalTransform, 0f);
+    }
+
+    /// <summary>
+    /// From near by what is loud is turned down by so much, dB: from above a rifle is as loud as a file can be, and something has to be left for one that is close.
+    /// </summary>
+    private float Spare => _near ? 7f : 0f;
 
     private void Hear(Vector3 looked, Vector3 camera)
     {
@@ -151,7 +180,8 @@ public partial class Sound : Node
     {
         if (_he is not null) return HisWay(at, carry);
         var metres = Math.Max(at.DistanceTo(_ear), 2.5f);
-        var gain = -20f * carry * MathF.Log10(metres / 10f);
+        // From near by the last ten metres count for less, as for a man in it: see HisWay.
+        var gain = -20f * carry * MathF.Log10(metres / 10f) * (_near && metres < 10f ? 0.6f : 1f);
 
         // Air takes the top off long before it takes the rest.
         var dull = Math.Min(metres * 0.11f, 22f);
@@ -189,6 +219,7 @@ public partial class Sound : Node
         var row = SoundTable.Cues[cue];
         var way = WayFrom(at, row.Carry);
         if (row.Gain + gainDb + way.Gain < -52f) return;
+        if (row.Loud) gainDb -= Spare;
         var bus = (row.Loud ? "Loud" : "Quiet") + (way.Roofed ? "Roofed" : "");
         if (row.Loud) Deafen(cue == Cue.Grenade ? row.Gain + 14f : cue == Cue.RoundPassing ? -7f : row.Gain - 6f, at, way);
         // Of a blast far off there is no edge left and no earth coming down, only the boom and the land under it.
@@ -200,7 +231,7 @@ public partial class Sound : Node
             if (near <= Off || GD.Randf() > layer.Chance) continue;
             After(way.Seconds + (float)GD.RandRange(layer.Late, Math.Max(layer.Late, layer.LateMost)), () => There(layer, at, row.Gain + gainDb + near, way, bus, cue));
         }
-        if (cue == Cue.Grenade) Answer(at, way, 2f, slaps: 3);
+        if (cue == Cue.Grenade) Answer(at, way, 2f - Spare * 0.5f, slaps: 3);
     }
 
     /// <summary>
@@ -216,6 +247,7 @@ public partial class Sound : Node
         var bus = way.Roofed ? "LoudRoofed" : "Loud";
         var far = Mathf.SmoothStep(45f, 105f, way.Metres);
         Deafen(row.Gain, muzzle, way);
+        var gain = row.Gain - Spare;
 
         if (row.Crack is { } crack)
         {
@@ -223,15 +255,15 @@ public partial class Sound : Node
             var share = Math.Clamp((_ear - muzzle).Dot(flight) / Math.Max(flight.LengthSquared(), 0.01f), 0f, 1f);
             var passes = muzzle + flight * share;
             var there = WayFrom(passes, 0.9f);
-            After(muzzle.DistanceTo(passes) / 850f + there.Seconds, () => There(crack, passes, row.Gain, there, there.Roofed ? "LoudRoofed" : "Loud", gun));
+            After(muzzle.DistanceTo(passes) / 850f + there.Seconds, () => There(crack, passes, gain, there, there.Roofed ? "LoudRoofed" : "Loud", gun));
         }
         After(way.Seconds, () =>
         {
-            if (far < 0.98f) There(row.Body, muzzle, row.Gain + Mathf.LinearToDb(MathF.Sqrt(1f - far)), way, bus, gun);
-            if (far > 0.02f && row.Answer is not null) There(SoundTable.Far, muzzle, row.Gain + Mathf.LinearToDb(MathF.Sqrt(far)), way, bus, gun);
-            if (row.Works is { } works && way.Metres < 30f) There(works, muzzle, row.Gain, way, bus, gun);
+            if (far < 0.98f) There(row.Body, muzzle, gain + Mathf.LinearToDb(MathF.Sqrt(1f - far)), way, bus, gun);
+            if (far > 0.02f && row.Answer is not null) There(SoundTable.Far, muzzle, gain + Mathf.LinearToDb(MathF.Sqrt(far)), way, bus, gun);
+            if (row.Works is { } works && way.Metres < 30f) There(works, muzzle, gain, way, bus, gun);
         });
-        if (row.Answer is { } answer) Answer(muzzle, way, row.Gain + answer, slaps: 2);
+        if (row.Answer is { } answer) Answer(muzzle, way, row.Gain - Spare * 0.5f + answer, slaps: 2);
     }
 
     /// <summary>

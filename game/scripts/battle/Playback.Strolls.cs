@@ -28,6 +28,8 @@ public sealed partial class Playback
 
     private readonly List<Stroll> _strolls = new();
 
+    private bool _sauntering;
+
     /// <summary>In how many seconds all of them have to be where they are going; null while nobody waits for it.</summary>
     private double? _soon;
 
@@ -54,6 +56,7 @@ public sealed partial class Playback
         _waiting.RemoveAll(w => steps.Contains(w) || w is MoveEnded m && m.Soldier == who && turnOf.Contains(w));
         man.Strolls = true;
         _strolls.Add(new Stroll(who, man, steps));
+        if (Accounts) GD.Print($"{NameOf(who)} walks his beat, {(_strolls[^1].Ends - _strolls[^1].Clock) / TicksPerSecond:0.0} s by the rules");
         return true;
     }
 
@@ -75,6 +78,9 @@ public sealed partial class Playback
     {
         RoundBegan or SideTurnEnded or TurnBegan or TurnEnded or NoiseHeard or RadioTalk or SeenCalling => true,
         SideTurnBegan t => t.Side == Side.Player,
+        // On his way he goes behind something and comes out again, and that is all of it.
+        ContactChanged c => _strolls.Any(o => o.Who == c.Subject) && c.Contact.Mind.Awareness is null or Awareness.Unaware,
+        HealthSeen h => _strolls.Any(o => o.Who == h.Soldier),
         // Another of them, and not one who is on his beat himself.
         Stepped s => _strolls.All(o => o.Who != s.Soldier),
         Turned t => _strolls.All(o => o.Who != t.Soldier),
@@ -114,6 +120,7 @@ public sealed partial class Playback
             stroll.Man.Strolls = stroll.Man.Held = false;
             if (_stage.Best(stroll.Who) is { InView: true, Heading: { } heading }) stroll.Man.Wanted = (float)heading;
             _cast.Look();
+            _stage.Touch();
         }
         if (_soon is { } then) _soon = _strolls.Count == 0 ? null : Math.Max(0, then - left / Rate);
     }
@@ -134,6 +141,7 @@ public sealed partial class Playback
     /// <summary>Everything a step is played by is his own meanwhile.</summary>
     private void Swap(Stroll s)
     {
+        _sauntering = !_sauntering;
         (_waiting, s.Waiting) = (s.Waiting, _waiting);
         (_acts, s.Acts) = (s.Acts, _acts);
         (_begun, s.Begun) = (s.Begun, _begun);

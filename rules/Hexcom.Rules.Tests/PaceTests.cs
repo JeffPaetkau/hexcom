@@ -50,6 +50,21 @@ public class PaceTests
     }
 
     [Fact]
+    public void With_the_core_in_his_arms_he_runs_no_faster_than_he_walks()
+    {
+        OrderPlan To(Gait gait, bool core)
+        {
+            var battle = Alone();
+            battle.Everyone[0].CarriesCore = core;
+            return battle.Plan(new MoveOrder(new Point(0, 9).Hex(), gait));
+        }
+
+        Assert.True(To(Gait.Run, false).Cost < 0.7 * To(Gait.Walk, false).Cost);
+        Assert.Equal(To(Gait.Walk, true).Cost, To(Gait.Run, true).Cost);
+        Assert.EndsWith("no faster with the core", To(Gait.Run, true).Running);
+    }
+
+    [Fact]
     public void After_a_run_there_is_no_aimed_shot_that_turn_and_the_others_are_as_good_as_ever()
     {
         Battle After(Gait gait)
