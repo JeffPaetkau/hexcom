@@ -56,6 +56,7 @@ public partial class Soldier
 
     /// <summary>Seconds until he has to be out and on his target, at a speed of one; null: in his own time.</summary>
     public float? ShootsIn { get; set; }
+    private float _leanTakes = LeanSeconds;
 
     /// <summary>His weapon is on the target and he is where he had to go for it.</summary>
     public bool OnTarget => LeanedOut || _target != null && !Leaning && _lean == null && !_gait.Active && _motion == null && _queue.Count == 0 && _pose.Aiming > 0.97f && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.05f;
@@ -71,7 +72,8 @@ public partial class Soldier
 
     private bool Arrives => _arrive > 0.72f && _hold != null;
 
-    private bool HalfCover => _cover is { Kind: CoverKind.Half };
+    /// <summary>He is down for it, whatever stance he was told: behind something low, and under fire with nothing before him.</summary>
+    private bool GetsDown => _cover is { Kind: CoverKind.Half } || _suppressed && _cover is { Kind: CoverKind.None };
 
     // ---- the plan --------------------------------------------------------------------------------------------------------
 
@@ -79,7 +81,7 @@ public partial class Soldier
     private void Holds(Vector3 at)
     {
         if (_cover is not { } cover) { _hold = null; return; }
-        bool low = cover.Kind == CoverKind.Half || Stance == SoldierStance.Crouched;
+        bool low = GetsDown || Stance == SoldierStance.Crouched;
         var now = (at, cover, low ? SoldierStance.Crouched : SoldierStance.Standing, _suppressed);
         if (_holdFor is { } was && was.Of == cover && was.Stance == now.Item3 && was.Down == _suppressed && was.At.DistanceTo(at) < 0.03f) return;
         _holdFor = now;
@@ -240,7 +242,12 @@ public partial class Soldier
         if (hold.Of.Kind == CoverKind.None)
         {
             // Nothing before him: small, on both feet, and ready to be off.
-            if (hold.Low) { p = Postures.Crouched(SoldierMood.Combat, _weapon); return p; }
+            if (hold.Low)
+            {
+                p = Postures.Crouched(SoldierMood.Combat, _weapon);
+                if (_suppressed) { p.Pelvis.Y -= 0.06f; p.Hip.X += 9; p.Chest.X += 17; p.Head.X += 12; p.Shoulder(_weapon, 3, -14); }
+                return p;
+            }
             p = Postures.Standing(SoldierMood.Combat, _weapon);
             float deep = 0.095f + 0.02f * own;
             p.Pelvis += new Vector3(0, -deep, 0.02f);
@@ -261,6 +268,7 @@ public partial class Soldier
             // The boot away from the wall is the one behind: on that he stands, and from it he goes out.
             p.FootL = new(-0.150f, 7, m > 0 ? -0.31f : 0.04f); p.FootR = new(0.160f, -14, m > 0 ? 0.06f : -0.29f);
             if (back) { p.FootL = new(-0.165f, 12, -0.22f); p.FootR = new(0.165f, -14, -0.17f); }
+            if (_suppressed) { p.Pelvis.Y -= 0.035f; p.Chest.X += 7; p.Head.X += 10; }
             Carries(ref p, hold.Way == 2);
             return p;
         }
@@ -376,7 +384,8 @@ public partial class Soldier
     /// <summary>Where he is drawn and the way he is turned in it.</summary>
     private void KeepBehind()
     {
-        if (_hold is not { } hold || !Behind) return;
+        // Turning to something or throwing he turns where that wants him; loading or on the radio he stays as he is.
+        if (_hold is not { } hold || !Behind || _motion is not (null or Clip or WaitMotion)) return;
         WantsYaw = hold.Yaw;
     }
 

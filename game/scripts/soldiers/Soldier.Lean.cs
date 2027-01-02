@@ -56,6 +56,8 @@ public partial class Soldier
         _queue.Clear();
         if (_motion is FaceMotion or WaitMotion) Cancel();
         _target = target;
+        // The shot is at a time of its own: he is out a moment before it.
+        _leanTakes = ShootsIn is { } soon ? Mathf.Clamp(soon - 0.12f, 0.38f, 1.2f) : LeanSeconds;
         _next = null;
         if (_lean is { } was && _out > 0)
         {
@@ -179,7 +181,7 @@ public partial class Soldier
         if (_lean is not { } lean) return;
         if (_target == null) _next = null;
         bool out_ = _leaning && _target != null;
-        _out = Mathf.MoveToward(_out, out_ ? 1 : 0, dt / (Dead ? 0.25f : LeanSeconds));
+        _out = Mathf.MoveToward(_out, out_ ? 1 : 0, dt / (Dead ? 0.25f : out_ ? _leanTakes : LeanSeconds));
         if (_out <= 0 && !out_)
         {
             (_lean, _next) = (_next, null);

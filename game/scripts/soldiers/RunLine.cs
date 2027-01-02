@@ -28,8 +28,11 @@ public sealed class RunLine
         var next = new Vector3[n + 1];
         bool Fixed(int i) => i == 0 || i == n || pinned != null && (i % Fine == 0 ? pinned(i / Fine) : pinned(i / Fine) && pinned(i / Fine + 1));
         // A band pulled straight, and bent no more sharply than it has to be.
-        for (int round = 0; round < 180; round++)
+        const int rounds = 180;
+        for (int round = 0; round < rounds; round++)
         {
+            // What stands about is asked for now and then, and at the end every time: that is what takes the time.
+            bool asks = round % 6 == 0 || round > rounds - 8;
             for (int i = 0; i <= n; i++)
             {
                 if (Fixed(i)) { next[i] = _at[i]; continue; }
@@ -40,8 +43,8 @@ public sealed class RunLine
                 Vector3 by = (to - own[i]) with { Y = 0 };
                 to = own[i] + by.LimitLength(off);
                 // The room he wants, and at the least what the middle of the hexes has.
-                if (away != null && barrier != null && barrier(to + Vector3.Up * 0.9f) > -0.5f) to += away(to, 0.42f);
-                if (barrier != null && Cuts(to, barrier) > Mathf.Max(-0.28f, Cuts(own[i], barrier))) to = _at[i];
+                if (asks && away != null && barrier != null && barrier(to + Vector3.Up * 0.9f) > -0.5f) to += away(to, 0.42f);
+                if (asks && barrier != null && Cuts(to, barrier) > Mathf.Max(-0.28f, Cuts(own[i], barrier))) to = _at[i];
                 next[i] = to with { Y = own[i].Y };
             }
 

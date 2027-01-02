@@ -103,7 +103,7 @@ public partial class SoldierDemo
     }
 
     /// <summary>
-    /// <c>--falls 1 --cover FOLDER [--only still|shots|change|runs|under] [--every 4] [--from s] [--till s] [--who n]</c>: men in cover, shooting out of it, changing over and running
+    /// <c>--falls 1 --cover FOLDER [--only still|shots|change|runs|over|under|hits] [--every 4] [--from s] [--till s] [--who 0,3] [--cams top,a,b]</c>: men in cover, shooting out of it, changing over and running
     /// from one to the next; from the game's camera, twenty metres off and fifty degrees down, and from near by.
     /// </summary>
     private async System.Threading.Tasks.Task Covered()
@@ -117,6 +117,9 @@ public partial class SoldierDemo
                 Mesh = new BoxMesh { Size = new Vector3(b.Along * 2, b.High - b.Low, b.Across * 2) }, Rotation = new Vector3(0, -b.Way.Angle(), 0), Position = new Vector3(b.Middle.X, (b.High + b.Low) / 2, b.Middle.Y),
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.46f, 0.45f, 0.43f), Roughness = 0.9f },
             });
+
+        var sun = new DirectionalLight3D { LightColor = new Color(1.0f, 0.93f, 0.82f), LightEnergy = 2.3f, ShadowEnabled = true, DirectionalShadowMaxDistance = 60 };
+        _stage.AddChild(sun); sun.LookAtFromPosition(new Vector3(-9, 13, 8), Vector3.Zero);
 
         // Who stands where: the hex, and the side of it that the thing is on.
         var parts = new List<(Vector3 At, Cover Cover, SoldierRole Role, bool Low)>
@@ -184,7 +187,7 @@ public partial class SoldierDemo
                 {
                     float a = (t - 1) * 3.9f, b = (t - 1 - before!.Hexes / 3.9f) / 1.5f, c = (t - 1 - before.Hexes / 3.9f - 1.5f) * 3.9f;
                     s.Runs = true;
-                    if (b is > 0 and < 1) { s.Move(up.Lerp(over, b), 0, 0.8f, false); s.MoveOver(up, over, 1.05f, 0.5f, 0.3f, 9, b); }
+                    if (b is > 0 and < 1.012f) { s.Move(up.Lerp(over, Mathf.Min(1, b)), 0, 0.8f, false); s.MoveOver(up, over, 1.05f, 0.5f, 0.3f, 9, Mathf.Min(1, b)); }
                     else if (b <= 0) s.Move(before.At(a).At, before.At(a).Bearing, a > 0 ? 3.6f : 0, false);
                     else
                     {
@@ -205,6 +208,15 @@ public partial class SoldierDemo
 
                 if (only == "change" && f == 180) s.TakeCover(parts[i].Cover with { Bearing = parts[i].Cover.Bearing + (i % 2 == 0 ? 90 : 180), Kind = CoverKind.None });
                 if (only == "change" && f == 360) s.TakeCover(parts[i].Cover);
+                if (only == "hits")
+                {
+                    // Past him, into his shoulder, and the last one.
+                    int at = f - 60 - 17 * i; Vector3 from1 = parts[i].At + new Vector3(3 - i, 1.4f, -18);
+                    if (at == 0) s.Shy(from1, 1);
+                    if (at == 110) { s.Flinch(from1 - s.GlobalPosition, 0.9f, s.ChestPosition + new Vector3(0.12f, 0.1f, 0)); s.Bleed(from1, s.ChestPosition, 0.075f, 3); }
+                    if (at == 240) { Vector3 chest = s.ChestPosition; s.Bleed(from1, chest, 0.13f, 14); _ = s.Die(new Wound(from1, chest + new Vector3(0.05f, 0.05f, 0), 0), i); }
+                }
+
                 if (only == "under") { s.Suppressed = t is > 2 and < 6; if (f is 130 or 190 or 260) s.Shy(s.GlobalPosition + new Vector3(0, 1, -10), 0.8f); }
                 s.Advance(1 / 60f);
                 watched[i].Look(t);
@@ -215,7 +227,7 @@ public partial class SoldierDemo
             if (!drawn || t < from || f % every != 0) continue;
             var cameras = new List<(string, Vector3, Vector3, float)>();
             Vector3 down = new(0, 20 * Mathf.Sin(Mathf.DegToRad(50)), 20 * Mathf.Cos(Mathf.DegToRad(50)));
-            if (whom.Length == 0) cameras.Add(("top", new Vector3(0.3f, 0, 0) + down, new Vector3(0.3f, 0.6f, 0), 40f));
+            if (whom.Length == 0) cameras.Add(("top", new Vector3(0.3f, 0, 0) + down, new Vector3(0.3f, 0.6f, 0), Number("fov", 31)));
             foreach (int who in whom)
             {
                 Vector3 at = lines[who] != null || only == "over" ? men[who].GlobalPosition : parts[who].At;
@@ -226,6 +238,7 @@ public partial class SoldierDemo
 
             foreach ((string name, Vector3 cam, Vector3 to, float fov) in cameras)
             {
+                if (_args.TryGetValue("cams", out string? cams) && !cams.Split(',').Any(name.EndsWith)) continue;
                 _camera.Fov = fov; _camera.LookAtFromPosition(cam, to);
                 for (int k = 0; k < 2; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 string place = System.IO.Path.Combine(folder, only + name);

@@ -84,7 +84,7 @@ public sealed class SoldierFigure : IFigure
 
     public bool Suppressed { set => _soldier.Suppressed = value; }
 
-    public float? ShootsIn { set => _soldier.ShootsIn = value; }
+    public float? ShootsIn { set => _soldier.ShootsIn = value * _soldier.Speed; }
 
     public bool OnTarget => _soldier.OnTarget;
 
