@@ -2,7 +2,6 @@
 // So marks follow slopes, steps and decks by themselves and never fight the ground for depth.
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
-uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 uniform float brightness = 1.0;
 uniform float strength = 1.0;       // fades the whole mark in and out
 uniform float slim = 0.0;           // seen from behind somebody's head: no line is thicker than so many pixels to each side, and none begins at the lens. 0: from above
@@ -19,10 +18,19 @@ vec3 seen_at(vec2 uv, mat4 inv_projection) {
 	return view.xyz / view.w;
 }
 
+// Which way the ground under a pixel faces, from its depth and that of the pixels beside it: of each two the one that lies nearer to it, so that it is right up to an edge.
+// Not from the engine's picture of normals: as soon as anybody asks for that, everything in the scene is painted twice, 2 ms at 4K.
+vec3 facing_at(vec3 view, vec2 uv, mat4 inv_projection) {
+	vec2 dot_ = 1.0 / vec2(textureSize(depth_tex, 0));
+	vec3 r = seen_at(uv + vec2(dot_.x, 0.0), inv_projection) - view, l = view - seen_at(uv - vec2(dot_.x, 0.0), inv_projection);
+	vec3 d = seen_at(uv + vec2(0.0, dot_.y), inv_projection) - view, u = view - seen_at(uv - vec2(0.0, dot_.y), inv_projection);
+	return normalize(cross(abs(d.z) < abs(u.z) ? d : u, abs(r.z) < abs(l.z) ? r : l));
+}
+
 Ground ground_at(vec3 view, vec2 uv, mat4 inv_projection, mat4 inv_view, float viewport_height) {
 	Ground g;
 	g.at = (inv_view * vec4(view, 1.0)).xyz;
-	vec3 n = normalize(texture(normal_tex, uv).rgb * 2.0 - 1.0);
+	vec3 n = facing_at(view, uv, inv_projection);
 	g.up = (inv_view * vec4(n, 0.0)).y;
 	float facing = abs(dot(n, normalize(view)));
 	if (slim > 0.0) g.up *= smoothstep(1.6, 2.6, -view.z);
