@@ -40,14 +40,16 @@ auto() {
 }
 
 # cuts NAME SCENARIO SEED ...: over all action shots of these raids, in how many frames the one the picture is of can be seen; under 94 in a hundred is a failure,
-# and so is anybody with a mark drawn over him there (DAUBED), and a cut that for more than half of it has nobody in it at all, as of a blast that fills the room
+# and so is anybody with a mark drawn over him there (DAUBED), and a cut that for more than half of it has nobody in it at all, as of a blast that fills the room.
+# By itself: as a hit lands, and in the ten frames after, head and shoulders of whoever it hits; under 95 in a hundred is a failure. SCENARIO raid is a whole one from its start.
 cuts() {
   local n=$1 t=$SECONDS; shift; : > "$R/$n.txt"
-  while [ $# -ge 2 ]; do HEXCOM_FPS=60 bash run.sh 300 headless --cut-test --auto --scenario $1 --seed $2 >> "$R/$n.txt" 2>&1; shift 2; done
+  while [ $# -ge 2 ]; do HEXCOM_FPS=60 bash run.sh 300 headless --cut-test --auto $([ $1 = raid ] || echo --scenario $1) --seed $2 >> "$R/$n.txt" 2>&1; shift 2; done
   local sum; sum=$(grep -a "^watched cut" "$R/$n.txt" | sed 's/.*: \([0-9]*\) of \([0-9]*\) frames.*/\1 \2/' | awk '{s += $1; n += $2; c++} END {printf "%d cuts, %d of %d frames, %d", c, s, n, n ? 100 * s / n : 0}')
   local none; none=$(grep -a "^watched cut" "$R/$n.txt" | sed -n 's/.* of \([0-9]*\) frames, \([0-9]*\) with nobody.*/\1 \2/p' | awk '$2 * 2 > $1 {n++} END {print n + 0}')
-  if [ "${sum##* }" -ge 94 ] && [ "$none" = 0 ] && ! grep -a -q "^DAUBED" "$R/$n.txt" && [ -z "$(errors "$R/$n.txt")" ]; then say "ok      $n: $sum in a hundred, none without people, $((SECONDS - t)) s"
-  else say "FAILED  $n: $sum in a hundred, $none without people, $((SECONDS - t)) s"; { grep -a -m3 "^DAUBED" "$R/$n.txt"; grep -a "^watched cut" "$R/$n.txt" | awk '{match($0, /: [0-9]+ of [0-9]+/); split(substr($0, RSTART + 2, RLENGTH - 2), a, " of "); none = 0; if (match($0, /, [0-9]+ with nobody/)) none = substr($0, RSTART + 2) + 0; if (a[1] < a[2] * 0.9 || none * 2 > a[2]) print}'; errors "$R/$n.txt"; } | head -8 | cut -c1-200 | sed 's/^/          /'; fi
+  local hits; hits=$(grep -a "^watched cut" "$R/$n.txt" | sed -n 's/.*hit seen \([0-9]*\) of \([0-9]*\).*/\1 \2/p' | awk '{s += $1; n += $2; c++} END {printf "%d hits seen %d", c, n ? 100 * s / n : 100}')
+  if [ "${sum##* }" -ge 94 ] && [ "$none" = 0 ] && [ "${hits##* }" -ge 95 ] && ! grep -a -q "^DAUBED" "$R/$n.txt" && [ -z "$(errors "$R/$n.txt")" ]; then say "ok      $n: $sum in a hundred, none without people, $hits in a hundred, $((SECONDS - t)) s"
+  else say "FAILED  $n: $sum in a hundred, $none without people, $hits in a hundred, $((SECONDS - t)) s"; { grep -a -m3 "^DAUBED" "$R/$n.txt"; grep -a "^watched cut" "$R/$n.txt" | awk '{match($0, /: [0-9]+ of [0-9]+/); split(substr($0, RSTART + 2, RLENGTH - 2), a, " of "); none = 0; if (match($0, /, [0-9]+ with nobody/)) none = substr($0, RSTART + 2) + 0; hit = 0; if (match($0, /hit seen [0-9]+ of [0-9]+/)) { split(substr($0, RSTART + 9, RLENGTH - 9), h, " of "); hit = h[1] + 0 < h[2] + 0 } if (hit || a[1] < a[2] * 0.9 || none * 2 > a[2]) print}'; errors "$R/$n.txt"; } | head -8 | cut -c1-200 | sed 's/^/          /'; fi
 }
 
 # rules NAME FILTER
@@ -65,7 +67,7 @@ if [ $what = all ] || [ $what = hands ]; then
     "hand briefing 120 --turn-only --seed 11" "hand camera 170 --camera-test --skip-briefing --seed 11" "hand pointer 120 --point-test --skip-briefing --seed 11" "hand door-grenade 90 --scenario round --seed 3"
     "hand knife 90 --scenario knife --seed 24" "hand pistol 90 --scenario silenced --seed 24" "hand gas 90 --scenario gas --seed 24")
 fi
-if [ $what = all ] || [ $what = cuts ]; then jobs+=("cuts cuts1 firefight 7 inside 5" "cuts cuts2 indoors 3 firefight 4" "cuts cuts3 round-5 21 round-9 11"); fi
+if [ $what = all ] || [ $what = cuts ]; then jobs+=("cuts cuts1 firefight 7 inside 5" "cuts cuts2 indoors 3 firefight 4" "cuts cuts3 round-5 21 round-9 11" "cuts cuts4 raid 733"); fi
 if [ $what = all ] || [ $what = auto ]; then jobs+=("auto 11" "auto 12" "auto 13"); fi
 
 # run JOB NUMBER: what it says goes to a file of its own, and a job that failed is kept for later

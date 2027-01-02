@@ -62,6 +62,8 @@ public static class Scenarios
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
             && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && b.Field.BuildingAt(c.Place)?.Id == "main"),
+        // Somebody up on the watchtower who can be shot at: his parapet is before him for every lens that stands on the ground.
+        "tower" => b => Ours(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Field.Stand(c.Place).Y > 3 && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Chance: > 0.25 }),
         "indoors" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main",
         // A few metres short of a way out, where Leave is on the bar and cannot be done yet.
         "leaving" => b => Ours(b) && b.Round > 1 && b.View(Side.Player) is var v && v.ExitAt(b.Active!.Hex) is null && b.Mission.Exits.Any(e => e.At.DistanceTo(b.Field.Stand(b.Active!.Hex).Plan) < 18),

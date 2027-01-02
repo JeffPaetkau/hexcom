@@ -73,7 +73,10 @@ public sealed partial class Playback
                     return true;
                 }
                 // Past his head where it is when he shoots: until then he may well be down behind what he shoots over.
-                if (!(close && action.CloseOn(target!, shooter.Chest, true) || action.OverShoulder(shooter, at, LeanEye(s, shooter), target) || target is not null && action.CloseOn(target, shooter.Chest, kills))) return false;
+                // It is known beforehand whether it will reach him, and a hit belongs to somebody who is seen as it lands.
+                var hits = target is not null && _waiting.TakeWhile(w => w is not Snapshot).Any(w => w is Hurt h && h.Soldier == target.Id || w is WentDown { FoundSo: false } d && d.Soldier == target.Id);
+                if (!(close && action.CloseOn(target!, shooter.Chest, true) || action.OverShoulder(shooter, at, LeanEye(s, shooter), target, hits)
+                    || target is not null && ((!hits || kills) && action.CloseOn(target, shooter.Chest, kills) || hits && action.CloseOnHit(target, shooter.Chest)))) return false;
                 Note($"{(close ? "close wanted, " : "")}{(s.Leaning ? "leaning, " : "")}{action.Told}; {(kills ? "kill" : "shot")} of {(ours ? "ours" : "theirs")} at {shooter.Chest.DistanceTo(at):0} m");
                 _hud.CutTo(Tell(s, new List<ShotFired> { s }, false));
                 // Long enough to read who fires at whom.
