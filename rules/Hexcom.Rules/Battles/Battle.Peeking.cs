@@ -59,12 +59,6 @@ public sealed partial class Battle
         SettleAll(s);
     }
 
-    /// <summary>He has put his head out to look, and looks properly: as long as anybody does at the start of his turn. The others have only the moment it took.</summary>
-    private void LookHard(Soldier s, int looked)
-    {
-        foreach (var other in Opponents(s)) Look(s, other, Math.Max(0, Rules.Noticing.LeastLook - looked), moving: false);
-    }
-
     /// <summary>The order <see cref="SideView.Peek"/> plans.</summary>
     internal Order PeekBy(Hand side)
     {
@@ -138,6 +132,6 @@ public sealed partial class Battle
         var forced = to == DoorState.Open && Field.IsLocked(id) && s.Side == Side.Player;
         var quiet = to == DoorState.Crack || to == DoorState.Shut && stands == DoorState.Crack;
         Alter(s, id, to == DoorState.Open, forced, at, to == DoorState.Crack);
-        Sound(s, s.Where, NoiseKind.Door, forced ? Rules.Noise.Kick : quiet ? Rules.Noise.Crack : Rules.Noise.Door, Rules.Noise.SmallGain);
+        Sound(s, s.Where, NoiseKind.Door, forced ? Rules.Noise.Kick : quiet ? Rules.Noise.Crack : Rules.Noise.Door);
     }
 }

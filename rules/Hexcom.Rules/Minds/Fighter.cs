@@ -103,17 +103,13 @@ internal sealed class Fighter
         var best = (Worth: 0.0, Mode: "", Chance: 0.0);
         var ready = RoundsReady(me);
 
-        // Somebody behind him he has to turn to first; from another hex he would be facing the way he went there.
-        var way = from == me.Hex ? me.Facing : Bearing.Of(me.Hex, from) ?? me.Facing;
-        var apart = Bearing.Of(from, t.At) is { } toward ? Bearing.Apart(way, toward) : 0;
-        var about = RuleBook.Default.Noticing.Beyond(apart, me.Alertness) ? me.Stats.Costs.Turn(RuleBook.Default.Prices.TurnPerSixth * apart / 60) : 0;
         foreach (var mode in me.Weapon.Modes)
         {
             var cost = me.Stats.Costs.Shot(mode.Ap);
-            if (cost + about > ap || ready < mode.Rounds) continue;
+            if (cost > ap || ready < mode.Rounds) continue;
             var chance = Chance(me, from, stance, t, mode);
             if (chance <= 0) continue;
-            var shots = Math.Min((ap - about) / cost, ready / mode.Rounds);
+            var shots = Math.Min(ap / cost, ready / mode.Rounds);
             // Out of breath from the run: the first of them is worse.
             if (from == me.Hex ? me.Winded : Pace == Gait.Run) chance = Math.Max(0.02, chance - RuleBook.Default.Paces.OutOfBreath / shots);
             var damage = Hits(chance, shots, mode.Rounds) * me.Weapon.Damage;

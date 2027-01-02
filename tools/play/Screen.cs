@@ -67,7 +67,6 @@ internal sealed partial class Screen
     public void Contacts()
     {
         var list = _v.Contacts.Where(c => c.Rung > Rung.Unaware).ToList();
-        foreach (var r in _v.Remembered) Console.WriteLine($"  {_t.LabelOf(r.Subject)} was last known at {P(r.Place)}, and nobody has looked since");
         foreach (var p in _v.Pressing) Console.WriteLine($"  !! {Enemy(p.Soldier)} {p.Kind}: {p.Ticks} ticks left");
         foreach (var g in _v.Gas) Console.WriteLine($"  gas at {g.Cloud.Centre.X:0},{g.Cloud.Centre.Z:0}, gone in {g.GoneRound}");
         if (list.Count == 0) { Console.WriteLine("No contacts."); return; }
@@ -216,7 +215,6 @@ internal sealed partial class Screen
         for (var z = 0; z < rows.Count; z++)
             for (var i = 0; i < width; i++)
                 if (rows[z][i] is '.' or ',' or '-' && _v.Field.Clouds.Any(c => c.Over(new Point(x0 + i / (double)perMetre, z0 + z)))) rows[z][i] = '%';
-        foreach (var r in _v.Remembered) Put(r.Place.Point(), "?" + _t.LabelOf(r.Subject)[1..]);
         foreach (var c in _v.Contacts.Where(c => c.Rung > Rung.Unaware).OrderBy(c => c.InView)) Put(c.Place.Point(), (c.InView ? "E" : "e") + _t.LabelOf(c.Subject)[1..]);
         foreach (var s in _v.Own.Where(s => s.InPlay)) Put(s.Hex.Point(), s == _v.Active ? "@" + s.Name[0] : s.Name[..1]);
         for (var i = 0; i < rows.Count; i++) Console.WriteLine($"{z0 + i,5} {new string(rows[i])}");
@@ -292,12 +290,12 @@ internal sealed partial class Screen
             }
             Witnesses(plan);
             var report = _v.Report(hex, stance);
-            foreach (var l in report.Lines.Where(l => l.Enemy.Rung > Rung.Unaware || _v.Remembered.Any(m => m.Subject == l.Enemy.Subject)))
+            foreach (var l in report.Lines.Where(l => l.Enemy.Rung > Rung.Unaware))
             {
                 var modes = l.OfHim > 0 ? string.Join(" ", me.Weapon.Modes.Select(m => _v.ShotFrom(me, hex, stance, l.Enemy.Subject, m) is { Chance: > 0 } s ? s.BreaksGlass && m.Rounds < 2 ? "glass first" : $"{m.Name.ToLowerInvariant()} {s.Chance:P0}" : "")) : "";
                 Console.WriteLine($"   {Enemy(l.Enemy.Subject)}: {l.Metres:0} m, sees {l.OfMe:P0} of me{(l.OfMe > 0 ? l.Watching ? " (looking that way)" : " (not looking that way)" : "")}, his shot {l.HitChance:P0}; I see {l.OfHim:P0} of him  {modes}");
             }
-            if (report.Lines.Count(l => l.Enemy.Rung > Rung.Unaware || _v.Remembered.Any(m => m.Subject == l.Enemy.Subject)) == 0) Console.WriteLine("   nobody known to see it");
+            if (report.Lines.Count(l => l.Enemy.Rung > Rung.Unaware) == 0) Console.WriteLine("   nobody known to see it");
         }
     }
 

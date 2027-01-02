@@ -122,7 +122,7 @@ public sealed partial class HostileMind
         if (!head.HadHisFright)
         {
             head.HadHisFright = true;
-            if (me.Alertness < Alertness.Combat && head.Luck.NextDouble() < Model.HesitateChance) head.Frozen = Model.HesitateAp;
+            if (head.Luck.NextDouble() < Model.HesitateChance) head.Frozen = Model.HesitateAp;
         }
 
         // Going for the alarm comes before shooting back, unless they are on top of him.

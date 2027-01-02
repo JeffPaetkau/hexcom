@@ -106,6 +106,11 @@ public sealed partial class Battle
             Rest(s);
         }
 
+        // Where the squad has stopped the guards notice them, as they did at every step there.
+        foreach (var guard in InPlay.Where(g => g.Side == Side.Hostile).ToList())
+            foreach (var s in Opponents(guard).ToList()) Look(guard, s);
+        ForgetOldSounds();
+
         Note(new SideTurnEnded(Side.Player), Sides.Both);
         CheckVerdict();
         if (_verdict != Verdict.Undecided)
@@ -186,7 +191,7 @@ public sealed partial class Battle
         FinishWhatHeWasAt(soldier);
         if (!soldier.InPlay) return;
         Report(soldier);
-        PickOut(soldier);
+        foreach (var other in Opponents(soldier).ToList()) Look(soldier, other);
     }
 
     private void DropArc(Soldier soldier)

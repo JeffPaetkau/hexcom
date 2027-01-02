@@ -20,11 +20,11 @@ public sealed partial class Battle
         var field = FieldOf(s.Side);
         var cloud = field.Fill(landings[0].At, Rules.Smoke.Radius, Rules.Smoke.Height);
         var cuts = new List<CutView>();
-        foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
+        foreach (var contact in Contacts(s.Side))
         foreach (var own in InPlay.Where(o => o.Side == s.Side))
         {
             var (hex, held) = own == s ? (from, stance) : (own.Where, own.Stance);
-            var (his, ours) = (WouldLean(contact), Leans(own, contact.Place));
+            var (his, ours) = (WouldLean(contact), Leans(own));
             var before = field.LookAt(contact.Place, contact.Stance, hex, held, his, ours).Eyes;
             if (before < Rules.Noticing.LeastExposure) continue;
 
@@ -114,7 +114,7 @@ public sealed partial class Battle
         Reckon(observer.Side, cloud, foundSo, at);
 
         var idle = observer.Alertness < Alertness.Alert;
-        Rouse(observer, Alertness.Wary);
+        Rouse(observer, Alertness.Alert);
         if (!idle || observer == Active || observer.Held is not null || Bearing.Of(observer.Where, cloud.Centre.Plan.Hex()) is not { } toward) return;
 
         var apart = Bearing.Apart(observer.Facing, toward);

@@ -32,6 +32,7 @@ public sealed partial class Battle
         {
             LearnNews(friend, Topic.ManDown);
             _sawFall.Add((friend.Id, fallen.Id));
+            if (friend.Side == Side.Hostile) Rouse(friend, Alertness.Combat);
         }
     }
 
@@ -43,7 +44,7 @@ public sealed partial class Battle
 
     /// <summary>Whether he would have seen something happen there: near enough, not behind his back, and with a line to it.</summary>
     internal bool LooksOn(Soldier soldier, Where place)
-        => soldier.InPlay && Metres(soldier.Where, place) <= Rules.Noticing.OpenMetres && Attention(soldier, place) > Rules.Noticing.RearShare
+        => soldier.InPlay && Metres(soldier.Where, place) <= Rules.Noticing.FarthestMetres && Attention(soldier, place) > Rules.Noticing.RearShare
            && Field.CanStand(place.Hex) && Sees(Field, soldier, place, Stance.Standing) >= Rules.Noticing.LeastExposure;
 
     private bool KnowsOfFall(Soldier friend, Soldier fallen)
@@ -78,7 +79,7 @@ public sealed partial class Battle
         foreach (var friend in reached)
         {
             if (call.Topic == Topic.CoreGone) LearnNews(friend, Topic.CoreGone);
-            Rouse(friend, call.Topic == Topic.Shooting ? Alertness.Wary : Alertness.Alert);
+            Rouse(friend, call.Topic == Topic.Shooting ? Alertness.Alert : Alertness.Combat);
         }
 
         Note(new WordPassed(caller.Id, call.Channel, -1, call.Place ?? caller.Hex, reached.Select(f => f.Id).ToArray(), call.Topic), caller.Side.Flag());
@@ -97,7 +98,7 @@ public sealed partial class Battle
         {
             if (sent) Rouse(man, Alertness.Wary);
             if (InViewOf(caller.Side.Other(), man)) Note(new SeenCalling(man.Id, call.Channel, Calmly: true), caller.Side.Other().Flag());
-            Sound(man, man.Where, NoiseKind.Voice, Rules.Quiet.HandsetHeard, Rules.Noise.SmallGain);
+            Sound(man, man.Where, NoiseKind.Voice, Rules.Quiet.HandsetHeard);
         }
 
         // Every handset says it, on the belt of a man who is down too: whoever has just put him there hears him called.
