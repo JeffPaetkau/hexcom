@@ -126,7 +126,7 @@ public sealed partial class Playback
                 break;
 
             case SideTurnBegan t:
-                if (t.Side == Side.Hostile) { _theirs = Time.GetTicksMsec(); _spentOn.Clear(); }
+                if (t.Side == Side.Hostile) { _theirs = Time.GetTicksMsec(); _spentOn.Clear(); _stage.Overheard = null; }
                 else if (_theirs > 0)
                 {
                     TheirsTook = (Time.GetTicksMsec() - _theirs) / 1000.0;
@@ -385,6 +385,15 @@ public sealed partial class Playback
                 // The lamps have dipped as it came out of its stand. Who notices is theirs to know; ours know only that somebody will.
                 _hud.Announce(new Banner("THE RELAY IS SILENT", "They will know by now", BannerKind.Grave));
                 _hud.AddLog(new LogLine("The relay falls silent. Whoever is near it will notice.", LogKind.Warning));
+                Hold(0.8);
+                break;
+
+            case OrdersHeard { Orders.Count: > 0 } o:
+                // A voice out of somebody's radio, at the end of their turn: it stands there all through ours.
+                _stage.Overheard = Words.Overheard(o);
+                if (Accounts) GD.Print($"overheard in round {o.Round}: {Words.Order(o)}");
+                _hud.AddLog(new LogLine($"{NameOf(o.Listener)} overhears{(o.Channel == Channel.Radio ? " on their radio" : "")}: “{Words.Order(o)}”", LogKind.Warning) { Listed = true });
+                Ear?.Play(o.Channel == Channel.Radio ? Cue.RadioTheirs : Cue.Shout);
                 Hold(0.8);
                 break;
 

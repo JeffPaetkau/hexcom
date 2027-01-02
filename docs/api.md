@@ -60,7 +60,7 @@ player, ask; if hostile, let its mind answer. After the last `Answer` the move g
 The player is only asked when it matters (below); every offer has a `Suggested` option and a `Hold` option.
 
 **When the player is asked.** The squad's soldiers settle most moments themselves, without a window. One opens only for
-- a shot of at least 15% (`ReactionRules.AskChance`);
+- a shot of at least 15% (`ReactionRules.AskChance`); while nobody knows of the squad (`view.Hidden`) only for whoever has been told to watch or lie in ambush;
 - getting down, when the mover is a danger to him: he is alerted (and getting down would hide some of him), or on the way he is going he will notice him;
 - a call, when this is the first opponent he has met and none of the others has an inkling of him;
 - an ambush, which closes only on a shot of 15% or more, or on the signal;
@@ -146,7 +146,7 @@ Half of it out of a lit room, one and a half times for a warier one (not the 3 m
 of ours stands when our turn ends.
 
 - `view.EndsBlind(move)`: its way ends with a room before him that nobody of the squad has looked into in this round or the two before, and none is in, by an open door, an arch or a window (`Battle.Unlooked.cs`).
-  A door the move itself opens is in `OrderPlan.Door`. `view.NoticesHim(soldier)` is what each known guard sees of one of ours where he stands.
+  A door the move itself opens is in `OrderPlan.Door`; `Door.Gas` says that gas the squad knows of comes out (`ReachesHim`, `Others`), and `OrderPlan.IntoGas` that the way goes into some. `view.NoticesHim(soldier)` is what each known guard sees of one of ours where he stands.
 - `view.Notices(hex, gait)` says which known guards would make what of the chosen one there (`Guard`, `Notice`, `ByEar`, and `InView`: if false it holds if he is still there), and
   `view.NoticeMarks(hexes, gait)` the worst for each hex: the marks on the ground. The battle asks the same question, so **what is marked is what happens**. `Plan(...).Witnesses` is the same
   for a whole order. Nothing is said of guards nobody has found.

@@ -47,14 +47,18 @@ public sealed partial class HudFeed
             ? may switch { FiresBack.Yes => ShotLeft.Yes, FiresBack.Perhaps => ShotLeft.Perhaps, _ => ShotLeft.No } : ShotLeft.No;
         _looksNext.Clear();
         foreach (var c in _stage.Contacts.Where(c => c.InView && How(c) != Known.Stranger)) if (_survey.LooksNext(c.Subject) is { } way) _looksNext[c.Subject] = Godot.Mathf.Round((float)way);
-        _nearest = _stage.Mission is { Core: CoreState.Carried, Carrier: { } carrier } ? _survey.NearestExit(carrier) : null;
+        // The voice itself sets it as it is played; a raid taken up again has not played it.
+        _stage.Overheard = _survey.LastOverheard() is { } heard ? Words.Overheard(heard) : null;
+        // For whoever has the core; before that for whoever is up, and only because of what is known of them.
+        _ways = _stage.Mission is not { } m || m is { Core: CoreState.InPlace, AlarmRaised: false } ? Array.Empty<WayOut>()
+            : ((m.Core == CoreState.Carried ? m.Carrier : null) ?? _stage.Active ?? _stage.Viewer) is { } who && _stage.OwnOf(who) is { InPlay: true } ? _survey.WaysOut(who) : _ways;
     }
 
     /// <summary>Where those in view turn to next, as last asked.</summary>
     private readonly Dictionary<int, float> _looksNext = new();
 
-    /// <summary>The way out for whoever has the core, as last asked: it is a way to be found, and not for every picture.</summary>
-    private (Rules.Sites.Place Exit, double Metres)? _nearest;
+    /// <summary>The ways out, the nearest first, as last asked: it is a way to be found, and not for every picture.</summary>
+    private IReadOnlyList<WayOut> _ways = Array.Empty<WayOut>();
 
     private string? HalfSeen(OwnState o)
         => !_stage.Hidden ? null : _half.GetValueOrDefault(o.Id)
