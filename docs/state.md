@@ -1,7 +1,15 @@
-# Where it stands (2 January 2027, 9:50 AM)
+# Where it stands (2 January 2027, 11:45 AM)
 
-**The game close to classic XCOM 2 is playable from briefing to debrief**: `play.cmd`. What it is: [design.md](design.md). Jeff has not seen it yet.
+**The game close to classic XCOM 2 is playable from briefing to debrief**: `play.cmd`. What it is: [design.md](design.md). Jeff played 15f on 2 January 2027: "Overall much closer to the game I want to build." On Easy, "about right in that context" (a first mission with recruits). Next, by their choice: make this one raid really good.
 The game before it (his own eyes, initiative, walking by hand) and this file as it was then are on tag `tonight-joined-14h`.
+
+**New in fifteen-g (2 January 2027, 11:45 AM, tag `tonight-joined-15g`)**: mends from Jeff's first raid.
+- Tilt without the middle button: Page Up and Page Down, or Alt and the mouse; Home sets it back; Q and E leave it. A middle button that drops out for a moment goes on.
+- The grid at half strength, with an option: off, faint, normal, strong.
+- Stance first, pace with it: 9 crouches or stands up, held it shows how far one would get; H walks or runs, standing only; crouching he sneaks.
+- A way out holds only hexes one can leave from (the border took in half of hexes that did not count); one step outside, the button says so. Who carries the core cannot choose to run.
+- Shields stand along their edge of the hex, never turn to the viewer, and have a bar on the ground.
+- Checked on master: `tools/check.sh` 25 of 25, no second tries. It now has a check for broken shaders, which only a drawn run finds. A whole raid drawn, seed 733, won in round 31, two out and two down, no fault; 23 of its action shots looked at. 4K not measured.
 
 **New in fifteen-f (2 January 2027, 9:50 AM, tag `tonight-joined-15f`)**
 - **Their radio overheard**: after the alarm or once the core is out, one line at the end of their turn with what was ordered (close this way out, follow them from there), if one of ours has a set or is near one, or within earshot. No places, no answers.
@@ -42,13 +50,18 @@ a whole raid drawn, seed 21, won in round 22, two out and two down, no fault, it
 - **`tonight-joined-15c2`, 5 AM**: whoever came into or went out of sight under the pointer stood there as a white shell for a third of a second, most of all in an action shot; mended, drawing only. Checked on master: all 17
   hand, cut and bot jobs; the two long jobs of the rules tests ran out of time twice on the overloaded computer, but no rules file differs from 15c, where they passed.
 
-**Known, for 15f**
+**Known, for 15g** (mended for 15h, not in it yet, unless said otherwise)
+- A guard who first sees one of ours in his own turn freezes three times in ten and keeps his points for ours. Cover is half or full by the thing and not by how much of the side it hides, and a shut door counts.
+- Doors open from 1.7 m. Hands and weapons go through furniture, boots stand up to 7 cm in indoor floors. A guard held as in view one hex from where he stands, after squeezing by a friend.
+- Still open: throws are made by hand and look it; action shots come as often as they should but have to be much better (Jeff).
+
+**Known since 15f**
 - In some action shots of a miss the man shot at is hidden or tiny; the rule covers only hits. 4K not measured again for 15f.
 - The first five seconds of the briefing are slow at 4K, about 24 frames a second. Beside a wall without cover somebody standing can still hold the rifle upright.
 - Raids by the careful bot can be long: 28 rounds (seed 12), 37 (seed 733); 21 on average.
 - Runs of frames of 34 ms in drawn raids, with the card at 5 to 9 ms: cause not known, to be measured on a quiet computer. Single frames up to 84 ms in play.
 - Three tests of the minds failed once on a joined state and never again; cause not known.
-- The gate by stealth: to the sentry yes, with patience and luck; beyond it nobody has tried. Not seen in a played raid: a knife stroke that succeeds, "Holds fire", the clock in an ambush. Nobody has listened to the sound.
+- The gate by stealth: to the sentry yes, with patience and luck; beyond it nobody has tried. Not seen in a played raid: a knife stroke that succeeds, "Holds fire", the clock in an ambush. Jeff on the sound: "fine for now", they were not attending to it.
 
 **The new game, measured on 2 January 2027** (branch `xcom-rules`: team turns, shared sight, three states of a guard, cover, a station that does not calm down after a loss. 200 raids by the careful bot, trainees, Normal; a figure for
 all of them is good to 7 points, one for a single way in to 14)
