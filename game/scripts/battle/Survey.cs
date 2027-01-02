@@ -195,8 +195,11 @@ public sealed class Survey
     /// <summary>Where a guard looks next, compass degrees, if ours have watched his beat for long enough to know.</summary>
     public double? LooksNext(int enemy) => _view.LooksNext(enemy);
 
-    /// <summary>The nearest way out for one of ours, and how far it is to walk.</summary>
-    public (Rules.Sites.Place Exit, double Metres)? NearestExit(int soldier) => _view.NearestExit(soldier);
+    /// <summary>What was overheard in their last turn, or null.</summary>
+    public OrdersHeard? LastOverheard() => _view.EventsFrom(0).OfType<OrdersHeard>().LastOrDefault() is { Orders.Count: > 0 } heard && heard.Round >= _view.Round - 1 ? heard : null;
+
+    /// <summary>The ways out for one of ours by how far it is to walk, and what is known of them.</summary>
+    public IReadOnlyList<WayOut> WaysOut(int soldier) => _view.WaysOut(soldier);
 
     /// <summary>Its way ends before a room nobody of ours has looked into.</summary>
     public bool EndsBlind(OrderPlan move)

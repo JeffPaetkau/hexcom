@@ -99,6 +99,7 @@ public partial class LogPanel : HudPart
         for (var i = _lines.Count - 1; i >= 0; i--)
         {
             var (line, at, clock) = _lines[i];
+            if (line.Listed && !Open) continue;
             var age = (float)(_clock - at);
             var alpha = Open ? 1f : Mathf.Clamp((12f - age) / 3f, 0f, 1f) * Mathf.Clamp(1f - (_lines.Count - 1 - i) * 0.14f, 0.3f, 1f);
             if (alpha <= 0.02f) break;

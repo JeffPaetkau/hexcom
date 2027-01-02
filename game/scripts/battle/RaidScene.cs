@@ -231,8 +231,8 @@ public partial class RaidScene : Node3D
         bool Seen(Hex hex, Rules.Battles.NoticeLevel how) => _survey.NoticedBy(hex).Any(n => n is { ByEar: false, InView: true } && n.Notice == how);
         return words switch
         {
-            "fire on the way" => (_, p) => p.Back.Any(t => t.Chance > 0.05),
-            "may still fire" => (_, p) => p.Back.Any(t => t.May == FiresBack.Perhaps && (t.Near is not null || t.Chance >= 0.05) && _survey.EndsBefore(t, p.Move!) && !p.Threats.Any(h => h.Enemy == t.Enemy && h.Chance >= 0.05)),
+            "fire on the way" => (_, p) => p.Back.Any(t => !t.IfHeNotices && t.Chance > 0.05),
+            "may still fire" => (_, p) => p.Back.Any(t => !t.IfHeNotices && t.May == FiresBack.Perhaps && (t.Near is not null || t.Chance >= 0.05) && _survey.EndsBefore(t, p.Move!) && !p.Threats.Any(h => h.Enemy == t.Enemy && h.Chance >= 0.05)),
             "turns this way next" => (hex, _) => Ahead(hex, n => n.Next),
             "may turn round" => (hex, _) => Ahead(hex, n => n.Turned) && !Ahead(hex, n => n.Next),
             "Nobody has looked" => (_, p) => p.Door is null && _survey.EndsBlind(p),

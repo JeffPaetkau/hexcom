@@ -678,7 +678,7 @@ public partial class HudDemo : Node3D
             case "heard" or "heard-log":
                 state = state with
                 {
-                    Overheard = new("Two to the landing pad, the rest after them from the freight pod", true, 9),
+                    Overheard = new("Two to the wash, one to the east slope, three after them, by the freight pod", true, 9),
                     Markers = state.Markers.Concat(new MarkerView[]
                     {
                         new() { Id = "out-pad", Kind = MarkerKind.Exit, At = new Vector3(40, 0, -30), Label = "Landing pad, 61 m", Note = "they were sent here, R9" },

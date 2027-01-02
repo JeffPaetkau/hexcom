@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors lifting gassed core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
+    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors lifting gassed overheard core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -78,6 +78,7 @@ public static class Scenarios
         "door-frag" => b => Ours(b) && b.Active!.Grenades > 0 && AtDoor(b, GrenadeKind.Frag) is not null,
         "door-smoke" => b => Ours(b) && b.Active!.Smokes > 0 && AtDoor(b, GrenadeKind.Smoke) is not null,
         // Before an unbroken window that he could break and climb through.
+        "overheard" => b => Ours(b) && b.Mission.Core == CoreState.Carried && b.View(Side.Player).EventsFrom(0).OfType<OrdersHeard>().Any(o => o.Round >= b.Round - 1 && o.Orders.Any(s => s.What == Said.Close)),
         "gassed" => b => Ours(b) && Gassed(b) is not null,
         "pane" => b => Ours(b) && b.Site.Walls.Any(w => w.Matter == Matter.Glass && b.Plan(new WindowOrder(w.Id)).Allowed),
         "door-locked" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, null) is not null,

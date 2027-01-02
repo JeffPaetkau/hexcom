@@ -1,10 +1,33 @@
+using System.Linq;
 using Hexcom.Rules.Battles;
+using Ui = Hexcom.Game.Interface;
 
 namespace Hexcom.Game.Play;
 
 /// <summary>The rules' names in the player's words.</summary>
 public static class Words
 {
+    /// <summary>A way out as the guards would call it; the squad's own names for them say how it means to go.</summary>
+    private static string Theirs(string exit) => exit switch { "exit-south-west" => "the south-west fence", "exit-north-west" => "the wash", "exit-north-east" => "the east slope", _ => "the " + exit.Replace("exit-", "").Replace('-', ' ') };
+
+    private static readonly string[] Numbers = { "", "one", "two", "three", "four", "five", "six" };
+
+    private static string Men(int people) => people is > 0 and < 7 ? Numbers[people] : "all";
+
+    public static Ui.OverheardView Overheard(OrdersHeard heard) => new(Order(heard), heard.Channel == Channel.Radio, heard.Round);
+
+    /// <summary>What one of ours has overheard them order, as it was said: the ways out first. It is their voice, and what they take to be so may be wrong.</summary>
+    public static string Order(OrdersHeard heard)
+    {
+        var said = string.Join(", ", heard.Orders.Take(4).Select(o => o.What switch
+        {
+            Said.Close => $"{Men(o.People)} to {Theirs(o.ExitId!)}",
+            Said.Follow => $"{Men(o.People)} after them, {o.Where}",
+            _ => $"they are {o.Where}, go there",
+        }));
+        return char.ToUpperInvariant(said[0]) + said[1..];
+    }
+
     public static string Of(Role role) => role switch
     {
         Role.Watchman => "Watchman", Role.Patrolman => "Patrol", Role.Trooper => "Trooper", _ => role.ToString(),

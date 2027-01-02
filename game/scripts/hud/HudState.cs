@@ -779,7 +779,11 @@ public enum PopKind { Damage, Miss, Heal, Note, Killed }
 
 public enum LogKind { Plain, Ours, Theirs, Warning }
 
-public sealed record LogLine(string Text, LogKind Kind = LogKind.Plain);
+public sealed record LogLine(string Text, LogKind Kind = LogKind.Plain)
+{
+    /// <summary>Only in the long list: on the screen it stands by itself already.</summary>
+    public bool Listed { get; init; }
+}
 
 /// <summary>The screen before the mission.</summary>
 public sealed record BriefingView
