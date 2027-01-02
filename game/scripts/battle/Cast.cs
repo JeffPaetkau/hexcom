@@ -197,34 +197,11 @@ public sealed partial class Cast : Node3D
         }
     }
 
-    /// <summary>With the camera behind one of ours: who sees what is in the picture. Whom he does not see himself is not in it. Null for the squad together.</summary>
-    public int? Eyes
-    {
-        get => _eyes;
-        set
-        {
-            if (_eyes == value) return;
-            _eyes = value;
-            Look(true);
-            _stage.Touch();
-        }
-    }
-
-    private int? _eyes;
-
     private Showing How(Actor actor)
     {
         if (_stage.OwnOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
-        if (actor.Down) return Showing.Solid;
-        var known = _stage.Best(actor.Id) is { } best && Drawn(best);
-        if (Eyes is { } eyes) return (known || actor.Held) && _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Hidden;
-        if (actor.Held) return Showing.Solid;
-        if (_views is not null) return known ? Showing.Solid : Showing.Hidden;
-        if (!known) return Showing.Hidden;
-
-        // On the enemy's turn the player sees whatever any of ours sees; on ours it matters who.
-        if (_stage.Active is not { } active) return Showing.Solid;
-        return _stage.ContactOf(active, actor.Id) is { InView: true } ? Showing.Solid : Showing.Outline;
+        // Whoever one of ours sees, all see.
+        return actor.Down || actor.Held || _stage.Best(actor.Id) is { } best && Drawn(best) ? Showing.Solid : Showing.Hidden;
     }
 
     /// <summary>Change a stranger's figure for the right one once we know what he is.</summary>
@@ -339,7 +316,7 @@ public sealed partial class Cast : Node3D
         var nearest = limit;
         foreach (var actor in _actors.Values)
         {
-            if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down) || actor.Id == Eyes) continue;
+            if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down)) continue;
 
             var top = actor.Crouched ? 1.25f : 1.85f;
             // Where he is drawn, which beside a wall or leaning is not quite where he belongs.

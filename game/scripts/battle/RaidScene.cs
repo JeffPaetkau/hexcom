@@ -368,8 +368,10 @@ public partial class RaidScene : Node3D
             // Once the panel is up: what it covers can neither be seen nor clicked.
             _aimed = 3;
         };
+        _intent.Takes = Takes;
         _intent.Given += order =>
         {
+            _ordered = true;
             if (order is MoveOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
         };
@@ -1001,9 +1003,6 @@ public partial class RaidScene : Node3D
         if (what == NotificationWMCloseRequest) Quit();
     }
 
-    private HudPhase PhaseNow()
-        => _intent.Offer is not null ? HudPhase.Reaction : _intent.Open ? HudPhase.Orders : _stage.Active is not null ? HudPhase.Busy : HudPhase.Others;
-
     private double _spent, _bots;
     private string _laps = "", _lapsBefore = "";
     private ulong _lap;
@@ -1032,7 +1031,7 @@ public partial class RaidScene : Node3D
 
         if (_started && !_menu && !_over) Carry(delta);
         Lap("carry");
-        if (_started) _feed.Refresh(PhaseNow());
+        if (_started && !_handing) _feed.Refresh(PhaseNow());
         Lap("feed");
         PoseForTheShot();
         if (_asked.FilmVaults) FilmVaults();
@@ -1123,12 +1122,12 @@ public partial class RaidScene : Node3D
         }
     }
 
-    private (int Round, int Soldier) _greeted;
-
     private void Open()
     {
         using var part = Stalls.Of("raid.open");
         Lap("before opening");
+        _handing = false;
+        if (Hand()) return;
         _intent.Reopen();
         if (_battle.Active is { } up && _greeted != (_battle.Round, up.Id))
         {
@@ -1138,7 +1137,7 @@ public partial class RaidScene : Node3D
         Lap("reopen");
         // Somebody who knows of him has him in view: that is what the smoke is for.
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
-        _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : "move");
+        _tips.Say(pressed ? "smoke" : _feed.State.CanAct == 0 || _battle.Active.Ap < 30 ? "end" : "move");
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         // For a picture of a text that hangs on where one points: the first place it holds.

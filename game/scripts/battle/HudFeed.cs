@@ -64,10 +64,13 @@ public sealed partial class HudFeed
     /// <summary>The last thing shown, for the pictures' notes.</summary>
     public HudState State { get; private set; } = new();
 
-    /// <summary>Show how things stand, if anything has changed since last time.</summary>
+    /// <summary>Whether the picture has shown that somebody is down.</summary>
+    public Func<int, bool> Lies { get; init; } = _ => true;
+
     /// <summary>Told as each part of the work is done, to find what is slow.</summary>
     public Action<string>? Lap { get; set; }
 
+    /// <summary>Show how things stand, if anything has changed since last time.</summary>
     public void Refresh(HudPhase phase, bool force = false)
     {
         var now = (_stage.Version, _intent.Version, _intent.Open, phase, _hud.Ranging, _stage.Down.Count(Lies));
@@ -99,7 +102,8 @@ public sealed partial class HudFeed
             Round = _stage.Round,
             Soldier = own is null ? null : SoldierOf(own, sights),
             Preview = plan is { Allowed: true, Cost: > 0, Order: not StrideOrder } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
-            Order = Slots(), UnknownsMayAct = !_survey.StripComplete,
+            Turn = _stage.Turn == Side.Player ? HudSide.Ours : HudSide.Theirs, Team = Team(sights), Chosen = (_intent.Chosen ?? _stage.Active) is { } chosen ? Id(chosen) : null,
+            Heads = Heads(me), CanAct = CanStill(), Hidden = Unseen(),
             // In at a door it costs more than thrown, and one price is to stand everywhere.
             Actions = open ? _intent.Actions.Select(a => _intent.ThrowsIn is { } inside && a.Id == _intent.Selected ? a with { Cost = inside.Cost } : a).Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
@@ -113,9 +117,8 @@ public sealed partial class HudFeed
             Moments = open ? Moments() : Array.Empty<MomentView>(),
             Target = open ? Aiming() : null,
             Hover = !open ? null : _intent.Mode == Mode.Move ? HoverOf(move) : _intent.ThrowsFrom is null ? null : HoverOf(MovePlanned()) is { } there ? there with { Throw = ThrownFrom(), Shot = null } : null,
-            // Whom only a mate sees, while one sees with somebody else: his mark, by radio, and no body.
-            Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { } a && (a.Showing != Showing.Hidden || _cast.Eyes is not null && c.InView)).Select(TagOf).ToList(),
-            Squad = _stage.Own.Where(o => !o.Left && o.Id != _cast.Eyes).Select(o => TagOf(o, sights)).ToList(),
+            Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { Showing: not Showing.Hidden }).Select(TagOf).ToList(),
+            Squad = _stage.Own.Where(o => !o.Left).Select(o => TagOf(o, sights)).ToList(),
             Markers = Markers(),
             Reaction = _intent.Offer is { } offer ? Asking(offer) : null,
             Mission = Mission(),
@@ -177,51 +180,18 @@ public sealed partial class HudFeed
 
     private SoldierView SoldierOf(OwnState o, Dictionary<int, (Notice Notice, List<string> By, string? Words)> sights)
     {
-        var w = o.Main;
         return new SoldierView
         {
             Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role, o.Title), Portrait = Portrait(o.Id, Side.Player, o.Role),
             // While orders open during a walk the picture is behind the battle: what he has to spend is what the battle says.
             Ap = _intent.Open && _survey.Active is { } me && me.Id == o.Id ? me.Ap : o.Ap, ApMax = Soldier.FullTurn, Hp = o.Hp, HpMax = o.HpMax,
             Stance = o.Stance == Stance.Crouching ? HudStance.Crouching : HudStance.Standing, StrideCost = StrideOf(o), TiredBy = _intent.Open && _survey.Active is { } he && he.Id == o.Id ? he.TiredBy : 0, TiresBy = _intent.Open && _survey.Active is { } him && him.Id == o.Id ? _survey.TiresBy(him) : 0,
-            Weapon = new WeaponView
-            {
-                Name = w.Name, Family = w.Family == Rules.Battles.WeaponFamily.Energy ? Ui.WeaponFamily.Energy : Ui.WeaponFamily.Kinetic,
-                Rounds = o.MainLoaded, Magazine = w.Magazine, Heat = w.HeatLimit > 0 ? (float)o.Heat / w.HeatLimit : 0f,
-                ShotsUntilHot = w.HeatPerRound > 0 ? Math.Max(0, (w.HeatLimit - o.Heat) / w.HeatPerRound) : null,
-            },
+            Weapon = WeaponOf(o),
             Grenades = o.Grenades > 0 ? o.Grenades : null, Smokes = o.Smokes > 0 ? o.Smokes : null, Gases = o.Gases > 0 ? o.Gases : null,
-            Pistol = o.Sidearm is { } second ? new WeaponView { Name = second.Name, Rounds = o.SidearmLoaded, Magazine = second.Magazine, Spare = o.SidearmMagazines } : null,
+            Pistol = PistolOf(o),
             Overwatch = o.Held is { Ambush: false }, OverwatchArc = o.Held is { Ambush: false } arc ? (int)arc.Degrees : null, AmbushSet = o.Held is { Ambush: true }, WithPistol = WithPistol(o),
             CarryingCore = o.CarriesCore, Notice = sights.TryGetValue(o.Id, out var s) ? s.Notice : Notice.Hidden, NoticeWords = s.Words,
         };
-    }
-
-    private IReadOnlyList<TurnSlot> Slots()
-    {
-        var strip = _stage.Strip;
-        var ahead = strip.Where(s => s.Active || !s.Acted).ToList();
-        var next = strip.Where(s => s.Acted && !s.Active).ToList();
-        var slots = new List<TurnSlot>();
-        foreach (var (entry, starts) in ahead.Select(s => (s, false)).Concat(next.Select((s, i) => (s, i == 0))))
-        {
-            // Once he is dead nothing is held of him, and he would stand there as somebody never found.
-            var gone = _stage.Down.Contains(entry.Soldier) || _stage.LeftOrder.Contains(entry.Key);
-            if (gone && _slotted.FirstOrDefault(s => s.Key == Id(entry.Key)) is { } fallen)
-            {
-                slots.Add(fallen with { StartsRound = starts, Acting = false, Down = Lies(entry.Soldier) });
-                continue;
-            }
-            var own = _stage.OwnOf(entry.Soldier);
-            var mind = own is null ? MindOf(_stage.Best(entry.Soldier)) : null;
-            slots.Add(new TurnSlot
-            {
-                Unfound = entry.Unfound, Down = gone && Lies(entry.Soldier), Key = Id(entry.Key), Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role, own?.Title) : "",
-                Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = entry.Unfound ? null : Portrait(entry.Soldier, entry.Side, entry.Role),
-                ShapeOnly = entry.Side == Side.Hostile && entry.Role is null && !entry.Unfound, Mark = own is null && entry.Role is not null ? _stage.MarkOf(entry.Soldier) : null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
-            });
-        }
-        return Mourned(slots);
     }
 
     private static Mind? MindOf(Contact? contact) => contact?.Mind.Noticed switch
@@ -238,7 +208,7 @@ public sealed partial class HudFeed
             Knowledge = mind is not null ? Knowledge.Mind : c.Mind.Activity is not null ? Knowledge.Doing : c.Mind.Role is not null ? Knowledge.Hostile : Knowledge.Shape,
             Name = _stage.NameOf(c.Subject), Doing = c.Mind.Activity is { } a ? Words.Of(a) : null, Mind = mind,
             Sureness = mind switch { Mind.Suspicious => 0.35f, Mind.Searching => 0.6f, Mind.Alerted => 0.85f, Mind.KnowsWhere => 1f, _ => 0f },
-            Health = Share(c.Subject),
+            Health = Share(c.Subject), Hp = _stage.HealthOf(c.Subject)?.Left, HpMax = _stage.HealthOf(c.Subject)?.Most, Awareness = AwarenessOf(c),
             Noticed = c.Mind.ThinksOf is { } who ? Id(who) : null,
             SeenByActive = _cast.Of(c.Subject)?.Showing is not (Showing.Outline or Showing.Hidden),
         };
@@ -457,7 +427,7 @@ public sealed partial class HudFeed
         perhaps.AddRange(somebody);
         return new HexView
         {
-            At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? Metres(way) : 0, Banked = here ? null : move?.BankAfter,
+            At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? Metres(way) : 0, Left = here ? null : move?.ApAfter, StillFires = !here && move is { Allowed: true } after && StillFires(me, after.ApAfter), Banked = here ? null : move?.BankAfter,
             KnownEnemies = lines.Count, CoveredFrom = covered,
             Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.15 || hit >= 0.05 ? CoverGrade.Low : CoverGrade.High,
             SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = here || move is not { Allowed: true } ? Array.Empty<string>() : Risks(me, move, watchers), Perhaps = perhaps,

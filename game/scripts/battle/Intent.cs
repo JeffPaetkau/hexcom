@@ -56,6 +56,9 @@ public sealed partial class Intent : Node
         hud.UnitHovered += OnHover;
         hud.ReactionAnswered += Answer;
         hud.ReactionPointedAt += OnReaction;
+        hud.SoldierChosen += OnChosen;
+        hud.SoldierCentred += OnChosen;
+        hud.TargetChosen += OnTarget;
     }
 
     /// <summary>The interface outlives the battle: whoever is done with it must not go on hearing it.</summary>
@@ -70,7 +73,14 @@ public sealed partial class Intent : Node
         _hud.UnitHovered -= OnHover;
         _hud.ReactionAnswered -= Answer;
         _hud.ReactionPointedAt -= OnReaction;
+        _hud.SoldierChosen -= OnChosen;
+        _hud.SoldierCentred -= OnChosen;
+        _hud.TargetChosen -= OnTarget;
     }
+
+    private void OnChosen(string id) { if (int.TryParse(id, out var unit)) ChooseSoldier(unit); }
+
+    private void OnTarget(string id) { if (int.TryParse(id, out var unit)) ClickUnit(unit); }
 
     private void OnUnit(string id)
     {
@@ -289,14 +299,14 @@ public sealed partial class Intent : Node
 
     // ---- the bar ----
 
-    /// <summary>Whom he could shoot at, best chance first.</summary>
+    /// <summary>All of theirs in the squad's sight, whoever he can hit first and best chance first.</summary>
     public IReadOnlyList<int> Targets()
     {
         if (Me is not { } me) return Array.Empty<int>();
         var mode = FireMode ?? Usual(me);
         return _stage.Contacts
-            .Where(c => _stage.ContactOf(me.Id, c.Subject) is { InView: true, Rung: >= Rung.Alerted })
-            .Select(c => (c.Subject, Chance: _survey.Plan(ShotAt(me, c.Subject, mode)).Shot?.Chance ?? 0))
+            .Where(Cast.Drawn)
+            .Select(c => (c.Subject, Chance: _survey.Plan(ShotAt(me, c.Subject, mode)) is { Allowed: true, Shot: { } shot } ? shot.Chance : -1))
             .OrderByDescending(t => t.Chance)
             .Select(t => t.Subject)
             .ToList();
@@ -403,7 +413,7 @@ public sealed partial class Intent : Node
             NextToKnife(by);
             return;
         }
-        if (Mode != Mode.Aim)
+        if (Mode != Mode.Aim || Me is not { } me)
         {
             StepSoldier(by);
             return;
@@ -411,9 +421,11 @@ public sealed partial class Intent : Node
         var targets = Targets();
         if (targets.Count == 0)
         {
-            Refuse("nobody in his view to aim at");
+            Refuse("nobody in sight to aim at");
             return;
         }
+        // Whom he cannot hit he aims at only when nobody else is there, or when he is clicked.
+        if (targets.Where(t => _survey.Plan(ShotAt(me, t, FireMode ?? Usual(me))).Allowed).ToList() is { Count: > 0 } open) targets = open;
         var at = Target is { } t ? targets.ToList().IndexOf(t) : -1;
         Aim(targets[(at + by + targets.Count) % targets.Count]);
     }
@@ -792,11 +804,6 @@ public sealed partial class Intent : Node
             if (Target == id) Confirm(); else Aim(id);
         }
         else if (Targets().Contains(id)) ClickEnemy(id);
-        else if (_cast.Of(id) is { Showing: not Showing.Hidden } enemy)
-        {
-            _camera.GlideTo(new Vector2(enemy.Feet.X, enemy.Feet.Z));
-            Refuse("only a squadmate sees him");
-        }
     }
 
     private void ClickEnemy(int id)

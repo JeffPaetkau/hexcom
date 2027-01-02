@@ -117,21 +117,15 @@ public sealed partial class HudFeed
     }
 
     /// <summary>
-    /// What is lost by ending the turn now: a man in plain view is calling or has his hand on the alarm, and his own turn, in which he gets through with it
-    /// for certain, comes before the next of ours. Of anybody else at it nothing is said, for the squad does not know.
+    /// What is lost by ending the turn now: a man in plain view is calling or has his hand on the alarm, and gets through with it for certain in his own turn.
+    /// Of anybody else at it nothing is said, for the squad does not know.
     /// </summary>
     private string? TooLate()
     {
         if (_stage.Mission is { AlarmRaised: true }) return null;
         var at = _survey.Pressing.Where(p => !_stage.IsOurs(p.Soldier) && p.Kind is PressingKind.Calling or PressingKind.AtTheAlarm).ToDictionary(p => p.Soldier, p => p.Kind);
         if (at.Count == 0) return null;
-        var strip = _stage.Strip;
-        foreach (var next in strip.Where(s => !s.Active && !s.Acted).Concat(strip.Where(s => s.Acted && !s.Active)))
-        {
-            if (_stage.IsOurs(next.Soldier)) return null;
-            if (at.TryGetValue(next.Soldier, out var kind)) return kind == PressingKind.AtTheAlarm ? "By then the alarm goes" : "By then he has called it in";
-        }
-        return null;
+        return at.ContainsValue(PressingKind.AtTheAlarm) ? "By then the alarm goes" : "By then he has called it in";
     }
 
     /// <summary>Whoever in view is in the middle of something that can be stopped. The clock stands while the player thinks, so the figure does too.</summary>

@@ -39,7 +39,6 @@ public sealed partial class Playback : Node
     private readonly Effects _effects;
     private readonly Marks _marks;
     private readonly BattleHud _hud;
-    private readonly Elapse _elapse = new();
     private double _clock, _frame;
     private int _attended = -1;
 
@@ -192,12 +191,31 @@ public sealed partial class Playback : Node
     /// <summary>Who took the last step that was shown to its end, until something else begins.</summary>
     private int? _strode;
 
-    /// <summary>Bring the clock on to a moment ahead while nothing is going on. False while it is still on its way there.</summary>
+    /// <summary>
+    /// Bring the clock on to a moment ahead while nothing is going on. False while it is still on its way there. What nobody of ours sees or hears is not worth waiting
+    /// for: a little for each gap, and for all of them together in one side's turn no more than <see cref="Longest"/>. So how long it takes tells nothing either.
+    /// </summary>
     private bool Reach(double at)
     {
-        if (at > _clock && _frame > 0) (_clock, _frame) = (_elapse.Step(_clock, at, _frame, Hurrying, _stage.Active is not null), 0);
-        return at <= _clock;
+        if (at <= _clock) return true;
+        if (_gapTo != at) (_gapTo, _gapLeft) = (at, Math.Min(_spare, 0.02 * (at - _clock) / TicksPerSecond));
+        if (_gapLeft > 0)
+        {
+            if (_frame <= 0) return false;
+            var takes = Math.Min(_gapLeft, _frame * (Hurrying ? Hurry : 1));
+            _frame = 0;
+            _clock += (at - _clock) * takes / _gapLeft;
+            (_spare, _gapLeft) = (_spare - takes, _gapLeft - takes);
+            if (_gapLeft > 1e-6) return false;
+        }
+        _clock = at;
+        return true;
     }
+
+    /// <summary>All the time a side's turn may take in which nothing is to be seen, real seconds.</summary>
+    private const double Longest = 0.8;
+
+    private double _spare = Longest, _gapTo = -1, _gapLeft;
 
     /// <summary>Begin everything the clock has reached, and move it on when nothing is going on.</summary>
     private void Begin()
@@ -206,13 +224,6 @@ public sealed partial class Playback : Node
         {
             foreach (var act in _acts) if (act.Holds) return;
             foreach (var act in _begun) if (act.Holds) return;
-            if (_waiting[0] is TurnOfTheirs)
-            {
-                if (_acts.Count > 0 || _begun.Count > 0) return;
-                _waiting.RemoveAt(0);
-                continue;
-            }
-
             if (_waiting[0] is Snapshot snapshot)
             {
                 // A snapshot sets everybody where the rules have them, so what is still moving must arrive first.

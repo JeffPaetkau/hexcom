@@ -10,6 +10,7 @@ using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
 using Hexcom.Rules.Sites;
 using Family = Hexcom.Rules.Battles.WeaponFamily;
+using Side = Hexcom.Rules.Side;
 using Surface = Hexcom.Game.Fx.Surface;
 
 namespace Hexcom.Game.Play;
@@ -50,9 +51,11 @@ public sealed partial class Playback
     {
         switch (e)
         {
-            case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
-                _eye.Greet(At(own));
-                return false;
+            case NoiseHeard n when _stage.Turn == Side.Hostile && n.Noise != NoiseKind.Siren && !_stage.Explained(n) && _heardAt.All(h => h.DistanceTo(n.Place) > 8):
+                // What the squad hears in their turn is gone to look at once, and not at every step of it.
+                _heardAt.Add(n.Place);
+                _eye.Look(At(n.Place));
+                break;
             case Stepped s when _stage.IsOurs(s.Soldier):
                 _eye.Keep(s.ToSpot.ToVector());
                 return false;
@@ -117,8 +120,12 @@ public sealed partial class Playback
                 _hud.AddLog(new LogLine($"Round {r.Round}"));
                 break;
 
-            case TurnBegan t:
-                Turn(t);
+            case SideTurnBegan t:
+                _spare = Longest;
+                _heardAt.Clear();
+                _hud.AddLog(new LogLine(t.Side == Side.Player ? "Our turn." : "Their turn."));
+                // The words for it go over the screen, and there is nothing else to see if nobody of ours notices anything.
+                if (t.Side == Side.Hostile) Hold(0.6 * Rate);
                 break;
 
             case Stepped s:
@@ -398,12 +405,8 @@ public sealed partial class Playback
         Hold(0.5);
     }
 
-    private void Turn(TurnBegan t)
-    {
-        if (_stage.OwnOf(t.Soldier) is not { } own) return;
-        _marks.ShowActive(At(own));
-        if (!Quiet) Hold(0.15);
-    }
+    /// <summary>Where something was heard in this turn of theirs.</summary>
+    private readonly List<Hex> _heardAt = new();
 
     private void Step(Stepped s)
     {
@@ -424,7 +427,7 @@ public sealed partial class Playback
         actor.Aiming = false;
         actor.Figure.Runs(s.Gait == Gait.Run);
         // Asked again as he goes: a key may be let go, or held, when he is half way.
-        void Stops() => actor.Figure.WillStop(crossing is null && !_waiting.Take(16).TakeWhile(e => e is not TurnBegan).Any(e => e is Stepped more && more.Soldier == s.Soldier) ? to : null);
+        void Stops() => actor.Figure.WillStop(crossing is null && !_waiting.Take(16).TakeWhile(e => e is not (TurnBegan or SideTurnBegan)).Any(e => e is Stepped more && more.Soldier == s.Soldier) ? to : null);
         Stops();
         (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Hand.Right);
         actor.Held = !ours;

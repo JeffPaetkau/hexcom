@@ -27,7 +27,6 @@ public sealed partial class Intent
         if (id != Chosen)
         {
             if (Takes?.Invoke(id) == true) Chosen = id;
-            else if (Open) Refuse($"it is {(Me is { } me ? _stage.NameOf(me.Id) : "somebody else")}'s turn");
         }
         if (_cast.Of(id) is { } friend) _camera.GlideTo(new Vector2(friend.Feet.X, friend.Feet.Z));
         Asked?.Invoke(id);
