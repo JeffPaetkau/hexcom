@@ -38,6 +38,9 @@ public partial class Soldier
     private (Vector3 At, Cover Of, SoldierStance Stance, bool Down)? _holdFor;
     private bool _suppressed;
 
+    /// <summary>As <see cref="Barrier"/>, with what he can be behind and is not led off: a shut door. Null: the same.</summary>
+    public Func<Vector3, float>? Shelter { get; set; }
+
     /// <summary>What he has taken cover by, if anything.</summary>
     public Cover? InCover => _cover;
 
@@ -96,10 +99,10 @@ public partial class Soldier
         _stillFor = null;
     }
 
-    private float Deep(Vector3 at) => Barrier?.Invoke(at) ?? -0.6f;
+    private float Deep(Vector3 at) => (Shelter ?? Barrier)?.Invoke(at) ?? -0.6f;
 
     /// <summary>From a place the way to the face of something, metres; null if there is none within a step.</summary>
-    private float? FaceOf(Vector3 from, Vector3 way, float most = 1.15f)
+    private float? FaceOf(Vector3 from, Vector3 way, float most = 0.9f)
     {
         float before = 0;
         for (float on = 0; on < most; on += 0.04f)

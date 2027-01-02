@@ -82,13 +82,13 @@ public sealed class Feet
         }
 
         // Where it is to go may change while it is in the air, and not from one moment to the next.
-        to = b.To = b.To.X > 1e9f ? to : b.To.MoveToward(to, 3 * dt);
+        to = b.To = b.To.X > 1e9f ? to : b.To.MoveToward(to, 3 * (1 - 0.85f * Mathf.Min(1, b.Time)) * dt);
         // Half round, both ways are as short: it goes on the way it has begun.
         float round = Mathf.AngleDifference(b.FromYaw, yaw);
         b.Round = round + Mathf.Tau * Mathf.Round((b.Round - round) / Mathf.Tau);
         float far = (to - b.From).Length();
         // However he is hurried, no boot goes faster than a man can put it.
-        b.Time += dt / Mathf.Max(Mathf.Clamp(0.20f + far * 0.22f, 0.22f, 0.42f + Mathf.Max(0, far - 0.5f) * 0.5f) / hurry, far * 1.5f / 4.2f);
+        b.Time += dt / Mathf.Max(Mathf.Clamp(0.20f + far * 0.22f, 0.22f, 0.42f + Mathf.Max(0, far - 0.5f) * 0.5f) / hurry, 0.17f + far * 0.2f);
         float t = Mathf.Min(b.Time, 1), e = t * t * (3 - 2 * t);
         if (b.Falling)
         {
@@ -104,7 +104,7 @@ public sealed class Feet
         if (Fallen is { Count: > 0 } lies && lies.Over(b.From, to) is > 0 and var over) b.At += Vector3.Up * (over * Mathf.Sqrt(Mathf.Max(0, Mathf.Sin(t * Mathf.Pi))));
         b.Yaw = b.FromYaw + b.Round * e;
         // Heel first off the ground and the ball first down, as anybody steps who only shifts his feet.
-        b.Pitch = Mathf.Lerp(b.FromPitch, heel, b.FromPitch > heel ? Mathf.Lerp(e, Mathf.SmoothStep(0, 0.6f, t), ball) : e) + Arc(Mathf.Min(1, t * 1.4f)) * 22 * (1 - ball);
+        b.Pitch = Mathf.Lerp(b.FromPitch, heel, b.FromPitch > heel ? Mathf.Lerp(e, Mathf.SmoothStep(0, 0.6f, t), ball) : e) + Arc(Mathf.Min(1, t * 1.4f)) * 22 * Mathf.Clamp(far / 0.35f, 0.4f, 1) * (1 - ball);
         b.Flat = Mathf.Abs(2 * t - 1);
         if (t < 1) return;
         b.Moving = false; b.Flat = 1;

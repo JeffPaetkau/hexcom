@@ -182,7 +182,7 @@ public partial class Soldier
         if (_target == null) _next = null;
         bool out_ = _leaning && _target != null;
         // He goes no faster than his boots come along: with one left behind too far his hips were pulled down.
-        float comes = Dead || Instant ? 1 : Mathf.Clamp(1 - (_solver.Pulled - 0.07f) / 0.10f, 0.3f, 1);
+        float comes = Dead || Instant ? 1 : Mathf.Clamp(1 - (_solver.Pulled - 0.06f) / 0.09f, 0.08f, 1);
         _out = Mathf.MoveToward(_out, out_ ? 1 : 0, comes * dt / (Dead ? 0.25f : out_ ? _leanTakes : LeanSeconds));
         if (_out <= 0 && !out_)
         {

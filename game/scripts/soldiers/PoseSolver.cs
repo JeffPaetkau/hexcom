@@ -112,6 +112,8 @@ public sealed class PoseSolver
         if (body == null || real < 0.5f)
         pelvis.Y = Mathf.Min(pelvis.Y, Mathf.Min(Reachable(pelvis, hip, ankleL.Origin, false), Reachable(pelvis, hip, ankleR.Origin, true)));
 
+        // A boot too far off for that comes off its ball instead: down to where it could be reached he would sit on the ground.
+        if (body == null) pelvis.Y = Mathf.Max(pelvis.Y, meant - 0.17f);
         Pulled = meant - pelvis.Y;
         Joints[Rig.Pelvis] = pelvis; Turns[Rig.Pelvis] = hip;
         Turns[Rig.Spine] = new Basis(hipQ.Slerp(chestQ, 0.45f));
