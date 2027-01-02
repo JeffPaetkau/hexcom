@@ -572,7 +572,9 @@ public partial class RaidScene : Node3D
         }
         await Turn();
         if (Gone) return;
-        _ = _effects.Grenade(at + Vector3.Left, at, 3f);
+        // One in the air, and one that goes off at once: one that flew first went off when all this had been cleared away, and its dust came up among the soldiers.
+        _ = _effects.SmokeGrenade(at + Vector3.Left, at);
+        _ = _effects.Explode(at, 3f, rehearsed: true);
         await Turn();
         if (Gone) return;
         _effects.SetSmoke("warm", at, 3f, 2f, (_, _) => true);

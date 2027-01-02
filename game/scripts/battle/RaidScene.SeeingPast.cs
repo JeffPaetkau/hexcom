@@ -38,7 +38,7 @@ public partial class RaidScene
         _thinThings.Clear();
         // What matters: the one who is chosen and whom he aims at, from his knees to his head.
         var (him, other) = (_stage.Turn == Hexcom.Rules.Side.Player && _intent.Chosen is { } id ? _cast.Of(id) : null, _intent.Target is { } aimed ? _cast.Of(aimed) : null);
-        var people = new[] { him, other }.OfType<Actor>().Where(a => a.Showing != Showing.Hidden).ToList();
+        var people = new[] { him, other }.OfType<Actor>().Where(a => a.Showing != Showing.Hidden && _camera.Lens.IsPositionInFrustum(a.Chest)).ToList();
         var cursor = _intent is { Open: true, Cursor: { } c } ? c + Vector3.Up * 0.05f : (Vector3?)null;
         var elsewhere = _camera.Holder is { Holding: true };
         foreach (var (prop, ground) in _site.Hiding)
