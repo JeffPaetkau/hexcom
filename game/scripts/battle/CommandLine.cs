@@ -145,6 +145,9 @@ public sealed class CommandLine
     /// <summary>Without a screen nothing takes time, unless with this: everything lasts as long as it does for a player, and after each of their turns it says how long that was.</summary>
     public bool Timed { get; }
 
+    /// <summary>--film-cuts, with --action: a picture every 0.15 s of every cut, and not two a second.</summary>
+    public bool FilmCuts { get; } = OS.GetCmdlineUserArgs().Contains("--film-cuts");
+
     /// <summary>--cut-test --auto: in how many frames of every cut the one it is of can be seen.</summary>
     public bool CutWatch { get; }
 

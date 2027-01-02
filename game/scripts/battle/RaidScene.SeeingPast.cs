@@ -54,7 +54,7 @@ public partial class RaidScene
 
     /// <summary>It goes up past the camera right beside it, and would fill the picture whatever lies behind.</summary>
     private static bool Looms(Prop prop, float ground, Vector3 eye)
-        => prop.Height > 8 && eye.Y < ground + prop.Height + 1.5 && new Vector2((float)prop.Centre.X - eye.X, (float)prop.Centre.Z - eye.Z).Length() < 8f;
+        => prop.Look == "windsock" ? new Vector3((float)prop.Centre.X - eye.X, ground + (float)prop.Height / 2 - eye.Y, (float)prop.Centre.Z - eye.Z).Length() < 11f : prop.Height > 8 && eye.Y < ground + prop.Height + 1.5 && new Vector2((float)prop.Centre.X - eye.X, (float)prop.Centre.Z - eye.Z).Length() < 8f;
 
     /// <summary>Whether a thing stands between the lens and a place.</summary>
     private static bool Hides(Prop prop, float ground, Vector3 eye, Vector3 at)
