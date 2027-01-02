@@ -162,7 +162,7 @@ public sealed partial class SquadBot : IMind
                 var intent = _fighter.Choose(view, me, close.Where(t => !futile.Contains(t.Id) || !t.Shootable).ToList(), want, mates, unchecked(_seed * 97 + me.Id * 13 + view.Round / 2 * 7), me.Ap, Skill.Mistake);
                 if (intent.Target is { } target && (intent.ShootFirst || intent.End == me.Hex) && !futile.Contains(target))
                 {
-                    if (intent.ShootStance != me.Stance && Can(view, new StanceOrder(intent.ShootStance))) return (new StanceOrder(intent.ShootStance), "ready to shoot");
+                    if (intent.ShootStance != me.Stance && futile.Add(-1 - turn.Moves) && Can(view, new StanceOrder(intent.ShootStance))) return (new StanceOrder(intent.ShootStance), "ready to shoot");
                     var fire = new FireOrder(target, intent.Mode);
                     if (view.Plan(fire) is { Allowed: true, Shot: { } shot } line && !HostileMind.FriendInTheWay(line) && shot.Chance > (_loud || _rash ? 0.12 : 0.45)) return (fire, $"shoots, {shot.Chance:P0}");
                     futile.Add(target);

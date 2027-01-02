@@ -140,6 +140,7 @@ public sealed partial class Battle
 
             if (InPlay.Where(s => s.Side == Side.Hostile && !s.Acted).OrderBy(s => s.Alertness == Alertness.Combat ? 0 : 1).ThenBy(ToTheNearest).ThenBy(s => s.Id).FirstOrDefault() is not { } next)
             {
+                TellWhatWasOverheard();
                 Note(new SideTurnEnded(Side.Hostile), Sides.Both);
                 Active = null;
                 BeginRound();
