@@ -29,14 +29,15 @@ public static class Bindings
         Add(Back, Key.S, Key.Down);
         Add(Left, Key.A, Key.Left);
         Add(Right, Key.D, Key.Right);
-        Add(TurnLeft, Key.Q);
-        Add(TurnRight, Key.E);
+        // As the hand expects it: Q and E turn the ground under the eye, and Page Up lifts the camera. The other way round both felt backwards to who plays.
+        Add(TurnRight, Key.Q);
+        Add(TurnLeft, Key.E);
         Add(Fast, Key.Shift);
         Add(Home, Key.Home);
         Add(Higher, Key.F);
         Add(Lower, Key.C);
-        Add(Flatter, Key.Pageup);
-        Add(Steeper, Key.Pagedown);
+        Add(Flatter, Key.Pagedown);
+        Add(Steeper, Key.Pageup);
         Add(Freely, Key.Alt);
     }
 

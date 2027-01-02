@@ -1203,7 +1203,7 @@ public partial class RaidScene : Node3D
         {
             _still = 0;
             // While one of ours walks and nothing else is going on, the next may be chosen and sent off: he goes when the first is there.
-            if (_bot is null && !_intent.Open && _playback.OnlyWalking() && _battle is { Phase: Phase.Order, Active: { Side: Side.Player } next })
+            if (_bot is null && !_intent.Open && _playback.OnlyWalking() && _battle is { Phase: Phase.Order, Active: { Side: Side.Player } next } && !GoesOnAlone(next))
             {
                 _stage.GoAhead(_referee.View.Own.Select(OwnState.Of), next.Id);
                 Open();
@@ -1224,7 +1224,10 @@ public partial class RaidScene : Node3D
                 if (_intent.Offer is null && _battle.Window.Open.FirstOrDefault() is { } offer) Ask(offer);
                 break;
             case Phase.Order when _battle.Active!.Side == Side.Player:
-                if (!_intent.Open) Open();
+                if (_intent.Open) break;
+                if (GoesOnAlone(_battle.Active) && (_there += delta) < Arrived) break;
+                _there = 0;
+                Open();
                 break;
             default:
                 if (_referee.Faults > 50)

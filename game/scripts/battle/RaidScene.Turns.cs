@@ -38,11 +38,7 @@ public partial class RaidScene
         var now = _battle.Active!;
         var wanted = _next is { } asked && _stage.OwnOf(asked) is { InPlay: true } ? asked : (int?)null;
         // He stays chosen until he can do nothing more: with what one step costs he still can.
-        if (wanted is null && _ordered && _bot is null && _stage.OwnOf(now.Id) is { } done && (done is not { InPlay: true, Acted: false } || done.Ap < Nothing))
-        {
-            var others = _stage.Own.Where(o => o.Id != now.Id && HudFeed.CanAct(o)).OrderBy(o => o.Id <= now.Id).ThenBy(o => o.Id).ToList();
-            wanted = others.Count > 0 ? others[0].Id : null;
-        }
+        if (wanted is null && _stage.OwnOf(now.Id) is { } done && Finished(done)) wanted = After(now.Id);
         _next = null;
         _ordered = false;
         if (wanted is not { } id || id == now.Id) return false;
@@ -51,6 +47,22 @@ public partial class RaidScene
         _referee.Choose(id);
         return true;
     }
+
+    /// <summary>He has had an order and can do nothing more.</summary>
+    private bool Finished(OwnState of) => _ordered && _bot is null && (of is not { InPlay: true, Acted: false } || of.Ap < Nothing);
+
+    private int? After(int id) => _stage.Own.Where(o => o.Id != id && HudFeed.CanAct(o)).OrderBy(o => o.Id <= id).ThenBy(o => o.Id).Select(o => (int?)o.Id).FirstOrDefault();
+
+    /// <summary>
+    /// The orders would go on to the next by themselves. That waits until he has arrived and stood for a moment: who sends somebody off wants to see him get there.
+    /// Whoever asks for another meanwhile has him at once.
+    /// </summary>
+    private bool GoesOnAlone(Rules.Battles.Soldier now) => _next is null && Finished(OwnState.Of(now)) && After(now.Id) is not null;
+
+    /// <summary>How long he is looked at once he is there, seconds.</summary>
+    private const double Arrived = 0.4;
+
+    private double _there;
 
     private HudPhase PhaseNow()
         => _intent.Offer is not null ? HudPhase.Reaction : _intent.Open ? HudPhase.Orders : _stage.Turn == Side.Player ? HudPhase.Busy : HudPhase.Others;

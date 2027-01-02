@@ -42,7 +42,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Tab, during a question | the next answer, as if pointed at; Space gives it |
 | W A S D, arrows, screen edges | push the camera (Shift: faster) |
 | Q, E | turn it an eighth of a circle; held it goes on |
-| Page Up, Page Down | tilt it while held: flatter, steeper |
+| Page Up, Page Down | tilt it while held: the camera goes up and looks down more steeply, or comes down and looks flatter |
 | Alt held, and the mouse moved | turns and tilts it freely, without a click; the middle button held does the same |
 | Wheel | nearer and further, from 8 to 45 metres: the nearer, the flatter it looks |
 | Home, or a double click on the ground | back to whoever is chosen, and to the usual tilt |

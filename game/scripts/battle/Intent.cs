@@ -439,7 +439,11 @@ public sealed partial class Intent : Node
 
     private void StepTarget(int by)
     {
-        if (!Open) return;
+        if (!Open)
+        {
+            StepSoldier(by);
+            return;
+        }
         if (Mode == Mode.Knife)
         {
             NextToKnife(by);

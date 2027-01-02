@@ -1041,7 +1041,7 @@ public partial class PauseScreen : HudScreen
         {
             ("W A S D", "Move the view, as at the screen's edge"),
             ("Q  E", "Turn it"),
-            ("PgUp PgDn", "Tilt it: flatter, steeper"),
+            ("PgUp PgDn", "Tilt it: camera up, down"),
             ("Alt", "Hold, and the mouse turns and tilts it; or the middle button"),
             ("Wheel", "Nearer, further"),
             ("Home", "Back to him, and the usual tilt"),
