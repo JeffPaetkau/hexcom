@@ -61,7 +61,7 @@ def sewn(name, level=0):
     """Something of the tailor's, thinned and unfolded by lowpoly.py."""
     low = dict(np.load(f"{R.CACHE}/low_{name[5:]}{suffix(level)}.npz")); fr = K.frames(low, False); W = np.zeros((len(low["v"]), 23), np.float32); P, w = [], []
     for k in K.DYE[name[5:]]: h = load(k); P.append(h["v"]); w.append(h["w"])
-    d, k = cKDTree(np.concatenate(P)).query(low["v"], k=4); return low, fr, np.concatenate(w)[k].mean(1)
+    d, k = cKDTree(np.concatenate(P)).query(low["v"], k=4); keep = ~J.turned(low["v"], low["tri"]); low = {n: x[keep] if n in ("tri", "uv", "piece") else x for n, x in low.items()}; return low, tuple(x[keep] for x in fr), np.concatenate(w)[k].mean(1)
 
 
 V3 = np.array((.150, .142, .128), np.float32)                                  # the gloves, brought together
@@ -206,7 +206,6 @@ def life(low, W, name):
     v = low["v"].astype(float); skin = np.load(f"{R.CACHE}/nude.npz")["v"]; off = cKDTree(skin).query(v)[0]; still = W[:, [R.B[n] for n in ("Neck", "Head", "HandL", "HandR", "FingersL", "FingersR", "ShinL", "ShinR", "FootL", "FootR", "ToesL", "ToesR")]].sum(1)
     y, trunk = v[:, 1], W[:, [R.B[n] for n in ("Pelvis", "Spine", "ThighL", "ThighR")]].sum(1); loose = np.clip((off - .055) / .08, 0, 1) if name in ("carrier", "belt", "kit") else 0 * y
     if name == "sewn_jacket": loose = .6 * np.clip((.985 - y) / .10, 0, 1) * trunk
-    if name == "sewn_tee": loose = .4 * np.clip((1.02 - y) / .08, 0, 1) * trunk
     fold = np.zeros((len(v), 3))
     if name[:5] == "sewn_":
         for i, j in enumerate(("LowerArmL", "LowerArmR")): fold[:, i] = np.exp(-(np.linalg.norm(v - R.REST[R.B[j]], axis=1) / .11) ** 2)
@@ -228,6 +227,8 @@ def men():
     for k in levels:
         some = {n: skin(n, k) if n in SKINS and (k or n != "gloves") else part(n) if PARTS[n][1] else sewn(n, k) for n in PARTS}; have[k] = {n: (*x, life(x[0], x[2], n)) for n, x in some.items()}
     goes = {k: {n: J.waist(n, x[0]["v"], J.below(x[0]["v"], J.soft(x[2])) if n == "trousers" else J.soft(x[2])) for n, x in have[k].items()} for k in levels}          # with the joints' own bones, and held under the belt
+    for k in levels:                                                        # what is tucked in goes as the trousers round it
+        for n in ("sewn_shirt", "sewn_tee"): v = have[k][n][0]["v"].astype(float); h = J.inside(n, v, have[k][n][2])[:, None]; goes[k][n] = goes[k][n] * (1 - h) + J.Cloth((have[0]["trousers"][0]["v"], goes[0]["trousers"])).under(v) * h
     on = {side: J.Cloth(*[(have[0][n][0]["v"], goes[0][n]) for n in (top, "trousers", "boots")]) for side, top in ((0, "sewn_shirt"), (1, "sewn_jacket"))}
     for k in levels: goes[k]["belt"] = J.seated(have[k]["belt"][0]["v"], have[k]["belt"][0]["tri"], on[0], have[k]["belt"][0]["v"][:, 1] < .98); goes[k]["knees"] = J.seated(have[k]["knees"][0]["v"], have[k]["knees"][0]["tri"], on[0], np.ones(len(have[k]["knees"][0]["v"]), bool))
     kit, tight = {}, {}
@@ -255,6 +256,8 @@ def men():
                 his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee"); his = J.bloused(n, his, W); his = J.tucked(his, G.collared) if n == "sewn_jacket" and "closure" in wears else his
                 if n == "trousers" and "greatcoat" in wears: his = J.slim(his)
                 if n == "trousers": his = J.rounded(his)
+                if n == "trousers": his = next((J.waistband(x, his) for x in parts if x in ("sewn_shirt", "sewn_tee")), his)
+                if n in ("sewn_shirt", "sewn_tee"): his = J.tucked_in(n, his, W, *cloth[0], k)
                 if n in ("sewn_jacket", "sewn_shirt", "trousers"): cloth.append(J.surface(his, l["tri"]))
                 out.append(block(l, f, goes[k][n], mine, T, his, FAR[n, k] if k else PARTS[n][0], 0, k, GLOVES if n == "gloves" and not k else len(T), shift[n], (n, k)))
             low, fr, KW, alive, names = kit[k]; keep = np.zeros(len(low["tri"]), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]

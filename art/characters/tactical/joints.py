@@ -12,7 +12,7 @@ import rig as R
 
 B = R.B; COUNT = 61                                                         # 23, the fingers' 30, and these
 JOIN = (("Thigh", "Shin", 53), ("Pelvis", "Thigh", 55), ("UpperArm", "LowerArm", 57), ("Clavicle", "UpperArm", 59))
-WAIST = dict(sewn_jacket=(1.045, .030, .10), sewn_shirt=(1.015, .035, .10), sewn_tee=(1.030, .030, .10), trousers=(1.015, .035, .10))     # middle of the belt over it, half its width, and how far from there it is let go
+WAIST = dict(sewn_jacket=(1.045, .030, .10), sewn_shirt=(1.020, .035, .10), sewn_tee=(1.023, .032, .10), trousers=(1.015, .035, .10))     # middle of the belt over it, half its width, and how far from there it is let go
 
 
 def soft(W):
@@ -32,6 +32,30 @@ def parted(W):
     for a, b, k in JOIN:
         for i, s in enumerate("LR"): h = O[:, k + i] / 2; O[:, B[a] if a in B else B[a + s]] += h; O[:, B[b + s]] += h; O[:, k + i] = 0
     return O
+
+
+def turned(v, t):
+    """The strip a tailor turns under at a hem, facing inwards: pressed to the body it came out through the cloth before it, a black hole below the belt."""
+    c = v[t].astype(float); m = c.mean(1); n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12); r = m * [1, 0, 1] - [0, 0, .01]; r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-9); f = (n * r).sum(1); trunk = np.abs(m[:, 0]) < .24
+    return trunk & (m[:, 1] < v[np.abs(v[:, 0]) < .2, 1].min() + .065) & (f * np.sign(np.median(f[trunk & (m[:, 1] < 1.3)])) < -.1)
+
+
+def inside(name, v, W):
+    """How far below the middle of the belt a point of our shirt or T-shirt is, 0 to 1: there it is tucked into the trousers."""
+    arm = W[:, [B[n + s] for n in ("Clavicle", "UpperArm", "LowerArm", "Hand", "Fingers") for s in "LR"]].sum(1) > .02; return np.clip((WAIST[name][0] + .008 - v[:, 1]) / .016, 0, 1) * ~arm
+
+
+def waistband(name, his):
+    """The top of trousers under a shirt tucked into them, drawn in from the middle of the belt up: the large triangles of a shirt far off slope in through it."""
+    k = np.clip((his[:, 1] - WAIST[name][0] - .004) / .02, 0, 1) * .03; o = his.astype(float); q = o[:, [0, 2]] - [0, .010]; r = np.linalg.norm(q, axis=1); o[:, [0, 2]] -= q * (k / np.maximum(r, .05))[:, None]; return o.astype(his.dtype)
+
+
+def tucked_in(name, his, W, cloth, normal, level):
+    """Our shirt: inside the trousers below the belt, outside them above it, so that one goes over into the other where the belt hides and holds both, however he stoops. Far off it is cut short there: its few large triangles cannot do both."""
+    k = inside(name, his, W); o = his.astype(float); m = np.flatnonzero((k > 0) | (o[:, 1] < cloth[:, 1].max() + .01) & (np.hypot(o[:, 0], o[:, 2]) < .24) & (W[:, B["Pelvis"]] + W[:, B["Spine"]] > .5)); tree = cKDTree(cloth); u = k[m]; deep = -.004 if level else -.020
+    if level: o[:, 1] = np.where(k > 0, np.maximum(o[:, 1], WAIST[name][0] - .014), o[:, 1])
+    for _ in range(3): d, j = tree.query(o[m], k=8); q = np.exp(-(d - d[:, :1]) / .008); q /= q.sum(1, keepdims=True); n = (normal[j] * q[..., None]).sum(1); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); off = (((o[m][:, None] - cloth[j]) * normal[j]).sum(2) * q).sum(1); o[m] += n * (u * (np.minimum(off, deep) - off) + (1 - u) * (np.maximum(off, .008) - off))[:, None]
+    return o.astype(his.dtype)
 
 
 def waist(name, v, W):
