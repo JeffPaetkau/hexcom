@@ -85,8 +85,8 @@ public sealed partial class SquadBot : IMind
         var hold = offer.Options.FirstOrDefault(o => o.Action == ReactionAction.Hold) ?? offer.Suggested;
         var about = view.ContactOn(offer.Subject);
         if (offer.Kind == ReactionKind.Interrupt) return (offer.Suggested.Shot?.Chance ?? offer.Suggested.Knife?.Chance ?? 1) >= 0.3 ? offer.Suggested : hold;
-        if (offer.Kind == ReactionKind.Ambush && fire is not null) return _word == view.Round || _loud || about?.Mind.Noticed >= Rung.Alerted ? fire : hold;
-        if (!_loud && about?.Mind.Noticed is null or < Rung.Searching && (fire?.Shot?.DownChance ?? 0) < 0.35) return hold;
+        if (offer.Kind == ReactionKind.Ambush && fire is not null) return _loud ? fire : hold;
+        if (!_loud && about?.Mind.Awareness != Awareness.Alerted && (fire?.Shot?.DownChance ?? 0) < 0.35) return hold;
         if (fire is not null && fire.Shot!.Chance >= 0.25) return fire;
         return offer.Suggested.Action == ReactionAction.Fire ? hold : offer.Suggested;
     }
@@ -97,7 +97,7 @@ public sealed partial class SquadBot : IMind
         var upTo = view.LogLength;
         foreach (var e in view.EventsFrom(_heardTo))
             if (e is ShotFired shot && shot.Weapon != Armoury.QuietPistol.Name || e is ShotGlimpsed or AlarmRaised || e is Hurt hurt && (!hurt.Quietly || view.Own.Any(o => o.Id == hurt.Soldier))) _loud = true;
-        if (view.Contacts.Any(c => c.InView && c.Mind.Noticed >= Rung.Alerted)) _loud = true;
+        _loud |= !view.Hidden;
         _heardTo = upTo;
         if (_loud && _loudSince < 0) _loudSince = view.Round;
     }
@@ -143,25 +143,22 @@ public sealed partial class SquadBot : IMind
         if (_loud || threats.Any(t => t.Shootable))
         {
             // Nobody has noticed: not worth the noise unless there are enough of us on him, or he is right in the way.
-            var quiet = 0.0;
             if (!_loud && !_rash)
-            {
                 if (Trap(view, me, squad, mates, threats) is { } trap) return trap;
-                quiet = 30;
-            }
 
             // Whoever is in front waits for one other: nobody goes into a room full of them by himself.
             if (_loud && !_rash && !Hurry(view) && !me.CarriesCore && mates.Count > 0 && mission.Core == CoreState.InPlace && !threats.Any(t => t.Shootable)
                 && (mates.Min(m => flood[m.Hex]) - flood[me.Hex]) / 5 > 9) return Finish(view, me, threats, goal);
 
             var close = threats.Where(t => t.Fresh || _lay.Metres(t.At, me.Hex) < 40).ToList();
-            if (close.Count > 0 && (_loud || quiet == 0 || turn.Moves == 0))
+            // As long as they are hidden nobody moves up on anybody: he goes on where he is not noticed, below.
+            if (close.Count > 0 && (_loud || _rash))
             {
                 // One smoke each: for getting out of it hurt, for whoever has the core, or for a run at it with several of them looking.
                 if (_loud && !_rash && turn.Moves == 0 && (me.CarriesCore || me.HitPoints * 2 < me.Stats.HitPoints || close.Count(t => t.Fresh && _lay.Exposure(t.At, t.Stance, me.Hex, Stance.Standing) > 0.3) > 1)
                     && Screen.Between(view, _lay, me, close) is { } smoke) return (smoke, "smoke");
                 if (_loud && Grenade(view, me, mates, close) is { } bomb) return (bomb, "grenade");
-                var want = new Want(flood, room, _loud ? pull : 0.5, Nerve: _rash ? 0.3 : me.CarriesCore ? 1.0 : 0.35, Quiet: quiet);
+                var want = new Want(flood, room, _loud ? pull : 0.5, Nerve: _rash ? 0.3 : me.CarriesCore ? 1.0 : 0.35);
                 var intent = _fighter.Choose(view, me, close.Where(t => !futile.Contains(t.Id) || !t.Shootable).ToList(), want, mates, unchecked(_seed * 97 + me.Id * 13 + view.Round / 2 * 7), me.Ap, Skill.Mistake);
                 if (intent.Target is { } target && (intent.ShootFirst || intent.End == me.Hex) && !futile.Contains(target))
                 {
@@ -191,6 +188,9 @@ public sealed partial class SquadBot : IMind
             var low = !_rash && !me.CarriesCore && InSightOfThem(view, me.Hex.Point()) && Exposed(view, me, threats);
             low |= !_loud && !_rash && _approach?.Low == true && _leg < _way.Count && InSightOfThem(view, me.Hex.Point());
             var gait = low ? Gait.Crouched : !InSightOfThem(view, me.Hex.Point()) && threats.All(t => _lay.Metres(t.At, me.Hex) > 35) ? Gait.Run : _mover.Pace;
+            if (!_loud && !_rash && !me.CarriesCore && gait != Gait.Run)
+                return Unnoticed(view, me, goal, me.Ap - 30, threats, mates, "goes on") ?? Finish(view, me, threats, goal);
+
             var spend = _rash ? me.Ap : me.CarriesCore ? me.Ap - 10 : me.Ap - 30;
             var leg = _mover.Covered(view, me, goal, spend, threats, mates, 1.5, gait);
             if (gait == Gait.Walk && _loud && leg is { } far && _mover.Open(Mover.Way(view, far, gait), threats) > 3) gait = Gait.Run;
@@ -258,13 +258,9 @@ public sealed partial class SquadBot : IMind
         if (!_rash && me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching))) return (new StanceOrder(Stance.Crouching), "gets down");
         var worst = threats.OrderByDescending(t => _fighter.Danger(me.Hex, Stance.Standing, t)).FirstOrDefault();
         var bearing = threats.Count > 0 ? Bearing.Of(me.Hex, worst.At) : Bearing.Of(me.Hex, goal);
-        if (_loud && view.Plan(new OverwatchOrder(bearing ?? me.Facing, 90)) is { Allowed: true, BankAfter: >= 25 }) return (new OverwatchOrder(bearing ?? me.Facing, 90), "watches");
-        if (_turned != (me.Id, view.Round) && bearing is { } b && Bearing.Apart(b, me.Facing) > 25 && Can(view, new TurnOrder(b))) 
-        {
-            _turned = (me.Id, view.Round);
-            return (new TurnOrder(b), "looks that way");
-        }
-
+        // Somebody who has made something of them is on his way to see what it was.
+        var comes = !_rash && view.Contacts.Any(c => c.InView && c.Mind.Awareness == Awareness.Suspicious && _lay!.Metres(c.Place, me.Hex) < 30);
+        if ((_loud || comes) && view.Plan(new OverwatchOrder(bearing ?? me.Facing, 90)) is { Allowed: true, BankAfter: >= 25 }) return (new OverwatchOrder(bearing ?? me.Facing, 90), "watches");
         return (new EndTurnOrder(), "waits");
     }
 
@@ -279,27 +275,16 @@ public sealed partial class SquadBot : IMind
         var mine = threats.Where(t => t.Shootable).OrderByDescending(t => squad.Sum(s => Shot(s, t))).ToList();
         if (mine.Count == 0) return null;
         var prey = mine[0];
-        var bearing = Bearing.Of(me.Hex, prey.At) ?? me.Facing;
-        var armed = mates.Count(m => m.Held is { Ambush: true } && Shot(m, prey) > 0.35);
-        if (armed > 0 && _armedSince < 0) _armedSince = view.Round;
         // Somebody with company is left alone for a while: patience costs nothing, and three of them shooting back costs a good deal.
         var company = threats.Count(t => t.Id != prey.Id && t.Fresh && (_lay!.Metres(t.At, prey.At) < 14 || squad.Count(s => _lay.Exposure(t.At, Stance.Standing, s.Hex, s.Stance) > 0.2) > 1));
-        var noticed = view.ContactOn(prey.Id)?.Mind.Noticed >= Rung.Searching;
+        var noticed = view.ContactOn(prey.Id)?.Mind.Awareness >= Awareness.Suspicious;
         if (company > 0 && !noticed && _baseSince >= 0 && view.Round - _baseSince < 7) return null;
 
-        // Two others besides him, unless it has been a while or the man is on the point of seeing them.
-        if (armed >= (view.Round - _armedSince >= 3 || view.ContactOn(prey.Id)?.Mind.Noticed >= Rung.Searching ? 1 : Math.Min(2, mates.Count)) && Can(view, new SpringAmbushOrder(prey.Id)))
-        {
-            // Nobody fires before this.
-            _word = view.Round;
-            return (new SpringAmbushOrder(prey.Id), "gives the word");
-        }
-
-        var ready = squad.Count(s => Shot(s, prey) > 0.45);
-        if (ready < Math.Min(squad.Count, view.Round - _baseSince > 8 ? 2 : 3) || Shot(me, prey) < 0.45) return null;
-        var lie = new ArmAmbushOrder(bearing, 60);
-        if (!Can(view, lie)) return null;
-        return (lie, "lies in wait");
+        // Everybody who has him fires in this one turn: nobody who expects nothing is behind cover.
+        var ready = squad.Count(s => s.Ap >= 35 && Shot(s, prey) > 0.45);
+        if (ready < (noticed ? 1 : Math.Min(squad.Count, view.Round - _baseSince > 8 ? 2 : 3)) || Shot(me, prey) < 0.45) return null;
+        var best = me.Weapon.Modes.Select(m => view.Plan(new FireOrder(prey.Id, m.Name))).Where(p => p.Allowed && !HostileMind.FriendInTheWay(p)).MaxBy(p => p.Shot!.DownChance + p.Shot.ExpectedDamage / 50);
+        return best is null ? null : (best.Order, $"opens fire, {ready} of them have him");
     }
 
     /// <summary>
@@ -331,13 +316,7 @@ public sealed partial class SquadBot : IMind
             turn.Moves++;
             if (_lay!.Walk(me.Hex, ground) is > 11)
             {
-                // Nobody creeps where nobody can see or hear him.
-                var gait = Exposed(view, me, threats) ? Gait.Crouched : Gait.Walk;
-                if (_mover.Covered(view, me, ground, me.Ap - 12, threats, mates, 1.2, gait) is { } leg)
-                {
-                    if (gait == Gait.Walk && _mover.Open(Mover.Way(view, leg, gait), threats) > 2) gait = Gait.Crouched;
-                    if (Can(view, new MoveOrder(leg, gait))) return (new MoveOrder(leg, gait), "comes up");
-                }
+                if (Unnoticed(view, me, ground, me.Ap - 12, threats, mates, "comes up") is { } up) return up;
             }
             else if (near.Count > 0)
             {
@@ -348,18 +327,12 @@ public sealed partial class SquadBot : IMind
                     .Where(r => r.Hex != me.Hex && _lay.HasCover(r.Hex) && _lay.Metres(r.Hex, ground) < 11 && near.All(t => _lay.Metres(t.At, r.Hex) > 13) && mates.All(m => _lay.Metres(m.Hex, r.Hex) > 2.5))
                     .Select(r => (r.Hex, Worth: Worth(r.Hex) - r.Cost * 0.001)).OrderByDescending(x => x.Worth).Take(6)
                     .Select(x => (x.Hex, Worth: x.Worth - 0.02 * _mover.Open(Mover.Way(view, x.Hex, Gait.Crouched), near))).OrderByDescending(x => x.Worth).FirstOrDefault();
-                if (best.Worth > Worth(me.Hex) + 0.12 && Can(view, new MoveOrder(best.Hex, Gait.Crouched))) return (new MoveOrder(best.Hex, Gait.Crouched), "gets into place");
+                if (best.Worth > Worth(me.Hex) + 0.12 && Can(view, new MoveOrder(best.Hex, Gait.Crouched)) && view.Plan(new MoveOrder(best.Hex, Gait.Crouched)).Witnesses.All(w => w.After < Rung.Suspicious)) return (new MoveOrder(best.Hex, Gait.Crouched), "gets into place");
             }
         }
 
         if (me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching))) return (new StanceOrder(Stance.Crouching), "gets down");
         var look = threats.Where(t => t.Fresh).OrderBy(t => _lay!.Metres(t.At, me.Hex)).Select(t => (Hex?)t.At).FirstOrDefault();
-        if (_turned != (me.Id, view.Round) && look is { } at && Bearing.Of(me.Hex, at) is { } b && Bearing.Apart(b, me.Facing) > 25 && Can(view, new TurnOrder(b)))
-        {
-            _turned = (me.Id, view.Round);
-            return (new TurnOrder(b), "looks that way");
-        }
-
         return (new EndTurnOrder(), "lies still until the others are ready");
     }
 
@@ -367,7 +340,32 @@ public sealed partial class SquadBot : IMind
     private int _baseSince = -3;
     private int _loudSince = -1;
 
-    private (int, int) _turned;
+    /// <summary>Rounds in a row in which somebody could not go on without being noticed.</summary>
+    private int _held, _heldIn;
+
+    /// <summary>
+    /// As long as they are hidden he goes only where none of the guards they know of would make anything of it: upright if he can, or else low. If they have been held up
+    /// for some rounds he takes the risk that one of them comes to see what it was. Null when he had better stay where he is.
+    /// </summary>
+    private (Order, string)? Unnoticed(SideView view, Soldier me, Hex goal, int spend, List<Threat> threats, List<Soldier> mates, string words)
+    {
+        var bold = _held >= 3;
+        foreach (var gait in new[] { Gait.Walk, Gait.Crouched })
+        {
+            var toll = new Dictionary<Hex, double>();
+            double Toll(Hex h) => toll.TryGetValue(h, out var t) ? t : toll[h] = view.Notices(h, gait).Sum(n => n.Notice == NoticeLevel.Alerted ? 200 : bold ? 20 : 80);
+            if (_mover.Covered(view, me, goal, spend, threats, mates, 0.2, gait, Toll, openly: 0.1) is not { } leg || leg == me.Hex) continue;
+            if (view.Plan(new MoveOrder(leg, gait)) is { Allowed: true } go && go.Witnesses.All(w => w.After < (bold && gait == Gait.Crouched ? Rung.Alerted : Rung.Suspicious)))
+            {
+                _held = 0;
+                return (go.Order, words);
+            }
+        }
+
+        if (_heldIn != view.Round) (_held, _heldIn) = (_held + 1, view.Round);
+        return null;
+    }
+
     /// <summary>For somebody who has dug himself in where a rifle does not reach him, and for two at once.</summary>
     private Order? Grenade(SideView view, Soldier me, List<Soldier> mates, List<Threat> threats)
     {
@@ -383,9 +381,6 @@ public sealed partial class SquadBot : IMind
 
         return null;
     }
-
-    private int _word = -1;
-    private int _armedSince = -1;
 
     private static bool Can(SideView view, Order order) => view.Plan(order).Allowed;
 }

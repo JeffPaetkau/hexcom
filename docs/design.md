@@ -133,12 +133,12 @@ The first raid is fought with neither choice nor difference: everybody has the s
 kinetic: snap, standard and aimed, no burst, 14 a hit, twelve rounds. It is as good as it gets out to 10 m; past 25 m a shot is a poor bet
 and at 40 m worse than one in three [ours]. Energy weapons, bursts and the long rifle come back with the specialists.
 
-Shields and armour come later. **About two hits put a man down** [ours, tuned by play]. Shooting is a hit chance: range × exposure ×
-aim (snap 25 AP, standard 40, aimed 60); adjacent in the open cannot miss [Jeff: "happy for now"]. A miss goes somewhere. No one man
+Shields and armour come later. **About two hits put a man down** [ours, tuned by play]. Shooting is a hit chance, as under
+"Cover": snap 25 AP, standard 40, aimed 60, in the open at 12 m 53, 76 and 95 with the service rifle; adjacent in the open cannot miss [Jeff: "happy for now"]. A miss goes somewhere. No one man
 should usually put a healthy one down in one action: each further round of a burst is 12 points worse, and each further shot in a turn
 20 worse, reactions included; a grenade counts as a shot [ours].
 
-- **Frag grenade**: 45 points [trial, from 27 December 2026; it was 30, as smoke still is, and did more for that than any shot]. 22 at the centre, behind cover too. The forecast covers everywhere it may burst and warns about our own.
+- **Frag grenade**: 45 points [trial, from 27 December 2026; it was 30, as smoke still is, and did more for that than any shot]. 22 at the centre, behind cover too; elsewhere half of it behind half cover towards it and a quarter behind full [trial]. The forecast covers everywhere it may burst and warns about our own.
 - **Smoke** [ours]: 3 m in radius, thick for three rounds counting the first, thin for one more. Two metres of it hide a man altogether;
   rounds go through, but nobody can aim at somebody it hides. It works both ways. Whoever sees it grows wary and learns nothing about who
   threw it. Each of ours carries one frag and one smoke; how many of theirs do hangs on the difficulty.
