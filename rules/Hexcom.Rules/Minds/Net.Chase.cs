@@ -44,8 +44,11 @@ internal sealed partial class Net
         var before = _chase;
         _chase = new Chase { By = caller, Since = round, From = _lay.Near(place.Point(), 6) ?? place };
         _chase.Told.UnionWith(reached.Append(caller));
-        // Who is on somebody's heels stays there.
-        if (before is not null) _chase.Trail.UnionWith(before.Trail);
+        if (before is null) return;
+
+        // Who is on somebody's heels stays there, and who has a way out to keep does not run to another with every word of them.
+        _chase.Trail.UnionWith(before.Trail);
+        foreach (var (id, post) in before.Posts) _chase.Posts[id] = post;
     }
 
     /// <summary>
@@ -84,6 +87,14 @@ internal sealed partial class Net
         {
             chase.Trail.Add(m.Id);
             free.Remove(m);
+        }
+
+        // The likeliest is never left open: if there is nobody free somebody comes over from another.
+        if (free.Count == 0 && chase.Posts.Count > 0 && chase.Posts.Values.All(p => p.Way != ways[0]))
+        {
+            var over = goes.Where(m => chase.Posts.ContainsKey(m.Id)).OrderBy(m => ways[0].ToOut[m.Hex]).ThenBy(m => m.Id).First();
+            chase.Posts.Remove(over.Id);
+            free.Add(over);
         }
 
         while (free.Count > 0)
