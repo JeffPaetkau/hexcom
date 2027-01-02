@@ -29,6 +29,7 @@ public partial class Effects : Node3D
     private Pool<Streak> _streaks = null!;
     private Pool<Flare> _flares = null!;
     private Pool<Case> _cases = null!;
+    private Pool<DustCloud> _clouds = null!;
     private Stains _stains = null!;
     private Litter _litter = null!;
     private Texture2D _noise = null!;
@@ -52,6 +53,12 @@ public partial class Effects : Node3D
 
     /// <summary>How much the camera is allowed to shake: 0 for none.</summary>
     public float ShakeStrength { get; set; } = 1f;
+
+    /// <summary>How deep a place is in a wall or a shut door, metres, and below nothing how far from it. Dust and smoke go round those; without it there are none.</summary>
+    public Func<Vector3, float>? Solid { get; set; }
+
+    /// <summary>The lamps of a house about a place in it, for the dust to be lit by.</summary>
+    public Func<Vector3, IEnumerable<OmniLight3D>>? Lamps { get; set; }
 
     /// <summary>What the camera may add to itself this frame.</summary>
     public Shake Shake { get; private set; }
@@ -89,6 +96,7 @@ public partial class Effects : Node3D
         _streaks = new Pool<Streak>(this, 40, () => new Streak());
         _flares = new Pool<Flare>(this, 10, () => new Flare(_noise));
         _cases = new Pool<Case>(this, 40, () => new Case());
+        _clouds = new Pool<DustCloud>(this, 4, () => new DustCloud());
         AddChild(_stains = new Stains());
         AddChild(_litter = new Litter());
 
@@ -99,6 +107,8 @@ public partial class Effects : Node3D
         _first.Enqueue(() => _streaks.Take().Begin(1, away, away + Vector3.Right, 0.1f, 1f, 0.02f, 1f, Flame));
         _first.Enqueue(() => _flares.Take().Begin(away, Vector3.Back, 1f, Flame));
         _first.Enqueue(Draw);
+        _first.Enqueue(() => { var small = new Spread(away, 1f, null, null); small.Work(int.MaxValue); _clouds.Take().Begin(small, 1f, true, Flame, Vector3.Zero, 1f, []); });
+        _first.Enqueue(() => { var small = new Spread(away, 1f, null, null); small.Work(int.MaxValue); _clouds.Take().Begin(small, 1f, false, Flame, Vector3.Zero, 1f, []); });
         _first.Enqueue(() => _shell.GetRid());      // which makes its shader
     }
 
@@ -124,6 +134,8 @@ public partial class Effects : Node3D
             what();
         }
 
+        if (_coming is { } on) on.Work(6);
+        _clouds.Tick(step);
         _bursts.Tick(step); _flashes.Tick(step); _glows.Tick(step); _streaks.Tick(Math.Max(step, real)); _flares.Tick(step); _cases.Tick(step);
         _stains.Tick(real);
         foreach (var alarm in _alarms.Values) alarm.Tick(step);
@@ -156,8 +168,8 @@ public partial class Effects : Node3D
     public void Clear()
     {
         _due.Clear();
-        _dust.Clear();
-        _bursts.Clear(); _flashes.Clear(); _glows.Clear(); _streaks.Clear(); _flares.Clear(); _cases.Clear();
+        _coming = null;
+        _clouds.Clear(); _bursts.Clear(); _flashes.Clear(); _glows.Clear(); _streaks.Clear(); _flares.Clear(); _cases.Clear();
         _stains.Clear();
         _litter.Clear();
         foreach (var wait in _waiting.ToArray()) wait.TrySetResult();
@@ -290,7 +302,9 @@ public partial class Effects : Node3D
         // One round in a few burns, so that the shooter sees where he shoots. The rest nobody sees.
         var far = at.DistanceTo(to);
         if (_dice.Randf() < kick.Streaks) _streaks.Take().Begin(Kinetic(gun) ? 0 : 1, at, to, Takes(kick, far), Mathf.Clamp(far * 0.3f, 0.8f, 5f), kick.Half, kick.Power, tint);
-        _glows.Take().Begin(at + ahead * 0.35f + Vector3.Up * 0.05f, Kinetic(gun) ? Lit : tint, kick.Light, 4.5f + kick.Light * 0.4f, 0.012f);
+        // By day it only just shows on whoever stands by; under a roof it is his face, his hands and the nearest wall.
+        var roofed = Indoors?.Invoke(at) == true;
+        _glows.Take().Begin(at + ahead * 0.22f + Vector3.Up * 0.05f, Kinetic(gun) ? Lit : tint, kick.Light * (roofed ? 0.75f : 0.4f), 4.5f + kick.Light * 0.4f, 0.012f);
         if (at.DistanceSquaredTo(_hotAt) > 2f) _hot = 0f;
         (_hotAt, _hot) = (at, _hot + 1f);
         Jolt(kick.Jolt);
@@ -301,16 +315,18 @@ public partial class Effects : Node3D
             // Not every round shows one: most of the powder is burnt before it leaves.
             var burns = _dice.RandfRange(0.35f, 1f);
             _flashes.Take().Begin(0, at, ahead, size * (0.6f + 0.6f * burns), 5f * burns, 0.012f, tint, _dice.Randf());
-            _flashes.Take().Begin(1, at + ahead * 0.06f, ahead, size * 0.45f * burns, 4f * burns, 0.012f, tint, _dice.Randf());
+            // What burns round the bore one sees from ahead and behind; from the side it would be a star.
+            var along = GetViewport().GetCamera3D() is { } lens ? Mathf.Abs(ahead.Dot((lens.GlobalPosition - at).Normalized())) : 1f;
+            if (along > 0.5f) _flashes.Take().Begin(1, at + ahead * 0.06f, ahead, size * 0.55f * along * along * burns, 4f * burns, 0.012f, tint, _dice.Randf());
             if (_dice.Randf() < 0.3f) Spray(Presets.MuzzleSparks, at, ahead);
             // Ahead out of the bore and to both sides out of the brake, thrown flat and stopped by the air within half a metre.
-            var much = kick.Smoke * (1f + 0.08f * Math.Min(_hot - 1f, 6f)) * (Indoors?.Invoke(at) == true ? 1.25f : 1f);
+            var much = kick.Smoke * (1f + 0.08f * Math.Min(_hot - 1f, 6f)) * (roofed ? 1.25f : 1f);
             foreach (var gas in Presets.MuzzleGas) Spray(gas with { Size = gas.Size * Mathf.Sqrt(much), Thick = Math.Min(gas.Thick * much, 0.5f) }, at + ahead * 0.05f, ahead);
 
             var right = ahead.Cross(Vector3.Up).Normalized();
             var breech = at - ahead * 0.45f;
             var toss = right * _dice.RandfRange(1.6f, 2.6f) + Vector3.Up * _dice.RandfRange(1.3f, 2.2f) - ahead * _dice.RandfRange(0f, 0.6f);
-            _cases.Take().Begin(breech, toss, Ground(breech, 1.4f), _dice, gun == Gun.Marksman ? 1.8f : gun is Gun.Smg or Gun.QuietPistol ? 1.0f : 1.3f);
+            _cases.Take().Begin(breech, toss, Ground(breech, 1.4f), _dice, (gun == Gun.Marksman ? 1.5f : gun is Gun.Smg or Gun.QuietPistol ? 0.75f : 1f) * Legible(breech));
             After(_dice.RandfRange(0.5f, 0.7f), () => Sound?.PlayAt(Cue.CaseDrop, (breech + toss * 0.55f) with { Y = Ground(breech, 1.4f) + 0.1f }));
         }
         else
@@ -342,24 +358,29 @@ public partial class Effects : Node3D
         switch (surface)
         {
             case Surface.Metal or Surface.Armour:
-                _flashes.Take().Begin(1, off, normal, 0.12f * force, 3f, 0.012f, Flame, _dice.Randf());
+                _flashes.Take().Begin(1, off, normal, 0.10f * force * legible, 3f, 0.012f, Flame, _dice.Randf());
                 break;
             case Surface.Field:
                 FlareField(at, normal);
                 return;
+            case Surface.Body when _bleeds:
+                // Out at the back, for a fifth of a second and no more: dark, and it does not fly about.
+                foreach (var (spray, back) in Presets.Wound) Spray(spray with { Size = spray.Size * legible }, back ? at - normal * 0.30f : off, back ? -normal : normal);
+                break;
         }
 
         if (!Kinetic(gun) && surface != Surface.Field)
         {
             var tint = side == MarkSide.Theirs ? Theirs : Ours;
-            _flashes.Take().Begin(1, off, normal, 0.30f * force, 4f, 0.012f, tint, _dice.Randf());
-            _glows.Take().Begin(off + normal * 0.2f, tint, 2.5f * force, 4f, 0.012f);
+            _flashes.Take().Begin(1, off, normal, 0.17f * force * legible, 5f, 0.012f, tint, _dice.Randf());
+            _glows.Take().Begin(off + normal * 0.2f, tint, 1.4f * force, 3.5f, 0.012f);
             Spray(Presets.Molten, off, normal);
             Spray(Presets.Scorched, off, Vector3.Up);
         }
 
         if (surface is not (Surface.Body or Surface.Armour or Surface.Field))
-            _stains.Add(surface switch { Surface.Glass => Stains.Kind.Crack, Surface.Dirt => Stains.Kind.Scuff, _ => Kinetic(gun) ? Stains.Kind.Pock : Stains.Kind.Burn }, at, normal, 0.16f * force, _dice);
+            _stains.Add(surface switch { Surface.Glass => Stains.Kind.Crack, Surface.Dirt => Stains.Kind.Scuff, _ when !Kinetic(gun) => Stains.Kind.Burn, Surface.Metal => Stains.Kind.Dent, _ => Stains.Kind.Pock }, at, normal,
+                (surface == Surface.Metal || !Kinetic(gun) && surface != Surface.Glass ? 0.10f : 0.16f) * force, _dice);
 
         // What comes off a wall lies under it from then on.
         if (surface == Surface.Concrete) Strew(at, normal, force, Mathf.RoundToInt(3 + 3 * force), paint);
@@ -389,7 +410,9 @@ public partial class Effects : Node3D
     }
 
     /// <summary>Whether the fallen bleed.</summary>
-    public bool Blood { set => _stains.Blood = value; }
+    public bool Blood { set => _stains.Blood = _bleeds = value; }
+
+    private bool _bleeds = true;
 
     /// <summary>The ground under a dead man darkens, slowly; <paramref name="old"/>: it has by now.</summary>
     public void Seep(Vector3 at, bool old)
@@ -426,6 +449,8 @@ public partial class Effects : Node3D
     /// <summary>A thrown grenade from the hand to the ground and its explosion. Done at the bang.</summary>
     public async Task Grenade(Vector3 from, Vector3 to, float blast, float peak = Lob.Usual)
     {
+        // Where its dust will go takes a few milliseconds to work out: done while it is in the air.
+        _coming = SpreadOf(to, blast);
         await Toss(from, to, peak, FragShell, new Color(1f, 0.25f, 0.1f));
         await Explode(to, blast);
     }
@@ -473,7 +498,7 @@ public partial class Effects : Node3D
     public Task Explode(Vector3 at, float blast, bool rehearsed = false)
     {
         if (_gone) return Task.CompletedTask;                              // the game was closed with it in the air
-        if (!rehearsed) { Burst?.Invoke(at); Raise(at, Mathf.Clamp(blast / 3.5f, 0.4f, 2f)); }
+        if (!rehearsed) Burst?.Invoke(at);
         using var part = Stalls.Of("fx.explode");
         var size = Mathf.Clamp(blast / 3.5f, 0.4f, 2f);
         var up = Vector3.Up;
@@ -482,15 +507,24 @@ public partial class Effects : Node3D
         Sound?.PlayAt(Cue.Grenade, at);
 
         // The flash is over before one has turned one's head; what one sees of a grenade is earth.
-        _flashes.Take().Begin(1, low + up * 0.3f, up, 1.5f * size, 7f, 0.02f, new Color(1f, 0.74f, 0.45f), _dice.Randf());
-        _glows.Take().Begin(at + up * 1.2f, new Color(1f, 0.70f, 0.42f), 12f * size, 13f * size, 0.09f, 1.5f, shadows: true);
+        _flashes.Take().Begin(3, low + up * 0.25f, up, 1.2f * size, 6f, 0.02f, new Color(1f, 0.74f, 0.45f), _dice.Randf());
+        _glows.Take().Begin(at + up * 1.2f, new Color(1f, 0.70f, 0.42f), 12f * size, 11f * size, 0.06f, 1.5f, shadows: true);
 
-        Presets.Blast(size, (spray, way) => Spray(spray, low, way, ground: ground));
+        var spread = _coming is { } ready && ready.Centre.DistanceTo(at) < 0.3f ? ready : SpreadOf(at, blast);
+        _coming = null;
+        spread.Work(int.MaxValue);
+        var roofed = Indoors?.Invoke(at) == true;
+        _clouds.Take().Begin(spread, size, roofed, roofed ? Presets.Plaster : Presets.Sand, Wind, _dice.Randf() * 20f, Lamps?.Invoke(at) ?? []);
+        Presets.Blast(size, roofed, (spray, way) => Spray(spray, low, way, ground: ground));
         _stains.Add(Stains.Kind.Scorch, at, up, blast * 1.15f, _dice);
         Jolt(0.55f * size);
         Punch(0.045f);
         return Until(0.05f);
     }
+
+    private Spread? _coming;
+
+    private Spread SpreadOf(Vector3 at, float blast) => new(at, 3.6f * Mathf.Clamp(blast / 3.5f, 0.4f, 2f), Solid, GroundAt);
 
     // ---- smoke ---------------------------------------------------------------------------------------------------------------
 
@@ -505,7 +539,7 @@ public partial class Effects : Node3D
     {
         using var part = Stalls.Of("fx.smoke");
         if (!_smokes.TryGetValue(id, out var smoke)) { _smokes[id] = smoke = new SmokeCloud(gas); AddChild(smoke); }
-        smoke.Place(centre, radius, height, over, GroundAt, thin, grown);
+        smoke.Place(centre, radius, height, over, GroundAt, thin, grown, Solid is { } solid ? (x, z) => solid(new Vector3(x, centre.Y + 1.2f, z)) : null);
         if (grown) return;
         Sound?.PlayAt(gas ? Cue.GasPop : Cue.SmokePop, centre);
         // Gas is let out of a small can lying on its side, with a hiss and no more.

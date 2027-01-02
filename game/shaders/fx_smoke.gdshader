@@ -37,8 +37,10 @@ float body_of(vec3 p, vec2 at, float up, float n) {
 	float heap = height * (0.50 + 0.62 * smoothstep(0.0, 1.9, inside));
 	float front = grown * (radius + 1.6) - off - max(up, 0.0) * 0.55;
 	float deep = min(min(inside / 1.15, (heap - up) / 0.85), front / 0.8);
+	// Where nothing but distance ends it, it ends in rags and not at a line.
+	float ends = smoothstep(radius + 0.55, radius - 0.1, off + (n - 0.5) * 1.2);
 	float eaten = 0.10 + 0.42 * (1.0 - smoothstep(0.35, 1.0, density)) + going * 2.6;
-	return smoothstep(0.0, 0.95, deep - eaten + (n - 0.5) * 2.3) * smoothstep(0.0, 0.4, inside)
+	return smoothstep(0.0, 0.95, deep - eaten + (n - 0.5) * 2.3) * smoothstep(0.0, 0.4, inside) * ends
 			* mix(0.65, 1.45, smoothstep(0.2, 2.2, inside)) * mix(1.30, 0.80, clamp(up / height, 0.0, 1.0));
 }
 
@@ -84,13 +86,13 @@ void fragment() {
 	to = min(to, distance(behind, eye));
 	if (to <= from) discard;
 
-	// Short steps through the skin, where the look of it is, and longer ones further in: eight metres in all.
-	const int most = 16;
-	const float swell = 1.16;
-	float stride = 0.13;
+	// Short steps through the skin, where the look of it is, and longer ones further in: seven and a half metres in all.
+	const int most = 12;
+	const float swell = 1.25;
+	float stride = 0.14;
 	// Begun somewhere else every frame, so that the smoothing over time takes the steps for one cloud and not for a pile of plates.
 	float t = from + stride * fract(52.9829189 * fract(dot(FRAGCOORD.xy + 5.588238 * mod(floor(TIME * 60.0), 64.0), vec2(0.06711056, 0.00583715))));
-	float left = 1.0, shade = 0.0, sky = 0.0, n, h;
+	float left = 1.0, shade = 0.0, sky = 0.0, before = 3.0, n, h;
 	float first = -1.0;
 	for (int i = 0; i < most && t < to && left > 0.02; i++) {
 		vec3 p = eye + way * t;
@@ -99,7 +101,8 @@ void fragment() {
 		if (d > 0.004) {
 			float stop = 1.0 - exp(-d * density * 1.7 * stride);
 			// Its own shadow: how much of it lies towards the sun, close by and further off. And how much of the sky it sees: less low down and in its folds.
-			float before = left > 0.25 ? 1.1 * bulk(p + sun * 0.45) + 2.4 * bulk(p + sun * 1.3) : 3.0;
+			if (left <= 0.25) before = 3.0;
+			else if ((i & 1) == 0 || first < 0.0) before = 1.1 * bulk(p + sun * 0.45) + 2.4 * bulk(p + sun * 1.3);
 			shade += left * stop * exp(-before * mix(0.6, 1.0, density));
 			sky += left * stop * clamp(0.30 + 0.45 * h + (n - 0.42) * 1.5, 0.12, 1.0);
 			left *= 1.0 - stop;
