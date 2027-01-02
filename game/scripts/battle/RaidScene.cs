@@ -899,6 +899,7 @@ public partial class RaidScene : Node3D
     private ActionCamera? _action;
     private CutWatch? _cutWatch;
     private int _actionShown;
+    private float _givenBack = 9f;
 
     private void ApplySettings()
     {
@@ -1099,6 +1100,13 @@ public partial class RaidScene : Node3D
         if (!_asked.NoHud && _hud.Visible == elsewhere) (_hud.Visible, _marks.Visible) = (!elsewhere, !elsewhere);
         if (elsewhere && _asked.Action && !_asked.Measure && _action!.Since >= (_asked.FilmCuts ? 0.03f + 0.15f * _actionShown : 0.25f + 0.55f * _actionShown) && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
         else if (!elsewhere) _actionShown = 0;
+        if (_asked.FilmCuts && !_asked.Headless && _action is { Cuts: > 0 } shown)
+        {
+            // And what the player is given back, at once and when it has come to rest.
+            var was = _givenBack;
+            _givenBack = elsewhere ? 0f : _givenBack + (float)delta;
+            foreach (var after in new[] { 0.1f, 1.5f }) if (was < after && _givenBack >= after) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"after-{shown.Cuts:00}-{after:0.0}.png"), _playback.LastPlayed);
+        }
         if (_asked.CutWatch) (_cutWatch ??= new CutWatch(_site, _action!, _effects, _cast)).Look(_camera.Lens);
         if (_retry) Again();
         _eye.Jolt(_effects.Shake);
