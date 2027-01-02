@@ -265,8 +265,10 @@ def men():
                 keep |= mine & ~under[low["tri"]].all(1)
             his = K.built(low["v"], low["tri"], J.parted(KW), np.zeros(len(low["v"])), 100 + man, "sewn_tee" not in parts); T = np.flatnonzero(keep)
             if "greatcoat" in wears: u = np.unique(low["tri"][low["piece"] == names.index("greatcoat")]); his[u] = J.slim(his[u])
+            laid_ = [np.concatenate(x) for x in zip(*cloth)]
             for w in wears:
-                if len(tight[k].get(w, ())): his[tight[k][w]] = J.pressed(his[tight[k][w]], *[np.concatenate(x) for x in zip(*cloth)])
+                if w in ("legs", "breast"): u = np.unique(low["tri"][low["piece"] == names.index(w)]); his[u] = J.capped(his[u], KW[u], *laid_)
+                if len(tight[k].get(w, ())): his[tight[k][w]] = J.pressed(his[tight[k][w]], *laid_)
             out.append(block(low, fr, KW, alive, T, his, KITS[k], 1, k, len(T), shift["kit"], ("kit", k)))
         with open(f"{R.CACHE}/man_{role}.bin", "wb") as f:
             h = json.dumps(dict(role=role, blocks=[o[0] for o in out])).encode(); f.write(len(h).to_bytes(4, "little") + h); [f.write(o[1]) for o in out]

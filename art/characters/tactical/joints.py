@@ -82,18 +82,27 @@ def pressed(p, cloth, normal, deep=.0070):
     return p
 
 
+def capped(p, W, cloth, normal):
+    """The cups on his knees set back until their rims press a centimetre into the cloth: it draws in as the knee bends, and they would hover over it."""
+    o = p.copy()
+    for b in (JOIN[0][2], JOIN[0][2] + 1):
+        m = np.flatnonzero(W[:, b] > .99)
+        if len(m): _, j = cKDTree(cloth).query(p[m]); o[m, 2] += np.clip(np.percentile(((p[m] - cloth[j]) * normal[j]).sum(1), 20) + .012, -.010, .030)
+    return o
+
+
 def rounded(his):
     """Trousers in front of the knee, in a ball about the joint and not a box: bent, its corners swung out through the pad that lies there."""
     o = his.astype(float)
     for s in "LR":
-        c = R.REST[B["Shin" + s]]; q = o - c; r = np.hypot(q[:, 1], q[:, 2]); k = np.clip((.125 - np.abs(q[:, 1])) / .06, 0, 1) * np.clip((-.005 - q[:, 2]) / .03, 0, 1) * (np.abs(q[:, 0]) < .125); k = k * k * (3 - 2 * k); o[:, 1:] -= q[:, 1:] * (k * np.maximum(1 - .080 / np.maximum(r, 1e-6), 0) * .9)[:, None]
+        c = R.REST[B["Shin" + s]]; q = o - c; r = np.hypot(q[:, 1], q[:, 2]); k = np.clip((.125 - np.abs(q[:, 1])) / .06, 0, 1) * np.clip((-.005 - q[:, 2]) / .03, 0, 1) * (np.abs(q[:, 0]) < .125); k = k * k * (3 - 2 * k); o[:, 1:] -= q[:, 1:] * (k * np.maximum(1 - .086 / np.maximum(r, 1e-6), 0) * .9)[:, None]
     return o.astype(his.dtype)
 
 
 def below(v, W):
     """Under the knee the front of a trouser leg soon goes with the shin: on the joint's own bone it hung down from a knee on the ground."""
     O = W.copy()
-    for i, s in enumerate("LR"): q = v - R.REST[B["Shin" + s]]; k = .7 * np.clip((-q[:, 1] - .020) / .05, 0, 1) * np.clip((-.01 - q[:, 2]) / .03, 0, 1); h = O[:, JOIN[0][2] + i] * k; O[:, JOIN[0][2] + i] -= h; O[:, B["Shin" + s]] += h
+    for i, s in enumerate("LR"): q = v - R.REST[B["Shin" + s]]; k = .5 * np.clip((-q[:, 1] - .035) / .05, 0, 1) * np.clip((-.01 - q[:, 2]) / .03, 0, 1); h = O[:, JOIN[0][2] + i] * k; O[:, JOIN[0][2] + i] -= h; O[:, B["Shin" + s]] += h
     return O
 
 
@@ -104,13 +113,16 @@ def things(v, t):
 
 
 def seated(v, t, cloth, hard):
-    """`hard`: every loose thing goes as one, as the cloth under the whole of it does; otherwise each point as the cloth under it, like a strap."""
+    """`hard`: every loose thing goes as one, as the cloth under the whole of it does, and a cup on a knee with the bone half way round that knee; otherwise as the cloth under it, like a strap, whose two edges go together."""
     o = cloth.under(v)
-    if hard is not None:
-        which = things(v, t)
-        for k in np.unique(which):
-            m = (which == k) & hard
-            if m.any(): o[m] = o[m].mean(0)
+    if hard is None: d, i = cKDTree(v).query(v, k=min(48, len(v))); q = np.exp(-(d / .016) ** 2); return (o[i] * (q / q.sum(1, keepdims=True))[..., None]).sum(1)
+    which = things(v, t)
+    for k in np.unique(which):
+        m = (which == k) & hard
+        if not m.any(): continue
+        o[m] = o[m].mean(0); c = v[m].mean(0)
+        for i, s in enumerate("LR"):
+            if np.linalg.norm((c - R.REST[B["Shin" + s]])[:2]) < .05 and c[2] < -.04 and np.ptp(v[m][:, 1]) < .22: o[m] = 0; o[m, JOIN[0][2] + i] = 1
     return o / np.maximum(o.sum(1, keepdims=True), 1e-9)
 
 
