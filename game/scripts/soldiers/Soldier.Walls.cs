@@ -87,13 +87,16 @@ public partial class Soldier
             if (_arrive <= 0 || _hold == null) _asideWanted = Away(ground + Berth, room) + Berth;
         }
         // Making room for somebody he does not stand as he would for himself: that drew him back into the way.
-        else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : Berth.LengthSquared() > 0.02f ? Berth : _rest.Aside + Berth;
+        else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : Berth.LengthSquared() > 0.02f ? Berth : _rest.Aside + Given;
         float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
         Vector3 step = (_asideWanted - _aside) * k;
         float most = Mathf.Max(covered * 0.7f, (Berth.LengthSquared() > 0.02f ? 1.4f : 0.9f) * dt);
         _aside += step.LimitLength(most);
         _drift = covered > 1e-5f ? step.LimitLength(most) / covered : Vector3.Zero;
     }
+
+    /// <summary>What he makes room by, but not into what he is behind.</summary>
+    private Vector3 Given => _hold is { } hold && hold.Of.Kind != CoverKind.None ? Berth - hold.Wall * Mathf.Max(0, Berth.Dot(hold.Wall)) : Berth;
 
     /// <summary>
     /// Going past something he keeps off it to the side only, sets about it a step before he is there and does it by and by: thrown out by every corner,

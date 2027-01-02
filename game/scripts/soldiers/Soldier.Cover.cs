@@ -348,10 +348,11 @@ public partial class Soldier
         {
             p = Postures.Standing(SoldierMood.Alert, _weapon);
             bool back = !hold.Ends;
-            p.Pelvis = new(0, 0.962f - 0.012f * own, back ? -0.02f : -0.01f);
-            p.Hip = new(back ? -2 : 3, 0, -m * (back ? 0 : 3)); p.Chest = new(back ? -3 : 5 + 2 * other, 0, -m * (back ? 1 : 5)); p.Head = new(3, hold.Looks, 0);
+            // His knees are bent and his weight is on the boot behind: nobody who is shot at stands to attention.
+            p.Pelvis = new(back ? 0 : 0.012f * m, (back ? 0.935f : 0.908f) - 0.014f * own, back ? -0.045f : 0.015f);
+            p.Hip = new(back ? -1 : 7, 0, -m * (back ? 0 : 3)); p.Chest = new(back ? 1 : 10 + 2 * other, 0, -m * (back ? 1 : 5)); p.Head = new(3, hold.Looks, 0);
             // The boot away from the wall is the one behind: on that he stands, and from it he goes out.
-            p.FootL = new(-0.150f, 7, m > 0 ? -0.31f : 0.04f); p.FootR = new(0.160f, -14, m > 0 ? 0.06f : -0.29f);
+            p.FootL = new(-0.150f, 7, m > 0 ? -0.34f : 0.10f); p.FootR = new(0.160f, -14, m > 0 ? 0.12f : -0.32f);
             if (back) { p.FootL = new(-0.165f, 12, -0.22f); p.FootR = new(0.165f, -14, -0.17f); }
             if (_suppressed) { p.Pelvis.Y -= 0.035f; p.Chest.X += 7; p.Head.X += 10; }
             Carries(ref p, hold.Way == 2);
@@ -556,5 +557,5 @@ public partial class Soldier
     }
 
     /// <summary>For checks.</summary>
-    internal string HowHeHolds => _hold is not { } h ? "no hold" : $"{h.Of.Kind} face {h.Face:0.00} top {h.Top:0.00} end {h.End:0.00} way {h.Way} side {h.Side:0} faces {h.Faces} in {h.Within:0.00} room {h.Room:0.00} drop {h.Drop:0.00} bend {h.Bend:0} aside {h.Aside.X:0.00},{h.Aside.Z:0.00} turned {Mathf.RadToDeg(Mathf.AngleDifference(h.Yaw, Rotation.Y)):0} yaw {Mathf.RadToDeg(h.Yaw):0} wall {Mathf.RadToDeg(Route.Heading(h.Wall)):0} of {h.Of.Bearing:0} {Looking} eye {EyePosition.Y - GlobalPosition.Y:0.00}";
+    internal string HowHeHolds => _hold is not { } h ? "no hold" : $"{h.Of.Kind} face {h.Face:0.00} top {h.Top:0.00} end {h.End:0.00} way {h.Way} side {h.Side:0} faces {h.Faces} in {h.Within:0.00} room {h.Room:0.00} drop {h.Drop:0.00} bend {h.Bend:0} aside {h.Aside.X:0.00},{h.Aside.Z:0.00} turned {Mathf.RadToDeg(Mathf.AngleDifference(h.Yaw, Rotation.Y)):0} yaw {Mathf.RadToDeg(h.Yaw):0} wall {Mathf.RadToDeg(Route.Heading(h.Wall)):0} of {h.Of.Bearing:0} {Looking} berth {Berth.X:0.00},{Berth.Z:0.00} eye {EyePosition.Y - GlobalPosition.Y:0.00}";
 }
