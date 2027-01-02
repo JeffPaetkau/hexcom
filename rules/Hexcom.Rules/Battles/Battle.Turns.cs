@@ -138,7 +138,7 @@ public sealed partial class Battle
                 return;
             }
 
-            if (InPlay.Where(s => s.Side == Side.Hostile && !s.Acted).OrderBy(s => s.Alertness == Alertness.Combat ? 0 : 1).ThenBy(ToTheSquad).ThenBy(s => s.Id).FirstOrDefault() is not { } next)
+            if (InPlay.Where(s => s.Side == Side.Hostile && !s.Acted).OrderBy(s => s.Alertness == Alertness.Combat ? 0 : 1).ThenBy(ToTheNearest).ThenBy(s => s.Id).FirstOrDefault() is not { } next)
             {
                 Note(new SideTurnEnded(Side.Hostile), Sides.Both);
                 Active = null;
@@ -153,7 +153,9 @@ public sealed partial class Battle
         }
     }
 
-    private double ToTheSquad(Soldier guard) => Squad.Where(o => o.InPlay).Select(o => Metres(o.Where, guard.Where)).DefaultIfEmpty(double.MaxValue).Min();
+    /// <summary>How far he is from the nearest of ours he knows of. Of those who know of nobody it must not show by their order where we are, to them or to us.</summary>
+    private double ToTheNearest(Soldier guard)
+        => ContactsOf(guard).Where(c => c.Rung >= Rung.Suspicious).Select(c => Metres(c.Place, guard.Where)).DefaultIfEmpty(double.MaxValue).Min();
 
     /// <summary>Points fewer he will have in his next turn, for what he has run by now.</summary>
     internal int TiresBy(Soldier soldier) => TiresAfter(soldier.MetresRun);

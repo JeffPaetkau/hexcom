@@ -149,6 +149,7 @@ public class RollCallTests
     {
         RosterEntry Man(string name, Role role, double x) => Rosters.Theirs(new Point(x, 0), 0, Armoury.ServiceRifle, name: name) with { Role = role };
         var battle = new Battle(Plans.Empty(), new[] { Man("Chief", Role.Officer, 0), Man("Sentry", Role.Sentry, 5), Rosters.Ours(new Point(-20, 20), 0, Armoury.ServiceRifle) }, 1);
+        CombatTests.Until(battle, 0);
         Assert.True(battle.Plan(new CallOrder(Topic: Topic.RollCall)).Allowed);
         Assert.Equal("He does not answer", battle.Plan(new CallOrder(Topic: Topic.GoAndSee) { Sent = 7 }).Refusal);
         battle.Commit(new CallOrder(Topic: Topic.RollCall));

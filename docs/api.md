@@ -228,6 +228,7 @@ side by side.
 - Guards do not turn in our turn, whatever they hear: the marks stay true until it ends. One who is walking stops where he notices something.
 - A shot by ours needs a line and the weapon's range, and may go beyond 40 m at somebody a mate sees.
 - Turning is free for ours and is only for the picture, the arcs and the knife. Guards pay for it.
+- In their turn the alerted go first, then those who are nearest to somebody they know of, then the rest in a fixed order, which gives away nothing.
 - The guards give no hand signals: what an alerted one sees the man beside him learns by a shout, and a shout is heard by ours too.
 - The two turns without finding anything count from when he no longer gets nearer to the place.
 - A figure seen going out of sight stays where it was lost, however far he would have gone since.

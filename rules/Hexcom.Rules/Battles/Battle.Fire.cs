@@ -145,7 +145,7 @@ public sealed partial class Battle
         var (fx, fz) = Bearing.Vector(facing);
 
         // Everything starts from where his head and his weapon are, and that may be round the corner.
-        var targetLeans = Leans(target, shooter.Where);
+        var targetLeans = Leans(target);
         var aimed = Field.LookAt(shooter.Where, shooter.Stance, target.Where, target.Stance, eyeLeans: true, targetLeans);
         var eye = Field.EyeOf(shooter.Where, shooter.Stance, aimed);
         var head = Field.HeadOf(target.Where, target.Stance, aimed);
@@ -349,7 +349,7 @@ public sealed partial class Battle
     /// <summary>What a shot tells everybody: the bang, the flash or the beam, and being on the wrong end of it.</summary>
     private void GiveAway(Soldier shooter, Soldier target, Firearm weapon)
     {
-        Sound(shooter, shooter.Where, weapon.Silenced ? NoiseKind.Muffled : weapon.Family == WeaponFamily.Kinetic ? NoiseKind.Shot : NoiseKind.Beam, weapon.Loudness, 0, shot: true);
+        Sound(shooter, shooter.Where, weapon.Silenced ? NoiseKind.Muffled : weapon.Family == WeaponFamily.Kinetic ? NoiseKind.Shot : NoiseKind.Beam, weapon.Loudness, shot: true);
 
         Spot from = Field.EyeOf(shooter.Where, shooter.Stance, LookBetween(shooter, target)), to = Body.Chest(Field.Stand(target.Where), target.Stance);
         foreach (var watcher in Opponents(shooter))
@@ -457,7 +457,7 @@ public sealed partial class Battle
             if (damage > 0) Injure(victim, damage, thrower, at);
         }
 
-        Sound(thrower, landed, NoiseKind.Blast, Rules.Noise.Blast, 0, shot: true);
+        Sound(thrower, landed, NoiseKind.Blast, Rules.Noise.Blast, shot: true);
 
         // Guards who had no idea of anybody go and look where it burst, as at a door found open.
         if (thrower.Side == Side.Player && ContactOf(Side.Hostile, thrower) is null)
