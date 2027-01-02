@@ -144,7 +144,7 @@ public partial class RaidScene
         foreach (var (kind, list) in kinds.OrderBy(k => k.Key))
         {
             GD.Print($"places: {kind} {list.Count}");
-            for (var i = 0; i < Math.Min(list.Count, _asked.KnifePlaces); i++)
+            for (var i = 0; i < Math.Min(list.Count, Math.Max(_asked.KnifePlaces, _asked.Acts is null ? 0 : 6)); i++)
             {
                 var (a, b) = list[luck.Next(list.Count)];
                 all.Add(new Place(kind, a, b, offs[i % offs.Length], i % 2 == 0, i % 5 == 4));

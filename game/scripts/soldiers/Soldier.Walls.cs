@@ -416,6 +416,17 @@ public partial class Soldier
     private void PullIn(ref Pose p, float dt)
     {
         bool aims = Others != null && _target != null && p.Aiming > 0.05f && _fallen == null && !Seated && _motion?.Share == null;
+        // Not aiming, and his barrel would lie across somebody close to him: up with it before his chest until there is room again.
+        bool across = !aims && _fallen == null && (_motion is null or Resisting or Soldiers.Struggle) && !_gait.Active && p.RightOn > 0.5f && Others != null && Reaches(p);
+        _ports = Mathf.MoveToward(_ports, across ? 1 : 0, dt / (across ? 0.16f : 0.4f));
+        if (_ports > 0)
+        {
+            Pose up = p;
+            up.Aiming = 0;
+            up.Hold(new(0.13f, -0.30f, -0.24f), 38, 66, 0);
+            p = Pose.Lerp(p, up, Ease(_ports));
+        }
+
         if (!aims && _short <= 0) return;
         _short = Mathf.MoveToward(_short, aims && Reaches(p) ? 1 : 0, dt / (aims && _short < 1 && Reaches(p) ? 0.14f : 0.35f));
         if (_short <= 0) return;
@@ -448,7 +459,7 @@ public partial class Soldier
     }
 
     private Func<Vector3, float>? _stops;
-    private float _room = 1;
+    private float _room = 1, _ports;
 
     /// <summary>A man who is hit bends no further than what is in front of him lets his weapon go.</summary>
     private void Spare(in Pose calm, ref Pose p, float life)

@@ -9,9 +9,14 @@ public partial class Soldier
 {
     private Node3D? _knife;
 
-    /// <summary>Takes a man who has his back to him, a step away at most: 3.5 s, and the other lies there. The other is told by this.</summary>
+    /// <summary>Takes a man who has his back to him, a step away at most: 2.75 s, and the other lies there. The other is told by this.</summary>
     /// <param name="stroke">Called when the knife goes in, and <paramref name="laid"/> when the other touches the ground.</param>
     public Task Knife(Soldier him, System.Action? stroke = null, System.Action? laid = null) => Do(new Takedown(him, stroke, laid), lower: true);
+
+    /// <summary>He goes with the knife for one who is awake to it: 1.8 s, and they are apart again; if he wins it, 3 s and the other lies there.</summary>
+    public Task Struggle(Soldier him, bool wins, System.Action? stroke = null, System.Action? laid = null) => Do(new Struggle(him, wins, stroke, laid), lower: true);
+
+    internal void Struggles(Struggle with, Soldier by) { Cancel(); LowerNow(); _ = Do(new Resisting(with, by)); }
 
     /// <summary>He has breathed gas: one fit, 3.4 s.</summary>
     public Task Cough() => Do(Quiet.Cough());
@@ -33,23 +38,25 @@ public partial class Soldier
     internal void PulledRound(float yaw) => _drivenYaw = WantsYaw = yaw;
 
     /// <summary>He has somebody by the throat and is not done with him.</summary>
-    public bool TakesOne => _motion is Takedown || _queue.Any(m => m is Takedown);
+    public bool TakesOne => _motion is Takedown or Soldiers.Struggle || _queue.Any(m => m is Takedown or Soldiers.Struggle);
 
     /// <summary>How the other stands to him, for the tests.</summary>
     public string Sizes(Soldier him) => $"dead {Dead} {him.Dead}, {ToLocal(him.GlobalPosition).Y:0.00} up, {Flat(him.GlobalPosition - GlobalPosition):0.00} m, {Mathf.RadToDeg(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)):0} off";
 
     /// <summary>Whether he can take him from where the two stand: the other with his back or a side to him, on his feet or a knee, no more than a high step above or below.</summary>
-    public bool CanTake(Soldier him) => !Dead && !him.Dead && Mathf.Abs(ToLocal(him.GlobalPosition).Y) < 0.8f && Flat(him.GlobalPosition - GlobalPosition) is > 0.3f and < 2f
-        && Mathf.Abs(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)) < Mathf.DegToRad(145);
+    public bool CanTake(Soldier him) => CanReach(him) && Mathf.Abs(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)) < Mathf.DegToRad(145);
+
+    /// <summary>The same, whichever way the other looks.</summary>
+    public bool CanReach(Soldier him) => !Dead && !him.Dead && Mathf.Abs(ToLocal(him.GlobalPosition).Y) < 0.8f && Flat(him.GlobalPosition - GlobalPosition) is > 0.3f and < 2f;
 
     private void LowerNow() => _target = null;
 
     /// <summary>He goes limp in somebody's arms, who has him by the chest and brings that to where <paramref name="held"/> says until it says nothing.</summary>
-    internal void GoesLimp(Func<Vector3?> held)
+    internal void GoesLimp(Func<Vector3?> held, Func<Quaternion>? turned = null, Func<(Vector3, Vector3)>? seated = null)
     {
         if (_fallen != null || _dying != null) return;
         _ = Faint();
-        if (_fallen is { } fallen) fallen.Body.Held = held;
+        if (_fallen is { } fallen) (fallen.Body.Held, fallen.Body.Turned, fallen.Body.Seated) = (held, turned, seated);
     }
 
     /// <summary>A place on him, in the world.</summary>
@@ -67,7 +74,7 @@ public partial class Soldier
     }
 
     /// <summary>How far his left hand is from the mouth it lies on, and his right one from where the knife goes in or he bears him; metres, null while he does neither.</summary>
-    public (float Left, float Right)? HoldsOff => _motion is Takedown t ? t.Off(this) : null;
+    public (float Left, float Right)? HoldsOff => _motion is Takedown t ? t.Off(this) : _motion is Soldiers.Struggle g ? g.Off(this) : null;
 
     public string TakesHow => (_motion as Takedown)?.Tells ?? "";
 

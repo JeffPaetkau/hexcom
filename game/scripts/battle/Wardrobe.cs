@@ -49,7 +49,10 @@ public sealed class Wardrobe
 
     public IEnumerable<SoldierLook> Theirs => All.Where(l => l.Faction == Faction.Enemy);
 
-    public SoldierLook Of(int id, Side side, Role? known) => known is null ? Plain(side, Role.Sentry) : _looks[id];
+    /// <summary>For a film: people who are not in the battle.</summary>
+    internal Dictionary<int, SoldierLook> Staged { get; } = new();
+
+    public SoldierLook Of(int id, Side side, Role? known) => Staged.TryGetValue(id, out var staged) ? staged : known is null ? Plain(side, Role.Sentry) : _looks[id];
 
     /// <summary>How a role is dressed when nothing more is to be said of the man.</summary>
     public static SoldierLook Plain(Side side, Role role)

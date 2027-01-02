@@ -107,6 +107,9 @@ public interface IFigure
     /// <param name="laid">Called when the other touches the ground.</param>
     bool Takes(IFigure him, Action? stroke = null, Action? laid = null) => false;
 
+    /// <summary>Goes for one who is awake to it: they have each other by the arms, and it ends with the knife in him or with the two of them apart. False if it cannot be shown.</summary>
+    bool Grapples(IFigure him, bool wins, Action? stroke = null, Action? laid = null) => false;
+
     /// <summary>He is still at that.</summary>
     bool TakesOne => false;
 
@@ -141,6 +144,15 @@ public interface IFigure
     void Highlight(bool on);
 
     void CarryCore(bool on);
+
+    /// <summary>He breaks a pane with the butt, there and that way through; <paramref name="breaks"/> as it goes. False if it cannot be shown.</summary>
+    bool BreaksPane(Vector3 pane, Vector3 into, Action breaks) => false;
+
+    /// <summary>He takes the core out of its stand and onto his back; <paramref name="off"/> as it comes free. False if it cannot be shown.</summary>
+    bool LiftsCore(Vector3 core, Action off) => false;
+
+    /// <summary>He is still at one of these.</summary>
+    bool Handles => false;
 
     /// <summary>How he carries himself.</summary>
     void Feel(Alertness alertness);

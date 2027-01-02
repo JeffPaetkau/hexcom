@@ -1,0 +1,195 @@
+using System;
+using Godot;
+
+namespace Hexcom.Game.Soldiers;
+
+/// <summary>
+/// A pane broken with the butt: the rifle comes up across him, goes back a hand's breadth and is driven through the glass from the shoulder and the hips, his face
+/// turned away from it. Then he draws it round the frame once and has both hands free for the sill.
+/// </summary>
+internal sealed class PaneBlow : Motion
+{
+    public const float Strikes = 0.50f, Over = 1.02f;
+    private readonly Vector3 _pane, _into;
+    private readonly Action? _breaks;
+    private float _near, _waits;
+    private bool _begun, _broke;
+
+    /// <param name="pane">Where the butt meets it, in the world; <paramref name="into"/> straight through it, away from him.</param>
+    public PaneBlow(Vector3 pane, Vector3 into, Action? breaks) => (_pane, _into, _breaks) = (pane, into, breaks);
+
+    public override bool AsInLife => true;
+
+    public override void Begin(Soldier s) => s.WantsYaw = Route.Heading(_into);
+
+    public override bool Step(Soldier s, float dt)
+    {
+        if (!_begun)
+        {
+            if ((_waits += dt) < 0.9f && (s.Walks || Mathf.Abs(Mathf.AngleDifference(s.Yaw, Route.Heading(_into))) > 0.15f)) return false;
+            _begun = true;
+            _near = Mathf.Clamp((_pane - s.GlobalPosition).Dot(_into) - 0.66f, -0.15f, 0.75f);
+        }
+
+        Time += dt;
+        if (!_broke && Time >= Strikes) { _broke = true; _breaks?.Invoke(); s.Shy(_pane, 0.35f); }
+        return Time >= Over;
+    }
+
+    public override void End(Soldier s) { if (!_broke) _breaks?.Invoke(); }
+
+    public override void Shape(Soldier s, ref Pose p)
+    {
+        if (!_begun) return;
+        float on = Mathf.SmoothStep(0, 0.24f, Time) * (1 - Mathf.SmoothStep(Strikes + 0.16f, Over, Time));
+        // Back slowly, forward in the twelfth of a second, and it gives: a little through, and out again.
+        float back = Mathf.SmoothStep(0.14f, 0.38f, Time), blow = Mathf.Pow(Mathf.Clamp((Time - 0.40f) / (Strikes - 0.40f), 0, 1), 1.7f), out_ = Mathf.SmoothStep(Strikes + 0.04f, Strikes + 0.24f, Time);
+        float gone = blow * (1 - 0.8f * out_), cocked = back * (1 - blow);
+        Basis b = s.GlobalBasis.Orthonormalized();
+        Vector3 fore = -b.Z, right = b.X;
+        Pose q = p;
+        q.Aiming = 0; q.RightOn = q.LeftOn = 1; q.Tense = 1; q.DownL = q.DownR = 0; q.LeftSlide = Vector3.Zero;
+        q.Hip = new(4 + 6 * gone, -16 * cocked + 14 * gone, 0);
+        q.Chest = new(3 + 12 * gone - 3 * cocked, -30 * cocked + 24 * gone, -3 * gone);
+        // He looks where it goes until the last moment; then his face is down behind his left shoulder.
+        float away = Mathf.SmoothStep(0.34f, 0.46f, Time) * (1 - Mathf.SmoothStep(Strikes + 0.20f, Strikes + 0.42f, Time));
+        q.Head = new(6 + 20 * away, 62 * away, -8 * away);
+        float near = _near * Mathf.SmoothStep(0.05f, 0.46f, Time);
+        q.Pelvis = new Vector3(0, 0.90f - 0.03f * gone, -near + 0.07f * cocked - 0.07f * gone);
+        float steps = Time > 0.06f ? _near : 0;
+        s.Brace = (new(-0.16f, 6, -0.20f - steps), new(0.18f, -34, 0.26f - steps), 14 + 22 * gone);
+
+        // The butt first, straight at the glass; the muzzle up past his left shoulder.
+        Vector3 butt = _pane + _into * (0.05f * gone - 0.30f * cocked - (1 - back) * 0.22f - 0.10f * (1 - blow)) - Vector3.Up * 0.04f * cocked;
+        Vector3 barrel = (fore * Mathf.Lerp(-0.28f, -0.62f, blow) + Vector3.Up * Mathf.Lerp(0.90f, 0.62f, blow) - right * 0.52f).Normalized();
+        Basis mine = b.Transposed(), chest = Rig.Turn(q.Chest).Transposed();
+        Vector3 z = -(mine * barrel), x = (Vector3.Right * 0.9f + Vector3.Forward * 0.3f); x = (x - z * x.Dot(z)).Normalized();
+        Basis turn = new(x, z.Cross(x), z);
+        // Where his chest is this moment; what he steps this frame is not in it yet.
+        Vector3 origin = s.ChestAt with { Z = s.ChestAt.Z };
+        q.Butted = 0;
+        q.Gun = chest * (s.ToLocal(butt) - turn * s.Weapon.Butt - origin);
+        q.GunTurn = (chest * turn).GetRotationQuaternion();
+        p = Pose.Lerp(p, q, on);
+    }
+}
+
+/// <summary>
+/// The core out of its stand: he looks at how it sits, takes it low with both hands, and it comes only when his back does; against his belly, his weight behind it, round
+/// under his right arm and onto his back, and he shrugs the straps into place.
+/// </summary>
+internal sealed class CoreLift : Motion
+{
+    public const float Grips = 0.55f, Free = 1.00f, Hugs = 1.38f, Round = 1.95f, On = 2.25f, Over = 2.95f;
+    private readonly Vector3 _core;
+    private readonly Action? _off;
+    private bool _begun, _came, _sits;
+    private float _waits, _near, _high;
+
+    /// <param name="core">The middle of it in its stand, in the world.</param>
+    public CoreLift(Vector3 core, Action? off) => (_core, _off) = (core, off);
+
+    public override bool AsInLife => true;
+
+    public override void Begin(Soldier s) => s.WantsYaw = s.YawTo(_core);
+
+    public override bool Step(Soldier s, float dt)
+    {
+        if (!_begun)
+        {
+            if ((_waits += dt) < 1.2f && (s.Walks || Mathf.Abs(Mathf.AngleDifference(s.Yaw, s.YawTo(_core))) > 0.12f)) return false;
+            _begun = true;
+            _near = Mathf.Clamp(Soldier.Flat(_core - s.GlobalPosition - s.Aside) - 0.60f, 0, 0.55f);
+            _high = _core.Y - s.GlobalPosition.Y;
+        }
+
+        Time += dt;
+        if (!_came && Time >= Grips + 0.06f) { _came = true; s.HoldCore(true); _off?.Invoke(); }
+        if (!_sits && Time >= On) { _sits = true; s.HoldCore(false); s.SetCarrying(true); s.Say(SoldierCue.Used); }
+        return Time >= Over;
+    }
+
+    /// <summary>For the tests: how far his palms are from its sides while he has it.</summary>
+    public string Off(Soldier s) => !_came || _sits ? "" : $"{Time:0.00} s, left {s.Palm(0).DistanceTo(_left) * 100:0} cm, right {s.Palm(1).DistanceTo(_right) * 100:0} cm";
+
+    private Vector3 _left, _right;
+
+    /// <summary>Where his hands have it now that it is settled how he stands.</summary>
+    public void Places(Soldier s) { if (_came && !_sits) s.PutCore(At(s), Turns(s)); }
+
+    public override void End(Soldier s)
+    {
+        if (!_came) _off?.Invoke();
+        s.HoldCore(false);
+        s.SetCarrying(true);
+    }
+
+    private static float Ease(float a, float b, float t) => Mathf.SmoothStep(a, b, t);
+
+    /// <summary>Where the middle of it is, in the world.</summary>
+    private Vector3 At(Soldier s)
+    {
+        Vector3 free = _core + Vector3.Up * 0.26f;
+        Vector3 hugged = s.ChestPoint(new(0.02f, -0.36f, -0.335f)), round = s.ChestPoint(new(0.31f, -0.33f, -0.09f)), behind = s.ChestPoint(new(0.25f, -0.22f, 0.31f)), seat = s.ChestPoint(Seat);
+        Vector3 at = _core.Lerp(free, Ease(Grips + 0.05f, Free, Time)).Lerp(hugged, Ease(Free - 0.10f, Hugs, Time));
+        at = at.Lerp(round, Ease(Hugs + 0.08f, Round - 0.18f, Time));
+        at = at.Lerp(behind, Ease(Round - 0.28f, Round + 0.10f, Time));
+        return at.Lerp(seat, Ease(Round, On, Time));
+    }
+
+    /// <summary>In the chest's frame, where it sits on his back.</summary>
+    internal static readonly Vector3 Seat = new(0, -0.24f, 0.275f);
+
+    private Basis Turns(Soldier s)
+    {
+        Basis stands = new(Vector3.Up, s.Yaw), on = s.ChestTurn;
+        float leans = Ease(Free, Hugs, Time), tips = Ease(Hugs, Round - 0.1f, Time) * (1 - Ease(Round - 0.05f, On, Time));
+        Quaternion q = stands.GetRotationQuaternion().Slerp(on.GetRotationQuaternion(), leans);
+        return new Basis(q) * Rig.Turn(0, 0, -24 * tips);
+    }
+
+    public override void Shape(Soldier s, ref Pose p)
+    {
+        if (!_begun) return;
+        float on = Ease(0, 0.30f, Time) * (1 - Ease(Over - 0.45f, Over, Time));
+        float bends = Ease(0.05f, Grips, Time) * (1 - Ease(Grips + 0.12f, Free + 0.12f, Time)), heaves = Ease(Grips, Free, Time) * (1 - Ease(Free, Hugs, Time));
+        float hugs = Ease(Free - 0.1f, Hugs, Time) * (1 - Ease(Round, On + 0.1f, Time)), swings = Ease(Hugs, Round, Time) * (1 - Ease(Round, On + 0.15f, Time));
+        float wears = Ease(Round + 0.05f, On + 0.05f, Time), hitch = Mathf.Sin(Mathf.Clamp((Time - On) / 0.34f, 0, 1) * Mathf.Pi);
+        float deep = Mathf.Clamp(1.30f - _high, 0, 0.6f);
+        Pose q = p;
+        q.Aiming = 0; q.RightOn = q.LeftOn = 0; q.DownL = q.DownR = 0; q.Tense = 0.35f + 0.65f * heaves;
+        // On its sling, pushed round to his left where it is not in the way.
+        q.Hold(new(-0.10f, -0.50f, -0.16f), 30, -74, 0);
+        q.Hip = new(22 * bends + 8 * heaves - 6 * hugs + 9 * wears, -8 * swings, 3 * swings);
+        q.Chest = new(44 * bends + 10 * heaves - 11 * hugs + 17 * wears - 5 * hitch, -22 * swings, 7 * swings);
+        q.Head = new(34 * bends + 16 * heaves + 8 * hugs + 4 * wears, -30 * swings, 0);
+        float back = 0.14f * Ease(Free, Hugs + 0.1f, Time);
+        q.Pelvis = new Vector3(-0.05f * swings, 0.90f - (0.05f + 0.30f * deep) * bends - 0.07f * heaves - 0.035f * wears + 0.045f * hitch - 0.05f * swings, -_near * Ease(0.03f, 0.40f, Time) * (1 - 0.6f * Ease(Free, Hugs, Time)) + 0.10f * bends + back);
+        float steps = (Time > 0.05f ? _near : 0) * (Time > Free + 0.06f ? 0.4f : 1), step2 = Time > Free + 0.06f ? 0.12f : 0;
+        s.Brace = (new(-0.19f, 10, -0.16f - steps + step2), new(0.20f, -18, 0.10f - steps + 1.6f * step2), 6 + 8 * bends);
+
+        // His palms on either side of it, low; once it is behind him they take the straps in front of his shoulders.
+        Basis b = s.GlobalBasis.Orthonormalized();
+        Vector3 at = Time < Grips + 0.06f ? _core : At(s);
+        Basis turned = Time < Grips + 0.06f ? new Basis(Vector3.Up, s.Yaw) : Turns(s);
+        float opens = 1 - Ease(0.25f, Grips, Time), wide = Width + 0.10f * opens;
+        Vector3 left = at + turned * new Vector3(-wide, -0.05f, 0.02f), right = at + turned * new Vector3(wide - 0.03f * swings, -0.05f - 0.05f * swings, 0.02f - 0.07f * swings);
+        Vector3 strapL = s.ChestPoint(new(-0.135f, -0.17f, -0.185f)), strapR = s.ChestPoint(new(0.135f, -0.17f, -0.185f));
+        float letsL = Ease(Hugs + 0.14f, Hugs + 0.42f, Time), letsR = Ease(Round + 0.02f, On + 0.08f, Time);
+        // Under it his right hand goes round with it, and over his belly the left one comes back.
+        Vector3 pushes = s.ChestPoint(new(0.10f, -0.30f, -0.28f));
+        left = left.Lerp(pushes, Mathf.Sin(Mathf.Clamp(letsL, 0, 1) * Mathf.Pi) * 0.5f).Lerp(strapL, letsL);
+        Vector3 past = s.ChestPoint(new(0.37f, -0.28f, -0.08f));
+        right = right.Lerp(past, Mathf.Sin(letsR * Mathf.Pi) * 0.6f).Lerp(strapR, letsR);
+        (_left, _right) = (left, right);
+        Vector3 upL = (b * new Vector3(0.05f, 0.35f, -0.95f)).Normalized(), upR = (b * new Vector3(-0.05f, 0.35f, -0.95f)).Normalized();
+        s.Reaches(ref q, 0, left, upL.Lerp(b * new Vector3(0.45f, 0.88f, -0.1f), letsL).Normalized(), (turned.X).Lerp(b * new Vector3(0.1f, -0.1f, 1), letsL).Normalized());
+        s.Reaches(ref q, 1, right, upR.Lerp(b * new Vector3(-0.45f, 0.88f, -0.1f), letsR).Normalized(), (-turned.X).Lerp(b * new Vector3(-0.1f, -0.1f, 1), letsR).Normalized());
+        q.LeftElbow = new(-0.9f, -0.7f, 0.2f); q.RightElbow = new(0.9f - 0.5f * swings, -0.7f - 0.3f * swings, 0.2f + 0.5f * swings);
+        q.LeftOpen = Mathf.Lerp(0.8f, 0.15f, letsL); q.RightOpen = Mathf.Lerp(0.8f, 0.15f, letsR);
+        p = Pose.Lerp(p, q, on);
+    }
+
+    /// <summary>From its middle to a palm on its side.</summary>
+    internal const float Width = 0.125f;
+}

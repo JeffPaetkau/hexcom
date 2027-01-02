@@ -271,7 +271,7 @@ public sealed partial class Playback
 
             case GlassBroken g:
                 if (g.FoundSo) _site.BreakGlass(g.WallId);
-                else Shatter(g.WallId);
+                else if (!ByButt(g.WallId)) Shatter(g.WallId);
                 break;
 
             case NoiseHeard n:
@@ -354,14 +354,31 @@ public sealed partial class Playback
                 break;
 
             case CoreTaken c:
-                _site.SetCoreTaken(true);
-                if (_cast.Of(c.By) is { } taker) Ear?.PlayAt(Cue.DataCore, taker.Chest);
-                _cast.Of(c.By)?.Figure.CarryCore(true);
-                Lifted(c, () =>
+                void Said()
                 {
                     _hud.Announce(new Banner("CORE TAKEN", "Now get it out"));
                     _hud.AddLog(new LogLine($"{NameOf(c.By)} has the core.", LogKind.Ours));
-                });
+                }
+
+                // Both hands, and onto his back: the lamps feel it as it leaves the stand.
+                if (!Instant && !Hurrying && Drawn(c.By) is { Down: false } takes && _site.CoreAt is { } stands && stands.DistanceTo(takes.Chest) < 2.2f)
+                {
+                    takes.Works = true;
+                    takes.Wanted = Bearings.From(takes.Feet, stands, takes.Bearing);
+                    takes.Figure.Covers(null);
+                    if (takes.Figure.LiftsCore(stands + Vector3.Up * SiteView.CoreMiddle, () => { _site.SetCoreTaken(true); _site.Falter(); Ear?.PlayAt(Cue.DataCore, takes.Chest); }))
+                    {
+                        HoldUntil(() => !takes.Figure.Handles, 6 * Rate, () => { takes.Works = false; _site.SetCoreTaken(true); takes.Figure.CarryCore(true); Lifted(c, Said, felt: true); });
+                        break;
+                    }
+
+                    takes.Works = false;
+                }
+
+                _site.SetCoreTaken(true);
+                if (_cast.Of(c.By) is { } taker) Ear?.PlayAt(Cue.DataCore, taker.Chest);
+                _cast.Of(c.By)?.Figure.CarryCore(true);
+                Lifted(c, Said);
                 break;
 
             case CoreDropped c:
@@ -1010,6 +1027,25 @@ public sealed partial class Playback
         {
             // As they stand: beside a wall both have made room and are not where their hexes are.
             hand.Wanted = Bearings.From(hand.Figure.Node.GlobalPosition, other.Figure.Node.GlobalPosition, hand.Bearing);
+            // Whoever is awake to it turns on him, and the two have each other by the arms; he may still lose.
+            if (!other.Down && Drawn(k.Soldier) is not null && !Instant && (k.Struggled || !k.Down) && hand.Figure.Grapples(other.Figure, k.Down, Stroke, () => Ear?.PlayAt(Cue.LaidDown, other.Feet)))
+            {
+                other.Wanted = Bearings.From(other.Figure.Node.GlobalPosition, hand.Figure.Node.GlobalPosition, other.Bearing);
+                if (k.Down) { _laid.Add(k.Soldier); _fell[k.Soldier] = Time.GetTicksMsec(); }
+                else _hud.AddLog(new LogLine($"{Capital(NameOf(k.By))} goes for {NameOf(k.Soldier)} with a knife and fails.", _stage.IsOurs(k.By) ? LogKind.Warning : LogKind.Theirs));
+                hand.Grips = true;
+                var held = other.Held;
+                other.Held = true;
+                HoldUntil(() => !hand.Figure.TakesOne, 5 * Rate, () =>
+                {
+                    (hand.Grips, other.Held) = (false, held);
+                    Laid();
+                    if (!k.Down) return;
+                    _cast.Taken(other);
+                    if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0);
+                });
+                return;
+            }
             if (k.Down && !other.Down && Drawn(k.Soldier) is not null && !Instant && hand.Figure.Takes(other.Figure, Stroke, () => Ear?.PlayAt(Cue.LaidDown, other.Feet)))
             {
                 // Seen from beginning to end, and nothing else meanwhile.
@@ -1144,7 +1180,29 @@ public sealed partial class Playback
     /// <summary>What he looks at who leans out to throw something somewhere.</summary>
     public static Vector3 LookOut(Vector3 to) => to + Vector3.Up * 1.2f;
 
-    private void Shatter(string wallId)
+    /// <summary>Broken by somebody who means to climb in there: with the butt, and only then is he off. False if it was a shot or nobody is seen to do it.</summary>
+    private bool ByButt(string wallId)
+    {
+        if (Instant || Hurrying || _site.Site.Walls.FirstOrDefault(w => w.Id == wallId) is not { } pane) return false;
+        var next = _waiting.TakeWhile(e => e is not (ShotFired or GrenadeBurst or TurnBegan)).OfType<Stepped>().FirstOrDefault(s => s.Kind == StepKind.Vault);
+        if (next is null || Drawn(next.Soldier) is not { Down: false } man || man.Feet.DistanceTo(next.FromSpot.ToVector()) > 1.2f) return false;
+        Vector2 a = pane.A.ToVector(), b = pane.B.ToVector(), way = (b - a).Normalized(), at = new(man.Feet.X, man.Feet.Z);
+        var along = Mathf.Clamp((at - a).Dot(way), 0.25f, a.DistanceTo(b) - 0.25f);
+        var on = a + way * along;
+        var into = new Vector3(-way.Y, 0, way.X);
+        if (into.Dot(next.ToSpot.ToVector() - next.FromSpot.ToVector()) < 0) into = -into;
+        if (at.DistanceTo(on) > 1.7f) return false;
+        var ground = _site.GroundAt(on.X, on.Y);
+        var high = Mathf.Clamp(man.Feet.Y + (man.Crouched ? 1.15f : 1.32f), ground + (float)pane.Foot + 0.18f, ground + (float)pane.Top - 0.15f);
+        man.Wanted = Bearings.From(Vector3.Zero, into, man.Bearing);
+        man.Works = true;
+        man.Figure.Covers(null);
+        if (!man.Figure.BreaksPane(new Vector3(on.X, high, on.Y), into, () => Shatter(wallId))) { man.Works = false; return false; }
+        HoldUntil(() => !man.Figure.Handles, 4 * Rate, () => man.Works = false);
+        return true;
+    }
+
+    internal void Shatter(string wallId)
     {
         _site.BreakGlass(wallId);
         if (_site.Site.Walls.FirstOrDefault(w => w.Id == wallId) is not { } pane) return;
@@ -1152,7 +1210,7 @@ public sealed partial class Playback
         var b = pane.B.ToVector();
         var middle = (a + b) / 2f;
         var normal = new Vector3(-(b - a).Y, 0f, (b - a).X).Normalized();
-        var height = (float)(pane.Height - pane.Foot);
+        var height = (float)pane.Height;
         var centre = new Vector3(middle.X, _site.GroundAt(middle.X, middle.Y) + (float)pane.Foot + height / 2f, middle.Y);
         _effects.BreakGlass(centre, normal, a.DistanceTo(b), height, normal);
     }

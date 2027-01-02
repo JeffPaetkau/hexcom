@@ -143,6 +143,13 @@ public sealed class SoldierFigure : IFigure
         return true;
     }
 
+    public bool Grapples(IFigure him, bool wins, Action? stroke = null, Action? laid = null)
+    {
+        if (him is not SoldierFigure other || !_soldier.CanReach(other._soldier)) return false;
+        _ = _soldier.Struggle(other._soldier, wins, stroke, laid);
+        return true;
+    }
+
     public bool TakesOne => _soldier.TakesOne;
 
     public bool Fallen => _soldier.Dead;
@@ -284,6 +291,12 @@ public sealed class SoldierFigure : IFigure
     public bool Daubed => _soldier.Over is var over && (_filmed && over.Any || over.Line && over.Fades);
 
     public void CarryCore(bool on) => _soldier.SetCarrying(on);
+
+    public bool BreaksPane(Vector3 pane, Vector3 into, Action breaks) { _ = _soldier.BreakPane(pane, into, breaks); return true; }
+
+    public bool LiftsCore(Vector3 core, Action off) { _ = _soldier.LiftCore(core, off); return true; }
+
+    public bool Handles => _soldier.Handles;
 
     public void Feel(Alertness alertness) => _soldier.SetMood(alertness switch
     {
