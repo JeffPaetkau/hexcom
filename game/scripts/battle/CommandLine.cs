@@ -36,6 +36,7 @@ public sealed class CommandLine
         Range = Has("--range");
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
+        Timed = Has("--timed");
         Frames = Has("--frames");
         Stalls = Has("--stalls");
         Tell = Has("--tell");
@@ -139,6 +140,10 @@ public sealed class CommandLine
 
     /// <summary>Print frame times once a second.</summary>
     public bool Measure { get; }
+
+    /// <summary>Without a screen nothing takes time, unless with this: everything lasts as long as it does for a player, and after each of their turns it says how long that was.</summary>
+    public bool Timed { get; }
+
     /// <summary>With <see cref="Measure"/>: the card's time of every single frame.</summary>
     public bool Frames { get; }
 

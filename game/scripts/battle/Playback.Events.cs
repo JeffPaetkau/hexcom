@@ -123,7 +123,12 @@ public sealed partial class Playback
                 break;
 
             case SideTurnBegan t:
-                if (t.Side == Side.Hostile) _theirs = Time.GetTicksMsec(); else if (_theirs > 0) TheirsTook = (Time.GetTicksMsec() - _theirs) / 1000.0;
+                if (t.Side == Side.Hostile) { _theirs = Time.GetTicksMsec(); _spentOn.Clear(); }
+                else if (_theirs > 0)
+                {
+                    TheirsTook = (Time.GetTicksMsec() - _theirs) / 1000.0;
+                    if (Accounts) GD.Print($"their turn before round {_stage.Round}: {TheirsTook:0.0} s ({string.Join(", ", _spentOn.OrderByDescending(p => p.Value).Where(p => p.Value >= 0.05).Select(p => $"{p.Key} {p.Value:0.0}"))})");
+                }
                 _spare = Longest;
                 // Who was kept down is so until his own turn.
                 foreach (var up in _pinned.Where(a => a.Side == t.Side).ToList()) { up.Figure.Suppressed = false; _pinned.Remove(up); }
@@ -135,6 +140,11 @@ public sealed partial class Playback
 
             case Stepped s:
                 Step(s);
+                break;
+
+            case SideTurnEnded { Side: Side.Hostile }:
+                // Long enough to see that they walk, and where to.
+                if (_strolls.Any(s => _eye.Sees(s.Man.Feet))) HoldUntil(() => _strolls.Count == 0, 1.2 * Rate);
                 break;
 
             case Turned t:
@@ -412,6 +422,17 @@ public sealed partial class Playback
 
     /// <summary>How long their last turn took on the screen, in seconds by the wall: for the tests.</summary>
     public double TheirsTook { get; private set; }
+
+    /// <summary>Whether it is printed after each of their turns what it took and for what.</summary>
+    public bool Accounts { get; set; }
+
+    private readonly Dictionary<string, double> _spentOn = new();
+
+    private void Spent(bool holding, double delta)
+    {
+        var on = holding ? $"after {LastPlayed}" : _afoot.Count > 0 ? $"walk of {string.Join("+", _afoot.Keys.Select(NameOf))}" : _acts.Count > 0 ? $"during {LastPlayed}" : _waiting.Count > 0 ? "gaps" : "thinking";
+        _spentOn[on] = _spentOn.GetValueOrDefault(on) + delta;
+    }
 
     private readonly HashSet<Actor> _pinned = new();
 
