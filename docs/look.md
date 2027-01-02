@@ -32,9 +32,9 @@ the game away first is the next thing to mend. The same for sound with the eyes 
   most of the ground hardly shines.
 - **Edges and seams**: contact shadows, dirt where a wall meets the ground, broken outlines. Straight lines sag a little.
 - **Soldiers** are people in cloth, 1.8 m, in real camouflage or plain field colours, with fitted hard composite armour over it (chest, shoulders, thighs,
-  shins), a helmet with a dark matt visor, some raised so that faces are seen, a slim pack along the spine with a short aerial, and
+  shins), a helmet with a dark visor one sees a little way into, some raised so that faces are seen, a slim pack along the spine with a short aerial, and
   a compact closed rifle. All of it scratched, dusty and held on by something. The two sides are two armies of the same age: told apart by helmet,
-  outline and shade at 30 m, and by the HUD, never by bright paint.
+  outline and shade at 30 m (the guards by a pale plate over the crown), and by the HUD, never by bright paint.
 - **Camera** behaves like one: a real lens, slight softness, exposure that holds still, no outlines or glow on things in the world. Depth of field only in action shots
   (`ShotFocus`, 0.5 ms), never from above.
 - **A shot** is one frame of light and a flat wisp, and nothing stays in the air: few rounds burn, and those are a short streak for one to three frames. What it

@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 OUT = os.path.join(ROOT, "game", "assets", "soldiers", "hand.json")
 MODEL = r"E:/hexcom/game/characters/morgan/morgan.glb"
-RIFLES = os.path.join(os.environ.get("SGT_TACTICAL", r"E:/hexcom/art/characters/sgt_morgan/cache/tactical/field"), "gear_rifles.npz")    # mesh_gear.py
+RIFLES = os.path.join(os.environ.get("SGT_TACTICAL", r"E:/hexcom-wt/looks/tmp/field3"), "gear_rifles.npz")    # mesh_gear.py
 SOLE = 0.0362                                   # Morgan's origin above his soles
 WRIST = np.array([0.5746, 1.1397, -0.2029])     # Rig.cs: Hand.R
 # Rig.cs: PalmR, columns: along the fingers, across, out of the palm

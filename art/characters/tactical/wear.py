@@ -21,6 +21,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bake as K  # noqa: E402
 import gear as G  # noqa: E402
+import joints as J  # noqa: E402
 import rig as R  # noqa: E402
 from sdf import fbm, noise  # noqa: E402
 from shell import LO, STEP, grid, load, outward, samples  # noqa: E402
@@ -38,7 +39,7 @@ FAR = {(n, 1): (i * .5, 4, .5) for i, n in enumerate(("carrier", "sewn_jacket", 
 KITS = {0: (0, 0, 4), 1: (0, 4, 1), 2: (1, 4, .5)}                          # and of the kit's sheet
 WIDE, HIGH = 4, 5
 FROM = dict(knees="armour", neckcloth="shirt")
-GLOVES = 3400                                                               # they are too closely folded round the grip for a skin of their own, and are thinned as they are
+GLOVES = 10000                                                               # they are too closely folded round the grip for a skin of their own, and are thinned as they are
 
 
 def part(name):
@@ -217,53 +218,56 @@ def life(low, W, name):
 def block(low, fr, W, alive, T, his, cell, surface, level, near, shift, ident):
     """Some triangles of one part as a mesh of its own: a row a vertex (place, normal, tangent, sheet, print, life), bones, weights, triangles."""
     n, x, sg = fr; was = outward(low["v"], low["tri"]); way = np.sign((was[low["tri"].reshape(-1)] * n.reshape(-1, 3)).sum()); vi = low["tri"][T].reshape(-1); uv = low["uv"][T].reshape(-1, 2); turn = n[T].reshape(-1, 3) + way * (outward(his, low["tri"]) - was)[vi] * .9; turn /= np.maximum(np.linalg.norm(turn, axis=1, keepdims=True), 1e-9)
-    cut, print_ = pattern(low, W, ident); X, Y, S = cell; at = np.stack([(X + uv[:, 0] * S) / WIDE, (Y + S * (1 - uv[:, 1])) / HIGH], 1); row = np.concatenate([his[vi], turn, x[T].reshape(-1, 3), sg[T].reshape(-1, 1), at, (print_[T].reshape(-1, 2) / PRINT + shift), alive[vi], cut[T].reshape(-1, 2)], 1).astype(np.float32)
+    cut, print_ = pattern(low, J.parted(W), ident); X, Y, S = cell; at = np.stack([(X + uv[:, 0] * S) / WIDE, (Y + S * (1 - uv[:, 1])) / HIGH], 1); row = np.concatenate([his[vi], turn, x[T].reshape(-1, 3), sg[T].reshape(-1, 1), at, (print_[T].reshape(-1, 2) / PRINT + shift), alive[vi], cut[T].reshape(-1, 2)], 1).astype(np.float32)
     _, first, inv = np.unique(np.round(row, 5), axis=0, return_index=True, return_inverse=True); row, vi = row[first], vi[first]; w = W[vi]; b = np.argsort(-w, axis=1)[:, :4]; w = np.take_along_axis(w, b, 1); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
     return dict(surface=surface, level=level, near=int(min(near, len(T))), vertices=len(row), triangles=len(T)), row.astype("<f4").tobytes() + b.astype("<i4").tobytes() + w.astype("<f4").tobytes() + inv.reshape(-1, 3)[:, ::-1 if way > 0 else 1].astype("<i4").tobytes()
-
-
-def padded(W):
-    """Knee pads hang on two bones that turn by half of what the knee does, as Morgan's do (SoldierBody.Knees): behind the 23 and the fingers' 30."""
-    out = np.zeros((len(W), 55), np.float32); out[:, 53], out[:, 54] = W[:, R.B["ShinL"]], W[:, R.B["ShinR"]]; return out
-
-
-
-def girt(v, some):
-    """A belt goes where the cloth under it goes, or it stands off his back like a hoop as soon as he leans: the weights of shirt and trousers round each point, with what the thighs have left to the hips, and a fifth of it the hips alone, where his trousers hang. One height for all of it, so that it stays straight."""
-    under = [(some[n][0]["v"], some[n][2][:, :23]) for n in ("sewn_shirt", "trousers")]; p, w = np.concatenate([a for a, _ in under]), np.concatenate([b for _, b in under]); k = (p[:, 1] > .93) & (p[:, 1] < 1.16) & (np.abs(p[:, 0]) < .24)
-    o = w[k][cKDTree(p[k]).query(v * [1, 0, 1] + [0, 1.04, 0], k=40)[1]].mean(1); arms = [R.B[n + s] for n in ("Clavicle", "UpperArm", "LowerArm", "Hand", "Fingers") for s in "LR"]; legs = [R.B[n + s] for n in ("Thigh", "Shin") for s in "LR"]
-    o[:, R.B["Spine"]] += o[:, arms].sum(1); o[:, R.B["Pelvis"]] += o[:, legs].sum(1); o[:, arms + legs] = 0; o /= np.maximum(o.sum(1, keepdims=True), 1e-9); o *= .8; o[:, R.B["Pelvis"]] += .2; return o.astype(np.float32)
 
 
 def men():
     levels = 0, 1, 2; pieces = G.kit(); have = {}
     for k in levels:
-        some = {n: skin(n, k) if n in SKINS and (k or n != "gloves") else part(n) if PARTS[n][1] else sewn(n, k) for n in PARTS}; some["belt"] = (*some["belt"][:2], girt(some["belt"][0]["v"], have.get(0, some))); have[k] = {n: (*x, life(x[0], x[2], n)) for n, x in some.items()}
-    kit = {}
+        some = {n: skin(n, k) if n in SKINS and (k or n != "gloves") else part(n) if PARTS[n][1] else sewn(n, k) for n in PARTS}; have[k] = {n: (*x, life(x[0], x[2], n)) for n, x in some.items()}
+    goes = {k: {n: J.waist(n, x[0]["v"], J.below(x[0]["v"], J.soft(x[2])) if n == "trousers" else J.soft(x[2])) for n, x in have[k].items()} for k in levels}          # with the joints' own bones, and held under the belt
+    on = {side: J.Cloth(*[(have[0][n][0]["v"], goes[0][n]) for n in (top, "trousers", "boots")]) for side, top in ((0, "sewn_shirt"), (1, "sewn_jacket"))}
+    for k in levels: goes[k]["belt"] = J.seated(have[k]["belt"][0]["v"], have[k]["belt"][0]["tri"], on[0], have[k]["belt"][0]["v"][:, 1] < .98); goes[k]["knees"] = J.seated(have[k]["knees"][0]["v"], have[k]["knees"][0]["tri"], on[0], np.ones(len(have[k]["knees"][0]["v"]), bool))
+    kit, tight = {}, {}
     for k in levels:
-        low = dict(np.load(f"{R.CACHE}/low_kit{suffix(k)}.npz")); names = [str(x) for x in low["names"]]; v = low["v"]; KW = np.zeros((len(low["v"]), 55), np.float32)
+        low = dict(np.load(f"{R.CACHE}/low_kit{suffix(k)}.npz")); names = [str(x) for x in low["names"]]; v = low["v"]; KW = np.zeros((len(low["v"]), J.COUNT), np.float32); ties = {}
         for j, n in enumerate(names):
             u = np.unique(low["tri"][low["piece"] == j])
-            if len(u) and n in pieces: w = pieces[n].weights(low["v"][u].astype(float)); KW[u, :w.shape[1]] = w
-        mine = life(low, KW, "kit"); mine[np.unique(low["tri"][np.isin(low["piece"], [names.index(n) for n in G.RIGID])]), 0] = 0; kit[k] = low, K.frames(low, False), KW, mine, names
+            if len(u) and n in pieces:
+                p = low["v"][u].astype(float); w = J.soft(pieces[n].weights(p)); tri = np.searchsorted(u, low["tri"][low["piece"] == j])
+                if n in ("legs", "arms_"): w = J.seated(p, tri, on[0], np.ones(len(p), bool))
+                if n == "holds": w = J.seated(p, tri, on[0], None)
+                if n == "greatcoat": w = J.skirted(p, on[1], G.hangs(p))
+                if n == "closure": low_ = np.clip((1.48 - p[:, 1]) / .06, 0, 1)[:, None]; w = w * (1 - low_) + J.seated(p, tri, on[1], None) * low_
+                if n == "garrison": q = J.seated(p, tri, on[1], None); w = np.where(p[:, 1:2] < .8, q, w)
+                if n == "breast": aside = (np.abs(p[:, 0]) > .20) | (p[:, 1] < .8); q = J.seated(p, tri, on[1], aside); w = np.where(aside[:, None], q, w)
+                free = w.sum(1) < .01; w[free] = J.seated(p, tri, on[1], None)[free]; ties[n] = u[free if n == "breast" else (p[:, 1] < .8) if n == "garrison" else np.full(len(u), n == "holds")]; KW[u] = w                                # a strap that leaves it to the cloth
+        mine = life(low, KW, "kit"); tight[k] = ties; mine[np.unique(low["tri"][np.isin(low["piece"], [names.index(n) for n in G.RIGID])]), 0] = 0; kit[k] = low, K.frames(low, False), KW, mine, names
     sights = {}
     for man, (role, (parts, wears)) in enumerate(G.WEARS.items()):
         out = []; r = np.random.default_rng(100 + man); shift = {n: r.random(2) for n in [*parts, "kit"]}
         for k in levels:
-            sight = sights.get((k, tuple(parts))) or looked(parts, k, have[k]); sights[k, tuple(parts)] = sight
+            cloth = []; sight = sights.get((k, tuple(parts))) or looked(parts, k, have[k]); sights[k, tuple(parts)] = sight
             for n in parts:
-                l, f, W, mine = have[k][n]; m = l["v"][l["tri"]].mean(1); side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt"); T = np.flatnonzero((sight[n] | side) & ~((n == "sewn_jacket") & ("greatcoat" in wears) & ((m[:, 1] < 1.020) | (m[:, 1] > 1.515) & (np.hypot(m[:, 0], m[:, 2] + .02) < .118))))      # his flank and armpit show between the vest's halves when he lifts an arm
-                his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee")
-                out.append(block(l, f, padded(W) if n == "knees" else W, mine, T, his, FAR[n, k] if k else PARTS[n][0], 0, k, GLOVES if n == "gloves" and not k else len(T), shift[n], (n, k)))
+                l, f, W, mine = have[k][n]; m = l["v"][l["tri"]].mean(1); side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt"); T = np.flatnonzero((sight[n] | side) & ~((n == "sewn_jacket") & ("greatcoat" in wears) & ((m[:, 1] < 1.020) | (m[:, 1] > 1.520) & (G.collared(m) < -.004))))      # his flank and armpit show between the vest's halves when he lifts an arm
+                his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee"); his = J.bloused(n, his, W); his = J.tucked(his, G.collared) if n == "sewn_jacket" and "closure" in wears else his
+                if n == "trousers" and "greatcoat" in wears: his = J.slim(his)
+                if n == "trousers": his = J.rounded(his)
+                if n in ("sewn_jacket", "sewn_shirt", "trousers"): cloth.append(J.surface(his, l["tri"]))
+                out.append(block(l, f, goes[k][n], mine, T, his, FAR[n, k] if k else PARTS[n][0], 0, k, GLOVES if n == "gloves" and not k else len(T), shift[n], (n, k)))
             low, fr, KW, alive, names = kit[k]; keep = np.zeros(len(low["tri"]), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]
             for w in wears:
                 mine = low["piece"] == names.index(w); under = np.zeros(len(low["v"]), bool); u = np.unique(low["tri"][mine])
                 for layer, f in covers:
                     if layer > pieces[w].layer: under[u] |= f(low["v"][u].astype(float))
-                if w == "greatcoat":                                       # the lining of its skirt came through the cloth when he knelt
-                    p = low["v"][low["tri"]].astype(float); m = p.mean(1); n_ = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); big = np.linalg.norm(n_, axis=1); n_ /= np.maximum(big, 1e-12)[:, None]; way = (m - [0, 0, .01]) * [1, 0, 1]; way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9); s = (n_ * way).sum(1); mine &= ~((s * np.sign((s * big)[mine].sum()) < -.25) & (m[:, 1] < 1.06))
                 keep |= mine & ~under[low["tri"]].all(1)
-            his = K.built(low["v"], low["tri"], KW, np.zeros(len(low["v"])), 100 + man, "sewn_tee" not in parts); T = np.flatnonzero(keep); out.append(block(low, fr, KW, alive, T, his, KITS[k], 1, k, len(T), shift["kit"], ("kit", k)))
+            his = K.built(low["v"], low["tri"], J.parted(KW), np.zeros(len(low["v"])), 100 + man, "sewn_tee" not in parts); T = np.flatnonzero(keep)
+            if "greatcoat" in wears: u = np.unique(low["tri"][low["piece"] == names.index("greatcoat")]); his[u] = J.slim(his[u])
+            for w in wears:
+                if len(tight[k].get(w, ())): his[tight[k][w]] = J.pressed(his[tight[k][w]], *[np.concatenate(x) for x in zip(*cloth)])
+            out.append(block(low, fr, KW, alive, T, his, KITS[k], 1, k, len(T), shift["kit"], ("kit", k)))
         with open(f"{R.CACHE}/man_{role}.bin", "wb") as f:
             h = json.dumps(dict(role=role, blocks=[o[0] for o in out])).encode(); f.write(len(h).to_bytes(4, "little") + h); [f.write(o[1]) for o in out]
         K.say(role, *[f"level {k}: {sum(o[0]['near'] for o in out if o[0]['level'] == k)}" for k in levels])
