@@ -137,7 +137,7 @@ internal sealed class Takedown : Motion
     {
         if (!_begun)
         {
-            if ((_waits += dt) < 0.8f && (s.Walks || Mathf.Abs(Mathf.AngleDifference(s.Yaw, s.YawTo(_him.GlobalPosition))) > 0.06f)) return false;
+            if ((_waits += dt) < 0.45f && (s.Walks || Mathf.Abs(Mathf.AngleDifference(s.Yaw, s.YawTo(_him.GlobalPosition))) > 0.10f)) return false;
             Starts(s);
         }
 

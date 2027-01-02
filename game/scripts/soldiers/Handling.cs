@@ -63,12 +63,13 @@ internal sealed class PaneBlow : Motion
 
         // The butt first, straight at the glass; the muzzle up past his left shoulder.
         Vector3 butt = _pane + _into * (0.05f * gone - 0.30f * cocked - (1 - back) * 0.22f - 0.10f * (1 - blow)) - Vector3.Up * 0.04f * cocked;
-        Vector3 barrel = (fore * Mathf.Lerp(-0.28f, -0.62f, blow) + Vector3.Up * Mathf.Lerp(0.90f, 0.62f, blow) - right * 0.52f).Normalized();
+        Vector3 barrel = (fore * Mathf.Lerp(-0.34f, -0.66f, blow) + Vector3.Up * Mathf.Lerp(0.50f, 0.36f, blow) - right * Mathf.Lerp(0.80f, 0.64f, blow)).Normalized();
         Basis mine = b.Transposed(), chest = Rig.Turn(q.Chest).Transposed();
         Vector3 z = -(mine * barrel), x = (Vector3.Right * 0.9f + Vector3.Forward * 0.3f); x = (x - z * x.Dot(z)).Normalized();
         Basis turn = new(x, z.Cross(x), z);
         // Where his chest is this moment; what he steps this frame is not in it yet.
         Vector3 origin = s.ChestAt with { Z = s.ChestAt.Z };
+        q.LeftElbow = new(-0.9f, -0.35f, -0.2f); q.RightElbow = new(0.8f, -0.45f, 0.5f);
         q.Butted = 0;
         q.Gun = chest * (s.ToLocal(butt) - turn * s.Weapon.Butt - origin);
         q.GunTurn = (chest * turn).GetRotationQuaternion();

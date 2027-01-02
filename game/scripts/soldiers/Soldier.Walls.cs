@@ -345,7 +345,7 @@ public partial class Soldier
     {
         _shot -= dt;
         PullIn(ref p, dt);
-        if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
+        if (Barrier == null || _fallen != null || _motion is PaneBlow || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
             || Behind && _keeps > 0.8f && _hold!.Of.Kind != CoverKind.None || (p.Aiming > 0.05f || _short > 0) && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForRoom(p))
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
