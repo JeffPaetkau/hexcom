@@ -46,8 +46,11 @@ public sealed record HealthSeen(int Soldier, int Left, int Most) : BattleEvent;
 /// <param name="Health">Of those of theirs in view now, and of nobody else.</param>
 public sealed record Snapshot(int Round, int Clock, Side Turn, int? Active, IReadOnlyList<OwnState> Own, IReadOnlyList<Contact> Contacts,
     IReadOnlyDictionary<int, IReadOnlyList<Contact>> ByObserver, MissionState Mission,
-    IReadOnlyList<Contact> Remembered, IReadOnlyList<HealthSeen> Health)
+    IReadOnlyList<HealthSeen> Health)
 {
+    /// <summary>Nobody of theirs is alerted, as far as the squad can know.</summary>
+    public bool Hidden { get; init; }
+
     /// <summary>Where something was heard of late and one of ours is looking now.</summary>
     public IReadOnlyCollection<Hex> LookedAt { get; init; } = System.Array.Empty<Hex>();
 }
@@ -276,8 +279,8 @@ public sealed class Referee
     {
         var own = View.Own.ToList();
         return new Snapshot(View.Round, View.Clock, Battle.Turn, View.Active?.Id, own.Select(OwnState.Of).ToList(), View.Contacts.ToList(),
-            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), View.Mission, View.Remembered.ToList(),
-            View.Contacts.Where(c => c.InView).Select(c => HealthAt(c.Subject, null)).ToList()) { LookedAt = LookedAt() };
+            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), View.Mission,
+            View.Contacts.Where(c => c.InView).Select(c => HealthAt(c.Subject, null)).ToList()) { LookedAt = LookedAt(), Hidden = View.Hidden };
     }
 
     private readonly List<(NoiseHeard Heard, int Round)> _heard = new();

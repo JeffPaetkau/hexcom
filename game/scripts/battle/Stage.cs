@@ -107,25 +107,20 @@ public sealed class Stage
         return best with { Place = last.Place, Blur = last.Blur, Stance = last.Stance, StanceKnown = last.StanceKnown, Heading = last.Heading, How = last.How, RoundsOld = last.RoundsOld, At = last.At };
     }
 
-    /// <summary>Men on fixed posts who have faded from every mind, where they last stood, until one of ours sees the place empty.</summary>
-    public IReadOnlyList<Contact> Remembered { get; private set; } = Array.Empty<Contact>();
+    private void Out(int id, OwnState now) => _own[id] = now;
 
-    /// <summary>
-    /// Those the squad knows and nobody counts on any more, one each, where they were last known to be. Somebody who fades while events are
-    /// played stays until the next snapshot says whether he is remembered, or his sign would go and come back.
-    /// </summary>
-    public IEnumerable<Contact> Faded
-        => Remembered.Concat(_fading.Values.Where(f => Remembered.All(c => c.Subject != f.Subject)))
-            .Where(c => !_fallen.Contains(c.Subject) && Best(c.Subject) is null or { Rung: Rung.Unaware });
+    /// <summary>Nobody of theirs is alerted, as far as the squad knows.</summary>
+    public bool Hidden { get; private set; } = true;
 
-    private readonly Dictionary<int, Contact> _fading = new();
+    /// <summary>What ended it: "Sentry 1 saw Reyes". Null when the squad cannot tell.</summary>
+    public string? EndedBy { get; private set; }
 
-    /// <summary>One of ours as he is now. If he is out of it, whoever he alone knew of keeps his sign until the next snapshot says what the others know.</summary>
-    private void Without(int id, OwnState now)
+    /// <summary>Somebody seen to be alerted ends it at once, and not when the order is over.</summary>
+    private void Tell(Contact c)
     {
-        var knew = now.InPlay ? new List<Contact>() : Contacts.Where(c => c.Rung != Rung.Unaware && RoleOf(c.Subject) is not null).ToList();
-        _own[id] = now;
-        foreach (var c in knew.Where(c => Best(c.Subject) is null or { Rung: Rung.Unaware })) _fading[c.Subject] = c with { InView = false };
+        if (c.Mind.Awareness != Awareness.Alerted || !Hidden) return;
+        Hidden = false;
+        EndedBy = c.Mind.ThinksOf is { } whom && IsOurs(whom) ? $"{NameOf(c.Subject)} saw {NameOf(whom)}" : $"{NameOf(c.Subject)} is alerted";
     }
 
     /// <summary>Something on the picture changed that no event tells of: whoever writes beside it has to look again.</summary>
@@ -175,18 +170,18 @@ public sealed class Stage
         Active = snapshot.Active;
         if (Active is not null) Viewer = Active;
         Mission = snapshot.Mission;
-        Remembered = snapshot.Remembered;
+        Hidden = snapshot.Hidden;
+        if (Hidden) EndedBy = null;
         // What was heard there is no news to somebody who looks at the place, whoever it was [Jeff].
         _noises.RemoveAll(n => snapshot.LookedAt.Contains(n.Place));
         foreach (var seen in snapshot.Health) _health[seen.Soldier] = seen;
-        _fading.Clear();
         _own.Clear();
         foreach (var s in snapshot.Own) _own[s.Id] = s;
         _contacts.Clear();
         foreach (var (observer, list) in snapshot.ByObserver)
             foreach (var c in list) _contacts[(observer, c.Subject)] = c;
         // Learned at one stroke, they are told apart by where they are, and never by the order the roster has them in.
-        foreach (var c in _contacts.Values.Concat(Remembered).OrderBy(c => c.At).ThenBy(c => c.Place.Q).ThenBy(c => c.Place.R).ToList()) Meet(c);
+        foreach (var c in _contacts.Values.OrderBy(c => c.At).ThenBy(c => c.Place.Q).ThenBy(c => c.Place.R).ToList()) Meet(c);
         Viewer ??= _own.Keys.Cast<int?>().FirstOrDefault();
         Version++;
     }
@@ -245,7 +240,7 @@ public sealed class Stage
                 _own[a.Soldier] = dropper with { Held = null };
                 break;
             case Hurt h when _own.TryGetValue(h.Soldier, out var hurt):
-                Without(h.Soldier, hurt with { Hp = h.HitPointsLeft, Down = h.HitPointsLeft <= 0 });
+                Out(h.Soldier, hurt with { Hp = h.HitPointsLeft, Down = h.HitPointsLeft <= 0 });
                 break;
             case Hurt h when _health.TryGetValue(h.Soldier, out var was):
                 _health[h.Soldier] = was with { Left = h.HitPointsLeft };
@@ -257,11 +252,11 @@ public sealed class Stage
                 _shotsOut[r2.Soldier] = ShotsOut(r2.Soldier) + 1;
                 break;
             case WentDown d:
-                if (_own.TryGetValue(d.Soldier, out var lost)) Without(d.Soldier, lost with { Hp = 0, Down = true });
+                if (_own.TryGetValue(d.Soldier, out var lost)) Out(d.Soldier, lost with { Hp = 0, Down = true });
                 else _fallen.Add(d.Soldier);
                 break;
             case SoldierLeft l when _own.TryGetValue(l.Soldier, out var gone):
-                Without(l.Soldier, gone with { Left = true });
+                Out(l.Soldier, gone with { Left = true });
                 break;
             case CoreTaken c:
                 foreach (var id in _own.Keys.ToList()) _own[id] = _own[id] with { CarriesCore = id == c.By };
@@ -270,8 +265,7 @@ public sealed class Stage
                 foreach (var id in _own.Keys.ToList()) _own[id] = _own[id] with { CarriesCore = false };
                 break;
             case ContactChanged c when IsOurs(c.Observer):
-                if (c.Contact is { Rung: Rung.Unaware, InView: false } && RoleOf(c.Subject) is not null) _fading[c.Subject] = Best(c.Subject) ?? c.Contact;
-                else _fading.Remove(c.Subject);
+                Tell(c.Contact);
                 _contacts[(c.Observer, c.Subject)] = c.Contact;
                 Meet(c.Contact);
                 // Now it is seen who that was. A shot or a blast is not somebody's own noise, and tells of more than him.

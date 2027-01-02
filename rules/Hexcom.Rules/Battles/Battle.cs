@@ -44,7 +44,6 @@ public sealed partial class Battle
         _asKnown = new[] { new Field(site, Rules.Moving) { SmokeHides = Rules.Smoke.Hides }, new Field(site, Rules.Moving) { SmokeHides = Rules.Smoke.Hides } };
         _dice = new Random(seed);
         _echoes = new Random(seed ^ 0x3c5a);
-        _glimpses = new Random(seed ^ 0x61b7);
         _views = new[] { new SideView(this, Side.Player), new SideView(this, Side.Hostile) };
 
         foreach (var listed in roster)
@@ -168,26 +167,31 @@ public sealed partial class Battle
     {
         var quiet = Round - soldier.LastTrouble;
         var before = soldier.Alertness;
-        if (before == Alertness.Combat && quiet > Rules.Noticing.CombatCools) Become(soldier, Alertness.Alert);
-        else if (soldier.Side == Side.Player) return; // on a raid nobody goes off the boil
-        else if (before == Alertness.Alert && quiet > Rules.Noticing.AlertCools) Become(soldier, Alertness.Wary);
-        else if (before == Alertness.Wary && !soldier.EverAlerted && quiet > Rules.Noticing.AlertCools) Become(soldier, Alertness.Relaxed);
+        if (soldier.Side == Side.Player)
+        {
+            // On a raid nobody goes off the boil.
+            if (before == Alertness.Combat && quiet > Rules.Noticing.CombatCools) Become(soldier, Alertness.Alert);
+            return;
+        }
+
+        // A guard who is alerted stays so. One who was only suspicious and has found nothing goes back to his post, and is the warier for it.
+        if (before != Alertness.Alert || quiet < Rules.Noticing.AlertCools) return;
+        soldier.Warier = true;
+        Become(soldier, Alertness.Wary);
     }
 
     private void Become(Soldier soldier, Alertness alertness)
     {
         if (soldier.Alertness == alertness) return;
         Note(new AlertnessChanged(soldier.Id, soldier.Alertness, alertness), soldier.Side.Flag());
-        var awake = soldier.Alertness >= Alertness.Alert;
+        var alerted = soldier.Alertness == Alertness.Combat;
         soldier.Alertness = alertness;
-        if (alertness >= Alertness.Alert != awake && soldier.InPlay && Field.LeansFrom(soldier.Where, soldier.Stance).Count > 0) _unsettled.Add(soldier.Id);
-        if (alertness >= Alertness.Alert) soldier.EverAlerted = true;
+        if (alertness == Alertness.Combat != alerted && soldier is { InPlay: true, Side: Side.Hostile }) _unsettled.Add(soldier.Id);
     }
 
     /// <summary>Something nobody could sleep through: he is at least this awake, and believes what he sees from now on.</summary>
     private void Rouse(Soldier soldier, Alertness least)
     {
-        soldier.Dozing = false;
         if (least >= Alertness.Alert) soldier.Unready = false;
         Stir(soldier, least);
     }

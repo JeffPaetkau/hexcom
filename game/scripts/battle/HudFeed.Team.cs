@@ -78,13 +78,10 @@ public sealed partial class HudFeed
     }
 
     /// <summary>What can be read in somebody in sight; nothing of anybody else.</summary>
-    private static Awareness? AwarenessOf(Contact c) => !c.InView ? null : c.Mind.Noticed switch
+    private static Ui.Awareness? AwarenessOf(Contact c) => !c.InView ? null : c.Mind.Awareness switch
     {
-        null => null, Rung.Unaware => Awareness.Unaware, Rung.Suspicious or Rung.Searching => Awareness.Suspicious, _ => Awareness.Alerted,
+        null => null, Rules.Battles.Awareness.Unaware => Ui.Awareness.Unaware, Rules.Battles.Awareness.Suspicious => Ui.Awareness.Suspicious, _ => Ui.Awareness.Alerted,
     };
-
-    /// <summary>Nobody of theirs knows of us, as far as the squad can tell.</summary>
-    private bool Unseen() => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting && !_stage.Contacts.Any(c => c.Mind.Noticed >= Rung.Alerted);
 
     /// <summary>Whether so many points are enough for a standard shot.</summary>
     private static bool StillFires(Soldier me, int left) => left >= me.Stats.Costs.Shot(Intent.Usual(me).Ap);

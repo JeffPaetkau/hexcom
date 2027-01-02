@@ -36,10 +36,22 @@ public sealed partial class HudFeed
             Pointer = Pointer(me, plan),
             Path = way is { Allowed: true, Move: { } move } ? move.Steps.Select(StepOf).ToList() : [],
             Cover = CoverAround(me),
+            Zones = going || _intent.Mode == Mode.Knife ? Zones() : [],
             Aim = Aimed(me, plan),
             Blast = Bursts(plan),
         };
         _marks.ShowGrid(_view);
+    }
+
+    private (object? Of, IReadOnlyList<NoticedHex> Shown) _zones = (null, []);
+
+    /// <summary>Where he would be noticed at the pace he is set to, by those the squad has found. Those who know already mark nothing.</summary>
+    private IReadOnlyList<NoticedHex> Zones()
+    {
+        var marks = _survey.Noticed;
+        if (!ReferenceEquals(_zones.Of, marks))
+            _zones = (marks, marks.Where(m => m.Value != Rules.Battles.NoticeLevel.Nothing).Select(m => new NoticedHex(On(m.Key), m.Value == Rules.Battles.NoticeLevel.Alerted ? Fx.NoticeLevel.Alerted : Fx.NoticeLevel.Suspicious)).ToList());
+        return _zones.Shown;
     }
 
     private GridReach? ReachOf(Soldier me)

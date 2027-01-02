@@ -166,18 +166,6 @@ public sealed class LeaningTests
     }
 
     [Fact]
-    public void What_a_place_offers_counts_the_head_he_puts_out_only_if_he_looks_that_way()
-    {
-        var battle = Facing(theirs: Alertness.Combat);
-        CombatTests.Until(battle, 0);
-        var view = battle.View(Side.Player);
-        var line = Assert.Single(view.Report(At(0, 0), Stance.Standing).Lines);
-        Assert.True(line.ShowsLeaning);
-        Assert.Equal(0.2, line.OfMe, 3);
-        Assert.Equal(0, Assert.Single(view.Report(At(0, 0), Stance.Standing, facing: 270).Lines).OfMe);
-    }
-
-    [Fact]
     public void A_mind_takes_a_corner_for_a_better_place_to_fight_from_than_the_open_and_a_man_at_one_for_a_poorer_target()
     {
         var lay = new Lay(new Field(MindsPlay.Meadow(new[] { Corner })));

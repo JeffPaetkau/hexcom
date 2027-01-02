@@ -10,6 +10,7 @@ using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
 using Hexcom.Rules.Sites;
 using Family = Hexcom.Rules.Battles.WeaponFamily;
+using Awareness = Hexcom.Rules.Battles.Awareness;
 using Side = Hexcom.Rules.Side;
 using Surface = Hexcom.Game.Fx.Surface;
 
@@ -18,7 +19,7 @@ namespace Hexcom.Game.Play;
 /// <summary>What each kind of event looks and sounds like.</summary>
 public sealed partial class Playback
 {
-    private readonly Dictionary<int, Rung> _knewUs = new();
+    private readonly Dictionary<int, Awareness> _knewUs = new();
     private readonly HashSet<int> _announced = new();
     private bool _grenadeShown;
     private double _bannered = -1000;
@@ -776,7 +777,7 @@ public sealed partial class Playback
     public void KnowThem()
     {
         _announced.UnionWith(_stage.Contacts.Where(Cast.Drawn).Select(c => c.Subject));
-        foreach (var c in _stage.Contacts) if (c.Mind.Noticed is { } noticed) _knewUs[c.Subject] = noticed;
+        foreach (var c in _stage.Contacts) if (c.Mind.Awareness is { } noticed) _knewUs[c.Subject] = noticed;
     }
 
     /// <summary>What one pull of the trigger comes to in words, once the rounds have landed. What they did is next in the line of events.</summary>
@@ -1002,7 +1003,7 @@ public sealed partial class Playback
         if (d.FoundSo)
         {
             // He has lain there for who knows how long: no fall and no sound, and nothing that says when it was.
-            var known = _stage.Best(d.Soldier) ?? _stage.Remembered.FirstOrDefault(c => c.Subject == d.Soldier);
+            var known = _stage.Best(d.Soldier);
             if (known is null && _cast.Of(d.Soldier) is null) return;
             var body = known is null ? _cast.Of(d.Soldier)! : _cast.Need(d.Soldier, At(known.Place), (float)(known.Heading ?? 0));
             if (known is not null) body.Feet = At(known.Place);
@@ -1170,7 +1171,7 @@ public sealed partial class Playback
 
             // Long enough to find him, whatever the speed of play: the camera goes back to the walk straight after.
             // Seen with him who has just put his head out he is before the player's eyes already, and to draw back must not have to wait.
-            Hold(worth && _cast.Of(c.Observer) is not { Out: not null } ? 1.1 * Rate : 0.1);
+            Hold(worth && _cast.Of(c.Observer) is not { Out: not null } ? 0.8 * Rate : 0.1);
         }
 
         Thinks(contact);
@@ -1179,13 +1180,13 @@ public sealed partial class Playback
     /// <summary>What he makes of us has gone up: the one change in him the player must not miss.</summary>
     private void Thinks(Contact contact)
     {
-        if (contact.Mind.Noticed is not { } noticed) return;
-        var before = _knewUs.GetValueOrDefault(contact.Subject, Rung.Unaware);
+        if (contact.Mind.Awareness is not { } noticed) return;
+        var before = _knewUs.GetValueOrDefault(contact.Subject, Awareness.Unaware);
         _knewUs[contact.Subject] = noticed;
         if (noticed <= before || Drawn(contact.Subject) is not { } him) return;
         Noticed++;
-        _hud.Pop(him.Figure.HeadTop, noticed switch { Rung.Suspicious => "Noticed something", Rung.Searching => "Searching", _ => "Knows we are here" }, PopKind.Note);
-        _hud.AddLog(new LogLine($"{Capital(NameOf(contact.Subject))} {(noticed switch { Rung.Suspicious => "has noticed something", Rung.Searching => "is looking for us", _ => "knows we are here" })}.", LogKind.Theirs));
+        _hud.Pop(him.Figure.HeadTop, noticed == Awareness.Suspicious ? "Suspicious" : "Alerted", PopKind.Note);
+        _hud.AddLog(new LogLine($"{Capital(NameOf(contact.Subject))} {(noticed == Awareness.Suspicious ? "is suspicious" : "is alerted")}.", LogKind.Theirs));
         Hold(0.3);
     }
 

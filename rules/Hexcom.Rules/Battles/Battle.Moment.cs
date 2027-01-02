@@ -51,18 +51,6 @@ public sealed partial class Battle
     /// <summary>He still will be when so much time has gone by.</summary>
     private bool Startled(Soldier s, int after) => _atALoss.Contains(s.Id) && TimeToStop(s) >= after;
 
-    /// <summary>Whom somebody has seen and, for staring, has not pointed out to the others.</summary>
-    private readonly HashSet<Track> _unpointed = new();
-
-    private void PointOut(Soldier s)
-    {
-        foreach (var track in _unpointed.Where(t => t.Observer == s.Id).ToList())
-        {
-            _unpointed.Remove(track);
-            if (s.InPlay && track.InView) Tell(s, Channel.Hand, new[] { track });
-        }
-    }
-
     private bool Stares(Soldier s) => _due.Any(d => d.Who == s && d.Kind == DueKind.Stare);
 
     /// <summary>How long somebody has to be stopped in before what he is at is done, or null. Of one who only stares it is not known what he will do: this is the soonest anything can come of it.</summary>
@@ -128,7 +116,6 @@ public sealed partial class Battle
 
         void Begin()
         {
-            PointOut(who);
             if (chosen.Action == ReactionAction.Hold) return;
             Note(new Reacted(who.Id, offer.Kind, chosen.Action), Audience(who));
             if (chosen.Action == ReactionAction.Call) CallOutOfTurn(who, Clock);
@@ -149,10 +136,6 @@ public sealed partial class Battle
         {
             case ReactionAction.Fire when whom.InPlay && Of(who, whom).InView:
                 Shoot(who, whom, chosen.Shot!.Mode, Clock);
-                break;
-            case ReactionAction.Turn:
-                Face(who, chosen.Facing!.Value, chosen.Cost);
-                if (whom.InPlay) Look(who, whom, chosen.Cost, moving: false);
                 break;
             case ReactionAction.Crouch when who.Stance == Stance.Standing:
                 TakeStance(who, Stance.Crouching, chosen.Cost);
@@ -195,7 +178,6 @@ public sealed partial class Battle
     /// <summary>His own turn has come: he has had the time to finish what he was at.</summary>
     private void FinishWhatHeWasAt(Soldier s)
     {
-        PointOut(s);
         while (s.InPlay && _due.Where(d => d.Who == s).OrderBy(d => d.At).FirstOrDefault() is { } own)
         {
             _due.Remove(own);
@@ -226,7 +208,7 @@ public sealed partial class Battle
             {
                 // Whoever looks that way has the time to make him out, and loses a beat by it.
                 var late = Of(o, him).InView ? 0 : Rules.Reactions.SurpriseDelay;
-                if (late > 0) Look(o, him, Rules.Quiet.Stares, moving: false);
+                if (late > 0) Look(o, him);
                 if (StopOffer(run, o, within, late) is { } offer) offers.Add(offer);
             }
 
@@ -242,7 +224,7 @@ public sealed partial class Battle
 
     /// <summary>As far as the squad can tell nobody but this one knows that they are here.</summary>
     private bool StillASecret(Soldier but)
-        => _firstShot is null && Contacts(but.Side.Other()).All(c => c.Subject == but.Id || c.Mind.Noticed is null or < Rung.Alerted);
+        => _firstShot is null && Contacts(but.Side.Other()).All(c => c.Subject == but.Id || c.Mind.Alertness is null or < Alertness.Combat);
 
     private ReactionOffer? StopOffer(Running run, Soldier reactor, int within, int late)
     {
@@ -254,9 +236,9 @@ public sealed partial class Battle
             if (weapon is null || ShotOut(reactor)) continue;
             foreach (var mode in weapon.Modes)
             {
-                var cost = reactor.Stats.Costs.Shot(mode.Ap) + Drawing(reactor, weapon == reactor.Sidearm) + TurnToShoot(reactor, reactor.Where, reactor.Facing, him.Where, reactor.Alertness);
+                var cost = reactor.Stats.Costs.Shot(mode.Ap) + Drawing(reactor, weapon == reactor.Sidearm);
                 if (cost > Math.Min(reactor.Bank, within - late) || WeaponRefusal(reactor, mode, weapon) is not null) continue;
-                var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Where, reactor.Stance, him, him.Where, him.Stance, mode, targetLeans: Leans(him, reactor.Where), with: weapon, off: Startled(him, late + cost) ? OffGuard.Unready : OffGuard.No);
+                var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Where, reactor.Stance, him, him.Where, him.Stance, mode, targetLeans: Leans(him), with: weapon, off: Startled(him, late + cost) ? OffGuard.Unready : OffGuard.No);
                 if (shot.Chance < Rules.Reactions.LeastChance) continue;
 
                 // Any hit stops him. A loud one tells the others that there is shooting, though not who or how many.
@@ -266,7 +248,7 @@ public sealed partial class Battle
         }
 
         var stab = reactor.Stats.Costs.Handle(Rules.Quiet.KnifeAp);
-        if (Rules.Quiet.Knife && stab <= Math.Min(reactor.Bank, within - late) && KnifeRefusal(reactor, him) is null && Stroke(reactor.Where, him.Where, him.Facing, him.Alertness, NoIdeaOf(him, reactor), Stares(him)) is { } stroke)
+        if (Rules.Quiet.Knife && stab <= Math.Min(reactor.Bank, within - late) && KnifeRefusal(reactor, him) is null && Stroke(reactor.Where, him.Where, him.Facing, NoIdeaOf(him, reactor), Stares(him)) is { } stroke)
             options.Add(new ReactionOption(ReactionAction.Knife, stab, late, late + stab, him.Hex, 26 * stroke.Chance, $"The knife, {stroke.Chance:P0}") { Knife = new KnifePlan(reactor.Id, him.Id, stroke.Chance, stroke.From) });
 
         return Made(run, reactor, ReactionKind.Interrupt, Math.Min(reactor.Bank, within), options, holding: 2);

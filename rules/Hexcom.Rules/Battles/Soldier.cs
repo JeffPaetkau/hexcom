@@ -118,7 +118,6 @@ public sealed class Soldier
         Smokes = entry.Smokes;
         Gases = entry.Gases;
         Listens = entry.Listens;
-        EverAlerted = entry.Alertness >= Alertness.Alert;
     }
 
     /// <summary>His number for the whole battle, from 0.</summary>
@@ -278,10 +277,11 @@ public sealed class Soldier
     /// <summary>The round something last kept him on his toes.</summary>
     internal int LastTrouble { get; set; } = 1;
 
-    internal bool EverAlerted { get; set; }
+    /// <summary>A guard who has been suspicious once and found nothing: he notices from further off from then on.</summary>
+    public bool Warier { get; internal set; }
 
-    /// <summary>He was relaxed when this turn began, and nothing but his own eyes and small sounds has woken him since.</summary>
-    internal bool Dozing { get; set; }
+    /// <summary>What a guard knows: whether he has any idea of the squad.</summary>
+    public Awareness Awareness => MindReading.Of(Alertness);
 
     /// <summary>He expected nobody when this turn began, and has had no better reason since to than a noise.</summary>
     internal bool Unready { get; set; }

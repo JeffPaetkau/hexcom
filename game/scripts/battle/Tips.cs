@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Game.Interface;
 using Hexcom.Rules.Battles;
+using Awareness = Hexcom.Rules.Battles.Awareness;
 
 namespace Hexcom.Game.Play;
 
@@ -63,7 +64,7 @@ public sealed class Tips
     {
         switch (e)
         {
-            case ContactChanged c when stage.IsOurs(c.Observer) && c.Contact.Mind.Noticed is >= Rung.Searching: Say("noticed"); break;
+            case ContactChanged c when stage.IsOurs(c.Observer) && c.Contact.Mind.Awareness is Awareness.Alerted: Say("noticed"); break;
             case ContactChanged c when stage.IsOurs(c.Observer) && Cast.Drawn(c.Contact): Say("guard"); break;
             case CoreTaken c when stage.IsOurs(c.By): Say("core"); break;
         }

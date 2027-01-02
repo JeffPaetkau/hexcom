@@ -10,6 +10,7 @@ using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
 using Hexcom.Rules.Minds;
 using Hexcom.Rules.Sites;
+using Awareness = Hexcom.Rules.Battles.Awareness;
 using Side = Hexcom.Rules.Side;
 
 namespace Hexcom.Game.Play;
@@ -1136,7 +1137,7 @@ public partial class RaidScene : Node3D
         }
         Lap("reopen");
         // Somebody who knows of him has him in view: that is what the smoke is for.
-        var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
+        var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Awareness is Awareness.Alerted);
         _tips.Say(pressed ? "smoke" : _feed.State.CanAct == 0 || _battle.Active.Ap < 30 ? "end" : "move");
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");

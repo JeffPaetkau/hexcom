@@ -60,7 +60,7 @@ public sealed partial class Battle
         var inside = new List<GasVictim>();
         foreach (var v in _everyone)
             if (v.Side == s.Side) { if (v.InPlay) Add(v, v == s ? from.Hex : v.Hex, 0, 1, 0); }
-            else if ((ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c ? c : Remembered(s.Side).FirstOrDefault(r => r.Subject == v.Id)) is { } known) Add(v, known.Place, known.Blur, StillThere(known), known.RoundsOld);
+            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } known) Add(v, known.Place, known.Blur, StillThere(known), known.RoundsOld);
 
         var core = _coreAt is { } lies && likeliest.Cloud.Covers.Contains(lies);
         var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Quiet.GasAp), Hearers(s, toss.At, Rules.Quiet.CanisterHeard), points);
@@ -145,7 +145,7 @@ public sealed partial class Battle
     {
         var near = InPlay.Where(o => o != s && !o.Coughs && Earshot(o, s.Where) < Rules.Quiet.CoughHeard).OrderBy(o => Earshot(o, s.Where)).ThenBy(o => o.Id).ToList();
         var others = near.Where(o => o.Side != s.Side).ToList();
-        if (s.Side == Side.Player) Sound(s, s.Where, NoiseKind.Cough, Rules.Quiet.CoughHeard, Rules.Noise.SmallGain);
+        if (s.Side == Side.Player) Sound(s, s.Where, NoiseKind.Cough, Rules.Quiet.CoughHeard);
         else
         {
             if (others.Count > 0 && !seen.Includes(Side.Player))

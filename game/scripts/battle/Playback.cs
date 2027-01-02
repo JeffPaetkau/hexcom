@@ -8,6 +8,7 @@ using Hexcom.Game.Interface;
 using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
 using Hexcom.Rules.Sites;
+using Awareness = Hexcom.Rules.Battles.Awareness;
 
 namespace Hexcom.Game.Play;
 
@@ -88,7 +89,7 @@ public sealed partial class Playback : Node
 
     /// <summary>Everything handed over has been played.</summary>
     /// <summary>Nobody of theirs is in view and none of them knows of the squad: a walk through the dark, which should not take long to watch.</summary>
-    public bool Quiet => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting && _knewUs.Values.All(r => r == Rung.Unaware) && !_stage.Contacts.Any(Cast.Drawn);
+    public bool Quiet => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting && _knewUs.Values.All(r => r == Awareness.Unaware) && !_stage.Contacts.Any(Cast.Drawn);
 
     public bool Idle => _waiting.Count == 0 && _acts.Count == 0 && _begun.Count == 0 && _referee.Drained;
 
@@ -136,7 +137,7 @@ public sealed partial class Playback : Node
 
     /// <summary>The most metres a second somebody is drawn at: a brisk walk for ours and a run, a stroll for a guard who suspects nothing.</summary>
     private float Fastest(int soldier, bool crouched, Gait gait = Gait.Walk)
-        => crouched ? 1.8f : gait == Gait.Run ? 4.4f : _stage.IsOurs(soldier) ? 2.8f : _knewUs.GetValueOrDefault(soldier, Rung.Unaware) == Rung.Unaware ? 1.6f : 3.5f;
+        => crouched ? 1.8f : gait == Gait.Run ? 4.4f : _stage.IsOurs(soldier) ? 2.8f : _knewUs.GetValueOrDefault(soldier, Awareness.Unaware) == Awareness.Unaware ? 1.6f : 3.5f;
 
     public override void _Process(double delta)
     {

@@ -103,7 +103,7 @@ public sealed partial class HudFeed
             Soldier = own is null ? null : SoldierOf(own, sights),
             Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
             Turn = _stage.Turn == Side.Player ? HudSide.Ours : HudSide.Theirs, Team = Team(sights), Chosen = (_intent.Chosen ?? _stage.Active) is { } chosen ? Id(chosen) : null,
-            Heads = Heads(me), CanAct = CanStill(), Hidden = Unseen(),
+            Heads = Heads(me), CanAct = CanStill(), Hidden = _stage.Hidden, HiddenEndedBy = _stage.EndedBy,
             // In at a door it costs more than thrown, and one price is to stand everywhere.
             Actions = open ? _intent.Actions.Select(a => _intent.ThrowsIn is { } inside && a.Id == _intent.Selected ? a with { Cost = inside.Cost } : a).Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
@@ -194,9 +194,9 @@ public sealed partial class HudFeed
         };
     }
 
-    private static Mind? MindOf(Contact? contact) => contact?.Mind.Noticed switch
+    private static Mind? MindOf(Contact? contact) => contact?.Mind.Awareness switch
     {
-        null => null, Rung.Unaware => Mind.Unaware, Rung.Suspicious => Mind.Suspicious, Rung.Searching => Mind.Searching, Rung.Alerted => Mind.Alerted, _ => Mind.KnowsWhere,
+        null => null, Rules.Battles.Awareness.Unaware => Mind.Unaware, Rules.Battles.Awareness.Suspicious => Mind.Suspicious, _ => Mind.Alerted,
     };
 
     private EnemyTag TagOf(Contact c)
@@ -574,8 +574,6 @@ public sealed partial class HudFeed
         if (_stage.Mission is { ReliefHere: false, ReliefRound: not null, ReliefBy.At: var by } && by.ToVector() is var road)
             list.Add(new MarkerView { Id = "relief", Kind = MarkerKind.Relief, At = new Vector3(road.X, (float)_field.GroundAt(road.X, road.Y), road.Y), Label = "Relief" });
 
-        // Nobody has him in mind any more, but he kept a post there and nobody has seen it empty.
-        list.AddRange(_stage.Faded.Where(c => _cast.Of(c.Subject) is not { Showing: not Showing.Hidden }).Select(Absent));
         // A stranger may be heard right beside where a known man was last seen, so that figure does not answer for the noise.
         foreach (var n in _stage.Noises.Where(n => !list.Any(m => m.Kind != MarkerKind.LastSeen && At(n.Place).DistanceTo(m.At) < 4f)))
             list.Add(new MarkerView
@@ -679,7 +677,7 @@ public sealed partial class HudFeed
                 Kind = x.o.Action switch
                 {
                     ReactionAction.Knife => ActionKind.Knife, ReactionAction.Fire when x.o.Shot is { Weapon.Silenced: true } => ActionKind.Pistol,
-                    ReactionAction.Turn => ActionKind.Turn, ReactionAction.Crouch => ActionKind.Crouch, ReactionAction.Call => ActionKind.CallIn,
+                    ReactionAction.Crouch => ActionKind.Crouch, ReactionAction.Call => ActionKind.CallIn,
                     _ => x.o.Shot?.Mode.Name switch { "Snap" => ActionKind.SnapShot, "Aimed" => ActionKind.AimedShot, "Burst" => ActionKind.Burst, _ => ActionKind.StandardShot },
                 },
                 Outcome = OutcomeOf(x.o), Suggested = Equals(x.o, offer.Suggested),
@@ -693,7 +691,7 @@ public sealed partial class HudFeed
     {
         ReactionAction.Fire => o.Shot is not { } s ? "" : s.Unsuspecting && s.DownChance > 0.95 * s.Chance ? "Off his guard: a hit puts him down" : s.Exposure > 0.75 ? "Catches him in the open" : s.Exposure > 0.35 ? "He is partly covered by then"
             : s.Exposure > 0.02 ? "Little of him shows by then" : "He is out of sight by then",
-        ReactionAction.Turn => "Faces him, ready for his next move", ReactionAction.Crouch => "Harder to hit",
+        ReactionAction.Crouch => "Harder to hit",
         ReactionAction.Call => "The others learn where he is", ReactionAction.Knife => o.Knife is { Sure: true } ? "He has no idea" : "If it fails he cries out", _ => "",
     };
 
@@ -701,7 +699,7 @@ public sealed partial class HudFeed
     {
         ReactionAction.Knife => "The knife",
         ReactionAction.Fire => o.Shot is { } s ? s.Weapon.Silenced ? $"Pistol, {s.Mode.Name.ToLowerInvariant()}" : s.Mode.Rounds > 1 ? s.Mode.Name : $"{s.Mode.Name} shot" : "Fire",
-        ReactionAction.Turn => "Turn to face", ReactionAction.Crouch => "Get down", ReactionAction.Call => "Call it in", _ => "Hold",
+        ReactionAction.Crouch => "Get down", ReactionAction.Call => "Call it in", _ => "Hold",
     };
 
     // ---- the ground ----

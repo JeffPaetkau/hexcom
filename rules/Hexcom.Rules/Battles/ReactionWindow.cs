@@ -23,9 +23,6 @@ public enum ReactionAction
 {
     Fire,
 
-    /// <summary>Turn to face it.</summary>
-    Turn,
-
     /// <summary>Get down.</summary>
     Crouch,
 
