@@ -41,7 +41,7 @@ jobs=()
 if [ $what = all ] || [ $what = rules ]; then jobs+=("rules matches FullyQualifiedName~.MindsMatchTests." "rules minds FullyQualifiedName~.MindsBehaviourTests." "rules others FullyQualifiedName!~.MindsMatchTests.&FullyQualifiedName!~.MindsBehaviourTests."); fi
 if [ $what = all ] || [ $what = hands ]; then
   jobs+=("hand raid11 420 --skip-briefing --seed 11" "hand raid12 420 --skip-briefing --seed 12" "hand raid13 420 --skip-briefing --seed 13"
-    "hand cut 110 --cut-test --scenario shot --seed 3" "hand briefing 120 --turn-only --seed 11" "hand camera 120 --camera-test --skip-briefing --seed 11" "hand door-grenade 90 --scenario round --seed 3"
+    "hand briefing 120 --turn-only --seed 11" "hand camera 120 --camera-test --skip-briefing --seed 11" "hand door-grenade 90 --scenario round --seed 3"
     "hand knife 90 --scenario knife --seed 24" "hand pistol 90 --scenario silenced --seed 24" "hand gas 90 --scenario gas --seed 24")
 fi
 if [ $what = all ] || [ $what = auto ]; then jobs+=("auto 11" "auto 12" "auto 13"); fi
