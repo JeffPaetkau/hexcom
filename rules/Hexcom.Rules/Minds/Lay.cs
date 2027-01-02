@@ -48,12 +48,12 @@ internal sealed class Lay
     /// <summary>How much of somebody standing in a place a man would get who is awake and looks there: round the corner, if he is beside one.</summary>
     public double Peek(Hex eye, Hex place) => Field.Exposure(eye, Stance.Standing, place, Stance.Standing, eyeLeans: true);
 
-    /// <summary>Whether there is something here to get behind, whichever side of it that is.</summary>
+    /// <summary>Whether there is something here to get behind, whichever side of it that is. What hides only a quarter of him is not worth going to.</summary>
     public bool HasCover(Hex hex)
     {
         if (_cover.TryGetValue(hex, out var known)) return known;
         var p = hex.Point();
-        return _cover[hex] = _edges.Any(e => Away(e.A, e.B, p) <= e.Reach);
+        return _cover[hex] = _edges.Any(e => Away(e.A, e.B, p) <= e.Reach) && Field.CoverOf(hex).Best >= Cover.Half;
     }
 
     // The ground as numbers, so that a flood over ten thousand hexes is an array walk and not ten thousand look-ups.

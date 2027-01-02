@@ -36,10 +36,11 @@ public sealed partial class Cast
         (float Worth, Body.Cover? Best) best = (0, null);
         for (var side = 0; side < 6; side++)
         {
-            var kind = cover[side] switch { Rules.Grounds.Cover.Half => Body.CoverKind.Half, Rules.Grounds.Cover.Full => Body.CoverKind.Full, _ => Body.CoverKind.None };
+            // How he takes to it goes by how high it is, and not by how much of him it hides; a corner that hides only a quarter he leaves alone.
+            var kind = cover[side] < Rules.Grounds.Cover.Half ? Body.CoverKind.None : cover.Tall(side) ? Body.CoverKind.Full : Body.CoverKind.Half;
             if (kind == Body.CoverKind.None) continue;
             var bearing = Body.Cover.BearingOf(side);
-            var worth = kind == Body.CoverKind.Full ? 1.2f : 1f;
+            var worth = 0.8f + 0.1f * (int)cover[side];
             if (danger.Count == 0) worth += 0.8f - Mathf.Abs(Bearings.Difference(bearing, facing)) / 180f;
             // The nearest counts for most, and nothing helps against somebody on the other side.
             for (var i = 0; i < danger.Count; i++) worth += (Mathf.Abs(Bearings.Difference(bearing, Bearings.From(at, danger[i].At))) is var off && off < 75 ? 2f - off / 75f : -0.5f) / (i + 1);

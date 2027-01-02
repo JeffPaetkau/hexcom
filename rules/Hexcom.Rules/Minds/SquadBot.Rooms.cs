@@ -125,7 +125,7 @@ public sealed partial class SquadBot
     /// <summary>From where he stands at a door: in with it, and the door shut on it.</summary>
     private (Order, string)? AtTheDoor(SideView view, Soldier me, Hex spot, string door)
     {
-        if (view.Field.ToDoor(door, view.Field.Stand(me.Hex).Plan) > view.Rules.Mission.Reach) return null;
+        if (view.Field.ToTouch(door, me.Hex) > view.Rules.Mission.Reach) return null;
         foreach (var kind in Kinds(me))
         {
             // Gas takes the whole room, wherever it comes down in it.
@@ -144,7 +144,7 @@ public sealed partial class SquadBot
     /// <summary>To where he can do that from: within reach of the door, with a line through it to where it has to go.</summary>
     private (Order, string)? ToTheDoor(SideView view, Soldier me, Hex spot, string door)
     {
-        bool Good(Hex h) => view.Field.ToDoor(door, view.Field.Stand(h).Plan) is > 0.4 and var away && away < view.Rules.Mission.Reach - 0.05 && !Sees(h, spot)
+        bool Good(Hex h) => view.Field.ToDoor(door, view.Field.Stand(h).Plan) > 0.4 && view.Field.ToTouch(door, h) <= view.Rules.Mission.Reach && !Sees(h, spot)
             && Lay.Around(spot, 2).Any(to => _lay!.Field.CanStand(to) && _lay.Field.LookThrough(door, h, Stance.Standing, to, Stance.Standing).Eyes > 0.2);
         if (Good(me.Hex))
         {

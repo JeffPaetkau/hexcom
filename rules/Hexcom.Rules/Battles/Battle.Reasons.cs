@@ -63,7 +63,7 @@ public sealed partial class Battle
         {
             var steps = at == s.Hex ? Array.Empty<PathStep>() : ways.PathTo(at, s.Facing);
             var manned = steps.Where(p => p.Spot.DistanceTo(steps[^1].Spot) <= LastStretch).Select(p => p.Spot.Plan).Append(Field.Stand(at).Plan).Any(p => known.Any(k => k.DistanceTo(p) <= ByTheWay));
-            all.Add(new WayOut(exit, steps.Count == 0 ? 0 : Length(steps), manned, _orderedClosed.TryGetValue(exit.Id, out var round) ? round : null));
+            all.Add(new WayOut(exit, steps.Count == 0 ? 0 : Length(steps), steps.Count == 0 ? 0 : steps[^1].Tick, manned, _orderedClosed.TryGetValue(exit.Id, out var round) ? round : null));
         }
 
         return all.OrderBy(w => w.Metres).ThenBy(w => w.Exit.Id, StringComparer.Ordinal).ToList();

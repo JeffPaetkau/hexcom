@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "blocked", "flanked", "mates", "refused", "head-none", "team", "spent", "end-asks", "yours", "theirs", "found", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "sights", "walks", "sneaks", "pace", "pace-fixed", "cut", "cut-hit", "cut-theirs", "cut-missed", "gas-blind", "gas-near", "hover-may", "hover-next", "aiming-may", "silent", "heard", "heard-log", "not-once", "ears", "door-gas", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "door", "shot-past", "fired-far", "quiet-bar", "full-row", "sights", "walks", "sneaks", "out-card", "out-short", "choice", "end-leave", "pace", "pace-fixed", "cut", "cut-hit", "cut-theirs", "cut-missed", "gas-blind", "gas-near", "hover-may", "hover-next", "aiming-may", "silent", "heard", "heard-log", "not-once", "ears", "door-gas", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas-door", "frag-door", "smoke-door", "door-refused", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -481,6 +481,17 @@ public partial class HudDemo : Node3D
             case "head-none": if (capture) _after = () => _hud.PointAt(_hud.PlaceOf("tower")); break;
             case "team": state = With(With(With(state with { Chosen = "voss", CanAct = 1 }, "reyes", m => m with { Hp = 0, Down = true }), "kade", m => m with { Hp = 8, Ap = 20, Seen = true, Core = true }), "voss", m => m with { Holds = Hold.Ambush, WithPistol = true, Pistol = Silenced8, Note = "Waits with the pistol" }); break;
             case "spent": foreach (var one in new[] { "reyes", "kade", "voss" }) state = With(state, one, m => m with { Ap = 3, CanAct = false }); state = state with { CanAct = 0, Actions = Bar(0, 0, 0, "Not enough points") }; break;
+            case "out-card":
+                state = state with { Hover = new HexView { At = new Vector3(4, 0, -6), Cost = 10, Left = 12, Exit = ("Out from here: 5 AP, 7 left after it", true), Risks = new Danger[] { new("Sentry 1 would grow suspicious", DangerLevel.Noticed) } } };
+                break;
+            case "out-short":
+                state = state with { Hover = new HexView { At = new Vector3(4, 0, -6), Cost = 19, Left = 3, Exit = ("Too few left to leave: 5 AP, he would have 3", false), BeforeDoor = true } };
+                break;
+            case "choice": state = state with { Hover = new HexView { At = new Vector3(4, 0, -6), Cost = 10 }, Choice = new ChoiceRow[] { new("go-leave", "Go and leave", 15), new("go-only", "Only go there", 10) } }; break;
+            case "end-leave":
+                state = state with { CanLeave = "Lindqvist" };
+                _after = () => _hud.RaiseEndTurn();
+                break;
             case "end-asks": _after = () => _hud.RaiseEndTurn(); break;
             case "yours": _hud.Show(Theirs(state)); _hud.ClearFeedback(); state = state with { Round = 4 }; break;
             case "theirs": _hud.Show(state); _hud.ClearFeedback(); state = Theirs(state); break;

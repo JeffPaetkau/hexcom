@@ -10,7 +10,7 @@ namespace Hexcom.Rules.Tests;
 /// <summary>Something thrown in at a door in one movement: open, throw, pull it shut.</summary>
 public class ThrowInTests
 {
-    private static RosterEntry Thrower(double x = 2.7, double z = 0) => Ours(x, z, 90) with { Stance = Stance.Standing, Grenades = 1, Smokes = 1 };
+    private static RosterEntry Thrower(double x = 3.4, double z = 0) => Ours(x, z, 90) with { Stance = Stance.Standing, Grenades = 1, Smokes = 1 };
 
     /// <summary>He begins with a full turn and everybody has had one.</summary>
     private static Battle AtTheDoor(Site site, params RosterEntry[] others)
@@ -153,7 +153,7 @@ public class ThrowInTests
     public void Somebody_awake_who_faces_the_door_may_shoot_before_it_is_shut_and_what_has_left_the_hand_goes_off_all_the_same(GrenadeKind kind, bool thrown)
     {
         // The shot comes at 38: the canister has just gone, the grenade takes longer.
-        var battle = AtTheDoor(Hut(open: false), Guard(6.5, 0, 270, Alertness.Alert), Ours(-10, 0, 90, "Mate"));
+        var battle = AtTheDoor(Hut(open: false), Guard(7.5, 0, 270, Alertness.Alert), Ours(-10, 0, 90, "Mate"));
         battle.Everyone[0].HitPoints = 1;
         battle.Commit(new ThrowInOrder("d", At(battle, 6.5, 0), kind));
         Assert.Equal(Side.Hostile, battle.Window?.Asked);
@@ -238,7 +238,7 @@ public class ThrowInTests
     [Fact]
     public void A_guard_may_do_it_as_well()
     {
-        var battle = On(Hut(open: false), null, Ours(6.5, 0, 90), Guard(2.7, 0, 90) with { Grenades = 1, Stance = Stance.Standing });
+        var battle = On(Hut(open: false), null, Ours(6.5, 0, 90), Guard(3.4, 0, 90) with { Grenades = 1, Stance = Stance.Standing });
         while (battle.Active!.Id != 1 && !battle.Choose(1)) battle.Commit(new EndTurnOrder());
         var plan = battle.Plan(new ThrowInOrder("d", At(battle, 6.5, 0), GrenadeKind.Frag));
         Assert.True(plan.Allowed, plan.Refusal);

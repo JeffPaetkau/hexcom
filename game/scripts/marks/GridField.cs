@@ -47,7 +47,7 @@ internal sealed class GridField
 
     public required HexWindow Window { get; init; }
 
-    /// <summary>Red: height. Green: 1 to fire from, 0.8 only to reach, less and less beyond, 0 not free. Blue: 1 suspicious, 2 alerted. Alpha: 1 if the ground is open all round.</summary>
+    /// <summary>Red: height. Green: 1 to fire from, 0.8 only to reach, less and less beyond, 0 not free. Blue: 1 suspicious, 2 alerted, and 4 more if he can still leave from there. Alpha: 1 if the ground is open all round.</summary>
     public required Drawing Hexes { get; init; }
 
     /// <summary>Metres inside four borders: to fire from, to reach, to be noticed, to be alerted.</summary>
@@ -60,13 +60,13 @@ internal sealed class GridField
     public required float Lowest { get; init; }
     public required float Highest { get; init; }
 
-    public static GridField? Build(GridReach? reach, IReadOnlyList<NoticedHex> zones)
+    public static GridField? Build(GridReach? reach, IReadOnlyList<NoticedHex> zones, IReadOnlyList<GridHex> leaves)
     {
         var within = reach?.Hexes ?? [];
         var beyond = reach?.Beyond ?? [];
         if (within.Count == 0 && zones.Count == 0) return null;
 
-        var places = within.Select(h => h.Place).Concat(beyond).Concat(zones.Select(z => z.Place)).ToList();
+        var places = within.Select(h => h.Place).Concat(beyond).Concat(zones.Select(z => z.Place)).Concat(leaves).ToList();
         var window = HexWindow.Round(places.Select(p => p.Hex), 1);
         var dots = new float[window.Columns * window.Rows * 4];
         foreach (var p in places) { dots[window.At(p.Hex) * 4] = p.Y; }
@@ -79,6 +79,7 @@ internal sealed class GridField
 
         foreach (var hex in all) dots[window.At(hex) * 4 + 1] = fires.Contains(hex) ? 1f : 0.8f;
         foreach (var hex in noticed) dots[window.At(hex) * 4 + 2] = alerted.Contains(hex) ? 2f : 1f;
+        foreach (var place in leaves) dots[window.At(place.Hex) * 4 + 2] += 4f;
         var ring = all.ToList();
         var outside = free.Except(all).ToHashSet();
         for (var step = 0; step < Fade && outside.Count > 0; step++)

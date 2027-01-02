@@ -191,7 +191,7 @@ public sealed partial class Battle
 
     /// <summary>What somebody who can hardly breathe is not up to.</summary>
     private static string? TooBreathless(Soldier s, Order order)
-        => s.Coughs && (order is FireOrder or KnifeOrder or ThrowOrder or ThrowInOrder or CallOrder or OverwatchOrder or ArmAmbushOrder or SpringAmbushOrder || order is UseOrder && s.Side == Side.Hostile)
+        => order is GoToOrder { Then: var then } ? TooBreathless(s, then) : s.Coughs && (order is FireOrder or KnifeOrder or ThrowOrder or ThrowInOrder or CallOrder or OverwatchOrder or ArmAmbushOrder or SpringAmbushOrder || order is UseOrder && s.Side == Side.Hostile)
             ? "He can do nothing but cough" : null;
 
     private void AirTheGas()

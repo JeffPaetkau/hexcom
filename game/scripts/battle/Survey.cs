@@ -233,7 +233,7 @@ public sealed class Survey
     {
         if (Active is not { } me) return Array.Empty<Wall>();
         var feet = _view.Field.Stand(me.Hex).Plan;
-        return _view.Field.Site.Walls.Where(w => w.Matter == Matter.Glass && !_view.Field.IsBroken(w.Id) && _view.Field.ToDoor(w.Id, feet) <= 1.5 && Plan(new WindowOrder(w.Id, Gait)).Move is not null)
+        return _view.Field.Site.Walls.Where(w => w.Matter == Matter.Glass && !_view.Field.IsBroken(w.Id) && _view.Field.ToTouch(w.Id, me.Hex) <= _view.Rules.Mission.Reach && Plan(new WindowOrder(w.Id, Gait)).Move is not null)
             .OrderBy(w => _view.Field.ToDoor(w.Id, feet)).ToList();
     }
 
@@ -245,12 +245,18 @@ public sealed class Survey
 
     public double ThrowReach => _view.Rules.Grenades.Reach;
 
+    /// <summary>What leaving costs him once he is there.</summary>
+    public int ToLeave => Plan(new LeaveOrder()).Cost;
+
+    /// <summary>Going to where he can do that, and doing it: one order, at the pace he goes at. Null where it is not to be had, or not this turn.</summary>
+    public OrderPlan? GoesTo(Order then, Hex? at = null) => !Foreshows && Plan(new GoToOrder(then, Going, at)) is { Allowed: true, First: not null } plan ? plan : null;
+
     /// <summary>The shut doors he can reach from where he stands, the nearest first.</summary>
     public IReadOnlyList<Door> ShutDoors()
     {
         if (Active is not { } me) return Array.Empty<Door>();
         var feet = _view.Field.Stand(me.Hex).Plan;
-        return _view.Field.Site.Doors.Where(d => !_view.Field.IsOpen(d.Id) && _view.Field.ToDoor(d.Id, feet) <= _view.Rules.Mission.Reach).OrderBy(d => _view.Field.ToDoor(d.Id, feet)).ToList();
+        return _view.Field.Site.Doors.Where(d => !_view.Field.IsOpen(d.Id) && _view.Field.ToTouch(d.Id, me.Hex) <= _view.Rules.Mission.Reach).OrderBy(d => _view.Field.ToDoor(d.Id, feet)).ToList();
     }
 
     public OrderPlan Plan(Order order)

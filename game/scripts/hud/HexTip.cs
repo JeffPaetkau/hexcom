@@ -21,7 +21,7 @@ public partial class HexTip : HudPart
     protected override bool Wants(HudState s)
     {
         if (s.Hover is not null) _shown = s.Hover;
-        return s.Hover is not null && s.Target is null && s.Phase == HudPhase.Orders;
+        return s.Hover is not null && s.Target is null && s.Choice is null && s.Phase == HudPhase.Orders;
     }
 
     private Vector2[] _hull = Array.Empty<Vector2>();
@@ -143,6 +143,7 @@ public partial class HexTip : HudPart
         {
             foreach (var risk in risks.Where(r => which(r.Level))) lines.Add(new(risk.Words, risk.Level switch { DangerLevel.Deadly or DangerLevel.Found => Red, DangerLevel.Noticed => Yellow, _ => Amber }));
         }
+        if (h.Exit is { } exit) lines.Add(new(exit.Words, exit.Can ? Good : Amber));
         if (h.Way is { } way) lines.Add(new(way, Soft));
         Say(l => l <= DangerLevel.Found);
         if (h.Throw is { } thrown) lines.Add(new(thrown.Words, thrown.Clears ? Good : Amber));
@@ -161,6 +162,7 @@ public partial class HexTip : HudPart
         // As many as can be read before the click: of those who only might see him most are left out, and the shot where the dangers fill the card.
         if (shot is { } best && lines.Count < Most) lines.Add(best);
         if (h.Leans is { } leans && lines.Count < Most) lines.Add(new(leans, Good));
+        if (h.BeforeDoor && lines.Count < Most) lines.Add(new("In front of a door: no cover from there", Soft));
         var maybe = Math.Min(h.Perhaps.Count, Most - lines.Count);
         for (var i = 0; i < maybe; i++) lines.Add(new(h.Perhaps[i].Words, Soft, i == maybe - 1 && h.Perhaps.Count > maybe ? $"and {h.Perhaps.Count - maybe} more" : null));
         return lines;

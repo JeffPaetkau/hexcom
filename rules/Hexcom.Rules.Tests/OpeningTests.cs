@@ -12,12 +12,12 @@ public class OpeningTests
     /// <summary>A long wall with a door in it, ours beside the door on the west and a guard on the east a long way off.</summary>
     private static Battle Behind(double guardFaces, double guardAt = 25, bool indoors = false, params RosterEntry[] more)
     {
-        var site = Plans.Empty(40, new Wall("l", new(5, -39), new(5, -0.7), 3), new Wall("r", new(5, 0.7), new(5, 39), 3)) with
+        var site = Plans.Empty(40, new Wall("l", new(5, -39), new(5, -0.9), 3), new Wall("r", new(5, 0.9), new(5, 39), 3)) with
         {
-            Doors = new[] { new Door("d", new(5, -0.7), new(5, 0.7)) },
+            Doors = new[] { new Door("d", new(5, -0.9), new(5, 0.9)) },
             Buildings = indoors ? new[] { new Building("b", "Hall", new Point[] { new(-5, -9), new(12, -9), new(12, 9), new(-5, 9) }, 3) } : Array.Empty<Building>(),
         };
-        return new Battle(site, new[] { Rosters.Ours(new(4, 0)), Rosters.Theirs(new(guardAt, 0), guardFaces) }.Concat(more).ToList(), 1);
+        return new Battle(site, new[] { Rosters.Ours(new(4.3, 0.5)), Rosters.Theirs(new(guardAt, 0), guardFaces) }.Concat(more).ToList(), 1);
     }
 
     /// <summary>A long wall with a window in it: a sill of a metre, and glass over it.</summary>
@@ -104,10 +104,10 @@ public class OpeningTests
     }
 
     [Theory]
-    [InlineData(4, 0)]
-    [InlineData(4, 1.6)]
-    [InlineData(4, -1.6)]
-    [InlineData(3.5, 1)]
+    [InlineData(4.3, 0.5)]
+    [InlineData(4.3, 1.5)]
+    [InlineData(4.3, -1.5)]
+    [InlineData(4.3, -0.5)]
     public void Whoever_opens_or_shuts_a_door_first_turns_to_look_in_through_it_for_nothing(double x, double z)
     {
         foreach (var facing in new[] { 0.0, 90, 180, 270 })
@@ -138,12 +138,12 @@ public class OpeningTests
     }
 
     [Theory]
-    [InlineData(4, 0)]
-    [InlineData(4, 1.6)]
+    [InlineData(4.3, 0.5)]
+    [InlineData(4.3, 1.5)]
     public void He_sees_at_once_who_is_behind_the_door_he_opens(double x, double z)
     {
         // From beside it, slantwise, it is a man on the other side of the room.
-        var battle = new Battle(Behind(90).Site, new[] { Rosters.Ours(new(x, z), 270), Rosters.Theirs(z == 0 ? new(12, 0) : new(9, -6.4), 90) }, 1);
+        var battle = new Battle(Behind(90).Site, new[] { Rosters.Ours(new(x, z), 270), Rosters.Theirs(z < 1 ? new(12, 0) : new(9, -6.4), 90) }, 1);
         battle.Commit(new DoorOrder("d"));
         battle.AnswerSuggested();
         Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
@@ -183,7 +183,7 @@ public class OpeningTests
     {
         foreach (var facing in new[] { 0.0, 200 })
         {
-            var site = Plans.Empty(40) with { Places = new[] { new Place("it", kind, new Point(0.8, 0.8)) } };
+            var site = Plans.Empty(40) with { Places = new[] { new Place("it", kind, new Point(0.7, 0.7)) } };
             var battle = new Battle(site, new[]
             {
                 side == Side.Player ? Rosters.Ours(new(0, 0), facing) : Rosters.Theirs(new(0, 0), facing),
@@ -243,7 +243,7 @@ public class OpeningTests
         // A screen between the door and the place he goes to.
         var site = Behind(90, 8).Site;
         site = site with { Walls = site.Walls.Append(new Wall("screen", new(2.5, 6), new(4.95, 6), 3)).ToArray() };
-        var battle = new Battle(site, new[] { Rosters.Ours(new(4, 0)), Rosters.Theirs(new(8, 0), 90) }, 1);
+        var battle = new Battle(site, new[] { Rosters.Ours(new(4.3, 0.5)), Rosters.Theirs(new(8, 0), 90) }, 1);
         battle.Commit(new DoorOrder("d"));
         battle.AnswerSuggested();
         battle.Commit(new MoveOrder(battle.Field.Nearest(new(4, 11))!.Value, Gait.Run));
@@ -251,7 +251,7 @@ public class OpeningTests
         while (battle.Active!.Id != 1 && !battle.Choose(1)) Next(battle);
 
         // The guard goes to the door and shuts it, too far off for ours to hear and out of his sight.
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(6.2, 0))!.Value, Gait.Run));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(6, 0.5))!.Value, Gait.Run));
         battle.AnswerSuggested();
         battle.Commit(new DoorOrder("d"));
         battle.AnswerSuggested();
@@ -275,7 +275,7 @@ public class OpeningTests
         {
             Places = new[] { new Place("switch", PlaceKind.Power, new(1, 0)), new Place("panel", PlaceKind.Alarm, new(30, 1)) },
         };
-        var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 0), 90), Rosters.Theirs(new(20, 20), 90, name: "Nearer") }, 1);
+        var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 0.5), 90), Rosters.Theirs(new(20, 20), 90, name: "Nearer") }, 1);
         var across = battle.Field.Nearest(new(12, 0))!.Value;
         Assert.False(battle.Plan(new MoveOrder(across, Gait.Run)).Allowed);
         Assert.True(battle.Commit(new UseOrder()).Allowed);
@@ -324,7 +324,7 @@ public class OpeningTests
         {
             Places = new[] { new Place("switch", PlaceKind.Power, new(1, 0)), new Place("road", PlaceKind.Relief, new(30, 30), Name: "The south road") },
         };
-        var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 0), 90), Rosters.Theirs(new(30, 30), name: "Relief") with { Relief = true } }, 1);
+        var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 0.5), 90), Rosters.Theirs(new(30, 30), name: "Relief") with { Relief = true } }, 1);
         Assert.Contains("5 rounds, by the south road", battle.Plan(new UseOrder("switch")).Warning);
         Assert.Equal("road", battle.Mission.ReliefBy?.Id);
         battle.Commit(new UseOrder("switch"));

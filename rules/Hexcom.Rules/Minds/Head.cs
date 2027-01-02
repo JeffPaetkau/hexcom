@@ -64,7 +64,6 @@ internal sealed class Head
     public int ShoutedAt = -1;
     public bool Pottered;
     public bool Closed;
-    public int Frozen;
 
     /// <summary>How far off straight he looks this turn, when he is only keeping watch.</summary>
     public double Glance;
@@ -79,7 +78,11 @@ internal sealed class Head
 
     // ---- what he remembers ----
     public (Activity, string)? Said;
-    public bool HadHisFright;
+    /// <summary>Where he was told to go last, to know whether he has got there.</summary>
+    public Hex? Bound;
+
+    /// <summary>In which round he last got out of their sight because he had nothing better to do.</summary>
+    public int Hid = -1;
 
     /// <summary>He has only just been set down here and has not got behind anything yet.</summary>
     public bool Dismounts;

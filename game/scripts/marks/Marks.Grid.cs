@@ -27,10 +27,10 @@ public partial class Marks
     {
         var (was, now) = (_grid, view ?? new GridView());
         _grid = now;
-        if (!ReferenceEquals(was.Reach, now.Reach) || !Same(was.Zones, now.Zones))
+        if (!ReferenceEquals(was.Reach, now.Reach) || !Same(was.Zones, now.Zones) || !Same(was.Leaves, now.Leaves))
         {
             // Some milliseconds of arithmetic, so it is done aside and put up a frame or two later.
-            _gridding = Task.Run(() => GridField.Build(now.Reach, now.Zones));
+            _gridding = Task.Run(() => GridField.Build(now.Reach, now.Zones, now.Leaves));
             _running.RemoveAll(t => t.IsCompleted);
             _running.Add(_gridding);
             if (Immediate) { _gridding.Wait(); PutUpGrid(); }
@@ -195,7 +195,7 @@ public partial class Marks
         List<int> index = new();
         foreach (var side in view.Cover.OrderBy(c => c.Place.Hex == pointed))
         {
-            if (side.Height == CoverHeight.None) continue;
+            if (side.Quarters <= 0) continue;
             var next = new GridHex(side.Place.Hex.Neighbour(side.Side), side.Place.Y);
             var ahead = (next.At - side.Place.At).Normalized();
             var chosen = side.Place.Hex == pointed;
@@ -208,7 +208,7 @@ public partial class Marks
                     at.Add(side.Place.At);
                     out_.Add(ahead);
                     corner.Add(new Vector2(i is 0 or 3 ? -1f : 1f, i < 2 ? 0f : 1f));
-                    what.Add(new Color(side.Height switch { CoverHeight.Full => 1f, CoverHeight.Half => 0.5f, _ => 0f }, side.Flanked ? 1f : 0f, chosen ? 1f : 0f, plate));
+                    what.Add(new Color(side.Quarters / 4f, side.Flanked ? 1f : 0f, chosen ? 1f : 0f, plate));
                 }
                 index.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
             }

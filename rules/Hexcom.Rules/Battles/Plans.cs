@@ -55,6 +55,9 @@ public sealed record OrderPlan(
     /// <summary>How many points he lacks for it: 0 when he has them, or when it is refused for another reason.</summary>
     public int Short => System.Math.Max(0, -ApAfter);
 
+    /// <summary>For a <see cref="GoToOrder"/>: where he goes first and what of the price is for that. Null if he can do it from where he stands.</summary>
+    public GoFirst? First { get; init; }
+
     /// <summary>For a move refused because it is too far this turn: the whole way there. Null for all others.</summary>
     public FarMove? Far { get; init; }
 
@@ -114,9 +117,10 @@ public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung
 
 /// <summary>A way out for one of ours.</summary>
 /// <param name="Metres">How far he would have to walk to where he can leave by it.</param>
+/// <param name="Cost">And what that costs him, walking.</param>
 /// <param name="Manned">One of them has been seen or heard by that way lately, and is not known to be down. False says nothing: nobody may have looked.</param>
 /// <param name="OrderedClosed">The round in which the squad last overheard the order to close it. Whether anybody has got there is not known.</param>
-public sealed record WayOut(Place Exit, double Metres, bool Manned, int? OrderedClosed);
+public sealed record WayOut(Place Exit, double Metres, int Cost, bool Manned, int? OrderedClosed);
 
 /// <summary>Whether a guard could still fire out of turn, as far as the squad can know.</summary>
 public enum FiresBack
@@ -193,6 +197,13 @@ public sealed record ThrowInPlan(string DoorId, bool Opens, int OpenAt, int Thro
 /// <param name="InView">He is seen in there now.</param>
 /// <param name="StillThere">How likely he is to be there still.</param>
 public sealed record InsidePlan(int Soldier, bool InView, double StillThere, int RoundsOld);
+
+/// <summary>The first part of going to a thing and doing something with it.</summary>
+/// <param name="At">Where he does it from.</param>
+/// <param name="Cost">Points for the way alone.</param>
+/// <param name="Steps">How many of the steps of <see cref="OrderPlan.Move"/> belong to it: all of them but for a window, which he then climbs through.</param>
+/// <param name="Beside">He stands beside the frame there, out of the line through it.</param>
+public sealed record GoFirst(Hex At, int Cost, int Steps, bool Beside);
 
 /// <summary>The way a move would go: the hexes in order, the first being where he stands, with the tick he reaches each.</summary>
 /// <param name="Shots">The best few shots he would have from its end, with the points he would have left.</param>

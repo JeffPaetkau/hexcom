@@ -15,6 +15,7 @@ uniform float lines = 0.5;            // how much of the thin lines the player w
 uniform vec3 fires : source_color = vec3(0.56, 0.80, 0.90);
 uniform vec3 arrives : source_color = vec3(0.95, 0.80, 0.52);
 uniform vec3 suspicious : source_color = vec3(0.96, 0.75, 0.20);
+uniform vec3 leaves : source_color = vec3(0.42, 0.86, 0.50);
 uniform vec3 alerted : source_color = vec3(0.90, 0.27, 0.18);
 
 const float SQ3 = 1.7320508;
@@ -55,7 +56,8 @@ void fragment() {
 	float state = max(here.g, there.g);
 	vec4 d = texture(inside, uv);
 	float coarse = -view.z * 0.004;     // more than a dot of any picture covers there
-	if ((state <= 0.0 || to_side > 0.02 + coarse) && d.b < -0.15 && min(abs(d.r), abs(d.g)) > 0.75) discard;
+	bool leaving = here.b > 3.5;
+	if (!leaving && (state <= 0.0 || to_side > 0.02 + coarse) && d.b < -0.15 && min(abs(d.r), abs(d.g)) > 0.75) discard;
 	Ground g = ground_at(view, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE.y);
 
 	// Only what one stands on: not the top of a crate beside it, nor somebody's helmet. Steep ground may be further from the middle's height.
@@ -85,6 +87,14 @@ void fragment() {
 	float wash = seen * mix(0.09 + 0.12 * rim, 0.13 + 0.12 * rim, worse);
 	glow += hue * wash * mix(0.10, 0.62, day);
 	cover = max(cover, wash);
+
+	// From here he still gets away: a tile of each hex, so that it is no border among the borders. Where he would be seen only its frame, and the wash within.
+	if (leaving) {
+		float tile = smoothstep(0.055 - px * 0.5, 0.055 + px * 0.5, to_side), frame = tile * (1.0 - smoothstep(0.145 - px * 0.5, 0.145 + px * 0.5, to_side));
+		float green = mix(tile * 0.11 + frame * 0.12, frame * 0.50, seen);
+		glow += leaves * green * mix(0.14, 0.62, day);
+		cover = max(cover, green);
+	}
 	vec2 edge_b = seamed(d.b, 0.014, px) * mix(0.35, 1.0, o.b) * (1.0 - smoothstep(0.1, 0.3, d.a));
 	vec2 edge_a = seamed(d.a, 0.018, px) * mix(0.35, 1.0, o.a);
 

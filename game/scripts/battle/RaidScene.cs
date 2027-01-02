@@ -408,7 +408,7 @@ public partial class RaidScene : Node3D
             _ordered = true;
             _eye.Forget();
             if (_asked.Pitch is null) _camera.LookDown();
-            if (order is MoveOrder) _tips.Done("move");
+            if (order is MoveOrder or GoToOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
         };
         _intent.Answered += () => _tips.Done("reaction");

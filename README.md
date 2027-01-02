@@ -20,7 +20,8 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 |---|---|
 | Left click on one of ours or his picture, F1 to F4, Tab, Shift+Tab | choose him, the next, the one before; twice: the camera goes to him too |
 | Right click on the ground | send him there |
-| Right click on a door, the core, a panel or the generator switch beside him | use it |
+| Right click on a shut door, the core, a panel or the generator switch | use it; if it is further off he goes there first, for one price |
+| Right click on a hex of a way out, once the core is yours | asks: go and leave, or only go there |
 | Left click on an enemy or his head in the row | aim at him; Space or a second click fires, Tab is the next one |
 | Right click while aiming | back out of it |
 | 1 2 3, or the bar | the weapon's modes: snap, standard, aimed or burst |
