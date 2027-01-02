@@ -47,7 +47,7 @@ public sealed partial class Battle
             var falls = plan.Order is FireOrder fire && fire.Target == contact.Subject ? plan.Shot?.DownChance ?? 0 : plan.Order is KnifeOrder knife && knife.Target == contact.Subject ? plan.Knife?.Chance ?? 0 : 0;
             if (falls > 0.995) continue;
             var field = FieldOf(s.Side);
-            ShotBack? Now() => HisAnswer(contact, s, s.Where, s.Stance, moving: false, aims, witness?.IfLooking ?? false);
+            ShotBack? Now() => HisAnswer(contact, s, s.Where, s.Stance, goes: null, aims, witness?.IfLooking ?? false);
             if ((opened is null ? Now() : field.Suppose(opened, true, Now) ?? Now()) is { } shot) back.Add(shot);
         }
 
@@ -55,7 +55,7 @@ public sealed partial class Battle
     }
 
     /// <summary>The same for a way: where on it would be the worst of each.</summary>
-    private IReadOnlyList<ShotBack> BackOnTheWay(Soldier s, IReadOnlyList<PathStep> steps, Stance stance, List<Spotted> spotted)
+    private IReadOnlyList<ShotBack> BackOnTheWay(Soldier s, IReadOnlyList<PathStep> steps, Gait gait, Stance stance, List<Spotted> spotted)
     {
         if (s.Side != Side.Player) return Array.Empty<ShotBack>();
         var back = new List<ShotBack>();
@@ -66,11 +66,11 @@ public sealed partial class Battle
             var (worst, at) = (0.0, 0);
             for (var i = seen?.AtStep ?? 1; i < steps.Count; i++)
             {
-                var chance = HisShot(contact, steps[i].Where, stance, moving: i + 1 < steps.Count, Leans(s)).Chance;
+                var chance = HisShot(contact, steps[i].Where, stance, i + 1 < steps.Count ? gait : null, Leans(s)).Chance;
                 if (chance > worst) (worst, at) = (chance, i);
             }
 
-            if (at > 0 && HisAnswer(contact, s, steps[at].Where, stance, moving: at + 1 < steps.Count, aims, seen?.IfLooking ?? false) is { } shot) back.Add(shot with { At = steps[at].Hex });
+            if (at > 0 && HisAnswer(contact, s, steps[at].Where, stance, at + 1 < steps.Count ? gait : null, aims, seen?.IfLooking ?? false) is { } shot) back.Add(shot with { At = steps[at].Hex });
         }
 
         return Ordered(back);
@@ -83,7 +83,7 @@ public sealed partial class Battle
     private bool? Answers(Contact contact, Soldier of, bool alertedByIt)
         => contact.Rung < Rung.Searching || MayFireBack(contact.Subject) != true ? null : Threatens(contact, of) ? true : alertedByIt ? false : null;
 
-    private ShotBack? HisAnswer(Contact contact, Soldier s, Where at, Stance stance, bool moving, bool aims, bool ifLooking)
+    private ShotBack? HisAnswer(Contact contact, Soldier s, Where at, Stance stance, Gait? goes, bool aims, bool ifLooking)
     {
         var weapon = contact.Identified ? _everyone[contact.Subject].Main : UsualWeapon(Side.Hostile);
         var metres = Metres(contact.Place, at);
@@ -93,7 +93,7 @@ public sealed partial class Battle
         ShotBack? worst = null;
         foreach (var mode in aims ? weapon.Modes : new[] { weapon.Modes.MinBy(m => m.Ap)! })
         {
-            var first = FirstRound(field, weapon, mode, 10, contact.Place, at, stance, look, metres, moving: moving);
+            var first = FirstRound(field, weapon, mode, 10, contact.Place, at, stance, look, metres, goes: goes);
             if (first <= 0) continue;
             var rounds = Enumerable.Range(0, mode.Rounds - (look.Glass && mode.Rounds > 1 ? 1 : 0)).Select(i => Math.Max(Rules.Shooting.Least, first - i * Rules.Shooting.PerFurtherRound)).ToList();
             var downs = Downs(weapon, s.HitPoints, rounds);

@@ -20,10 +20,10 @@ public class ChanceTests
     /// <summary>A wall across the line, just on our side of him.</summary>
     private static Wall Before(double height, double from = -5, double to = 5) => new("w", new Point(He.Point().X - 0.6, from), new Point(He.Point().X - 0.6, to), height, Thickness: 0.2);
 
-    private static ShotPlan Shot(Battle battle, Hex? from = null, Stance his = Stance.Standing, string mode = "Standard", bool leans = false, bool moving = false, double aim = 1, Battle.OffGuard off = Battle.OffGuard.No, Firearm? with = null)
+    private static ShotPlan Shot(Battle battle, Hex? from = null, Stance his = Stance.Standing, string mode = "Standard", bool leans = false, Gait? goes = null, double aim = 1, Battle.OffGuard off = Battle.OffGuard.No, Firearm? with = null)
     {
         var me = battle.Everyone[0];
-        return battle.Shot(battle.Field, me, from ?? Hex.At(0, 0), Stance.Standing, battle.Everyone[1], He, his, (with ?? me.Weapon).Mode(mode)!, aim, moving, leans, with ?? me.Weapon, off);
+        return battle.Shot(battle.Field, me, from ?? Hex.At(0, 0), Stance.Standing, battle.Everyone[1], He, his, (with ?? me.Weapon).Mode(mode)!, aim, goes, leans, with ?? me.Weapon, off);
     }
 
     private static Battle With(params Wall[] walls) => Rosters.Duel(12, Alertness.Alert, ourWeapon: Armoury.ServiceRifle, walls: walls);
@@ -103,10 +103,10 @@ public class ChanceTests
                 foreach (var weapon in new[] { Armoury.ServiceRifle, Armoury.Smg, Armoury.LongRifle, Armoury.QuietPistol })
                     foreach (var mode in weapon.Modes)
                         foreach (var far in new[] { 1, 4, 11, 30, 50 })
-                            foreach (var moving in new[] { false, true })
+                            foreach (var goes in new Gait?[] { null, Gait.Walk, Gait.Run })
                                 foreach (var aim in new[] { 1, 1.25 })
                                 {
-                                    var shot = Shot(battle, Hex.At(12 - far, 0), moving: moving, aim: aim, mode: mode.Name, with: weapon);
+                                    var shot = Shot(battle, Hex.At(12 - far, 0), goes: goes, aim: aim, mode: mode.Name, with: weapon);
                                     if (shot.Range > weapon.Range) { Assert.Equal(0, shot.Chance); continue; }
                                     Assert.InRange(shot.Terms.Sum(t => t.Points) - 100 * shot.Chance, -0.51, 0.51);
                                     if (!friend || shot.Covered * shot.Chance > 0.02) Assert.Equal(friend, shot.Terms.Any(t => t.Kind == ChanceKind.InTheWay && t.Label == "Reyes in the way"));

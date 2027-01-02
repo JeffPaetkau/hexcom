@@ -35,23 +35,14 @@ public sealed record RuleBook
     public PaceRules Paces { get; init; } = new();
 }
 
-/// <summary>What running costs besides points. What a metre costs is in <see cref="Grounds.MovePrices"/>, how far he is heard in <see cref="NoiseRules"/>.</summary>
+/// <summary>
+/// What comes with running besides points: no aimed shot that turn (<see cref="FireMode.Careful"/>), a worse mark for whoever shoots at him on the way
+/// (<see cref="ShootingRules.Running"/>), and he is heard further (<see cref="NoiseRules"/>). What a metre costs is in <see cref="Grounds.MovePrices"/>.
+/// </summary>
 public sealed record PaceRules
 {
-    /// <summary>Taken off the chance of his next shot in the turn he has run in: as much as for a second shot.</summary>
-    public double OutOfBreath { get; init; } = 0.2;
-
     /// <summary>How much of what he would notice to his sides he notices while he runs.</summary>
     public double SidesWhileRunning { get; init; } = 0.35;
-
-    /// <summary>Metres he can run in a turn, over a gap or a street, without paying for it in the next.</summary>
-    public double LongRun { get; init; } = 12;
-
-    /// <summary>Points fewer that he has in his next turn after a longer run than that.</summary>
-    public int LongRunCosts { get; init; } = 20;
-
-    /// <summary>The share of his bank he keeps at the end of a turn he has run in.</summary>
-    public double BankAfterRun { get; init; } = 0.5;
 }
 
 public sealed record TurnRules
@@ -363,6 +354,11 @@ public sealed record ShootingRules
 
     /// <summary>Points off against somebody on the move.</summary>
     public int Moving { get; init; } = 10;
+
+    /// <summary>The same if he runs.</summary>
+    public int Running { get; init; } = 20;
+
+    public int OnTheMove(Gait? gait) => gait is null ? 0 : gait == Gait.Run ? Running : Moving;
 
     /// <summary>However bad it is, if there is a line there is this much.</summary>
     public double Least { get; init; } = 0.05;

@@ -15,7 +15,11 @@ public enum WeaponFamily
 /// <summary>One way of firing a weapon.</summary>
 /// <param name="Aim">Multiplier on the chance to hit, each round.</param>
 /// <param name="Rounds">How many rounds go down the range, each rolled for.</param>
-public sealed record FireMode(string Name, int Ap, double Aim, int Rounds = 1);
+public sealed record FireMode(string Name, int Ap, double Aim, int Rounds = 1)
+{
+    /// <summary>It wants a steady hand: not for somebody who has run this turn.</summary>
+    public bool Careful => Aim >= 1.2;
+}
 
 /// <summary>A weapon and everything the rules want to know about it.</summary>
 public sealed record Firearm

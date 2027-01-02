@@ -168,7 +168,7 @@ public sealed partial class SideView
         foreach (var hex in ways.Hexes)
         {
             var cost = hex == soldier.Hex ? 0 : ways.CostOf(hex) + stance;
-            reached[hex] = new Reached(hex, cost, soldier.Ap - cost, _battle.Kept(soldier, Math.Max(0, soldier.Ap - cost), runs: gait == Gait.Run && hex != soldier.Hex));
+            reached[hex] = new Reached(hex, cost, soldier.Ap - cost, _battle.Kept(Math.Max(0, soldier.Ap - cost)));
         }
 
         return new Grounds.Reach(soldier.Hex, reached, hex => ways.PathTo(hex, soldier.Facing, hex == soldier.Hex ? 0 : stance));
@@ -192,7 +192,7 @@ public sealed partial class SideView
             var toRounds = theirs.For(weapon.Family);
             var watching = contact.Leans || !contact.MayHaveTurned && contact.Heading is { } h && (Bearing.Of(contact.Place, hex) is not { } b || Bearing.Apart(h, b) <= Rules.Noticing.FrontArc / 2 + 0.01);
             lines.Add(new Exposure(contact, metres, theirs.Eyes, toRounds, ours.Eyes, watching,
-                _battle.HisShot(contact, hex, stance, moving: false, theirs).Chance,
+                _battle.HisShot(contact, hex, stance, goes: null, theirs).Chance,
                 Field.EyeOf(contact.Place, contact.Stance, theirs), Field.HeadOf(hex, stance, theirs) ?? Body.Chest(spot, stance), theirs.StoppedBy(weapon.Family))
                 { MayWatch = !watching && contact.MayHaveTurned, Leaning = theirs.Leaning, ShowsLeaning = theirs.AtLeaning, SeenLeaning = ours.Leaning, Behind = Field.CoverAgainst(hex.Hex, Field.Stand(contact.Place).Plan, out var side), BehindSide = side });
         }
@@ -224,17 +224,18 @@ public sealed partial class SideView
     /// </summary>
     public IReadOnlyList<double> ThrowPeaks(Hex at) => _battle.ThrowPeaks(at);
 
+    /// <summary>The slowest and surest way he can still fire a weapon of his with the points he has, at somebody or at nobody in particular; the quickest if he can none.</summary>
+    public FireMode Surest(Soldier soldier, Firearm weapon, int? target = null)
+    {
+        var me = Ours(soldier.Id);
+        return weapon.Modes.LastOrDefault(m => target is { } t ? _battle.Plan(new FireOrder(t, m.Name, me.Sidearm is null ? null : weapon == me.Sidearm)).Allowed : _battle.CanPayFor(me, weapon, m)) ?? weapon.Modes[0];
+    }
+
     /// <summary>
     /// The place to throw something in at a door, from where whoever is up stands: at those known to be in there, otherwise well into the room, and not where
     /// it would catch one of ours if it can be helped. If it cannot be done at all, the plan says why.
     /// </summary>
     public OrderPlan BestThrowIn(string doorId, GrenadeKind kind = GrenadeKind.Gas) => _battle.BestThrowIn(doorId, kind);
-
-    /// <summary>
-    /// Points fewer one of ours will have in his next turn, because he has run further than <see cref="PaceRules.LongRun"/> since the last one began. What a move
-    /// would add to that is <see cref="OrderPlan.TiresBy"/>.
-    /// </summary>
-    public int TiresBy(Soldier soldier) => _battle.TiresBy(Ours(soldier.Id));
 
     private Soldier Ours(int id)
     {

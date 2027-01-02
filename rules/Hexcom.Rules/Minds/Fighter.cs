@@ -90,7 +90,8 @@ internal sealed class Fighter
         if (metres < 1.8) return 0.97;
         var look = _lay.Field.LookAt(from, stance, t.At, t.Stance, eyeLeans: true, bodyLeans: t.LooksAt(from));
         if (look.Eyes < 0.02) return 0;
-        return look.For(me.Weapon.Family) <= 0 ? 0 : Odds(me.Weapon, mode, me.Stats.Aim, metres, from, t.At, t.Stance);
+        // The first round is for the pane, if there is one.
+        return look.For(me.Weapon.Family) <= 0 || look.Glass && mode.Rounds <= 1 ? 0 : Odds(me.Weapon, mode, me.Stats.Aim, metres, from, t.At, t.Stance);
     }
 
     /// <summary>Rounds he can fire before he has to stop and see to his weapon.</summary>
@@ -107,12 +108,10 @@ internal sealed class Fighter
         foreach (var mode in me.Weapon.Modes)
         {
             var cost = me.Stats.Costs.Shot(mode.Ap);
-            if (cost > ap || ready < mode.Rounds) continue;
+            if (cost > ap || ready < mode.Rounds || mode.Careful && (me.Ran || from != me.Hex && Pace == Gait.Run)) continue;
             var chance = Chance(me, from, stance, t, mode);
             if (chance <= 0) continue;
             var shots = Math.Min(ap / cost, ready / mode.Rounds);
-            // Out of breath from the run: the first of them is worse.
-            if (from == me.Hex ? me.Winded : Pace == Gait.Run) chance = Math.Max(0.02, chance - RuleBook.Default.Paces.OutOfBreath / shots);
             var damage = Hits(chance, shots, mode.Rounds) * me.Weapon.Damage;
             var down = Math.Min(1, damage / 28.0);
             var worth = Math.Min(damage, 32) + _model.DownBonus * 28 * down * down;

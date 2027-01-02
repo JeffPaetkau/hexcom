@@ -60,7 +60,6 @@ public sealed partial class HudFeed
             Core = o.CarriesCore, Down = o.Down, Away = o.Left, Crouching = o.Stance == Stance.Crouching,
             Weapon = WeaponOf(o), Pistol = PistolOf(o),
             Grenades = o.Grenades > 0 ? o.Grenades : null, Smokes = o.Smokes > 0 ? o.Smokes : null, Gases = o.Gases > 0 ? o.Gases : null,
-            Note = _intent.Open && _survey.Active is { } him && him.Id == o.Id && _survey.TiresBy(him) is > 0 and var less ? $"Long run: {less} AP fewer next turn" : null,
         }).ToList();
 
     private static WeaponView WeaponOf(OwnState o) => new()
@@ -102,7 +101,7 @@ public sealed partial class HudFeed
     {
         var plan = _survey.Plan(_intent.ShotAt(me, id, _intent.FireMode ?? Intent.Usual(me)));
         var chance = plan is { Allowed: true, Shot.Chance: > 0.005 and var hits } ? (float)hits : (float?)null;
-        return (chance, chance is null ? plan.Refusal is { } no ? char.ToUpperInvariant(no[0]) + no[1..] : "No line to him" : null, chance is not null && plan.Shot!.Flanked);
+        return (chance, chance is null ? plan.Refusal is { } no ? char.ToUpperInvariant(no[0]) + no[1..] : OnlyGlass(plan.Shot) ? "A shot only breaks the glass" : "No line to him" : null, chance is not null && plan.Shot!.Flanked);
     }
 
     /// <summary>What can be read in somebody in sight; nothing of anybody else.</summary>

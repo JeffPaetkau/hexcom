@@ -138,7 +138,7 @@ public partial class HexTip : HudPart
     {
         var lines = new List<Line>();
         if (_shown is not { } h) return lines;
-        var risks = h.Risks.Concat(h.Tires is { } tires ? new[] { new Danger(tires, DangerLevel.Minor) } : Array.Empty<Danger>()).OrderBy(r => r.Level).ToList();
+        var risks = h.Risks.Concat(h.Runs is { } runs ? new[] { new Danger(runs, DangerLevel.Minor) } : Array.Empty<Danger>()).OrderBy(r => r.Level).ToList();
         void Say(Func<DangerLevel, bool> which)
         {
             foreach (var risk in risks.Where(r => which(r.Level))) lines.Add(new(risk.Words, risk.Level switch { DangerLevel.Deadly or DangerLevel.Found => Red, DangerLevel.Noticed => Yellow, _ => Amber }));
@@ -166,8 +166,8 @@ public partial class HexTip : HudPart
         return lines;
     }
 
-    /// <summary>Said only when he would run there: it is what one forgets to have set.</summary>
-    private string? Running => _shown is { Cost: not null, Does: null } && State.Actions.FirstOrDefault(a => a.Kind == ActionKind.Pace) is { Pace: not null } pace && ActionBar.Rung(pace) == 2 ? "running" : null;
+    /// <summary>Said only when he would run there, and the line that says what it costs has found no room: it is what one forgets to have set.</summary>
+    private string? Running => _shown is { Cost: not null, Does: null } h && (h.Runs is not { } runs || Lines().All(l => l.Words != runs)) && State.Actions.FirstOrDefault(a => a.Kind == ActionKind.Pace) is { Pace: not null } pace && ActionBar.Rung(pace) == 2 ? "running" : null;
 
     private const string Cannot = "Cannot go there";
 

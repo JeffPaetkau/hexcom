@@ -157,12 +157,6 @@ public sealed partial class Battle
     private double ToTheNearest(Soldier guard)
         => ContactsOf(guard).Where(c => c.Rung >= Rung.Suspicious).Select(c => Metres(c.Place, guard.Where)).DefaultIfEmpty(double.MaxValue).Min();
 
-    /// <summary>Points fewer he will have in his next turn, for what he has run by now.</summary>
-    internal int TiresBy(Soldier soldier) => TiresAfter(soldier.MetresRun);
-
-    /// <summary>For so many metres on the plan, whatever they rise. Twelve steps of a metre are twelve metres, however they add up.</summary>
-    private int TiresAfter(double metres) => metres > Rules.Paces.LongRun + 0.05 ? Rules.Paces.LongRunCosts : 0;
-
     private void BeginTurn(Soldier soldier)
     {
         Note(new TurnBegan(soldier.Id), Audience(soldier));
@@ -179,11 +173,9 @@ public sealed partial class Battle
     /// <summary>His points, and everything that goes with a new turn.</summary>
     private void Ready(Soldier soldier)
     {
-        soldier.TiredBy = TiresBy(soldier);
-        soldier.Ap = Soldier.FullTurn - soldier.TiredBy;
-        soldier.MetresRun = 0;
+        soldier.Ap = Soldier.FullTurn;
         soldier.Bank = 0;
-        soldier.Ran = soldier.Winded = false;
+        soldier.Ran = false;
         _shotsOut.Remove(soldier.Id);
         _seenToFireBack.Remove(soldier.Id);
         soldier.Heat = Math.Max(0, soldier.Heat - soldier.Weapon.CoolsPerTurn);
@@ -231,15 +223,13 @@ public sealed partial class Battle
     {
         LookRound(soldier);
         Report(soldier);
-        soldier.Bank = soldier.Coughs ? 0 : Kept(soldier, soldier.Ap);
-        soldier.Winded = false;
+        soldier.Bank = soldier.Coughs ? 0 : Kept(soldier.Ap);
+        soldier.Ran = false;
         CatchHisBreath(soldier);
         soldier.Ap = 0;
         soldier.Acted = true;
     }
 
     /// <summary>What he keeps for acting out of turn of so many points.</summary>
-    /// <param name="runs">He is about to run, if he has not yet.</param>
-    internal int Kept(Soldier soldier, int left, bool runs = false)
-        => Rules.Turns.Banked(soldier.Ran || runs ? (int)(left * Rules.Paces.BankAfterRun) : left);
+    internal int Kept(int left) => Rules.Turns.Banked(left);
 }
