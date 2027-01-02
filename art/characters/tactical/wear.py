@@ -260,6 +260,8 @@ def men():
                 mine = low["piece"] == names.index(w); under = np.zeros(len(low["v"]), bool); u = np.unique(low["tri"][mine])
                 for layer, f in covers:
                     if layer > pieces[w].layer: under[u] |= f(low["v"][u].astype(float))
+                if w == "greatcoat":                                       # the lining of its skirt came through the cloth when he knelt
+                    p = low["v"][low["tri"]].astype(float); m = p.mean(1); n_ = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); big = np.linalg.norm(n_, axis=1); n_ /= np.maximum(big, 1e-12)[:, None]; way = (m - [0, 0, .01]) * [1, 0, 1]; way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9); s = (n_ * way).sum(1); mine &= ~((s * np.sign((s * big)[mine].sum()) < -.25) & (m[:, 1] < 1.06))
                 keep |= mine & ~under[low["tri"]].all(1)
             his = K.built(low["v"], low["tri"], KW, np.zeros(len(low["v"])), 100 + man, "sewn_tee" not in parts); T = np.flatnonzero(keep); out.append(block(low, fr, KW, alive, T, his, KITS[k], 1, k, len(T), shift["kit"], ("kit", k)))
         with open(f"{R.CACHE}/man_{role}.bin", "wb") as f:

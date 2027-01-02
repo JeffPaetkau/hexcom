@@ -808,7 +808,7 @@ def garrison():
         for q in c: m = b[:, None] if c[q].ndim > 1 else b; c[q] = np.where(m, k[q], c[q])
         return c
 
-    def bones(p): w = np.zeros((len(p), 23), np.float32); u = p[:, 1] > .8; w[u] = as_cloth("enemy")(p[u] * [1, 0, 1] + [0, y0 + .02, 0])[:, :23] * .5 if u.any() else 0; w[u, B["Pelvis"]] += .5; w[~u & (p[:, 0] > 0), B["ShinR"]] = 1; w[~u & (p[:, 0] <= 0), B["ShinL"]] = 1; return w
+    def bones(p): w = np.zeros((len(p), 23), np.float32); u = p[:, 1] > .8; w[u, B["Pelvis"]] = 1; w[~u & (p[:, 0] > 0), B["ShinR"]] = 1; w[~u & (p[:, 0] <= 0), B["ShinL"]] = 1; return w
     return Piece(f, (-.36, .20, -.26), (.36, 1.09, .26), paint, bones, 1300, .0036, field=F)
 
 
