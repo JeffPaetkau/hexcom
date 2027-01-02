@@ -95,7 +95,9 @@ public sealed class ActionCamera : ILensHolder
         _since += delta;
         if (_until is { } over && ((_patience -= delta) <= 0 || over())) (_until, _waits, _over) = (null, false, _since);
         if (!_waits) _left -= delta;
-        if (_since > AtMost || !_waits && _left <= 0 && !InDust(shot.To.At, delta)) { CutBack(); return null; }
+        var ends = !_waits && _left <= 0;
+        if (InDust(shot.To.At, delta, ends)) ends = false;
+        if (_since > AtMost || ends) { CutBack(); return null; }
         // Two seconds take it half the way, and it never stops: a picture that stands quite still looks as if the game did.
         var t = 1f - Mathf.Exp(-_since * 0.35f);
         var at = shot.From.At.Lerp(shot.To.At, t);
@@ -104,16 +106,13 @@ public sealed class ActionCamera : ILensHolder
     }
 
     /// <summary>Whoever a burst hit is seen before the picture goes, and for a moment; but it stays no more than a second longer for that.</summary>
-    private bool InDust(Vector3 at, float delta)
+    private bool InDust(Vector3 at, float delta, bool over)
     {
-        if (!_bursts || Of is not { } man || (_stays += delta) > 1f) return false;
+        if (!_bursts || Of is not { } man) return false;
         var head = HeadOf(man);
         // By any of him, for where he lies or stands in it is not the same all the way up.
-        var seen = new[] { head, man.Feet.Lerp(head, 0.5f) }.Any(one => _haze(at, one) < 0.75f);
-        // Never in it: nothing to wait for.
-        if (seen && _clear == 0 && _stays <= delta) return false;
-        _clear = seen ? _clear + delta : 0;
-        return _clear < 0.4f;
+        _clear = new[] { head, man.Feet.Lerp(head, 0.5f) }.Any(one => _haze(at, one) < 0.75f) ? _clear + delta : 0;
+        return over && _clear < 0.4f && (_stays += delta) <= 1f;
     }
 
     /// <summary>From behind him, past the shoulder that gives the better view, with his target in the picture.</summary>
