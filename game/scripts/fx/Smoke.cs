@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Godot;
 
@@ -36,6 +37,43 @@ internal sealed record SmokeShape(float[] Inside, int Side, Rect2 Area)
             }
         return new SmokeShape(Outline.Distances(soft, side, side, Texel), side, new Rect2(low, Vector2.One * side * Texel));
     }
+
+    /// <summary>
+    /// It swells half a metre past its edge where it ends in the open, and the squares it is told in lap over a wall: on the far side of that it stood in the corridor
+    /// like a white board. So what lies round it and is further from its middle by the way there is than straight through the walls is well outside.
+    /// </summary>
+    /// <param name="wall">How deep a place is in something higher than a man's chest: smoke goes over the rest.</param>
+    public void NotBehindWalls(Vector3 centre, Func<float, float, float> wall)
+    {
+        const float swells = 0.6f;
+        var texel = Area.Size.X / Side;
+        var from = (new Vector2(centre.X, centre.Z) - Area.Position) / texel - Vector2.One * 0.5f;
+        var way = new float[Side * Side];
+        // Close to a wall is as good as in it (-1), or one of ten centimetres would fall between two dots; in it is -2, and may stay, for nobody sees that.
+        for (var i = 0; i < way.Length; i++) way[i] = Inside[i] <= -swells ? -2f : wall(Area.Position.X + (i % Side + 0.5f) * texel, Area.Position.Y + (i / Side + 0.5f) * texel) switch { <= -0.06f => 1000f, <= 0f => -1f, _ => -2f };
+        var start = Mathf.RoundToInt(from.Y) * Side + Mathf.RoundToInt(from.X);
+        if (way[start] < 0f) return;
+        var next = new PriorityQueue<int, float>();
+        way[start] = 0f;
+        next.Enqueue(start, 0f);
+        while (next.TryDequeue(out var i, out var far))
+        {
+            if (far > way[i]) continue;
+            for (var dy = -1; dy <= 1; dy++)
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    // It is never so near the edge of the plan that this would leave it.
+                    var (to, then) = (i + dy * Side + dx, far + texel * (dx != 0 && dy != 0 ? 1.414f : 1f));
+                    if (to < 0 || to >= way.Length || way[to] <= then) continue;
+                    way[to] = then;
+                    next.Enqueue(to, then);
+                }
+        }
+        // Steps in eight directions are up to a twelfth longer than the straight way.
+        bool Gets(int i) => i >= 0 && i < way.Length && way[i] >= 0f && way[i] <= 1.1f * texel * from.DistanceTo(new Vector2(i % Side, i / Side)) + 0.4f;
+        bool Beside(int i) => Gets(i - 1) || Gets(i + 1) || Gets(i - Side) || Gets(i + Side);
+        for (var i = 0; i < way.Length; i++) if (way[i] >= 0f ? !Gets(i) : way[i] == -1f && !Beside(i)) Inside[i] = -3f;
+    }
 }
 
 /// <summary>One cloud of smoke: it swells up, stands, thins and goes. It does not drift. Or gas, which does the same along the floor.</summary>
@@ -64,7 +102,7 @@ internal sealed partial class SmokeCloud : MeshInstance3D
     /// <summary>The noise all clouds are cut from: asked for early, or the first of them waits for it.</summary>
     public static ImageTexture3D Billows() => Noise.Value;
 
-    public void Place(Vector3 centre, float radius, float height, Func<float, float, bool> over, Func<float, float, float>? ground, bool thin, bool grown, Func<float, float, float>? solid = null)
+    public void Place(Vector3 centre, float radius, float height, Func<float, float, bool> over, Func<float, float, float>? ground, bool thin, bool grown, Func<float, float, float>? solid = null, Func<float, float, float>? wall = null)
     {
         (_gas, _over, _centre, _height) = (_growing == Creeping, over, centre, height);
         // The rules tell it in squares that end short of a wall. It goes up to the face of it, and into it, where nobody sees that; but not out on the far side.
@@ -82,6 +120,7 @@ internal sealed partial class SmokeCloud : MeshInstance3D
             return false;
         }
         var shape = SmokeShape.Of(centre, radius, solid is null ? over : UpToWalls);
+        if (!_gas && wall is not null) shape.NotBehindWalls(centre, wall);
         var data = new Half[shape.Side * shape.Side * 2];       // whole ones the card takes four times as long over
         float lowest = 0f, highest = 0f;
         for (var y = 0; y < shape.Side; y++)
