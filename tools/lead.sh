@@ -7,8 +7,9 @@
 H=$(cd "$(dirname "$0")/.." && pwd); R="$LOCALAPPDATA/Temp/hexcom_runs/lead"
 if [ "$1" = start ]; then
   N=$2; shift 2; L="$R/$N"; mkdir -p "$L"; rm -f "$L/up" "$L/ask" "$L/told"
+  B=--skip-briefing; [[ " $* " = *" --read "* ]] && B=
   if [ "$1" = drawn ]; then W=("$2"); shift 2; else W=(3600 headless); fi
-  nohup bash "$H/run.sh" "${W[@]}" --lead "$(cygpath -m "$L")" --skip-briefing "$@" > "$L/run.log" 2>&1 &
+  nohup bash "$H/run.sh" "${W[@]}" --lead "$(cygpath -m "$L")" $B "$@" > "$L/run.log" 2>&1 &
   echo "started, a drawn one waits for the card: ready when $L/up is there"; exit
 fi
 L="$R/$1"; shift

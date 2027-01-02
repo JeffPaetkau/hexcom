@@ -36,7 +36,7 @@ public abstract partial class HudPart : Control
     protected readonly HudGlass Glass = new();
     protected HudState State = new();
     private Eased _reveal;
-    private bool _dirty = true;
+    private bool _dirty = true, _behind;
 
     protected HudPart()
     {
@@ -118,18 +118,23 @@ public abstract partial class HudPart : Control
         var step = Mathf.Min((float)delta, 0.05f);
         var moving = _reveal.Step(step, 18f);
         // Nothing of the battle shows through a page, and nothing on it grows old behind one.
-        Visible = _reveal.Value > 0.01f && (this is HudScreen || !Hud.Covered);
+        var behind = Hud.Covered && this is not HudScreen;
+        _dirty |= behind != _behind;
+        _behind = behind;
+        Visible = _reveal.Value > 0.01f && (!behind || Hud.Rehearsing);
         if (!Visible) return;
 
-        moving |= Animate(step);
+        // A page on its way out is painted no more: the first frames of a battle have enough to do.
+        var leaves = this is HudScreen && !Wanted;
+        moving |= !leaves && Animate(step);
         if (moving || _dirty)
         {
             _dirty = false;
             Arrange(Hud.Screen);
             Position = Home.Position + Slide * (1f - _reveal.Value);
             Size = Home.Size;
-            Modulate = new Color(1, 1, 1, _reveal.Value * Strength);
-            QueueRedraw();
+            Modulate = new Color(1, 1, 1, behind ? 0.003f : _reveal.Value * Strength);
+            if (!leaves) QueueRedraw();
         }
     }
 
@@ -138,7 +143,7 @@ public abstract partial class HudPart : Control
 
     public override void _Draw()
     {
-        using var part = Stalls.Of("hud.draw");
+        using var part = Stalls.Of(Stalls.On ? $"hud.{GetType().Name}" : "");
         var began = Time.GetTicksUsec();
         Zones.Clear();
         Paint();

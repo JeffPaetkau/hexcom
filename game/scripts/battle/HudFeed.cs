@@ -803,6 +803,7 @@ public sealed partial class HudFeed
     public void Rehearse(Soldier me, Reach reach)
     {
         // Letters are cut the first time they are drawn at a size, so the whole interface goes behind the briefing once.
+        _hud.Rehearsing = true;
         var far = reach.All.OrderByDescending(r => r.Cost).First();
         var state = Build(HudPhase.Orders);
         _hud.Show(state with
@@ -840,6 +841,7 @@ public sealed partial class HudFeed
 
     public void Rehearsed()
     {
+        _hud.Rehearsing = false;
         _marks.HideThrow();
         _marks.HideSmoke("aim");
         _marks.HideBeacon("rehearsed");

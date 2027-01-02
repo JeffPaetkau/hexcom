@@ -27,8 +27,11 @@ public sealed partial class HandTest
     private async Task Lead(string folder)
     {
         string ask = Path.Combine(folder, "ask"), told = Path.Combine(folder, "told");
-        await Frames(20);
+        // With --read 10 instead of --skip-briefing: as a player comes to it, with everything made ready meanwhile.
+        do await Frames(20); while (_hud.PageOpen || _intent is not { Open: true } && _intent?.Offer is null && _referee.Battle.Phase != Phase.Over);
         _toldUpTo = _referee.View.LogLength;
+        // Writing an order down costs 60 ms the first time, which the game itself never spends.
+        _ = System.Text.Json.JsonSerializer.Serialize(new MoveOrder(default, default), typeof(MoveOrder));
         File.WriteAllText(Path.Combine(folder, "up"), "");
         for (var idle = Time.GetTicksMsec(); Time.GetTicksMsec() - idle < (DisplayServer.GetName() == "headless" ? PatienceDark : PatienceDrawn);)
         {
@@ -136,6 +139,7 @@ public sealed partial class HandTest
         string At(string id) => _stage.Contacts.FirstOrDefault(c => $"{c.Subject}" == id) is { } c ? $"{c.Place}" : "?";
         say($"heads: {string.Join("; ", h.Heads.Select(x => $"{x.Name} {x.Chance:0%}{x.WhyNot} {x.Awareness}{(x.Flanked ? " flanked" : "")} at {At(x.Id)}"))}");
         say($"ours: {string.Join("; ", _stage.Own.Select(o => $"{o.Name} {o.Hex} hp {o.Hp} ap {o.Ap} bank {o.Bank} {o.Stance}{(o.Held is null ? "" : " held")}{(o.Down ? " DOWN" : o.Left ? " LEFT" : "")} rounds {o.Loaded}"))}");
+        say($"eye: {_camera.Lens.GlobalPosition:0.0}, looking at {_camera.Focus:0.0}");
         say($"marks: {string.Join("; ", h.Markers.Select(m => $"{m.Kind} {m.Label} {m.News} {m.Age} at {m.At.X:0},{m.At.Z:0}"))}");
         foreach (var (name, view) in new (string, object?)[] { ("hover", h.Hover), ("target", h.Target), ("question", h.Reaction), ("gas", h.Gas), ("blast", h.Blast), ("smoke", h.Smoke), ("knife", h.Knife), ("mission", h.Mission) })
             if (view is not null) say($"{name}: {InWords(view, 0)}");

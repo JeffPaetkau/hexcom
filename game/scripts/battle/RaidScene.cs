@@ -627,6 +627,7 @@ public partial class RaidScene : Node3D
         page.QueueFree();
         if (ground is not null) Unrehearse();
         if (rehearsing && !_started) _feed.Rehearsed();
+        _hud.Rehearsing = false;
 
         // By now they have been drawn, and a fight may have begun above.
         void Unrehearse()

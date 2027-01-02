@@ -107,6 +107,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>A page is up and in.</summary>
     internal bool Covered => Page is { Reveal: > 0.6f };
 
+    /// <summary>Everything is drawn behind the page that covers it, too faintly to be seen, so that it has been once.</summary>
+    public bool Rehearsing { get; set; }
+
     /// <summary>Ctrl is held: everything known is put into words.</summary>
     public bool More { get; private set; }
 
