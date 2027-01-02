@@ -180,9 +180,11 @@ public sealed partial class ActionCamera
         var (home, his) = (((IRoom)_solids).Inside(f.Met.Feet), f.Finder is { } finder ? ((IRoom)_solids).Inside(finder.Feet) : null);
         Vector3[]? found = null;
         var hit = new List<string>();
+        // Well clear of the tops of walls if it can be, and if not, just so.
+        foreach (var wall in new[] { 0.75f, 0.4f })
         foreach (var lift in new[] { 0f, 1f, 2.2f, 3.5f, 5f, 7f, 10f, 14f })
         {
-            foreach (var sheer in new[] { false, true })
+            foreach (var (sheer, plumb) in new[] { (false, false), (true, false), (true, true) })
             {
                 if (sheer && lift == 0) continue;
                 var knots = new List<Vector3> { from };
@@ -194,13 +196,19 @@ public sealed partial class ActionCamera
                 }
                 // Over what is between: straight up from him at one end if it is a room, and never higher than it starts from, unless that is too low.
                 var (low, high) = (from.Y < to.Y ? from : to, from.Y < to.Y ? to : from);
-                if (sheer) { var over = low + Vector3.Up * Mathf.Min(lift, 4.5f); if (low == to) knots.Add(over); else knots.Insert(1, over); }
+                if (sheer)
+                {
+                    var over = low + Vector3.Up * Mathf.Min(lift, plumb ? 6f : 4.5f);
+                    if (low == to) knots.Add(over); else knots.Insert(1, over);
+                    // In a narrow room straight down the last piece, or the bend would take it through the wall beside it.
+                    if (plumb) { if (low == to) knots.Add(low.Lerp(over, 0.5f)); else knots.Insert(1, low.Lerp(over, 0.5f)); }
+                }
                 else if (lift > 0) knots.Add(knots[^1].Lerp(to, 0.6f) with { Y = Mathf.Max(Mathf.Max(knots[^1].Y, to.Y) * 0.5f + Mathf.Min(knots[^1].Y, to.Y) * 0.5f, low.Y + lift) });
                 knots.Add(to);
                 var way = Curve(knots);
                 found ??= way;
-                if (!Free(way)) continue;
-                Ways += $" {f.Leg} {lift:0.#}{(sheer ? " sheer" : "")}";
+                if (!Free(way, wall)) continue;
+                Ways += $" {f.Leg} {lift:0.#}{(plumb ? " plumb" : sheer ? " sheer" : "")}";
                 return Measured(way);
             }
         }
@@ -208,7 +216,7 @@ public sealed partial class ActionCamera
         Ways += $" {f.Leg} NONE CLEAR ({string.Join("; ", hit.Distinct())})";
         return Measured(found!);
 
-        bool Free(Vector3[] way)
+        bool Free(Vector3[] way, float wall)
         {
             for (var i = 1; i < way.Length; i++)
             {
@@ -218,7 +226,7 @@ public sealed partial class ActionCamera
                 if (b.Y < _ground(b.X, b.Z) + (near ? 0.15f : Berth) || _solids.Depth(b) > (near ? 0f : -Berth)) return Hits(b, _solids.Inside(b).Name);
                 var far = a.DistanceTo(b);
                 if (far > 0.01f && _solids.First(a, (b - a) / far, far) is not null) return Hits(b, "a thing");
-                if (_solids.Parapet(a, b)) return Hits(b, "the top of a wall");
+                if (_solids.Parapet(a, b, wall)) return Hits(b, "the top of a wall");
                 if (_solids.Roof(a, b, home) is { } roof && roof != his) return Hits(b, "the roof of " + roof);
             }
             return true;
