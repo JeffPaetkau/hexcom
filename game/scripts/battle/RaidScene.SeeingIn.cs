@@ -12,8 +12,11 @@ public partial class RaidScene
     /// <summary>So long it takes before the pointer opens a house, and so long after the last reason for it a house shuts again: crossing one with the mouse, or turning past one, nothing flickers.</summary>
     private const double Idly = 0.14, Lingers = 0.8;
 
+    /// <summary>A house that has just shut is not opened again by the pointer for so long: it would only jerk.</summary>
+    private const double Rests = 0.7;
+
     private readonly HashSet<string> _openBuildings = new(), _lowBuildings = new();
-    private readonly Dictionary<string, (double Pointed, double Left, double LeftLow)> _reasons = new();
+    private readonly Dictionary<string, (double Pointed, double Left, double LeftLow, double Shut)> _reasons = new();
 
     /// <summary>All roofs off: F puts them back, and then they go where that is wanted.</summary>
     private bool _roofless;
@@ -42,9 +45,14 @@ public partial class RaidScene
                 else if (Between(building, eye, actor.Chest)) low = true;
             }
             var pointed = _intent is { Open: true, Cursor: { } c } && (Plan.Inside(building.Outline, new Point(c.X, c.Z)) || Between(building, eye, c + Vector3.Up * 0.3f));
-            var was = _reasons.GetValueOrDefault(building.Id);
+            if (!_reasons.TryGetValue(building.Id, out var was)) was.Shut = Rests + 1;
             was.Pointed = pointed ? was.Pointed + delta : 0;
-            was.Left = open || low || was.Pointed > Idly ? Lingers : was.Left - delta;
+            // One that stands open is kept so by the pointer at once. Only to open one it has to stay a moment: if it had to for both, a house the pointer
+            // came back to in the last moment shut and opened again two frames later.
+            var stands = was.Left > 0;
+            var wanted = pointed && (stands || was.Pointed > Idly && was.Shut > Rests);
+            was.Left = open || low || wanted ? Lingers : was.Left - delta;
+            was.Shut = was.Left > 0 ? 0 : was.Shut + delta;
             was.LeftLow = low ? Lingers : was.LeftLow - delta;
             _reasons[building.Id] = was;
             // Through somebody's own eyes, or close past his shoulder, roofs and walls are whole.

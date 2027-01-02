@@ -46,15 +46,16 @@ public sealed partial class Playback
                 // Of a kill every second is seen from beside the one who goes down.
                 var close = kills && target is not null && _cuts.NextDouble() < 0.5;
                 if (!(close && action.CloseOn(target!, shooter.Chest, true) || action.OverShoulder(shooter, at, s.Leaning ? LeanEye(s, shooter) : null, target) || target is not null && action.CloseOn(target, shooter.Chest, kills))) return false;
-                Note($"{(kills ? "kill" : "shot")} of {(ours ? "ours" : "theirs")} at {shooter.Chest.DistanceTo(at):0} m");
+                Note($"{action.Told}; {(kills ? "kill" : "shot")} of {(ours ? "ours" : "theirs")} at {shooter.Chest.DistanceTo(at):0} m");
                 _hud.CutTo(Tell(s, new List<ShotFired> { s }, false));
                 // Long enough to read who fires at whom.
                 Hold(0.35);
                 return true;
             case ContactChanged c when Cast.Drawn(c.Contact) && !_announced.Contains(c.Subject) && !_stage.Fighting && Drawn(c.Subject) is { Down: false } met && _stage.OwnOf(c.Observer) is { } observer:
-                // His face, and not his back.
-                if (!action.CloseOn(met, met.Chest + Bearings.Ahead(met.Bearing) * 3f)) return false;
-                Note($"first seen at {At(observer).DistanceTo(met.Feet):0} m");
+                // His face, and not his back; or past the shoulder of whoever saw him.
+                var face = action.CloseOn(met, met.Chest + Bearings.Ahead(met.Bearing) * 3f);
+                if (!face && !(_cast.Of(observer.Id) is { Down: false } finder && action.OverShoulder(finder, met.Chest, null, met))) return false;
+                Note($"first seen at {At(observer).DistanceTo(met.Feet):0} m, {(face ? "his face" : "over the shoulder")}");
                 action.Done(1.5f);
                 Hold(0.2);
                 return true;
