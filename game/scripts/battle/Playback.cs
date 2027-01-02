@@ -135,9 +135,9 @@ public sealed partial class Playback : Node
     /// <summary>With Space held a walk becomes a run of 6 m/s, and no more.</summary>
     private const float InHaste = 6f / 3.2f;
 
-    /// <summary>The most metres a second somebody is drawn at: a brisk walk for ours and a run, a stroll for a guard who suspects nothing.</summary>
+    /// <summary>The most metres a second somebody is drawn at: a brisk walk for ours and a run, a stroll for a guard who suspects nothing, rather quicker while he is waited for.</summary>
     private float Fastest(int soldier, bool crouched, Gait gait = Gait.Walk)
-        => crouched ? 1.8f : gait == Gait.Run ? 4.4f : _stage.IsOurs(soldier) ? 2.8f : _knewUs.GetValueOrDefault(soldier, Awareness.Unaware) == Awareness.Unaware ? 1.6f : 3.5f;
+        => crouched ? 1.8f : gait == Gait.Run ? 4.4f : _stage.IsOurs(soldier) ? 2.8f : _knewUs.GetValueOrDefault(soldier, Awareness.Unaware) == Awareness.Unaware ? _sauntering ? 1.6f : 2.2f : 3.5f;
 
     public override void _Process(double delta)
     {

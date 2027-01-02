@@ -28,6 +28,8 @@ public sealed partial class Playback
 
     private readonly List<Stroll> _strolls = new();
 
+    private bool _sauntering;
+
     /// <summary>In how many seconds all of them have to be where they are going; null while nobody waits for it.</summary>
     private double? _soon;
 
@@ -54,6 +56,7 @@ public sealed partial class Playback
         _waiting.RemoveAll(w => steps.Contains(w) || w is MoveEnded m && m.Soldier == who && turnOf.Contains(w));
         man.Strolls = true;
         _strolls.Add(new Stroll(who, man, steps));
+        if (Accounts) GD.Print($"{NameOf(who)} walks his beat, {(_strolls[^1].Ends - _strolls[^1].Clock) / TicksPerSecond:0.0} s by the rules");
         return true;
     }
 
@@ -134,6 +137,7 @@ public sealed partial class Playback
     /// <summary>Everything a step is played by is his own meanwhile.</summary>
     private void Swap(Stroll s)
     {
+        _sauntering = !_sauntering;
         (_waiting, s.Waiting) = (s.Waiting, _waiting);
         (_acts, s.Acts) = (s.Acts, _acts);
         (_begun, s.Begun) = (s.Begun, _begun);
