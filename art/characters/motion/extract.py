@@ -358,6 +358,52 @@ def idling(name, a, b, arms, every=1 / 12, most=0.40, turn=40):
             "says": [m.name, round(len(at) * every, 1), "steps", sum(len(p) - 1 for p in plants), "yaw", round(float(np.ptp(body[:, 4]))), "head", round(float(np.ptp(body[:, 10])))]}
 
 
+def hand(t, k):
+    """Which way the fingers point and the palm looks. In the T-pose the palms look at the floor and the fingers out."""
+    f = t.frame(("LeftHand", "RightHand")[k])
+    return f @ np.array([1.0 if k else -1.0, 0, 0]), f @ np.array([0, -1.0, 0])
+
+
+def throwing(name, a, b, lets, heading, every=1 / 60):
+    """A throw from one moment to another: hips, chest and head about the way it goes, both boots, and both arms by where upper arm, forearm, fingers and palm point, in the chest's axes.
+
+    lets: when it leaves the hand. heading: degrees to his left, the way it goes in the recording's own room."""
+    m, t = Man(path(name)), Take(path(name), 0.0564); h = np.radians(heading)
+    at = np.arange(a, b, every); i60 = at / m.dt; real = at / t.dt
+    c, s = np.cos(h), np.sin(h)
+    first = sample(m.hips, i60[:1])[0] * [1, 0, 1]
+    body = m.body(i60, h, first)
+    feet = []
+    for side in (0, 1):
+        ball, tilt = boot(m, side, i60, np.full(len(i60), h)); off = ball - first
+        toe = sample(m.toes[side] - m.ankles[side], i60); yaw = np.degrees(np.unwrap(np.arctan2(-toe[:, 0], -toe[:, 2]))) - heading
+        feet.append(np.stack([off[:, 0] * c - off[:, 2] * s, (yaw + 180) % 360 - 180, off[:, 0] * s + off[:, 2] * c, ball[:, 1], tilt], 1))
+    chest = np.array([sample(smooth(t.frame("Spine1")[:, r], 5), real) for r in range(3)]).transpose(1, 0, 2)
+    arms = []
+    for k in (0, 1):
+        n = ("Left", "Right")[k]; sh, el, ha = t.joint(n + "Arm"), t.joint(n + "ForeArm"), t.joint(n + "Hand"); fingers, palm = hand(t, k)
+        rows = []
+        for v in (el - sh, ha - el, fingers, palm):
+            v = np.einsum("fji,fj->fi", chest, sample(smooth(v, 5), real)); rows.append(v / np.linalg.norm(v, axis=1)[:, None])
+        arms.append(np.concatenate(rows, 1))
+    flat = lambda v, d: [round(float(x), d) for x in v.ravel()]
+    return {"from": name, "every": every, "lets": round(lets - a, 3), "body": flat(body, 3), "feet": [flat(f, 3) for f in feet], "arms": [flat(x, 3) for x in arms]}
+
+
+# Over the arm with a step and all of him behind it (a pitcher: what of that is no soldier's is taken out in Throwing.cs); over the arm with both boots where they are; underhand.
+THROWS = {"far": ("124_01", 2.78, 4.35, 3.625, -14), "half": ("15_12", 26.55, 28.25, 27.415, 6), "under": ("124_12", 0.35, 2.05, 1.315, -4)}
+
+
+def throws():
+    out = os.path.join(os.path.dirname(OUT), "throws.json"); data = {k: throwing(*v) for k, v in THROWS.items()}
+    with open(out, "w", newline="\n") as f: json.dump(data, f, separators=(",", ":"))
+    for k, d in data.items():
+        b = np.array(d["body"]).reshape(-1, 12); f = [np.array(x).reshape(-1, 5) for x in d["feet"]]; n = len(b)
+        print(k, d["from"], n, "frames, lets go at", d["lets"])
+        for i in range(0, n, 6): print("  %.2f" % (i * d["every"]), "hips", b[i, :3].round(2), "hip", b[i, 3:6].round(), "chest", b[i, 6:9].round(), "head", b[i, 9:].round(), "L", f[0][i].round(2), "R", f[1][i].round(2))
+    print(os.path.getsize(out) // 1024, "KB")
+
+
 def turning(m):
     """How head, chest and hips share a turn on the spot: seconds each is behind the head, half way round."""
     h, c, b = m.turns[2][:, 1], m.turns[1][:, 1], m.turns[0][:, 1]
@@ -398,7 +444,7 @@ def tidy(o):
 
 def path(name):
     for r in ROOTS:
-        for d in ("cmu", "cmu_stand", "100style_idle"):
+        for d in ("cmu", "cmu_throws", "cmu_stand", "100style_idle"):
             p = f"{r}/{d}/{name}.bvh"
             if os.path.exists(p): return p
     raise FileNotFoundError(name)
@@ -422,7 +468,7 @@ def limps():
 
 def main():
     found = {"walk": [], "jog": [], "run": [], "crouch": []}; stands, starts, stops = [], [], []
-    names = {os.path.basename(p)[:-4] for r in ROOTS for p in glob.glob(r + "/cmu*/*.bvh")} | {os.path.basename(p)[:-4] for p in glob.glob(ROOTS[1] + "/100style_idle/*_ID.bvh")}
+    names = {os.path.basename(p)[:-4] for r in ROOTS for p in glob.glob(r + "/cmu*/*.bvh") if "cmu_throws" not in p} | {os.path.basename(p)[:-4] for p in glob.glob(ROOTS[1] + "/100style_idle/*_ID.bvh")}
     names -= {"90_16", "90_17", "90_18", "69_16", "40_07", "77_09", "139_07"}
     for name in sorted(names):
         m = Man(path(name))
@@ -463,4 +509,4 @@ def main():
     print("stand from", [(s["from"], len(s["body"])) for s in data["stand"]])
 
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": throws() if "throws" in sys.argv[1:] else main()

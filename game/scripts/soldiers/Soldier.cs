@@ -263,11 +263,42 @@ public partial class Soldier : Node3D
         if (!Leaning) Do(new FaceMotion(s => s.YawTo(target)), lower: true);
         bool kneels = Stance == SoldierStance.Crouched;
         bool over = kneels && BehindSomethingLow(target);
-        return Do(new Throwing(!over && Flat(target - GlobalPosition) < TossUnder ? ThrowKind.Toss : kneels ? ThrowKind.Knee : ThrowKind.Long, target, Fx.Lob.Leaves(GlobalPosition + Vector3.Up * 1.6f, target, peak).Length(), kneels, over, shell ?? new Color(0.12f, 0.14f, 0.13f)));
+        float far = Flat(target - GlobalPosition);
+        return Do(new Throwing(!over && far < TossUnder ? ThrowKind.Toss : kneels || far < StepsFrom || Tight(target) ? ThrowKind.Half : ThrowKind.Long, target, Fx.Lob.Leaves(GlobalPosition + Vector3.Up * 1.6f, target, peak).Length(), kneels, over, RoomAbout(target), shell ?? new Color(0.12f, 0.14f, 0.13f)));
     }
 
     /// <summary>Nearer than this he throws underhand.</summary>
     private const float TossUnder = 8;
+
+    /// <summary>From here on he takes a step into it.</summary>
+    private const float StepsFrom = 13;
+
+    /// <summary>How far it is to what stands at his right, at his left and behind him when he faces a place, a metre at most.</summary>
+    private Vector3 RoomAbout(Vector3 target)
+    {
+        if (Barrier is not { } barrier) return Vector3.One;
+        Vector3 way = ((target - GlobalPosition) with { Y = 0 }).Normalized(), right = way.Cross(Vector3.Up);
+        float low = Stance == SoldierStance.Crouched ? 0.85f : 1.15f;
+        return new(Far(right), Far(-right), Far(-way));
+
+        float Far(Vector3 to)
+        {
+            for (float off = 0.25f; off < 1; off += 0.05f)
+                for (float up = low; up < low + 0.7f; up += 0.3f)
+                    if (barrier(GlobalPosition + to * off + Vector3.Up * up) > -0.04f) return off;
+            return 1;
+        }
+    }
+
+    /// <summary>No room for a step and an arm right back behind him.</summary>
+    private bool Tight(Vector3 target)
+    {
+        if (Barrier is not { } barrier) return false;
+        Vector3 way = ((target - GlobalPosition) with { Y = 0 }).Normalized(), right = way.Cross(Vector3.Up);
+        foreach (Vector3 off in new[] { way * 0.75f + Vector3.Up * 0.6f, way * 0.75f + Vector3.Up * 1.5f, right * 0.65f + Vector3.Up * 1.4f, right * 0.45f - way * 0.65f + Vector3.Up * 1.5f, -way * 0.55f + Vector3.Up * 0.8f })
+            if (barrier(GlobalPosition + off) > -0.05f) return true;
+        return false;
+    }
 
     /// <summary>There is something between him and the place that he kneels behind and can throw over.</summary>
     private bool BehindSomethingLow(Vector3 target)

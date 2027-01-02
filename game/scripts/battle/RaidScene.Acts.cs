@@ -8,12 +8,12 @@ using Hexcom.Rules.Grounds;
 
 namespace Hexcom.Game.Play;
 
-// For --acts knife,struggle,core,pane,falls: what two men do to each other, or one with his hands, staged on the real ground and filmed from near by and low, twelve
+// For --acts knife,struggle,core,pane,falls,throws: what two men do to each other, or one with his hands, staged on the real ground and filmed from near by and low, twelve
 // pictures a second with HEXCOM_FPS=24. Nothing happens in the battle. Each goes into a folder of its own; --only-places picks some of them by their number.
 public partial class RaidScene
 {
     /// <summary>One of them: who stands where until it begins, what begins it, and how many frames it is looked at from there.</summary>
-    private sealed record Act(string Name, Vector3 Middle, float Across, int Frames, Action Before, Action Begin, Action? After = null, float Away = 2.9f, Func<string>? Tells = null, Action? During = null, Func<Vector3>? Looks = null);
+    private sealed record Act(string Name, Vector3 Middle, float Across, int Frames, Action Before, Action Begin, Action? After = null, float Away = 2.9f, Func<string>? Tells = null, Action? During = null, Func<Vector3>? Looks = null, bool Above = false);
 
     private sealed class Still : ILensHolder
     {
@@ -74,6 +74,14 @@ public partial class RaidScene
     private LensPose From(Act act)
     {
         var at = act.Middle + Vector3.Up * 0.98f;
+        if (act.Above)
+        {
+            // As the player has it.
+            var from = at - Bearings.Ahead(act.Across + 35f) * 9f + Vector3.Up * 9.5f;
+            var down = (at - from).Normalized();
+            return new LensPose(from, Mathf.Atan2(down.X, -down.Z), Mathf.Atan2(-down.Y, new Vector2(down.X, down.Z).Length()), 42f, 0.05f);
+        }
+
         LensPose Seen(float way, float away, float high)
         {
             var from = act.Middle + new Vector3(Mathf.Sin(Mathf.DegToRad(way)), 0, -Mathf.Cos(Mathf.DegToRad(way))) * away;
@@ -220,6 +228,33 @@ public partial class RaidScene
                     if (glass is not null) _intent.Give(new WindowOrder(glass.Id)); else _intent.Give(new UseOrder());
                     given = !_intent.Open;
                 });
+                break;
+            case "throws":
+                // Far with a step, half far, underhand, from his knee, and far with a wall at his right; each from near by and as the player has it.
+                var (flat, wall) = (Places().First(p => p.Kind == "open" && p.Off == 0), Places().FirstOrDefault(p => p.Kind == "wall-beside"));
+                foreach (var (name, far, low, by) in new[] { ("far", 17f, false, false), ("half", 11f, false, false), ("under", 5.5f, false, false), ("knee", 15f, true, false), ("wall", 17f, false, true) })
+                    foreach (var above in new[] { false, true })
+                    {
+                        if (by && wall is null) continue;
+                        var spot = by ? wall! : flat;
+                        var ahead = Bearings.From(spot.By, spot.Him);
+                        // Along the wall, with it at his right.
+                        if (by) ahead = Enumerable.Range(0, 24).Select(i => i * 15f).OrderByDescending(b => _solids.Depth(spot.By + Bearings.Ahead(b + 90) * 0.7f + Vector3.Up) - _solids.Depth(spot.By + Bearings.Ahead(b) * 1.5f + Vector3.Up)).First();
+                        var to = spot.By + Bearings.Ahead(ahead) * far;
+                        to.Y = _site.HeightAt(to.X, to.Z);
+                        var flies = false;
+                        yield return new Act($"throw-{name}-{(above ? "above" : "near")}", spot.By + Bearings.Ahead(ahead) * 0.3f, ahead, 72, () =>
+                        {
+                            (hand.Feet, hand.Crouched, hand.Bearing, hand.Wanted, flies) = (spot.By, low, ahead, ahead, false);
+                            hand.Figure.CarryCore(false); hand.Figure.Feel(Alertness.Alert); Seen(hand);
+                        }, () => hand.Figure.Throw(to, Fx.Effects.FragShell, far > 8 ? 3f : 2f), Away: 3.4f, During: () =>
+                        {
+                            if (flies || !hand.Figure.Threw || hand.Figure.Hand is not { } from) return;
+                            flies = true;
+                            _ = _effects.SmokeGrenade(from, to, far > 8 ? 3f : 2f);
+                        }, Above: above);
+                    }
+
                 break;
             case "falls":
                 // Out in the open, hit from before, from the side, from behind, running, and by something that burst.
