@@ -19,7 +19,7 @@ public partial class Marks
 
     private GridView _grid = new();
     private Projector? _hexes, _pointer, _walk, _hurdles, _shields, _aim, _struck, _units;
-    private readonly MultiMesh _rings = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = new BoxMesh { Size = new Vector3(1.14f, 0.6f, 1.14f) } };
+    private readonly MultiMesh _rings = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = new BoxMesh { Size = new Vector3(1.48f, 0.6f, 1.48f) } };
     private Task<GridField?>? _gridding;
 
     /// <summary>Draw the grid as it is at this moment; see <see cref="GridView"/>. Null takes all of it away.</summary>
@@ -218,15 +218,17 @@ public partial class Marks
         for (var i = 0; i < units.Count; i++)
         {
             var one = units[i];
-            _rings.SetInstanceTransform(i, new Transform3D(Basis.Identity, one.At ?? one.Place.At));
-            _rings.SetInstanceCustomData(i, (one.Kind, one.Level) switch
+            _rings.SetInstanceTransform(i, new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(one.Facing ?? 0f)), one.At ?? one.Place.At));
+            var look = (one.Kind, one.Level) switch
             {
                 (UnitKind.Ours, _) => Fires with { A = 0.60f },
                 (UnitKind.Chosen, _) => new Color(0.80f, 0.93f, 1f, 1.1f),
                 (_, NoticeLevel.Alerted) => new Color(0.95f, 0.22f, 0.14f),
                 (_, NoticeLevel.Suspicious) => new Color(0.96f, 0.50f, 0.20f, 0.9f),
                 _ => new Color(0.80f, 0.36f, 0.30f, 0.6f),
-            });
+            };
+            // Less than nothing says that there is an arrowhead.
+            _rings.SetInstanceCustomData(i, one.Facing is null ? look : look with { A = -look.A });
         }
         // Under the borders, which it must not break; and both under the smoke.
         if (_units is null)
