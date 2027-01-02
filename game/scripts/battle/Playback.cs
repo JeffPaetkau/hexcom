@@ -14,7 +14,7 @@ namespace Hexcom.Game.Play;
 
 /// <summary>
 /// Plays what happened, in order, on the battle's own clock: a tick is a tenth of a second, so two things that overlapped are seen to.
-/// A stretch in which nothing the squad knows of happens goes by quickly, in a time that depends on its length alone (<see cref="Elapse"/>), so a hidden
+/// A stretch in which nothing the squad knows of happens goes by quickly, in less than a second for a whole turn, so a hidden
 /// enemy's turn is felt as time and as nothing else.
 /// </summary>
 /// <remarks>

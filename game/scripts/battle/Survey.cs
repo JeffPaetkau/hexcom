@@ -153,9 +153,6 @@ public sealed class Survey
     /// <summary>Within this distance nobody misses.</summary>
     public double Adjacent => _view.Rules.Shooting.Adjacent;
 
-    /// <summary>What a metre over open ground costs him at that pace.</summary>
-    public double StrideOf(Soldier soldier, Gait gait) => soldier.Stats.Costs.Movement * _view.Rules.Moving.Metre * _view.Rules.Moving.At(gait);
-
     /// <summary>What he will lack in his next turn for having run far in this one.</summary>
     public int TiresBy(Soldier soldier) => _view.TiresBy(soldier);
 
