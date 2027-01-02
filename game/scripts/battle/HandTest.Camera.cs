@@ -179,8 +179,8 @@ public sealed partial class HandTest
         await Snap("house-shut");
         var (changes, last, since) = (0, false, 9f);
         var soonest = 99f;
-        // By the clock and not by the frame: on a busy computer the pointer would only go slower, and every pass be a visit.
-        for (var i = 0f; i < 240f; i += 60f * (float)GetProcessDeltaTime())
+        // By the clock and not by the frame: on a busy machine the same way of the hand takes the same time.
+        for (float i = 0, began = Time.GetTicksMsec(); i < 240; i = (Time.GetTicksMsec() - began) * 0.015f)
         {
             await Move(new Vector2(0.5f + 0.38f * Mathf.Sin(i * 0.11f), 0.5f + 0.25f * Mathf.Cos(i * 0.17f)) * screen);
             await Frames(1);

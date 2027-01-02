@@ -71,7 +71,7 @@ public sealed class ActionCamera : ILensHolder
     }
 
     /// <summary>From behind him, past the shoulder that gives the better view, with his target in the picture.</summary>
-    /// <param name="his">Where his head is when he shoots, if he leans out for it.</param>
+    /// <param name="his">Where his head is when he shoots, if it is not there yet.</param>
     /// <param name="at">Whom he shoots at: his head is enough, for he may well stand behind something.</param>
     public bool OverShoulder(Actor shooter, Vector3 target, Vector3? his = null, Actor? at = null)
     {
@@ -118,6 +118,7 @@ public sealed class ActionCamera : ILensHolder
     private bool Best(IEnumerable<(Vector3 At, Vector3 Look, float Wide, Vector3 To)> ways, (Vector3 At, float Slack)[] sees, Actor? his, bool wanted, Vector3? sharp = null)
     {
         _hindered.Clear();
+        Told = "";
         // First with nothing near at the edges of the picture either; a wall at one side is better than no picture, but only just.
         if (wanted)
             foreach (var open in new[] { true, false })
@@ -131,7 +132,7 @@ public sealed class ActionCamera : ILensHolder
                 return true;
             }
         Blocked++;
-        Told = string.Join(", ", _hindered.Select(h => $"{h.Value} {h.Key}"));
+        Told = "hindered by " + string.Join(", ", _hindered.Select(h => $"{h.Value} {h.Key}"));
         return false;
     }
 

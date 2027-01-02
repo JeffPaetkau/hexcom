@@ -45,7 +45,8 @@ public sealed partial class Playback
                 var at = target?.Chest ?? s.End.ToVector();
                 // Of a kill every second is seen from beside the one who goes down.
                 var close = kills && target is not null && _cuts.NextDouble() < 0.5;
-                if (!(close && action.CloseOn(target!, shooter.Chest, true) || action.OverShoulder(shooter, at, s.Leaning ? LeanEye(s, shooter) : null, target) || target is not null && action.CloseOn(target, shooter.Chest, kills))) return false;
+                // Past his head where it is when he shoots: until then he may well be down behind what he shoots over.
+                if (!(close && action.CloseOn(target!, shooter.Chest, true) || action.OverShoulder(shooter, at, LeanEye(s, shooter), target) || target is not null && action.CloseOn(target, shooter.Chest, kills))) return false;
                 Note($"{action.Told}; {(kills ? "kill" : "shot")} of {(ours ? "ours" : "theirs")} at {shooter.Chest.DistanceTo(at):0} m");
                 _hud.CutTo(Tell(s, new List<ShotFired> { s }, false));
                 // Long enough to read who fires at whom.
