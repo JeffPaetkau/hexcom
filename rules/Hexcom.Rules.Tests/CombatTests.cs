@@ -49,7 +49,7 @@ public class CombatTests
             }
         }
 
-        var low = new Wall("w", new Point(18.5, -5), new Point(18.5, 5), 1.05);
+        var low = new Wall("w", new Point(19.1, -5), new Point(19.1, 5), 1.05, Thickness: 0.2);
         double open = Seen(20).Plan(new FireOrder(1)).Shot!.Chance, behind = Seen(20, walls: low).Plan(new FireOrder(1)).Shot!.Chance;
         Assert.True(behind < open - 0.1, $"{behind} against {open}");
         Assert.True(Seen(20).Plan(new FireOrder(1, "Aimed")).Shot!.Chance > open);

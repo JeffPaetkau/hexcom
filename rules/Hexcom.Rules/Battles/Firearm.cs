@@ -82,7 +82,7 @@ public static class Armoury
     /// </summary>
     public static readonly Firearm ServiceRifle = new()
     {
-        Name = "Service rifle", Family = WeaponFamily.Kinetic, Damage = 14, Accuracy = 0.80, Optimal = 10, Range = 60, FarShare = 0.05,
+        Name = "Service rifle", Family = WeaponFamily.Kinetic, Damage = 14, Accuracy = 0.80, Optimal = 10, Range = 50, FarShare = 0.05,
         Modes = new[] { new FireMode("Snap", 25, 0.7), new FireMode("Standard", 40, 1.0), new FireMode("Aimed", 60, 1.25) },
         Magazine = 12, ReadyAp = 30, Loudness = 250, Flash = 0.4,
     };
