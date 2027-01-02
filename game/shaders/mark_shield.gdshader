@@ -20,7 +20,7 @@ varying flat vec2 whole;    // how wide and how tall it is
 
 void vertex() {
 	what = COLOR;
-	whole = vec2(0.46, 0.62) * mix(0.50, 1.0, what.z);
+	whole = vec2(0.62, 0.84) * mix(0.42, 1.0, what.z);
 	at = vec2(UV.x * (whole.x * 0.5 + 0.06), UV.y * (whole.y + 0.12) - 0.06);
 	vec3 foot = VERTEX;
 	vec2 out_ = normalize(NORMAL.xz);
