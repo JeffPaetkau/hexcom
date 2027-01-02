@@ -290,7 +290,7 @@ public sealed partial class HostileMind : IMind
         var contacts = view.ContactsOf(me.Id).Where(c => c.Rung >= Rung.Suspicious).ToList();
         Weigh(view, me, head, contacts);
         var threats = contacts.Select(Threat.From).ToList();
-        var errand = _net.For(view, me) ?? _net.Smoked(view, me);
+        var errand = _net.For(view, me) ?? _net.Smoked(view, me) ?? _net.Darkened(view, me);
         Pace(Paced(view, me, head, contacts, errand));
 
         if (SquadBot.OutOfGas(view, me) is { } air) return new Act(air, Activity.FallingBack, "choking, getting out of the gas");
@@ -502,14 +502,14 @@ public sealed partial class HostileMind : IMind
     private Act? News(SideView view, Soldier me, Head head)
     {
         var round = view.Round;
-        Act? Say(Topic topic, Hex place, string words)
+        Act? Say(Topic topic, Hex place, string words, IReadOnlyList<OrderSaid>? says = null)
         {
             if (head.Spoke.TryGetValue(topic, out var last) && last.Round == round) return null;
             foreach (var channel in new[] { Channel.Radio, Channel.Shout })
             {
                 // Said once at the top of his voice is enough for those who could hear it.
                 if (channel == Channel.Shout && head.Spoke.TryGetValue(topic, out var before) && before.Place == place && round - before.Round < 4) continue;
-                var order = new CallOrder(channel, null, topic, place);
+                var order = new CallOrder(channel, null, topic, place) { Says = says ?? Array.Empty<OrderSaid>() };
                 if (!Can(view, order)) continue;
                 head.Spoke[topic] = (round, place);
                 return Again(head, order, Activity.CallingIn, words);
@@ -518,9 +518,9 @@ public sealed partial class HostileMind : IMind
             return null;
         }
 
-        if (_net.CoreUntold(me.Id) && _net.Core is { } core && Say(Topic.CoreGone, core, "calling it in: the relay is silent, the core is gone") is { } gone) return gone;
+        if (_net.CoreUntold(me.Id) && _net.Core is { } core && Say(Topic.CoreGone, core, view.Mission.PowerCut ? "calling it in: the stand is empty, the core is gone" : "calling it in: the relay is silent, the core is gone") is { } gone) return gone;
         if (_net.Untold(me.Id, round) is { } loss && Say(Topic.ManDown, loss.Hex, $"calling it in: {view.Own.First(s => s.Id == loss.Soldier).Name} is down {_marks.Of(loss.Hex)}") is { } down) return down;
-        if (_net.OrdersDue(me, round) is { } trouble && Say(Topic.Orders, trouble, _net.KnowsCoreGone(me.Id) ? $"giving orders: the core is gone, last heard of them {_marks.Of(trouble)}, to the ways out" : $"giving orders: they are {_marks.Of(trouble)}") is { } orders) return orders;
+        if (_net.OrdersDue(me, round) is { } trouble && Say(Topic.Orders, trouble, _net.KnowsCoreGone(me.Id) ? $"giving orders: the core is gone, last heard of them {_marks.Of(trouble)}, to the ways out" : $"giving orders: they are {_marks.Of(trouble)}", _net.WhatHeSays(view, me, trouble)) is { } orders) return orders;
         if (head.Heard is { } h && head.HeardSince < round && round - h.Round <= 2 && head.KitLeft == 0 && _net.About(me.Id) is null)
             return Say(Topic.Shooting, h.Place, $"asking on the radio what the shooting is {_marks.Of(h.Place)}");
         return null;

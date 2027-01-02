@@ -238,6 +238,26 @@ internal sealed partial class Net
         => Core is { } core && AtCore(HomeOf(me.Id)) && DutyOf(me.Id) is not Role.Officer && !KnowsCoreGone(me.Id) && _lay.Metres(me.Hex, core) < 30 && SmokeBy(view) is not null
             ? CoreErrand(view, me, core) : null;
 
+    /// <summary>Who has gone to look to the core since the lights went out.</summary>
+    private int? _looksToCore;
+
+    /// <summary>
+    /// With the lights the hum of the relay goes, so that nobody can hear any more whether the core is still there. Somebody has to go and see: whoever should be with it, or else the
+    /// nearest. He stays there, and if the stand is empty he says so.
+    /// </summary>
+    private Soldier? InTheDark(SideView view)
+    {
+        if (!view.Mission.PowerCut || Core is not { } core) return null;
+        var can = view.Own.Where(s => s.InPlay && !s.Waiting && DutyOf(s.Id) is not (Role.Officer or Role.Watchman) && !KnowsCoreGone(s.Id)).ToList();
+        var goes = can.FirstOrDefault(s => s.Id == _looksToCore) ?? can.OrderBy(s => AtCore(HomeOf(s.Id)) ? 0 : 1).ThenBy(s => _lay.Walk(s.Hex, core) ?? 999).ThenBy(s => s.Id).FirstOrDefault(s => (_lay.Walk(s.Hex, core) ?? 999) < 60);
+        _looksToCore = goes?.Id;
+        return goes;
+    }
+
+    /// <summary>The lights are out, and it is he who goes to look to the core: no word of trouble is needed for that either.</summary>
+    public Errand? Darkened(SideView view, Soldier me)
+        => Core is { } core && InTheDark(view)?.Id == me.Id ? CoreErrand(view, me, core) with { Why = "the lights are out, looking to the core" } : null;
+
     /// <summary>Smoke has come up, or cleared: what they were told may not hold any more.</summary>
     public void Smoke() => _dirty = true;
 
@@ -302,6 +322,7 @@ internal sealed partial class Net
             bool Keeper(Soldier s) => AtCore(HomeOf(s.Id)) && DutyOf(s.Id) is not Role.Officer;
             var keepers = view.Own.Where(Keeper).ToList();
             var keeper = keepers.FirstOrDefault(s => s.InPlay);
+            keeper ??= InTheDark(view) is { } looks && people.Any(s => s.Id == looks.Id) ? looks : null;
             keeper ??= people.Where(s => DutyOf(s.Id) is not Role.Watchman && keepers.All(k => KnowsDown(s.Id, k.Id))).OrderBy(s => _lay.Walk(s.Hex, core) ?? 999).FirstOrDefault(s => (_lay.Walk(s.Hex, core) ?? 999) < 45);
             if (keeper is not null && left.ContainsKey(keeper.Id) && !KnowsCoreGone(keeper.Id))
                 Give(keeper, CoreErrand(view, keeper, core));

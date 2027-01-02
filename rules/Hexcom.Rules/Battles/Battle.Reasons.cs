@@ -40,12 +40,33 @@ public sealed partial class Battle
         }
     }
 
-    internal (Place Exit, double Metres)? NearestExit(Soldier s)
+    internal (Place Exit, double Metres)? NearestExit(Soldier s) => WaysOut(s).Select(w => ((Place, double)?)(w.Exit, w.Metres)).FirstOrDefault();
+
+    /// <summary>Somebody of theirs last seen or heard longer ago than this is no longer taken to keep a way out.</summary>
+    private const int KeepsAWayFor = 4;
+
+    /// <summary>How near to the last stretch of the way he must be, and how long that stretch is, metres.</summary>
+    private const double ByTheWay = 12, LastStretch = 30;
+
+    /// <summary>Every way out somebody could walk to, the nearest first.</summary>
+    internal IReadOnlyList<WayOut> WaysOut(Soldier s)
     {
-        if (ExitAt(s.Hex) is { } here) return (here, 0);
         var ways = WaysOf(s, Gait.Walk, WholeGround);
-        var best = ways.Hexes.Where(h => ExitAt(h) is not null).OrderBy(ways.PriceOf).Select(h => (Hex?)h).FirstOrDefault();
-        return best is { } at ? (ExitAt(at)!, Length(ways.PathTo(at, s.Facing))) : null;
+        var nearest = new Dictionary<string, (Place Exit, Hex At)>();
+        foreach (var hex in ways.Hexes.OrderBy(ways.PriceOf))
+            if (ExitAt(hex) is { } exit) nearest.TryAdd(exit.Id, (exit, hex));
+        if (ExitAt(s.Hex) is { } here) nearest[here.Id] = (here, s.Hex);
+
+        var known = Contacts(s.Side).Where(c => c.RoundsOld <= KeepsAWayFor && c.Rung >= Rung.Suspicious && !KnownFallen(s.Side, _everyone[c.Subject])).Select(c => Field.Stand(c.Place).Plan).ToList();
+        var all = new List<WayOut>();
+        foreach (var (exit, at) in nearest.Values)
+        {
+            var steps = at == s.Hex ? Array.Empty<PathStep>() : ways.PathTo(at, s.Facing);
+            var manned = steps.Where(p => p.Spot.DistanceTo(steps[^1].Spot) <= LastStretch).Select(p => p.Spot.Plan).Append(Field.Stand(at).Plan).Any(p => known.Any(k => k.DistanceTo(p) <= ByTheWay));
+            all.Add(new WayOut(exit, steps.Count == 0 ? 0 : Length(steps), manned, _orderedClosed.TryGetValue(exit.Id, out var round) ? round : null));
+        }
+
+        return all.OrderBy(w => w.Metres).ThenBy(w => w.Exit.Id, StringComparer.Ordinal).ToList();
     }
 
     private static string Points(int points) => points == 1 ? "1 point" : $"{points} points";

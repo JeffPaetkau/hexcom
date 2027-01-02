@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Hexcom.Rules.Grounds;
 
 namespace Hexcom.Rules.Battles;
@@ -145,6 +146,9 @@ public sealed record CallOrder(Channel Channel = Channel.Radio, int? About = nul
 {
     /// <summary>For <see cref="Topic.GoAndSee"/>: who is to go.</summary>
     public int? Sent { get; init; }
+
+    /// <summary>For <see cref="Topic.Orders"/>: what is said, as anybody who listens hears it.</summary>
+    public IReadOnlyList<OrderSaid> Says { get; init; } = System.Array.Empty<OrderSaid>();
 }
 
 /// <summary>Go out by the exit he is standing in.</summary>
