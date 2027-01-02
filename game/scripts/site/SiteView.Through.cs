@@ -19,6 +19,12 @@ public partial class SiteView
         public required MeshInstance3D Whole;
         public MeshInstance3D? Shadow, Ghost;
         public float Thin, ThinTo;
+
+        /// <summary>It has no foot and throws next to no shadow: it is only made faint.</summary>
+        public GeometryInstance3D[]? Faint;
+
+        /// <summary>What it hangs on: seen through with that, or it would hang in the air.</summary>
+        public string? HangsOn;
     }
 
     private readonly Dictionary<string, Thing> _things = new();
@@ -42,10 +48,21 @@ public partial class SiteView
         _things[prop.Id] = new Thing { Prop = prop, Ground = mast.Position.Y, Whole = mast.Mast };
     }
 
+    /// <summary>The windsock hangs off the mast down the wind, high enough to be before the camera and nobody else.</summary>
+    private void AddSock(Prop foot, Relay mast, Windsock sock)
+    {
+        // None of it is in the tree yet, and the mast is not turned.
+        var middle = mast.Position + sock.Position + sock.Basis * new Vector3(2f, -0.3f, 0);
+        var along = sock.Basis.X;
+        var prop = foot with { Id = foot.Id + "-sock", Look = "windsock", Centre = new(middle.X, middle.Z), Width = 3.6, Depth = 1.2, Height = 2.6, TurnDegrees = Mathf.RadToDeg(Mathf.Atan2(along.Z, along.X)) };
+        var parts = sock.GetChildren().OfType<MeshInstance3D>().ToArray();
+        _things[prop.Id] = new Thing { Prop = prop, Ground = middle.Y - 1.6f, Whole = parts[0], Faint = parts, HangsOn = foot.Id + "-mast" };
+    }
+
     /// <summary>Every frame: which things are to be seen through.</summary>
     public void SeeThrough(IReadOnlySet<string> things)
     {
-        foreach (var (id, thing) in _things) thing.ThinTo = things.Contains(id) ? 1 : 0;
+        foreach (var (id, thing) in _things) thing.ThinTo = things.Contains(id) || thing.HangsOn is { } on && things.Contains(on) ? 1 : 0;
     }
 
     /// <summary>Whether it is seen through, or on its way there.</summary>
@@ -54,7 +71,7 @@ public partial class SiteView
     /// <summary>One of them seen through, somewhere else: so that it has been drawn before it is wanted.</summary>
     public Node3D? RehearseThrough(Vector3 at)
     {
-        if (_things.Values.MinBy(t => t.Prop.Width * t.Prop.Depth) is not { } thing) return null;
+        if (_things.Values.Where(t => t.Faint is null).MinBy(t => t.Prop.Width * t.Prop.Depth) is not { } thing) return null;
         var node = new Node3D();
         foreach (var part in new[] { Like(thing, "copy"), Like(thing, "copy") })
         {
@@ -76,6 +93,11 @@ public partial class SiteView
             if (thing.Thin == thing.ThinTo) continue;
             var was = thing.Thin;
             thing.Thin = AtOnce ? thing.ThinTo : Mathf.MoveToward(thing.Thin, thing.ThinTo, delta * 5f);
+            if (thing.Faint is { } faint)
+            {
+                foreach (var part in faint) part.Transparency = thing.Thin * 0.88f;
+                continue;
+            }
             if (thing.Ghost is null)
             {
                 // It throws its whole shadow still, or the light of the place would change with the camera.
@@ -103,7 +125,6 @@ public partial class SiteView
                 thing.Whole.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             }
             thing.Shadow!.Visible = thing.Ghost.Visible = thing.Thin > 0;
-            if (thing.Whole.GetParent() is Relay { Sock: { } sock }) sock.Visible = thing.Thin < 0.5f;
             thing.Ghost.SetInstanceShaderParameter("thin", thing.Thin);
             thing.Whole.SetInstanceShaderParameter("fade", thing.Thin);
         }

@@ -79,7 +79,7 @@ public sealed partial class Playback
     internal void Stage(Actor man, Vector3 from, Vector3? at, float blast = 0) => Falls(man, from, at, blast);
 
     /// <summary>The same for a stroke with the knife.</summary>
-    internal void Stage(Knifed stroke) => Knife(stroke);
+    internal void Stage(Knifed stroke) { if (CutTo(stroke)) Hold(0.4, () => Knife(stroke)); else Knife(stroke); }
 
     private void Hurts(Actor man, Vector3 from, Vector3? at, int damage)
     {
