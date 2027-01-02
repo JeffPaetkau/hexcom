@@ -519,7 +519,7 @@ public sealed partial class Intent : Node
             yield return new ActionView
             {
                 Id = "spring", Kind = ActionKind.Ambush, Name = "Spring ambush", Refusal = _survey.Plan(new SpringAmbushOrder(targets[0])).Refusal,
-                Detail = "Give the signal: everybody lying in wait who can see him fires at once.",
+                Detail = "Give the signal: all the others lying in wait who can see him fire at once. He himself can still shoot after it.",
             };
         else
             yield return new ActionView
