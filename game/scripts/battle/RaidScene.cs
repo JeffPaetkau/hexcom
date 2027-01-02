@@ -976,7 +976,8 @@ public partial class RaidScene : Node3D
         var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
         _smoothed = Mathf.Lerp(_smoothed, gpu, Math.Min(1, delta * 2));
         _slow = _smoothed > 15.5 ? _slow + delta : 0;
-        _quick = _smoothed < 12.5 ? _quick + delta : 0;
+        // A step finer costs a millisecond and a half at 4K, and after it there is to be something left for a fight.
+        _quick = _smoothed < 10.5 ? _quick + delta : 0;
         if (_slow > 2 && _sharpness > Coarsest + 0.01f) (_, _slow) = (Step(-0.05f), 0);
         else if (_quick > 15 && _sharpness < _finest - 0.01f) (_, _quick) = (Step(0.05f), 0);
 

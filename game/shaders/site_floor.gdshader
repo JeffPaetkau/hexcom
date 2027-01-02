@@ -12,6 +12,8 @@ uniform vec3 dust_colour : source_color = vec3(0.490, 0.446, 0.380);
 uniform float unlit = 0.0;
 global uniform float roof_off;
 
+#include "room_glow.gdshaderinc"
+
 varying vec2 at;
 
 void vertex() {
@@ -43,7 +45,9 @@ void fragment() {
 
 	vec2 bump = (relief.xy * 2.0 - 1.0) * mix(1.25, 0.65, worn);
 	NORMAL = normalize(TANGENT * bump.x - BINORMAL * bump.y + NORMAL);
-	ALBEDO = colour;
+	vec4 glow = room_glow(vec3(at.x, 0.0, at.y), vec3(0.0));
+	EMISSION = colour * glow.rgb;
+	ALBEDO = colour * mix(0.34, 1.0, mix(glow.a, 1.0, unlit));
 	ROUGHNESS = clamp(mix(mix(0.74, 0.50, worn), 0.95, yard) + (relief.z - 0.6) * 0.5, 0.2, 1.0);
 	SPECULAR = 0.4;
 	AO = (mix(0.50, 0.17, unlit) + 0.45 * roof_off * (1.0 - 0.5 * unlit)) * mix(0.55, 1.0, plan.g);
