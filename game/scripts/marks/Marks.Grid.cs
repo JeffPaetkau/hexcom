@@ -119,7 +119,6 @@ public partial class Marks
         var way = Curve.Through(steps.Select(s => new PathStop(s.Place.At, fires?.Contains(s.Place.Hex) != false ? ReachBand.Aimed : ReachBand.Spent)).ToList());
         _walk ??= Add(new Projector("mark_path", 2));
         _walk.Rate = 16f;
-        _walk.Set("walked", true);
         _walk.Set("aimed", Fires);
         _walk.Set("spent", Arrives);
         Lay(_walk, way);

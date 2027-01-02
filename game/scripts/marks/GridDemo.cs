@@ -322,7 +322,7 @@ public partial class GridDemo : Node3D
     {
         const int each = 30;
         // Any mark at all has the engine keep the depth and the normals: that is paid for already, and not by the grid.
-        if (_other is null) { _screen.AddChild(_other = new Marks()); _other.ShowCursor(_shown.Pointer?.Place.At ?? Vector3.Zero); }
+        if (_other is null) { _screen.AddChild(_other = new Marks()); _other.ShowGhost(_shown.Pointer?.Place.At ?? Vector3.Zero, 0f); }
         if (_frame % each == 0) _marks.Visible = _frame / each % 2 == 0;
         if (_frame % each > 8 && _frame > 60) (_marks.Visible ? _with : _without).Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(_screen.GetViewportRid()));
         if (_frame < each * 20) return;

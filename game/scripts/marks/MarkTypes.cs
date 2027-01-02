@@ -3,19 +3,6 @@ using Godot;
 
 namespace Hexcom.Game.Fx;
 
-/// <summary>Three ways of drawing how far the active soldier can go. One is meant to win.</summary>
-public enum ReachStyle
-{
-    /// <summary>A: a faint fill, a crisp glowing edge, and a lighter line where the bank drops a band.</summary>
-    Edge,
-
-    /// <summary>B: no fill at all, only thin lines of equal cost, like a topographic scan of the ground.</summary>
-    Contours,
-
-    /// <summary>C: a pool of light that is strongest at the soldier and fades as the points run out. No lines.</summary>
-    Pool,
-}
-
 /// <summary>What is left to bank after walking somewhere, best first.</summary>
 public enum ReachBand
 {
@@ -31,9 +18,6 @@ public enum ReachBand
 
 /// <summary>Whose a mark is: it decides the colour.</summary>
 public enum MarkSide { Ours, Theirs, Neutral }
-
-/// <summary>One place the soldier can reach: the centre of its hex on the ground, what it costs, and what that leaves.</summary>
-public readonly record struct ReachCell(Vector3 At, float Cost, ReachBand Band);
 
 /// <summary>
 /// A straight line on the plan (x, z) that nobody walks through, so no mark spills across it. A box is four of them: see <see cref="Box"/>.
@@ -57,9 +41,6 @@ public readonly record struct Barrier(Vector2 A, Vector2 B, float Thickness = 0.
 
 /// <summary>One stop of a path, and what is left to bank if the soldier stopped there.</summary>
 public readonly record struct PathStop(Vector3 At, ReachBand Band);
-
-/// <summary>What pointing at a place would do.</summary>
-public enum CursorKind { Neutral, Move, Attack, Refused }
 
 /// <summary>How well one place sees another.</summary>
 public enum SightKind { Clear, Partly, Blocked }

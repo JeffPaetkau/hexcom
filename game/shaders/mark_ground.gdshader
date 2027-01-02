@@ -61,21 +61,7 @@ void fragment() {
 	float a = atan(q.x, -q.y);              // 0 ahead, clockwise
 	float lit = 0.0, haze = 0.0, dark = 0.0;
 
-	if (kind == 0) {
-		// Cursor: a thin ring with four gaps, and a point.
-		float ring = line(r - radius, 0.014, px) * dashes(a + PI2 / 8.0, 4.0, 0.80, 0.03);
-		float tick = 0.0;
-		vec2 s = abs(rotate2(p, PI2 / 8.0 - turn));
-		tick = line(min(s.x, s.y), 0.011, px) * step(radius * 1.06, max(s.x, s.y)) * step(max(s.x, s.y), radius * 1.28);
-		lit = max(ring, tick * 0.8) + (1.0 - smoothstep(0.025, 0.025 + px, r)) * 0.9;
-		haze = 0.02 * (1.0 - smoothstep(radius - px, radius + px, r));
-		dark = 0.35 * exp(-abs(r - radius) * 12.0);
-	} else if (kind == 1) {
-		// The active soldier: one firm ring.
-		lit = line(r - radius, 0.022, px) * 1.0;
-		haze = 0.03 * exp(-abs(r - radius) * 9.0);
-		dark = 0.4 * exp(-abs(r - radius) * 9.0);
-	} else if (kind == 2) {
+	if (kind == 2) {
 		// A ripple of sound running out once.
 		float front = radius * (1.0 - pow(1.0 - phase, 1.8));
 		float fade = pow(1.0 - phase, 1.3);
@@ -88,15 +74,6 @@ void fragment() {
 		}
 		lit *= step(r, radius * 1.01);
 		dark = haze;
-	} else if (kind == 3) {
-		// How far a noise will carry: a dotted rim and faint rings inside it, moving outwards.
-		float rim = line(r - radius, 0.022, px) * dashes(a, floor(PI2 * radius / 0.55), 0.45, 0.12);
-		float inner = 0.0;
-		float wave = fract(r / max(radius, 0.1) * 3.0 - TIME * 0.35);
-		inner = exp(-abs(wave - 0.5) * 14.0) * smoothstep(0.0, 0.3, r / radius) * step(r, radius);
-		lit = rim * 0.8;
-		haze = inner * 0.02 + 0.03 * exp(-abs(r - radius) * 5.0) * step(r, radius);
-		dark = rim * 0.4 + haze * 0.8;
 	} else if (kind == 4) {
 		// Under the figure of a man who is not in sight: something for him to stand on, and how far off he may be.
 		float age = mix(0.4, 1.0, freshness);
@@ -166,7 +143,7 @@ void fragment() {
 	}
 
 	// From behind his head, so near the ground, only the outline of these: what fills them would lie over half the floor.
-	if (slim > 0.0 && (kind == 0 || kind == 1 || kind == 10)) { haze = 0.0; dark = 0.0; }
+	if (slim > 0.0 && kind == 10) { haze = 0.0; dark = 0.0; }
 	vec3 hot = mix(tint, vec3(1.0), 0.22);
 	float k = on_ground * strength;
 	// Signs are surfaces and not lines: at the lines' brightness they glare and lose their colour.

@@ -10,7 +10,7 @@ namespace Hexcom.Game.Fx;
 /// </summary>
 /// <remarks>
 /// <code>
-/// godot --path game --windowed --position 7700,760 --fixed-fps 120 res://scenes/FxDemo.tscn -- --shot out.png --show reachA --at 0.05
+/// godot --path game --windowed --position 7700,760 --fixed-fps 120 res://scenes/FxDemo.tscn -- --shot out.png --show fight --at 0.05
 /// </code>
 /// <c>--show</c> takes several names with commas between; run without it for the list. <c>--at</c> is seconds after the show starts.
 /// <c>--focus x,z --zoom metres --pitch degrees --yaw degrees</c> place the camera. Without <c>--shot</c> the keys 1 to 9 pick what to
@@ -44,7 +44,7 @@ public partial class FxDemo : Node3D
             return;
         }
         _shot = Value("--shot");
-        _show = (Value("--show") ?? "reachA").Split(',', StringSplitOptions.RemoveEmptyEntries);
+        _show = (Value("--show") ?? "fight").Split(',', StringSplitOptions.RemoveEmptyEntries);
         _at = Number("--at") ?? _at;
         _warm = _shot is null ? 2 : 20;
 
@@ -125,7 +125,7 @@ public partial class FxDemo : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
-        string[] names = { "reachA", "reachB", "reachC", "plan", "fight", "rifle", "energy", "grenade", "impacts" };
+        string[] names = { "ghost", "overwatch", "beacons", "fight", "rifle", "energy", "grenade", "impacts" };
         if (key.Keycode is >= Key.Key1 and <= Key.Key9) { _marks.HideAll(); _show = new[] { names[(int)(key.Keycode - Key.Key1)] }; foreach (var n in _show) Play(n); }
         else if (key.Keycode == Key.Space) foreach (var n in _show) Play(n);
         else if (key.Keycode == Key.Escape) GetTree().Quit();
@@ -140,24 +140,13 @@ public partial class FxDemo : Node3D
         var here = Stand(Soldier);
         switch (name)
         {
-            case "reachA": Reach(ReachStyle.Edge); break;
-            case "reachB": Reach(ReachStyle.Contours); break;
-            case "reachC": Reach(ReachStyle.Pool); break;
-            case "active": _marks.ShowActive(here); break;
-            case "cursor": _marks.ShowCursor(Stand(new Vector2(-4.7f, 5f)), CursorKind.Move); break;
-            case "cursors":
-                _marks.ShowCursor(Stand(new Vector2(-4.7f, 5f)), CursorKind.Attack);
-                break;
-            case "path": Path(new Vector2(-9.5f, -3.5f)); break;
             case "ghost": _marks.ShowGhost(Stand(new Vector2(-9.5f, -3.5f)), 60f); break;
             case "crouch": _marks.ShowGhost(Stand(new Vector2(-9.5f, -3.5f)), 60f, true); break;
-            case "plan": Reach(_marks.Style); Play("active"); Play("path"); Play("ghost"); break;
             case "overwatch": Cone("a", here, -20f, 60f, MarkSide.Ours); break;
             case "overwatch120": Cone("a", here, -20f, 120f, MarkSide.Ours); break;
             case "overwatch180": Cone("a", here, -20f, 180f, MarkSide.Ours); break;
             case "theirs": Cone("b", Stand(new Vector2(12.5f, 2f)), 285f, 120f, MarkSide.Theirs); break;
             case "sight": Sights(); break;
-            case "noise": _marks.ShowNoise(here, 7f); break;
             case "ripple": _marks.Ripple(here, 12f); break;
             case "contacts":
                 _marks.ShowContact("1", ContactMark.LastSeen, Stand(new Vector2(4f, 0f)), 0f, 0.8f);
@@ -175,7 +164,7 @@ public partial class FxDemo : Node3D
                 _marks.ShowBeacon("core", BeaconKind.Objective, Stand(new Vector2(6f, -5.5f)), 1.3f);
                 break;
             case "throw": _marks.ShowThrow(here + Vector3.Up * 1.5f, Stand(new Vector2(-6f, 0f)), 3.5f); break;
-            case "fight": foreach (var part in new[] { "active", "sight", "theirs", "contacts" }) Play(part); break;
+            case "fight": foreach (var part in new[] { "sight", "theirs", "contacts" }) Play(part); break;
             default:
                 if (!Effect(name)) GD.Print($"nothing called {name}");
                 break;
@@ -296,90 +285,6 @@ public partial class FxDemo : Node3D
         var (q, r) = HexAt(at);
         var c = Centre(q, r);
         return new Vector3(c.X, GroundAt(c.X, c.Y), c.Y);
-    }
-
-    private Dictionary<(int, int), (float Cost, (int, int) From)> Walk(Vector2 from, float most)
-    {
-        var steps = new List<(int, int, float)>();
-        for (var q = -3; q <= 3; q++)
-            for (var r = -4; r <= 4; r++)
-            {
-                var far = Centre(q, r).Length();
-                if (far is > 0.5f and < 2.7f) steps.Add((q, r, far));
-            }
-
-        var start = HexAt(from);
-        var found = new Dictionary<(int, int), (float Cost, (int, int) From)> { [start] = (0f, start) };
-        var queue = new PriorityQueue<(int, int), float>();
-        queue.Enqueue(start, 0f);
-        while (queue.TryDequeue(out var hex, out var cost))
-        {
-            if (cost > found[hex].Cost + 1e-4f) continue;
-            var a = Centre(hex.Item1, hex.Item2);
-            foreach (var (dq, dr, far) in steps)
-            {
-                var next = (hex.Item1 + dq, hex.Item2 + dr);
-                var b = Centre(next.Item1, next.Item2);
-                var total = cost + far * 5f * (1f + 0.9f * Math.Abs(GroundAt(b.X, b.Y) - GroundAt(a.X, a.Y)) / far);
-                if (total > most || (found.TryGetValue(next, out var had) && had.Cost <= total) || Blocked(a, b)) continue;
-                found[next] = (total, hex);
-                queue.Enqueue(next, total);
-            }
-        }
-        return found;
-    }
-
-    private bool Blocked(Vector2 a, Vector2 b)
-    {
-        if (Math.Abs(GroundAt(a.X, a.Y) - GroundAt(b.X, b.Y)) > 0.75f * a.DistanceTo(b)) return true;
-        foreach (var wall in _barriers)
-        {
-            if (Geometry.Distance(b, wall.A, wall.B) < 0.32f + wall.Thickness / 2f) return true;
-            if (Geometry2D.SegmentIntersectsSegment(a, b, wall.A, wall.B).VariantType != Variant.Type.Nil) return true;
-        }
-        return false;
-    }
-
-    private static ReachBand Band(float cost) => cost <= 45f ? ReachBand.Aimed : cost <= 68f ? ReachBand.Snap : ReachBand.Spent;
-
-    private void Reach(ReachStyle style)
-    {
-        var cells = new List<ReachCell>();
-        foreach (var (hex, step) in Walk(Soldier, 90f))
-        {
-            var c = Centre(hex.Item1, hex.Item2);
-            cells.Add(new ReachCell(new Vector3(c.X, GroundAt(c.X, c.Y), c.Y), step.Cost, Band(step.Cost)));
-        }
-        _marks.Style = style;
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        for (var i = 0; i < 3; i++)
-        {
-            watch.Restart();
-            _marks.ShowReach(cells, _barriers, Stand(Soldier));
-        }
-        GD.Print($"reach of {cells.Count} hexes in {watch.Elapsed.TotalMilliseconds:0.0} ms");
-        _marks.ShowActive(Stand(Soldier));
-    }
-
-    private void Path(Vector2 to)
-    {
-        var walked = Walk(Soldier, 120f);
-        var hex = HexAt(to);
-        if (!walked.ContainsKey(hex)) { GD.Print("no way there"); return; }
-        var stops = new List<PathStop>();
-        while (true)
-        {
-            var c = Centre(hex.Item1, hex.Item2);
-            stops.Add(new PathStop(new Vector3(c.X, GroundAt(c.X, c.Y), c.Y), Band(walked[hex].Cost)));
-            if (walked[hex].From == hex) break;
-            // Strides here may be two hexes long; the real ones come one by one.
-            var next = walked[hex].From;
-            var m = (c + Centre(next.Item1, next.Item2)) / 2f;
-            if (c.DistanceTo(m) > 0.8f) stops.Add(new PathStop(new Vector3(m.X, GroundAt(m.X, m.Y), m.Y), Band((walked[hex].Cost + walked[next].Cost) / 2f)));
-            hex = next;
-        }
-        stops.Reverse();
-        _marks.ShowPath(stops);
     }
 
     // ---- the yard ----------------------------------------------------------------------------------------------------------------
