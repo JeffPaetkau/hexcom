@@ -75,6 +75,7 @@ bash run.sh 125 headless --free-test --doors --skip-briefing --seed 7 --shots E:
 HEXCOM_FIRST=1 bash run.sh 118 --free-test --doors --friends --skip-briefing --seed 7 --shots E:/somewhere   # past one's own people in a corridor and a doorway, standing and kneeling, drawn; with --narrow: where one has to make room; --from-ahead: pictures from beyond the friend, for looking and not for measuring. --measure takes no pictures, for the frames of a real clock
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
 bash tools/sound/test.sh shots/raid.wav                                 # a minute of a raid to listen to; --with-him: what one of ours hears
+bash run.sh 60 res://scenes/GridDemo.tscn --views yard,hall,dark --shot E:/somewhere/grid   # the grid on the ground with staged people; --size 3840x2160, --time, --slide 8
 bash run.sh 40 --quit-test briefing                                  # leaves at a bad moment, for a clean end: briefing, or with --skip-briefing: menu or close
 ```
 

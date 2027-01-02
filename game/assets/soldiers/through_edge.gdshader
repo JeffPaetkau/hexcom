@@ -15,5 +15,5 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = through.rgb;
-	ALPHA = through.a * hidden(FRAGCOORD.xy / VIEWPORT_SIZE, far, INV_PROJECTION_MATRIX);
+	ALPHA = through.a * hidden(FRAGCOORD.xy / VIEWPORT_SIZE, far, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, NODE_POSITION_WORLD.y);
 }

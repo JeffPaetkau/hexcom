@@ -20,7 +20,7 @@ varying flat vec2 whole;    // how wide and how tall it is
 
 void vertex() {
 	what = COLOR;
-	whole = vec2(0.46, 0.62) * mix(0.62, 1.0, what.z);
+	whole = vec2(0.46, 0.62) * mix(0.50, 1.0, what.z);
 	at = vec2(UV.x * (whole.x * 0.5 + 0.06), UV.y * (whole.y + 0.12) - 0.06);
 	vec3 foot = VERTEX;
 	vec2 out_ = normalize(NORMAL.xz);
@@ -61,7 +61,7 @@ void fragment() {
 
 	vec3 hue = mix(plain, flanked, what.y);
 	float lit = filled * 0.62 + rim * mix(0.55, 0.30, step(0.5, empty));
-	float k = strength * mix(0.50, 1.0, what.z) * mix(1.0, 0.65, hidden);
+	float k = strength * mix(0.34, 1.0, what.z) * mix(1.0, 0.65, hidden);
 	ALBEDO = hue * min(lit, 1.0) * k * brightness * mix(0.38, 1.0, daylight(SCREEN_UV, 3.0 / VIEWPORT_SIZE));
 	ALPHA = clamp(max(filled * 0.80 + rim * 0.5, max(empty * 0.38, shade * 0.55)) * k, 0.0, 1.0);
 }

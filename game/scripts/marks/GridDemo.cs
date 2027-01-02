@@ -13,9 +13,9 @@ namespace Hexcom.Game;
 
 /// <summary>The grid on the ground of the real site, with staged people: who can go where, what covers and what a guard would notice is made up here by rough means, and not by the rules.</summary>
 /// <remarks>
-/// <code>bash run.sh 80 res://scenes/GridDemo.tscn -- --shot out --views yard,hall --size 3840x2160</code>
+/// <code>bash run.sh 80 res://scenes/GridDemo.tscn --shot out --views yard,hall --size 3840x2160</code>
 /// The views are named in <see cref="Views"/>. <c>--clean</c> leaves the grid out, <c>--part 0.2,0.2,0.5,0.5</c> keeps a piece of the picture at its full size,
-/// <c>--slide 8</c> takes so many pictures while the camera drifts, <c>--time</c> measures the card with and without, <c>--without zones,cover…</c> leaves parts out.
+/// <c>--slide 8</c> takes so many pictures while the camera drifts (<c>--drift</c> metres a frame), <c>--time</c> measures the card with and without, <c>--without zones,cover…</c> leaves parts out.
 /// </remarks>
 public partial class GridDemo : Node3D
 {
@@ -293,7 +293,7 @@ public partial class GridDemo : Node3D
         var ready = Views[_name].Marked ? 1000 : 30;
         if (Has("--time") && _measuring) { Measure(); return; }
         var slide = int.Parse(Value("--slide") ?? "0");
-        if (slide > 0 && _frame > ready) _camera.GlobalPosition = _eye + _camera.GlobalBasis.X * 0.02f * (_frame - ready);
+        if (slide > 0 && _frame > ready) _camera.GlobalPosition = _eye + _camera.GlobalBasis.X * float.Parse(Value("--drift") ?? "0.02", CultureInfo.InvariantCulture) * (_frame - ready);
         if (_frame < ready) return;
         if (slide > 0 ? _frame < ready + 10 : _frame > ready) return;
         Keep(slide > 0 ? $"{_name}_{_frame - ready - 10:00}" : _name);

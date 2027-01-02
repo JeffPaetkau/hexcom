@@ -110,6 +110,9 @@ public sealed partial class Cast : Node3D
 
     public float Speed { get; set; } = 1f;
 
+    /// <summary>What is left of that in the moment after a hit, when everybody all but stands still. Who comes into sight then does so no slower.</summary>
+    public float Still { get; set; } = 1f;
+
     public IEnumerable<Actor> All => _actors.Values;
 
     public Actor? Of(int id) => _actors.TryGetValue(id, out var a) ? a : null;
@@ -321,7 +324,7 @@ public sealed partial class Cast : Node3D
         _berths.Look(_actors.Values, frame, (float)delta);
         foreach (var actor in _actors.Values)
         {
-            actor.Figure.Speed = Speed;
+            actor.Figure.Speed = Speed * Still;
             var turn = Bearings.Difference(actor.Bearing, actor.Wanted);
             var most = TurnRate * Speed * (float)delta;
             var by = actor.Even?.Step(turn, actor.TurnsOn, (float)delta * Mathf.Max(1f, Speed / 2f)) ?? Mathf.Clamp(turn, -most, most);
