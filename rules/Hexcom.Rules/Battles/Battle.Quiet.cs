@@ -74,8 +74,7 @@ public sealed partial class Battle
     /// </summary>
     private OffGuard OffHisGuard(Running run, Soldier reactor, int lands)
     {
-        // Only for a silenced weapon does it matter.
-        if (!reactor.Weapon.Silenced || ContactOf(reactor.Side, run.Subject) is not { } him) return OffGuard.No;
+        if (ContactOf(reactor.Side, run.Subject) is not { } him) return OffGuard.No;
         var off = OffHisGuard(him, reactor, lands - run.Tick);
         if (off == OffGuard.No || Startled(run.Subject, lands - run.Tick)) return off;
 

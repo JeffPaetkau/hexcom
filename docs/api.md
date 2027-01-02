@@ -298,6 +298,12 @@ side by side.
 - `Role` says what somebody is there to do and is what the minds and the figures go by. It says nothing about his body or his weapon, so among trainees
   our four keep theirs, but `Title` ("Trainee") is what a player should read.
 - An opponent whose weapon nobody has made out is taken to carry what most of his side carry: `SideView.UsualWeapon`.
+- **Cover** is by the side of the hex: `Field.CoverOf(hex)[side]` is `None Half Full`, side 0 to 5 in the order of `Hex.Directions` (from `Corner(i)` to `Corner(i + 1)`), for the
+  shields. It is kept until a door, a pane or the power changes, which `Field.Version` counts. `Field.CoverAgainst(hex, from, out side)` is what counts against a shooter there: the
+  side towards him, the better of two within 10 degrees of the corner between them, and nothing if he looks along the wall or has come round it, though the shield stands there.
+- **Chance to hit** is a sum of whole points: `ShotPlan.Terms` has them (`Kind`, `Label`, `Points`), the weapon's first, and they add up to `Chance`. `Behind` and `BehindSide` say what he has
+  against this shot, `Flanked` that he has nothing (also in `ShotAfter` and `SideView.Exposure`). Whoever suspects nothing has no cover and is not called flanked. How much of him shows is no
+  part of it: `Exposure` above 0 means only that there is a line. A move, a reaction, a forecast, the range overlay and the guards all take the same sum (`Battle.Chance.cs`, numbers in `ShootingRules`).
 - Bursts climb: `ShotPlan.Rounds` has each round's chance, 12 points less than the one before. Every shot (one `FireOrder` or one shot from the bank)
   after a man's first in the same turn, whoever's turn it is, is 20 points worse, and a frag grenade counts as one. `ShotPlan.Chance` is the first round's.
 - What somebody leaves behind is not where he is. A blast, a pop of smoke, a door or a pane found otherwise, a body: none moves a contact that the side has

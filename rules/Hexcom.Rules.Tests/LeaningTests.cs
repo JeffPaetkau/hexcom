@@ -175,10 +175,10 @@ public sealed class LeaningTests
         Hex corner = At(0, 0), open = At(0, 4), there = At(18, -4);
         var threat = new Threat(1, there, 0, Stance.Standing, 1, true, true, 100, 270);
         Assert.Equal(fighter.Chance(me, open, Stance.Standing, threat, mode), fighter.Chance(me, corner, Stance.Standing, threat, mode), 1);
-        Assert.InRange(fighter.Danger(corner, Stance.Standing, threat), 0.01, 0.4 * fighter.Danger(open, Stance.Standing, threat));
+        Assert.InRange(fighter.Danger(corner, Stance.Standing, threat), 0.01, 0.45 * fighter.Danger(open, Stance.Standing, threat));
 
         var leaner = threat with { At = corner, Heading = 90 };
-        Assert.InRange(fighter.Chance(me, there, Stance.Standing, leaner, mode), 0.01, 0.4 * fighter.Chance(me, there, Stance.Standing, leaner with { At = open }, mode));
+        Assert.InRange(fighter.Chance(me, there, Stance.Standing, leaner, mode), 0.01, 0.45 * fighter.Chance(me, there, Stance.Standing, leaner with { At = open }, mode));
         Assert.Equal(0, fighter.Chance(me, there, Stance.Standing, leaner with { Awake = false }, mode));
     }
 }

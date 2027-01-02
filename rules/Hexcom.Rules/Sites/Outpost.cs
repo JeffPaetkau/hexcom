@@ -449,7 +449,7 @@ public static class Outpost
         public readonly List<Lamp> Lamps = new();
 
         public void Prop(string id, string look, Point at, double width, double depth, double height, double turn = 0, Matter matter = Matter.Solid)
-            => Props.Add(new Prop(id, look, at, width, depth, height, turn, matter));
+            => Props.Add(new Prop(id, look, at, width, depth, height, turn, matter) { Round = look == "tank-round" });
 
         public void Prop(Frame f, string id, string look, double u, double v, double width, double depth, double height, double turn = 0, Matter matter = Matter.Solid)
             => Prop(id, look, f.At(u, v), width, depth, height, turn + f.Turn, matter);

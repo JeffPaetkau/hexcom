@@ -49,7 +49,11 @@ public sealed record Door(string Id, Point A, Point B, double Height = 2.4, Matt
 /// at 0 the width runs east and the depth south; at 90 the width runs south. <see cref="Plan"/> does the sums. A prop whose centre is
 /// inside a deck stands on the deck.
 /// </summary>
-public sealed record Prop(string Id, string Look, Point Centre, double Width, double Depth, double Height, double TurnDegrees = 0, Matter Matter = Matter.Solid);
+public sealed record Prop(string Id, string Look, Point Centre, double Width, double Depth, double Height, double TurnDegrees = 0, Matter Matter = Matter.Solid)
+{
+    /// <summary>It is as round as a tank, and as wide as it is deep: lines and people go by where the corners of its box would be.</summary>
+    public bool Round { get; init; }
+}
 
 /// <summary>A flat surface above the ground that people stand on, reached by its ladders or stairs. Nobody stands under it.</summary>
 public sealed record Deck(string Id, Point Centre, double Width, double Depth, double Height, double TurnDegrees = 0);

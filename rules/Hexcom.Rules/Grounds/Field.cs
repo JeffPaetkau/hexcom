@@ -73,6 +73,7 @@ public sealed partial class Field
         _stands = new Standing[_columns * _rows];
         _links = new Link[]?[_columns * _rows];
         _leans = new Spot[]?[2 * _columns * _rows];
+        _covers = new HexCover?[_columns * _rows];
         _steps = new NextStep[]?[_columns * _rows];
         _climbs = Climbs();
     }
@@ -261,6 +262,7 @@ public sealed partial class Field
         _looks.Clear();
         _loose.Clear();
         Array.Clear(_leans);
+        Array.Clear(_covers);
     }
 
     /// <summary>Whether an eye has a line to some part of a door or a pane, from its own side of it.</summary>
@@ -301,12 +303,25 @@ public sealed partial class Field
         {
             var (ux, uz) = Along(p.TurnDegrees);
             var level = DeckAt(p.Centre) is var deck && deck >= 0 ? _decks[deck].Level : _heights.At(p.Centre.X, p.Centre.Z);
+
+            // What stands on a slope goes down into the ground all round: nobody below it looks or shoots in under it.
+            var low = deck >= 0 ? level : Low(p, ux, uz, level);
             Add(new Box
             {
                 Kind = BoxKind.Prop, Id = p.Id, Order = _boxes.Count, Centre = p.Centre, Ux = ux, Uz = uz, HalfLength = p.Width / 2,
-                HalfThickness = p.Depth / 2, Foot = 0, Height = p.Height, Matter = p.Matter, Base = level,
+                HalfThickness = p.Depth / 2, Foot = 0, Height = p.Height + level - low, Matter = p.Matter, Base = low, Round = p.Round,
             });
         }
+    }
+
+    /// <summary>The lowest ground under a thing and close about it.</summary>
+    private double Low(Prop p, double ux, double uz, double level)
+    {
+        double a = p.Width / 2 + CoverSizes.Reach, b = p.Depth / 2 + CoverSizes.Reach;
+        foreach (var along in new[] { -a, 0, a })
+            foreach (var across in new[] { -b, 0, b })
+                level = Math.Min(level, _heights.At(p.Centre.X + along * ux - across * uz, p.Centre.Z + along * uz + across * ux));
+        return level;
     }
 
     private void Run(BoxKind kind, string id, Point a, Point b, double thickness, double foot, double height, Matter matter, bool open, bool locked)
@@ -326,10 +341,11 @@ public sealed partial class Field
 
     private void Add(Box box) => _boxes.Add(box);
 
+    /// <summary>In every cell it is in reach of: whoever asks what is close to a place looks in that one cell.</summary>
     private void File(Box box)
     {
-        var rx = Math.Abs(box.Ux) * box.HalfLength + Math.Abs(box.Uz) * box.HalfThickness + 1.0;
-        var rz = Math.Abs(box.Uz) * box.HalfLength + Math.Abs(box.Ux) * box.HalfThickness + 1.0;
+        var rx = Math.Abs(box.Ux) * box.HalfLength + Math.Abs(box.Uz) * box.HalfThickness + CoverSizes.Reach;
+        var rz = Math.Abs(box.Uz) * box.HalfLength + Math.Abs(box.Ux) * box.HalfThickness + CoverSizes.Reach;
         for (var i = CellX(box.Centre.X - rx); i <= CellX(box.Centre.X + rx); i++)
         for (var j = CellZ(box.Centre.Z - rz); j <= CellZ(box.Centre.Z + rz); j++)
             (_cells[i + j * _cellsX] ??= new List<Box>()).Add(box);

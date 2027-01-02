@@ -61,12 +61,16 @@ public sealed partial class Battle
     private bool DuckingHelps(Running run, Soldier reactor, Danger danger)
         => danger == Danger.WillSee || (danger == Danger.Knows && SparedByDucking(reactor, run.WhereAt(run.Tick + Rules.Reactions.SurpriseDelay), run.Subject.Stance) >= Rules.Reactions.WorthDucking);
 
-    /// <summary>How much less of him shows from a hex when he crouches.</summary>
+    /// <summary>How much of the other's chance from a hex he takes away by crouching: nothing in the open, all of it if he is out of the line then.</summary>
     private double SparedByDucking(Soldier reactor, Where from, Stance theirs)
     {
         var known = FieldOf(reactor.Side);
         var leans = Leans(reactor);
-        return known.Exposure(from, theirs, reactor.Where, Stance.Standing, true, leans) - known.Exposure(from, theirs, reactor.Where, Stance.Crouching, true, leans);
+        var weapon = UsualWeapon(reactor.Side.Other());
+        double standing = Against(Stance.Standing), crouching = Against(Stance.Crouching);
+        return standing <= 0 ? 0 : Math.Max(0, 1 - crouching / standing);
+
+        double Against(Stance stance) => FirstRound(known, weapon, weapon.Mode("Standard") ?? weapon.Modes[0], 10, from, reactor.Where, stance, known.LookAt(from, theirs, reactor.Where, stance, true, leans), Metres(from, reactor.Where));
     }
 
 

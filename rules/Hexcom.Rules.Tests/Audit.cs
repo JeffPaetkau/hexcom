@@ -278,7 +278,7 @@ public sealed class Audit
                 LearnedBy.Sight => near < c.Blur + 1.1 && ((s.Side == Side.Player ? Glimpsed(Side.Player, c.Subject) : Glimpsed(s, c.Subject)) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
                 LearnedBy.Sound => near <= c.Blur + 1.5,
                 LearnedBy.Flash => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject) && near <= c.Blur + 1.5,
-                LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && f.Aimed == s.Id) && near <= c.Blur + 1.5,
+                LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && (f.Aimed == s.Id || s.Side == Side.Player && _battle.Everyone[f.Aimed].Side == Side.Player)) && near <= c.Blur + 1.5,
                 LearnedBy.Told => _battle.Everyone.Any(f => f.Side == s.Side && f != s && (_held[f.Id].Any(h => h.Subject == c.Subject && h.Place == c.Place)
                                       || _battle.View(s.Side).ContactsOf(f.Id).Any(h => h.Subject == c.Subject && (h.Place == c.Place || h.InView))))
                                   || fresh.OfType<ContactChanged>().Any(e => e.Subject == c.Subject && e.Observer != s.Id && e.Contact.Place == c.Place)

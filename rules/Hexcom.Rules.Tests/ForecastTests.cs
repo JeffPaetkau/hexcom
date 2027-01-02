@@ -78,7 +78,7 @@ public sealed class ForecastTests
         foreach (var quiet in new Order[] { new EndTurnOrder(), new StanceOrder(Stance.Crouching), new TurnOrder(0) }) Assert.Empty(unaware.Plan(quiet).Threats);
 
         // This one has shot at him, and there is nothing left to guess.
-        var battle = Seen(20, Alertness.Combat, new Wall("w", new(10, -30), new(10, -3), 3), new Wall("low", new(2, -3), new(2, 3), 1));
+        var battle = Seen(20, Alertness.Combat, new Wall("w", new(10, -30), new(10, -3), 3), new Wall("low", new(0.6, -3), new(0.6, 3), 1, Thickness: 0.2));
         battle.Commit(new EndTurnOrder());
         for (var i = 0; i < 400 && !battle.Log.OfType<ShotFired>().Any(s => s.Shooter == 1); i++)
         {
