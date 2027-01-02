@@ -189,6 +189,9 @@ public sealed partial class Intent : Node
 
     public string? HoverDoor { get; private set; }
 
+    /// <summary>For a picture, with <see cref="CursorAt"/>: the door that is pointed at.</summary>
+    public string? DoorAt { get; set; }
+
     /// <summary>The unbroken window he points at, or through, and stands before.</summary>
     public string? HoverPane { get; private set; }
 
@@ -726,6 +729,7 @@ public sealed partial class Intent : Node
         if (CursorAt is { } given)
         {
             Cursor = given;
+            HoverDoor = DoorAt;
             HoverUnit = _cast.Near(given)?.Id;
             Settle(given);
         }

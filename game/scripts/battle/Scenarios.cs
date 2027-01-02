@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors lifting core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
+    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors lifting gassed core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -78,6 +78,7 @@ public static class Scenarios
         "door-frag" => b => Ours(b) && b.Active!.Grenades > 0 && AtDoor(b, GrenadeKind.Frag) is not null,
         "door-smoke" => b => Ours(b) && b.Active!.Smokes > 0 && AtDoor(b, GrenadeKind.Smoke) is not null,
         // Before an unbroken window that he could break and climb through.
+        "gassed" => b => Ours(b) && Gassed(b) is not null,
         "pane" => b => Ours(b) && b.Site.Walls.Any(w => w.Matter == Matter.Glass && b.Plan(new WindowOrder(w.Id)).Allowed),
         "door-locked" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, null) is not null,
         "stopping" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player } && b.View(Side.Player).Pressing.Any(p => b.Everyone[p.Soldier].Side == Side.Hostile),
@@ -93,6 +94,9 @@ public static class Scenarios
 
     /// <summary>The action to have chosen once there, or null.</summary>
     public static string? Then(string name) => name switch { "aiming" or "mate" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", "knife" => "knife", "silenced" => "pistol", "gas" or "door-gas" => "gas", "door-frag" => "grenade", "door-smoke" => "smoke", _ => null };
+
+    /// <summary>A shut door in reach with gas behind it that he knows of.</summary>
+    public static Door? Gassed(Battle b) => b.Site.Doors.FirstOrDefault(d => b.Plan(new DoorOrder(d.Id)) is { Allowed: true, Door.Gas: not null });
 
     /// <summary>A door in reach where that can be thrown in, or a locked one for null.</summary>
     public static Door? AtDoor(Battle b, GrenadeKind? kind)
