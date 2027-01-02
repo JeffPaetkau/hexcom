@@ -1,7 +1,7 @@
 # Recorded movement: where it comes from
 
 What the soldiers do with their legs, hips, shoulders and heads is taken from recordings of people. `extract.py` reads the recordings below and writes
-`game/assets/soldiers/motion/motion.json` (strides, starts, stops, standing, ducking, kneeling). The recordings themselves are not in the repository.
+`game/assets/soldiers/motion/motion.json` (strides, starts, stops, standing, ducking, kneeling) and `throws.json`. The recordings themselves are not in the repository.
 
     <venv python> -I extract.py          # writes motion.json, says what it found
     <venv python> -I stick.py out.png file.bvh from to [frames] [bearing]     # the recording itself as a stick figure, to compare with
@@ -49,6 +49,33 @@ With Jeff's yes to about 25 clips of this kind from this place, into `E:/hexcom-
 | 90_16 | fall on face | 551121 | no longer used: how long a fall takes was compared with it |
 | 90_17 | banana peel slip | 458962 | looked at, not used |
 | 90_18 | rug pull fall | 301072 | no longer used, the same |
+
+## Fetched for the throw
+
+With Jeff's yes to 15 files, into `E:/hexcom-wt/material/mocap/cmu_throws` (outside every repository). All CMU, terms as above. What they are is said here as they look, not as the index has it.
+
+    <venv python> -I extract.py throws   # writes throws.json alone: `THROWS` in there says from when to when, and which way it goes
+
+| Trial | What is in it | Bytes | Used for |
+|---|---|---|---|
+| 111_33 | a throw with a step through | 1568927 | looked at, not used: the second best for far |
+| 113_24 | a throw with a step through | 842904 | looked at, not used: slow |
+| 124_01 | baseball pitch | 491121 | **throwing far, with a step** (2.78 to 4.35 s, leaves the hand at 3.63) |
+| 124_02 | baseball pitch | 997741 | looked at, not used: lower arm, same step |
+| 124_12 | underhand throws | 1121207 | **throwing underhand** (0.35 to 2.05 s, leaves the hand at 1.32) |
+| 124_13 | underhand pitch | 657464 | looked at, not used: a whole turn of the arm |
+| 141_10 | a loose throw | 390087 | looked at, not used |
+| 141_11 | a loose throw | 527003 | looked at, not used |
+| 143_20 | a throw with the left hand | 496267 | looked at, not used |
+| 143_22 | throws with the left hand | 827960 | looked at, not used |
+| 15_12 | many things one after the other, a throw among them | 6866829 | **throwing half far and from the knee** (26.55 to 28.25 s, leaves the hand at 27.42) |
+| 33_01 | throwing and catching a ball | 2051400 | looked at, not used: both boots side by side, out of the wrist |
+| 33_02 | throwing and catching a ball | 984730 | looked at, not used |
+| 34_01 | throwing and catching a ball | 2044414 | looked at, not used |
+| 34_02 | throwing and catching a ball | 980416 | looked at, not used |
+
+Taken: hips, chest, head and both arms, each by where it points. Made by hand in `Throwing.cs`: the grenade out of its pouch, the pin, the way back to the rifle and where the boots go; less than recorded there: how far he
+turns away and bends after it, and the step; more: he leans back and his arm goes higher, since a ball is thrown flat and a grenade is not.
 
 ## Already on this PC
 

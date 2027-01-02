@@ -112,6 +112,58 @@ public static class Recordings
         public float Seconds => (Body.Length - 1) * Every;
     }
 
+    /// <summary>An arm by where its parts point, in the chest's frame, which fits an arm of any length.</summary>
+    public readonly record struct Limb(Vector3 Upper, Vector3 Fore, Vector3 Fingers, Vector3 Palm)
+    {
+        public Limb Towards(in Limb o, float t) => new(Arc(Upper, o.Upper, t), Arc(Fore, o.Fore, t), Arc(Fingers, o.Fingers, t), Arc(Palm, o.Palm, t));
+
+        public Limb Turned(Quaternion by) => new(by * Upper, by * Fore, by * Fingers, by * Palm);
+
+        private static Vector3 Arc(Vector3 a, Vector3 b, float t)
+        {
+            a = a.Normalized(); b = b.Normalized();
+            return t <= 0 || a.Dot(b) > 0.9999f ? a.Lerp(b, t).Normalized() : a.Dot(b) < -0.999f ? a.Lerp(b + new Vector3(0.02f, 0.03f, 0.01f), t).Normalized() : a.Slerp(b, t);
+        }
+    }
+
+    /// <summary>A throw, whole: the body about where he stood and the way it goes, and both arms.</summary>
+    public sealed class Throw
+    {
+        public required string From { get; init; }
+        /// <summary>Seconds: between two pictures, and until it leaves the hand.</summary>
+        public float Every, Lets;
+        public BodyShift[] Body = null!;
+        /// <summary>Left, right.</summary>
+        public Limb[][] Arms = null!;
+        public float Seconds => (Body.Length - 1) * Every;
+
+        public (BodyShift Body, Limb Left, Limb Right) At(float time)
+        {
+            float x = Mathf.Clamp(time / Every, 0, Body.Length - 1.001f);
+            int i = (int)x;
+            return (BodyShift.Lerp(Body[i], Body[i + 1], x - i), Arms[0][i].Towards(Arms[0][i + 1], x - i), Arms[1][i].Towards(Arms[1][i + 1], x - i));
+        }
+    }
+
+    /// <summary>Over the arm with a step, over the arm with both boots where they are, underhand.</summary>
+    public static (Throw Far, Throw Half, Throw Under) Throws => Thrown.Value;
+    private static readonly Lazy<(Throw, Throw, Throw)> Thrown = new(() =>
+    {
+        using JsonDocument file = JsonDocument.Parse(FileAccess.GetFileAsString("res://assets/soldiers/motion/throws.json"));
+        Throw read(string kind)
+        {
+            JsonElement e = file.RootElement.GetProperty(kind);
+            static Vector3 at(float[] v, int i) => new(v[i], v[i + 1], v[i + 2]);
+            return new Throw
+            {
+                From = Name(e), Every = Number(e, "every"), Lets = Number(e, "lets"), Body = Shifts(e.GetProperty("body")),
+                Arms = e.GetProperty("arms").EnumerateArray().Select(Numbers).Select(a => Enumerable.Range(0, a.Length / 12).Select(i => new Limb(at(a, i * 12), at(a, i * 12 + 3), at(a, i * 12 + 6), at(a, i * 12 + 9))).ToArray()).ToArray(),
+            };
+        }
+
+        return (read("far"), read("half"), read("under"));
+    });
+
     public static float Sample(float[] v, float share)
     {
         float x = Mathf.Clamp(share, 0, 1) * (v.Length - 1);

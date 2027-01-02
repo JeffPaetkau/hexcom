@@ -4,8 +4,8 @@ using Godot;
 
 namespace Hexcom.Game.Soldiers;
 
-/// <summary>How far and from where: over the arm with all of him behind it, underhand, or from his knee.</summary>
-internal enum ThrowKind { Long, Toss, Knee }
+/// <summary>How far and from where: over the arm with a step and all of him behind it, over the arm with both boots where they are, underhand.</summary>
+internal enum ThrowKind { Long, Half, Toss }
 
 /// <summary>A value that passes through its keys without stopping at them: its speed has no jump anywhere.</summary>
 internal sealed class Track
@@ -85,18 +85,29 @@ internal sealed class ArmTrack
         return Key(at, upper, fore - upper * fore.Dot(upper), palm, Mathf.RadToDeg(upper.AngleTo(fore)), wrist, open, still);
     }
 
-    public void Shape(float t, ref Pose p)
+    /// <summary>Where its parts point then, and how open the hand is.</summary>
+    public (Recordings.Limb Limb, float Open) At(float t)
     {
         Vector3 upper = _upper.At(t).Normalized(), bend = _bend.At(t), much = _much.At(t);
         bend = (bend - upper * bend.Dot(upper)).Normalized();
         float elbow = Mathf.DegToRad(Mathf.Clamp(much.X, 4, 140));
         Vector3 fore = upper * Mathf.Cos(elbow) + bend * Mathf.Sin(elbow);
-        Quaternion turn = Turned(fore, _palm.At(t), Mathf.Clamp(much.Y, -50, 50));
-        Vector3 arm = upper * Upper + fore * Lower, from = Shoulder;
-        for (int i = 0; i < 4; i++) from = Along(from + arm);
+        Basis hand = new(Turned(fore, _palm.At(t), Mathf.Clamp(much.Y, -50, 50)));
+        return (new(upper, fore, hand.X, hand.Z), Mathf.Clamp(much.Z, 0, 1));
+    }
+
+    /// <summary>An arm whose parts point like that: the hand is where that brings it, and no wrist is bent further than one goes.</summary>
+    public void Put(in Recordings.Limb limb, float open, ref Pose p)
+    {
+        Vector3 fingers = limb.Fingers.Normalized(), fore = limb.Fore.Normalized();
+        float bent = fore.AngleTo(fingers), most = Mathf.DegToRad(48);
+        if (bent > most) fingers = fore.Slerp(fingers, most / bent);
+        Quaternion turn = Pose.Palm(fingers, limb.Palm);
+        // Once and not until it comes out even: across his chest that has two answers, and he would go from one to the other in a frame.
+        Vector3 arm = limb.Upper * Upper + fore * Lower, from = Along(Shoulder + arm);
         Vector3 at = from + arm + Off(turn);
-        if (_right) (p.RightHand, p.RightTurn, p.RightElbow, p.RightOpen) = (at, turn, upper, Mathf.Clamp(much.Z, 0, 1));
-        else (p.LeftHand, p.LeftTurn, p.LeftElbow, p.LeftOpen) = (at, turn, upper, Mathf.Clamp(much.Z, 0, 1));
+        if (_right) (p.RightHand, p.RightTurn, p.RightElbow, p.RightOpen) = (at, turn, limb.Upper, open);
+        else (p.LeftHand, p.LeftTurn, p.LeftElbow, p.LeftOpen) = (at, turn, limb.Upper, open);
     }
 
     private static Quaternion Turned(Vector3 fore, Vector3 palm, float wrist)
@@ -115,8 +126,9 @@ internal sealed class ArmTrack
 }
 
 /// <summary>
-/// A grenade: the rifle down on its sling, the grenade out of its pouch, both hands together before his chest and the pin drawn, back over the rear boot with the
-/// other arm out at the target, and through hip, chest, elbow and wrist one after another. He follows it by a step and goes down, both hands to the rifle again.
+/// A grenade: the rifle down on its sling, the grenade out of its pouch, both hands together before his chest and the pin drawn as they part; from there to the end
+/// of the follow-through it is a throw somebody made, <see cref="Recordings.Throws"/>; and both hands to the rifle again. What is a ball player's and no soldier's is
+/// less here: how far he turns away from it, how long the step is, how deep he bends after it.
 /// </summary>
 internal sealed class Throwing : Motion
 {
@@ -124,12 +136,19 @@ internal sealed class Throwing : Motion
     private readonly Vector3 _toward;
     private readonly Color _shell;
     private readonly bool _kneels;
-    private readonly Track _pelvis = new(), _hip = new(), _chest = new(), _head = new();
+    private readonly float _rises;
+    private readonly Vector3 _room;
+    private readonly Recordings.Throw _thrown;
     private readonly ArmTrack _right = new(true), _left = new(false);
+    private readonly Track _ready = new(), _look = new();
     private readonly List<(float At, Action<Soldier> Do)> _events = new();
     private int _fired;
     private float _rate;
     private readonly float _swing;
+
+    /// <summary>When the recorded man takes over, and where in his time; until when he is followed.</summary>
+    private const float From = 0.45f;
+    private readonly float _since, _until;
 
     /// <summary>When it leaves his hand, and when he is done, in seconds.</summary>
     public float Leaves { get; }
@@ -137,114 +156,79 @@ internal sealed class Throwing : Motion
     public float Over { get; }
 
     /// <param name="fast">How fast it has to leave his hand, m/s: the swing is as quick as that wants.</param>
+    /// <param name="room">How far it is to whatever stands at his right, at his left and behind him, as high as his arms go.</param>
     /// <param name="over">What he kneels behind he throws over: he comes up off his heel for it.</param>
-    public Throwing(ThrowKind kind, Vector3 toward, float fast, bool kneels, bool over, Color shell)
+    public Throwing(ThrowKind kind, Vector3 toward, float fast, bool kneels, bool over, Vector3 room, Color shell)
     {
-        (_kind, _toward, _kneels, _shell) = (kind, toward, kneels, shell);
-        (Leaves, Over) = kind == ThrowKind.Toss ? (1.32f, 2.05f) : (1.375f, 2.25f);
-        Ready();
-        if (kind == ThrowKind.Toss) Underhand(); else Overarm(over ? 0.15f : 0);
-        _swing = Mathf.Clamp(fast / (kind == ThrowKind.Toss ? 7.3f : 13.2f), 0.6f, 1.3f);
-        On(0.38f, s => s.ShowGrenade(_shell));
+        // What is left of an arm's length beside the shoulder that has to stay out of the wall.
+        _room = new Vector3(Of(room.X, 0.30f), Of(room.Y, 0.30f), Of(room.Z, 0.22f));
+        static float Of(float far, float from) => far > 0.99f ? 1 : Mathf.Clamp((far - from) / 0.62f, 0.15f, 1);
+        (_kind, _toward, _kneels, _shell, _rises) = (kind, toward, kneels, shell, over ? 0.15f : 0);
+        (_thrown, _since, float after, float early) = kind switch
+        {
+            ThrowKind.Long => (Recordings.Throws.Far, 0, 0.44f, -0.055f), ThrowKind.Half => (Recordings.Throws.Half, 0.04f, 0.40f, -0.035f), _ => (Recordings.Throws.Under, 0.16f, 0.34f, 0),
+        };
+        Leaves = From + _thrown.Lets - early - _since; _until = Leaves + after; Over = _until + 0.44f;
+        Hands();
+        _swing = Mathf.Clamp(fast / (kind switch { ThrowKind.Long => 12f, ThrowKind.Half => 8f, _ => 6f }), 0.8f, 1.25f);
+        On(0.28f, s => s.ShowGrenade(_shell));
         On(Leaves, s => { s.ShowGrenade(null); s.LetGo(_toward, 1); });
+        if (!_kneels) Steps();
     }
 
     private void On(float at, Action<Soldier> what) => _events.Add((at, what));
 
-    private static readonly Vector3 In = Vector3.Left, Ahead = Vector3.Forward;
+    private static readonly Vector3 In = Vector3.Left;
 
-    /// <summary>What is the same for all: out of the pouch, up to his chest, the pin.</summary>
-    private void Ready()
+    /// <summary>What no recording has: out of the pouch, up to his chest, a finger through the ring; and at the end to the rifle that hangs before him.</summary>
+    private void Hands()
     {
         Vector3 outward = new(0.75f, -0.35f, 0.75f), low = new(0.55f, -0.95f, 0.15f), lowL = new(-0.6f, -0.9f, 0.1f);
+        float back = _until + 0.10f;
         _right.Reach(0, new(0.225f, -0.40f, -0.13f), outward, In, 6, 0.5f)
-            .Reach(0.28f, new(0.215f, -0.455f, -0.10f), outward, In, 14, 0.62f, true).Reach(0.40f, new(0.215f, -0.445f, -0.10f), outward, In, 18, 0.24f, true)
-            .Reach(0.62f, new(0.045f, -0.185f, -0.335f), low, new(-0.85f, 0.15f, 0.5f), 12, 0.24f, true)
-            .Reach(0.80f, new(0.075f, -0.180f, -0.330f), low, new(-0.85f, 0.15f, 0.5f), 12, 0.24f);
-        _left.Reach(0, new(-0.05f, -0.33f, -0.32f), lowL, new(0.7f, 0.1f, 0.7f), 5, 0.4f, true).Reach(0.36f, new(-0.05f, -0.33f, -0.32f), lowL, new(0.7f, 0.1f, 0.7f), 5, 0.4f)
-            .Reach(0.60f, new(-0.045f, -0.135f, -0.350f), lowL, new(0.85f, -0.35f, 0.4f), 14, 0.35f, true).Reach(0.68f, new(-0.045f, -0.135f, -0.350f), lowL, new(0.85f, -0.35f, 0.4f), 14, 0.15f, true)
-            .Reach(0.82f, new(-0.250f, -0.095f, -0.345f), lowL, new(0.85f, -0.35f, 0.4f), 6, 0.15f);
-        float k = _kneels ? 0.5f : 1;
-        _pelvis.Key(0, 0, -0.01f, 0).Key(0.40f, 0.01f * k, -0.03f * k, 0.01f * k).Key(0.78f, 0.015f * k, -0.03f * k, 0.02f * k);
-        _hip.Key(0, 4, -5, 0).Key(0.40f, 5, -8, 1).Key(0.78f, 4, -11, 1);
-        _chest.Key(0, 9, -5, 1).Key(0.38f, 14, -10, 3).Key(0.62f, 12, -8, 1).Key(0.78f, 9, -13, 1);
-        // Down at what he takes, at the pin, and then at the place and nowhere else.
-        _head.Key(0, 8, 0, 0).Key(0.26f, 20, -12, 0).Key(0.58f, 25, 0, 0).Key(0.72f, 21, 0, 0).Key(0.92f, -1, 0, 0);
+            .Reach(0.23f, new(0.215f, -0.455f, -0.10f), outward, In, 14, 0.62f, true).Reach(0.30f, new(0.215f, -0.440f, -0.11f), outward, In, 18, 0.24f)
+            .Reach(0.49f, new(0.045f, -0.185f, -0.335f), low, new(-0.85f, 0.15f, 0.5f), 12, 0.24f).Reach(0.66f, new(0.075f, -0.180f, -0.330f), low, new(-0.85f, 0.15f, 0.5f), 12, 0.24f, true)
+            .Reach(back, new(0.10f, -0.27f, -0.27f), new(0.5f, -1, 0.3f), new(-0.8f, 0, 0.5f), 4, 0.35f, true);
+        _left.Reach(0, new(-0.05f, -0.33f, -0.32f), lowL, new(0.7f, 0.1f, 0.7f), 5, 0.4f, true).Reach(0.26f, new(-0.05f, -0.33f, -0.32f), lowL, new(0.7f, 0.1f, 0.7f), 5, 0.4f)
+            .Reach(0.47f, new(-0.045f, -0.135f, -0.350f), lowL, new(0.85f, -0.35f, 0.4f), 14, 0.35f, true).Reach(0.53f, new(-0.050f, -0.135f, -0.350f), lowL, new(0.85f, -0.35f, 0.4f), 14, 0.15f)
+            .Reach(0.67f, new(-0.230f, -0.105f, -0.345f), lowL, new(0.85f, -0.35f, 0.4f), 6, 0.15f, true)
+            .Reach(back, new(-0.05f, -0.28f, -0.34f), new(-0.6f, -0.9f, 0.1f), new(0.7f, 0.1f, 0.7f), 5, 0.4f, true);
+        // His chest over what his hands do; and his eyes down at what he takes, at the pin, and then at the place and nowhere else.
+        _ready.Key(0, 9, -5, 1).Key(0.27f, 14, -12, 3).Key(0.48f, 12, -14, 1).Key(0.70f, 9, -20, 1);
+        _look.Key(0, 8, 0, 0).Key(0.20f, 20, -12, 0).Key(0.45f, 24, 0, 0).Key(0.55f, 20, 0, 0).Key(0.75f, 0, 0, 0);
     }
 
-    private void Overarm(float rises)
+    /// <summary>When the boot of the recorded man is down, his weight is on it: it is lifted so much earlier here.</summary>
+    private void Steps()
     {
-        bool knee = _kneels;
-        float turns = knee ? 0.8f : 1, down = knee ? 0.3f : 1, moves = knee ? 0.45f : 1;
-        void Pelvis(float at, float x, float y, float z, float up = 0) => _pelvis.Key(at, x * moves, y * down + up * rises, z * moves);
-        void Hip(float at, float fore, float left, float lean) => _hip.Key(at, fore, left * turns * (knee ? 0.7f : 1), lean);
-        void Chest(float at, float fore, float left, float lean) => _chest.Key(at, fore, left * turns, lean);
+        switch (_kind)
+        {
+            case ThrowKind.Long:
+                Vector3 back = new(0.17f, -62, 0.14f), ahead = new(-0.13f, 2, -0.60f);
+                On(0.30f, s => s.Brace = (new(-0.14f, -14, -0.14f), back, 0));
+                On(Leaves - 0.44f, s => s.Brace = (ahead, back, 14));
+                On(Leaves - 0.10f, s => s.Brace = (ahead, back, 46));
+                // What is left of it he catches with the other boot, and comes back to where he stood.
+                On(Leaves + 0.14f, s => s.Brace = (ahead, new(0.17f, -16, -0.34f), 6));
+                break;
+            case ThrowKind.Half:
+                On(0.36f, s => s.Brace = (new(-0.15f, 0, -0.27f), new(0.18f, -42, 0.16f), 0));
+                On(Leaves - 0.12f, s => s.Brace = (new(-0.15f, 0, -0.27f), new(0.18f, -42, 0.16f), 26));
+                break;
+            default:
+                On(0.52f, s => s.Brace = (new(-0.15f, 3, -0.36f), new(0.18f, -30, 0.13f), 4));
+                On(Leaves - 0.10f, s => s.Brace = (new(-0.15f, 3, -0.36f), new(0.18f, -30, 0.13f), 22));
+                break;
+        }
 
-        Pelvis(1.06f, 0.048f, -0.07f, 0.12f, 0.3f); Pelvis(1.18f, 0.045f, -0.095f, 0.063f, 0.8f); Pelvis(1.30f, -0.10f, -0.125f, -0.168f, 1); Pelvis(1.41f, -0.095f, -0.115f, -0.254f, 1);
-        Pelvis(1.60f, -0.03f, -0.15f, -0.32f, 0.3f); Pelvis(1.86f, -0.01f, -0.25f, -0.20f); Pelvis(2.25f, 0, -0.14f, -0.02f);
-        // The hip goes first, the chest after it, the arm last: that is where the speed comes from.
-        Hip(1.02f, -2, -29, 4); Hip(1.14f, -3, -31, 4); Hip(1.24f, 0, -15, 3); Hip(1.33f, 6, 7, 1); Hip(1.42f, 12, 19, 0); Hip(1.60f, 18, 25, 0); Hip(1.86f, 15, 8, 0); Hip(2.25f, 9, 0, 0);
-        Chest(1.04f, -10, -44, 8); Chest(1.18f, -12, -39, 9); Chest(1.28f, -16, -11, 7); Chest(1.35f, -22, 16, 3); Chest(1.42f, -7, 10, -2); Chest(1.60f, 33, 31, -6); Chest(1.86f, 32, 12, -2); Chest(2.25f, 18, 0, 0);
-        _head.Key(1.18f, -4, 3, 0).Key(1.42f, 3, 0, 0).Key(1.62f, 8, 0, 0).Key(1.88f, 14, 0, 0).Key(2.25f, 8, 0, 0);
-
-        // Worked out so that the hand gets faster all the way to the release, goes at the target there, and passes well clear of whoever looks over his shoulder.
-        _right.Key(0.95f, new(0.43f, -0.88f, 0.22f), new(0.49f, 0.01f, -0.87f), new(-0.9f, 0.1f, -0.3f), 84, 4, 0.24f)
-            .Key(1.08f, new(0.75f, -0.65f, 0.12f), new(0.62f, 0.62f, -0.49f), new(-0.45f, 0.1f, -0.9f), 91, -4, 0.24f)
-            .Key(1.19f, new(0.74f, -0.64f, 0.21f), new(0.44f, 0.69f, 0.58f), new(-0.10f, 0.35f, -1), 101, -18, 0.24f)
-            .Key(1.285f, new(0.98f, 0.18f, 0.04f), new(-0.09f, 0.26f, 0.96f), new(0, 0.90f, -0.40f), 92, -32, 0.24f)
-            .Key(1.345f, new(0.87f, 0.47f, 0.12f), new(-0.44f, 0.68f, 0.58f), new(0, 0.50f, -0.87f), 72, -30, 0.36f)
-            .Key(1.40f, new(0.79f, 0.50f, -0.36f), new(-0.32f, 0.84f, 0.44f), new(0, -0.10f, -0.99f), 37, -6, 0.55f)
-            .Key(1.47f, new(0.54f, 0.10f, -0.84f), new(-0.74f, 0.53f, -0.41f), new(-0.25f, -0.95f, -0.10f), 20, 24, 0.80f)
-            .Key(1.62f, new(-0.08f, -0.62f, -0.78f), new(-0.85f, -0.30f, 0.10f), new(-0.20f, -0.25f, 0.95f), 42, 16, 0.60f)
-            .Key(1.84f, new(0.15f, -0.88f, -0.45f), new(-0.45f, 0.35f, -0.82f), new(-0.85f, -0.10f, 0.45f), 80, 6, 0.45f)
-            .Reach(2.10f, new(0.10f, -0.27f, -0.27f), new(0.5f, -1, 0.3f), new(-0.8f, 0, 0.5f), 4, 0.35f);
-        _left.Key(1.06f, new(-0.34f, -0.24f, -0.92f), new(0.2f, 0.7f, 0), new(0.35f, -0.92f, 0.1f), 16, -6, 0.8f).Key(1.20f, new(-0.38f, -0.22f, -0.91f), new(0.2f, 0.7f, 0), new(0.35f, -0.92f, 0.1f), 16, -4, 0.8f)
-            .Key(1.32f, new(-0.66f, -0.38f, -0.64f), new(0.3f, 0.3f, -0.9f), new(0.7f, -0.7f, 0.1f), 72, 0, 0.6f)
-            .Key(1.44f, new(-0.66f, -0.74f, -0.05f), new(0.4f, 0.2f, -0.9f), new(0.85f, -0.4f, 0.2f), 104, 4, 0.5f)
-            .Key(1.70f, new(-0.50f, -0.85f, -0.05f), new(0.5f, 0.2f, -0.9f), new(0.8f, 0, 0.5f), 92, 4, 0.45f)
-            .Reach(2.05f, new(-0.05f, -0.28f, -0.34f), new(-0.6f, -0.9f, 0.1f), new(0.7f, 0.1f, 0.7f), 5, 0.4f);
-        if (_kneels) return;
-        Vector3 back = new(0.19f, -50, 0.22f), ahead = new(-0.15f, 3, -0.58f);
-        On(0.80f, s => s.Brace = (new(-0.16f, 4, -0.30f), back, 0));
-        On(1.02f, s => s.Brace = (ahead, back, 12));
-        On(1.34f, s => s.Brace = (ahead, back, 50));
-        // One step after it, so as not to fall over it, and back to where he stood.
-        On(1.50f, s => s.Brace = (ahead, new(0.16f, -14, -0.22f), 8));
-        On(1.92f, s => s.Brace = null);
-    }
-
-    private void Underhand()
-    {
-        float down = _kneels ? 0.25f : 1, moves = _kneels ? 0.4f : 1;
-        void Pelvis(float at, float x, float y, float z) => _pelvis.Key(at, x * moves, y * down, z * moves);
-        Pelvis(1.03f, 0.03f, -0.09f, 0.05f); Pelvis(1.18f, 0.01f, -0.115f, -0.03f); Pelvis(1.32f, -0.01f, -0.104f, -0.12f); Pelvis(1.50f, -0.01f, -0.046f, -0.13f); Pelvis(2.05f, 0, -0.03f, 0);
-        _hip.Key(1.03f, 8, -17, 2).Key(1.18f, 11, -7, 1).Key(1.32f, 9, 5, 0).Key(1.50f, 7, 8, 0).Key(2.05f, 4, 0, 0);
-        _chest.Key(1.03f, 17, -23, 4).Key(1.18f, 22, -11, 3).Key(1.32f, 14, 5, 0).Key(1.50f, 7, 10, -1).Key(2.05f, 10, 0, 0);
-        _head.Key(1.18f, 1, 0, 0).Key(1.32f, 0, 0, 0).Key(1.60f, 1, 0, 0).Key(2.05f, 4, 0, 0);
-        // Worked out as the other: faster all the way from behind him to the release, and up there as steeply as a short lob goes.
-        _right.Key(0.89f, new(0.34f, -0.92f, 0.18f), new(0.12f, -0.15f, -0.98f), new(-0.8f, 0, -0.6f), 50, 2, 0.24f)
-            .Key(1.01f, new(0.22f, -0.91f, 0.36f), new(-0.18f, -0.40f, -0.90f), new(-0.35f, -0.35f, -0.85f), 30, -8, 0.24f)
-            .Key(1.17f, new(0.01f, -1, -0.01f), new(0.18f, 0.01f, -0.98f), new(-0.20f, 0.05f, -1), 18, -18, 0.24f)
-            .Key(1.26f, new(0.03f, -0.90f, -0.44f), new(-0.29f, 0.41f, -0.86f), new(-0.10f, 0.40f, -0.90f), 12, -14, 0.24f)
-            .Key(1.32f, new(0.17f, -0.75f, -0.64f), new(-0.10f, 0.64f, -0.76f), new(-0.05f, 0.65f, -0.75f), 28, 0, 0.60f)
-            .Key(1.40f, new(0.16f, -0.33f, -0.93f), new(0.19f, 0.93f, -0.30f), new(-0.10f, 0.92f, -0.35f), 41, 10, 0.80f)
-            .Key(1.50f, new(0.03f, -0.22f, -0.98f), new(0, 0.98f, -0.22f), new(-0.20f, 0.95f, -0.20f), 42, 12, 0.75f)
-            .Key(1.64f, new(0.15f, -0.62f, -0.77f), new(-0.31f, 0.71f, -0.63f), new(-0.6f, 0.5f, 0.3f), 66, 6, 0.50f)
-            .Reach(1.90f, new(0.10f, -0.27f, -0.27f), new(0.5f, -1, 0.3f), new(-0.8f, 0, 0.5f), 4, 0.35f);
-        _left.Key(1.05f, new(-0.42f, -0.62f, -0.66f), new(0.35f, 0.5f, -0.7f), new(0.7f, -0.6f, 0.2f), 62, 0, 0.55f)
-            .Key(1.32f, new(-0.52f, -0.82f, -0.18f), new(0.45f, 0.3f, -0.85f), new(0.85f, -0.4f, 0.2f), 88, 2, 0.5f)
-            .Reach(1.80f, new(-0.05f, -0.30f, -0.33f), new(-0.6f, -0.9f, 0.1f), new(0.7f, 0.1f, 0.7f), 5, 0.4f);
-        if (_kneels) return;
-        On(0.98f, s => s.Brace = (new(-0.15f, 3, -0.50f), new(0.19f, -30, 0.12f), 14));
-        On(1.32f, s => s.Brace = (new(-0.15f, 3, -0.50f), new(0.19f, -30, 0.12f), 30));
-        On(1.62f, s => s.Brace = null);
+        On(_until + 0.06f, s => s.Brace = null);
     }
 
     public override bool Step(Soldier s, float dt)
     {
         if (_rate == 0) _rate = s.AboutOne(0.04f);
         // Only the swing is quicker or slower; the rest takes what it takes.
-        Time += dt * _rate * Mathf.Lerp(1, _swing, Mathf.SmoothStep(1.0f, 1.22f, Time) * (1 - Mathf.SmoothStep(Leaves + 0.04f, Leaves + 0.24f, Time)));
+        Time += dt * _rate * Mathf.Lerp(1, _swing, Mathf.SmoothStep(Leaves - 0.34f, Leaves - 0.12f, Time) * (1 - Mathf.SmoothStep(Leaves + 0.04f, Leaves + 0.24f, Time)));
         while (_fired < _events.Count && Due() is var next && _events[next].At <= Time) { Action<Soldier> what = _events[next].Do; (_events[next], _events[_fired]) = (_events[_fired], _events[next]); _fired++; what(s); }
         return Time >= Over;
     }
@@ -259,17 +243,61 @@ internal sealed class Throwing : Motion
 
     public override void Shape(Soldier s, ref Pose p)
     {
-        float t = Time, counts = Mathf.SmoothStep(0, 0.24f, t) * (1 - Mathf.SmoothStep(Over - 0.42f, Over, t));
+        float t = Time, counts = Mathf.SmoothStep(0, 0.22f, t) * (1 - Mathf.SmoothStep(Over - 0.40f, Over, t));
         if (counts <= 0) return;
         Pose q = p;
         q.Aiming = 0; q.Slung = 0; q.LeftSlide = Vector3.Zero;
-        q.Pelvis += _pelvis.At(t); q.Hip = _hip.At(t); q.Chest = _chest.At(t); q.Head = _head.At(t);
+        float his = Mathf.SmoothStep(From + 0.02f, From + 0.30f, t), arms = Mathf.SmoothStep(From, From + 0.36f, t) * (1 - Mathf.SmoothStep(_until - 0.20f, _until + 0.12f, t));
+        (BodyShift body, Recordings.Limb left, Recordings.Limb right) = _thrown.At(t - From + _since);
+        BodyShift began = _thrown.Body[0];
+
+        // How much of it is his. A grenade goes up and far, a ball goes down and flat: he leans back from it and his arm goes the higher way.
+        bool far = _kind == ThrowKind.Long, under = _kind == ThrowKind.Toss;
+        float knee = _kneels ? 0.55f : 1, hip = (far ? 0.62f : 0.9f) * knee, chest = (far ? 0.72f : 0.85f) * (_kneels ? 0.85f : 1);
+        float near = Mathf.SmoothStep(Leaves - 0.34f, Leaves - 0.06f, t) * (1 - Mathf.SmoothStep(Leaves + 0.03f, Leaves + 0.26f, t)), after = Mathf.SmoothStep(Leaves, Leaves + 0.2f, t);
+        float up = under ? 0 : near;
+        Vector3 went = body.Place - began.Place;
+        float deep = under ? -0.05f : far ? -0.06f : -0.05f, shifts = far || _kneels ? 0 : Mathf.Lerp(0.05f, -0.11f, Mathf.SmoothStep(Leaves - 0.32f, Leaves + 0.08f, t));
+        q.Pelvis += new Vector3(went.X * (far ? 0.35f : 0.8f), (Mathf.Min(0, went.Y) * (far ? 0.9f : 1) + deep), went.Z * (far ? 0.56f : 0.8f) + shifts) * his * (_kneels ? 0.4f : 1) + Vector3.Up * (_rises * his);
+        q.Hip = Vector3.Zero.Lerp(new(Mathf.Lerp(body.Hip.X * 0.6f, body.Hip.X * 0.5f, after), body.Hip.Y * hip, body.Hip.Z * 0.6f), his) + new Vector3(4, -6, 0) * (1 - his);
+        Vector3 turned = new(body.Chest.X * Mathf.Lerp(1, far ? 0.6f : 0.9f, after) - 13 * up, body.Chest.Y * Mathf.Lerp(chest, chest * 0.7f, after), body.Chest.Z * (far ? 0.8f : 0.35f));
+        q.Chest = _ready.At(t).Lerp(turned, his);
+        q.Head = _look.At(t).Lerp(new(Mathf.Clamp(body.Head.X * 0.4f, -4, 10), body.Head.Y * 0.2f, body.Head.Z * 0.4f), his);
         Hangs(ref q);
-        _right.Shape(t, ref q); _left.Shape(t, ref q);
+
+        // The arm he points with points at the place still, though he turns less far from it.
+        if (far) left = left.Turned(new Quaternion(Vector3.Back, Mathf.DegToRad(12)));
+        left = left.Turned(new Quaternion(Vector3.Up, Mathf.DegToRad(body.Chest.Y - turned.Y) * 0.7f));
+        right = right.Turned(new Quaternion(Vector3.Right, Mathf.DegToRad(18 * up)));
+        if (_room != Vector3.One)
+        {
+            Basis faces = Rig.Turn(0, turned.Y, 0);
+            left = Within(left, faces); right = Within(right, faces);
+        }
+
+        (Recordings.Limb r, float openR) = _right.At(t); (Recordings.Limb l, float openL) = _left.At(t);
+        float lets = Mathf.SmoothStep(Leaves - 0.03f, Leaves + 0.06f, t);
+        _right.Put(r.Towards(right, arms), Mathf.Lerp(openR, Mathf.Lerp(0.24f, 0.62f, lets), arms), ref q);
+        _left.Put(l.Towards(left, arms), Mathf.Lerp(openL, 0.5f, arms), ref q);
         q.RightOn = 0; q.Supple = 1;
         // His left steadies the rifle until the other hand has what it went for.
-        q.LeftOn = 1 - Mathf.SmoothStep(0.30f, 0.48f, t);
+        q.LeftOn = 1 - Mathf.SmoothStep(0.22f, 0.38f, t);
         p = Pose.Lerp(p, q, counts);
+    }
+
+    /// <summary>An arm that has a wall beside it or behind it goes up before the wall.</summary>
+    private Recordings.Limb Within(in Recordings.Limb limb, Basis faces)
+    {
+        return new(Keep(limb.Upper), Keep(limb.Fore), limb.Fingers, limb.Palm);
+
+        Vector3 Keep(Vector3 v)
+        {
+            v = faces * v;
+            float x = Soft(v.X, v.X > 0 ? _room.X : _room.Y), z = v.Z > 0 ? Soft(v.Z, _room.Z) : v.Z;
+            return faces.Transposed() * new Vector3(x, v.Y + Mathf.Abs(v.X - x) + v.Z - z, z).Normalized();
+        }
+
+        static float Soft(float v, float most) => most >= 1 ? v : most * (float)Math.Tanh(v / most);
     }
 
     /// <summary>On its sling: plumb from his shoulders whichever way he bends, and turning with him only half as far as his chest.</summary>
