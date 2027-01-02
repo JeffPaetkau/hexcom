@@ -237,7 +237,7 @@ internal sealed class SoldierBody
 
     private static readonly StringName StandsName = "stands";
     private readonly Soldier? _owner;
-    private bool _hovered;
+    private bool _hovered, _whole = true;
     private Color? _through;
 
     /// <summary>How he shows through what he is behind; null for not at all. Only while he is a solid man.</summary>
@@ -248,10 +248,11 @@ internal sealed class SoldierBody
         foreach (MeshInstance3D m in Parts) if (tint is { } c) m.SetInstanceShaderParameter("through", c);
     }
 
+    /// <summary>The line round him is his own shape, swollen, of which his depth hides all but the margin. While he fades he has no depth, and it would stand before him as a white shell.</summary>
     private void Overlay()
     {
-        bool solid = Mode == SoldierHighlight.None;
-        Material? over = !solid ? null : _through != null ? Seen(_hovered) : _hovered ? Shader("rim") : null;
+        bool solid = Mode == SoldierHighlight.None, line = _hovered && _whole;
+        Material? over = !solid ? null : _through != null ? Seen(line) : line ? Shader("rim") : null;
         foreach (MeshInstance3D m in Parts) m.MaterialOverlay = over;
     }
 
@@ -304,6 +305,7 @@ internal sealed class SoldierBody
         _shown = Mathf.Min(1, _shown + _shownRate * dt);
         float t = 1 - _fade * _shown;
         foreach (MeshInstance3D m in Parts) { m.Transparency = t; m.Visible = t < 0.999f; }
+        if (_whole != t <= 0) { _whole = t <= 0; Overlay(); }
         // The dark under him does not take part in the fading, and may not stay behind to tell where he is.
         _under.Visible = Mode == SoldierHighlight.None && t < 0.5f;
         _morgan?.ShowFine(Mode == SoldierHighlight.None, t);
