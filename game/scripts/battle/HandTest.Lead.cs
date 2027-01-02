@@ -119,7 +119,7 @@ public sealed partial class HandTest
                 for (var i = 1; i <= int.Parse(w[2]); i++) { _pictures.Save(this, Path.Combine(folder, $"{w[1]}-{i:000}.png"), ""); await Frames(w.Length > 3 ? int.Parse(w[3]) : 2); }
                 break;
             case "say": Screen(say); break;
-            case "bar": say("bar: " + string.Join("; ", _hud.State.Actions.Select(a => $"{a.Id} {a.Name} {a.Cost}{(a.Refusal is null ? "" : " NO: " + a.Refusal)}"))); break;
+            case "bar": say("bar: " + string.Join("; ", _hud.State.Actions.Select(a => $"{a.Id} {a.Name}{(a.Pace is { } p ? $" ({p})" : "")} {a.Cost}{(a.Refusal is null ? "" : " NO: " + a.Refusal)}"))); break;
             case "map": Map(w[1].Split(',').Select(int.Parse).ToArray(), say); break;
             case "log":
                 foreach (var e in _referee.View.EventsFrom(_toldUpTo)) say($"  {e.GetType().Name} {e}");

@@ -267,9 +267,10 @@ public class MindsBehaviourTests
             var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gap" : "rear");
             var words = play.Battle.Log.OfType<WordPassed>().Where(w => w.Topic == Topic.CoreGone).ToList();
             called += words.Count;
-            foreach (var after in play.Hostile.Trace.Thoughts.Where(t => t.Reason.StartsWith("after whoever has the core", StringComparison.Ordinal)))
+            foreach (var after in play.Hostile.Trace.Thoughts.Where(t => t.Reason.StartsWith("after whoever has the core", StringComparison.Ordinal) || t.Reason.Contains("the core is gone: to the way out", StringComparison.Ordinal)))
                 Assert.True(play.Hostile.Trace.Plans.Any(p => p.At <= after.At && p.Words == $"{after.Name} sees that the core is gone")
-                            || play.Battle.Log.Take(after.At).OfType<WordPassed>().Any(w => w.Topic == Topic.CoreGone && w.Reached.Contains(after.Soldier)), $"seed {seed}: who told {after.Name}?");
+                            || play.Battle.Log.Take(after.At).OfType<RelaySilent>().Any(r => r.Noticed.Contains(after.Soldier))
+                            || play.Battle.Log.Take(after.At).OfType<WordPassed>().Any(w => w.Topic == Topic.CoreGone && (w.Reached.Contains(after.Soldier) || (w.Channel == Channel.Radio && play.Battle.Everyone[after.Soldier].Name is "Sgt. Kovar" or "Pell" or "Anders"))), $"seed {seed}: who told {after.Name}?");
             foreach (var plan in play.Hostile.Trace.Thoughts.Where(t => t.Reason.Contains("sending", StringComparison.Ordinal)))
                 Assert.Contains(play.Battle.Log.Take(plan.At).OfType<WordPassed>(), w => w.Topic == Topic.Orders && w.Caller == plan.Soldier);
         }
@@ -383,7 +384,7 @@ public class MindsBehaviourTests
     public void Whoever_keeps_the_core_does_it_by_a_habit_that_can_be_read_and_every_fourth_round_holds_no_door()
     {
         int walks = 0, held = 0, watches = 0;
-        for (var seed = 1; seed <= 8; seed++)
+        for (var seed = 1; seed <= 14; seed++)
         {
             var play = MindsPlay.Raid(seed, new[] { "gap", "pad" }[seed % 2], force: Force.Trainees);
             var his = play.Hostile.Trace.Thoughts.Where(t => t.Name == "Hale").ToList();

@@ -45,38 +45,43 @@ public sealed partial class HostileMind
         if (me.Stance == Stance.Crouching && !Wary(head) && Can(view, new StanceOrder(Stance.Standing)))
             return new Act(new StanceOrder(Stance.Standing), Activity.Guarding, doing);
 
-        if (head.Pottered) return End(Activity.Guarding, doing);
-        head.Pottered = true;
+        if (head.Pottered) return End(Activity.Guarding, doing) with { Looks = head.Looks?.Way };
+        if (head.Looks is not { } looks || looks.Round != view.Round) looks = (NextLook(view, me, head, me.Facing, view.Round), view.Round);
 
-        // Nobody looks the same way all night. After a round or two of it he has a look to the one side, and the next time to the other: whoever waits for that waits no longer.
-        if (Bearing.Apart(me.Facing, head.LooksTo) > 25) (head.LooksTo, head.LooksSince) = (me.Facing, view.Round);
-        if (view.Round - head.LooksSince >= Model.SameWayFor)
+        // Now and then he shifts his feet first.
+        if (head.Shifted != view.Round && head.Luck.NextDouble() < (Wary(head) ? 0.95 : Model.Restless) * 0.25)
         {
-            head.OtherSide = !head.OtherSide;
-            var aside = head.HomeFacing + (head.OtherSide ? 1 : -1) * Model.HeadSwing * (0.8 + 0.5 * head.Luck.NextDouble());
-            return Face(view, me, Bearing.Wrap(aside), Activity.Guarding, doing);
-        }
-
-        var restless = Wary(head) ? 0.95 : Model.Restless;
-        if (head.Luck.NextDouble() > restless)
-        {
-            // He drifts back to looking where he is supposed to.
-            return Bearing.Apart(me.Facing, head.HomeFacing) > 20 && head.Luck.NextDouble() < 0.7
-                ? Face(view, me, head.HomeFacing, Activity.Guarding, doing)
-                : End(Activity.Guarding, doing);
-        }
-
-        if (Company(view, me, head) is { } mate && head.Luck.NextDouble() < 0.35)
-            return Face(view, me, Towards(me, mate.Hex), Activity.Idle, $"passing the time with {mate.Name}");
-
-        if (head.Luck.NextDouble() < 0.3)
-        {
+            head.Shifted = view.Round;
+            head.Looks = looks;
             var spots = view.Reach(me, _mover.Pace, Model.PotterAp).All.Where(r => r.Hex != me.Hex && _lay.Metres(r.Hex, head.Home) <= Model.PostRoom).ToList();
             if (spots.Count > 0) return new Act(new MoveOrder(spots[head.Luck.Next(spots.Count)].Hex), Activity.Guarding, doing);
         }
 
-        var swing = (head.Luck.NextDouble() * 2 - 1) * Model.HeadSwing;
-        return Face(view, me, Bearing.Wrap(head.HomeFacing + swing), Activity.Guarding, doing);
+        // He knows by now where he will look after that, and so may whoever has watched him.
+        head.Pottered = true;
+        var next = NextLook(view, me, head, looks.Way, view.Round + 1);
+        head.Looks = (next, view.Round + 1);
+        var chats = Company(view, me, head) is { } mate && Bearing.Apart(looks.Way, Towards(me, mate.Hex)) < 1 ? mate : null;
+        return Face(view, me, looks.Way, chats is null ? Activity.Guarding : Activity.Idle, chats is null ? doing : $"passing the time with {chats.Name}") with { Looks = next };
+    }
+
+    /// <summary>
+    /// Which way he looks in a round, from the way he looked in the one before. Nobody looks the same way all night: after a round or two of it he has a look to the one side, and the next time
+    /// to the other, and whoever waits for that waits no longer. Between that he swings about his front, or has a word with somebody.
+    /// </summary>
+    private double NextLook(SideView view, Soldier me, Head head, double from, int round)
+    {
+        if (Bearing.Apart(from, head.LooksTo) > 25) (head.LooksTo, head.LooksSince) = (from, round);
+        if (round - head.LooksSince >= Model.SameWayFor)
+        {
+            head.OtherSide = !head.OtherSide;
+            return Bearing.Wrap(head.HomeFacing + (head.OtherSide ? 1 : -1) * Model.HeadSwing * (0.8 + 0.5 * head.Luck.NextDouble()));
+        }
+
+        // He drifts back to looking where he is supposed to.
+        if (head.Luck.NextDouble() > (Wary(head) ? 0.95 : Model.Restless)) return Bearing.Apart(from, head.HomeFacing) > 20 && head.Luck.NextDouble() < 0.7 ? head.HomeFacing : from;
+        if (Company(view, me, head) is { } mate && head.Luck.NextDouble() < 0.35) return Towards(me, mate.Hex);
+        return Bearing.Wrap(head.HomeFacing + (head.Luck.NextDouble() * 2 - 1) * Model.HeadSwing);
     }
 
     /// <summary>Round the stops with a pause at each. A pair goes together: the first leads, and waits for the other.</summary>

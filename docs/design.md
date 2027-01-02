@@ -217,11 +217,16 @@ alarm makes it harder and does not end it.
   | once the alarm is up the core comes free only at his next turn | 29 of 80 | |
 
   With the cheap run of 2 January 2027 the runner won 35 of 60 (6 of 60 before it); since whoever has the core gains nothing by running, 8 of 60. The careful bot: 44 of 80 (42 before). With everything of 15c it wins 34 of 80, and 32 since cover no longer halves the damage too.
+  Tried again once they hunt whoever has the core (below): without that rule the runner still won 33 of 60, out within 3 rounds of lifting it. So the rule stays.
 
   Only what takes a whole turn from them at the core, or makes them go home slowly, stops the runner: the rest of the turn he arrives in is worth little to him.
   Next to try: after the alarm it takes a whole turn of his. He starts, stands there through his next turn and has the core as the one after begins; whoever comes
   quietly pays nothing. And guards who cut him off better, which is not a matter of price. Freeing the core is work that can be shared, left and gone on
   with, and is heard about 8 m off like a door; for now it is only 20 points of it.
+- **The way home** [trial, 2 January 2027; the play-tester met nobody for six rounds]. Lifting the core silences the relay, and the player is told so beforehand. Whoever is at his post, by a panel or in the
+  building knows that it is gone, and not who has it or where; the others are told by radio. Whoever leads sends people to the ways out by what he heard last, and two after the core. No more people than
+  before, and the relief comes by the road named in the briefing. In 40 raids begun in the core room with nobody alerted there was one fight on the way home in 29, two in 9, three in 2, and the bot won 30.
+  With the power off the relay is silent already, and nobody notices: that is a way to go quietly, for its price.
 - A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 10
   rounds, because the station no longer answers [ours].
 - Easy, Normal and Hard change how fast the guards settle on something, when the relief comes and, among trainees, **how many there are and how many
