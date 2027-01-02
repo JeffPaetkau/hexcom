@@ -17,6 +17,8 @@ uniform vec3 rust_colour : source_color = vec3(0.330, 0.205, 0.140);
 uniform float glow_scale = 1.0;
 // One when the lamps are out: then a room has what comes in at the windows and hardly anything else.
 uniform float unlit = 0.0;
+// How far a roof has gone: a room seen from above has the sky over it, and is not the cellar it would be by its lamp alone.
+global uniform float roof_off;
 
 const int KINDS = 20;
 const float TILE[KINDS] = float[](3.0, 2.0, 1.6, 1.6, 1.0, 1.0, 0.45, 3.0, 2.5, 2.0, 2.4, 2.0, 2.0, 3.0, 2.4, 2.5, 3.0, 2.0, 1.5, 2.2);
@@ -148,7 +150,7 @@ void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, 
 	}
 
 	// A room has the lamp's light and what comes in at the door, not a whole sky.
-	shade *= mix(mix(0.50, 0.17, unlit), 1.0, step(0.5, weather));
+	shade *= mix(mix(0.50, 0.17, unlit) + 0.45 * roof_off * (1.0 - 0.5 * unlit), 1.0, step(0.5, weather));
 	// Whatever lies on open ground has been there long enough for the soil to climb it.
 	if (scanned) albedo = mix(albedo, dust_colour * (0.45 + 0.5 * fine.g), 0.85 * weather * (1.0 - smoothstep(0.02, 0.10 + 0.55 * fine.r, uv2.x)));
 

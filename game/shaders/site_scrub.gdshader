@@ -41,7 +41,9 @@ void vertex() {
 	}
 	else VERTEX *= smoothstep(ends, full > 0.0 ? full : ends * 0.80, far) * (begins > 0.0 ? smoothstep(begins * 0.72, begins, far) : 1.0);
 	float push = sin(TIME * 1.7 + root.x * 0.7 + root.z * 0.4) * 0.5 + sin(TIME * 3.1 + root.z * 1.3) * 0.25;
-	VERTEX.xz += vec2(0.05, 0.02) * push * VERTEX.y * 2.0;
+	// And the wind itself (Drift.Wind), which comes over the field in waves and lays it over as it goes.
+	float gust = sin(dot(root.xz, vec2(0.86, -0.51)) * 0.16 - TIME * 0.95 + sin(root.x * 0.05 + root.z * 0.09) * 2.0);
+	VERTEX.xz += (vec2(0.05, 0.02) * push + vec2(0.86, -0.51) * 0.16 * smoothstep(-0.2, 1.0, gust)) * VERTEX.y * 2.0;
 }
 
 void fragment() {

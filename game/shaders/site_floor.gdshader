@@ -10,6 +10,7 @@ uniform sampler2D plan_map : filter_linear, repeat_disable;
 uniform vec3 paint : source_color = vec3(0.40, 0.39, 0.36);
 uniform vec3 dust_colour : source_color = vec3(0.490, 0.446, 0.380);
 uniform float unlit = 0.0;
+global uniform float roof_off;
 
 varying vec2 at;
 
@@ -45,5 +46,5 @@ void fragment() {
 	ALBEDO = colour;
 	ROUGHNESS = clamp(mix(mix(0.74, 0.50, worn), 0.95, yard) + (relief.z - 0.6) * 0.5, 0.2, 1.0);
 	SPECULAR = 0.4;
-	AO = mix(0.50, 0.17, unlit) * mix(0.55, 1.0, plan.g);
+	AO = (mix(0.50, 0.17, unlit) + 0.45 * roof_off * (1.0 - 0.5 * unlit)) * mix(0.55, 1.0, plan.g);
 }

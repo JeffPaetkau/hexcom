@@ -107,6 +107,8 @@ public partial class SiteView : Node3D
         // Nothing but sums, both of them: worked out while the paints are fetched and the walls put up.
         strewn ??= System.Threading.Tasks.Task.Run(() => SiteGround.Strew(site));
         var plan = System.Threading.Tasks.Task.Run(() => new RoomPlan(site));
+        var tones = GD.Load<Texture2D>("res://assets/site/ground_tone.png").GetImage();
+        var bounce = System.Threading.Tasks.Task.Run(() => Bounce.Work(site, ToSun, tones));
 
         Stalls.Note("paints");
 
@@ -134,6 +136,7 @@ public partial class SiteView : Node3D
         if (works.Gate is { } gate) _doors[site.Doors.First(d => d.Building is null).Id] = gate;
         AddLamps(yard);
         AddChild(_air = new RoomAir(site, _plan, ToSun, GroundAt));
+        AddChild(new Drift());
         if (site.Props.FirstOrDefault(p => p.Look == "dish") is { } stand)
         {
             var mast = new Relay(_paints, (float)stand.Height);
@@ -151,6 +154,7 @@ public partial class SiteView : Node3D
         _ring = BuildRing();
         AddChild(_ring);
         BuildSky();
+        Bounce.Tell(bounce.Result, ToSun, Sun.LightColor, SunEnergy, SkyEnergy);
         Stalls.Note("sky");
         SiteGround.Build(this, site, _paints, strewn.Result);
         Stalls.Note("ground");
@@ -376,6 +380,8 @@ public partial class SiteView : Node3D
                 if (section.Roof) part.Visible = fade < 0.99f;
             }
         }
+        var off = _buildings.Sections.Where(s => s.Roof).Select(s => s.Fade).DefaultIfEmpty(0).Max();
+        if (off != _roofOff) RenderingServer.GlobalShaderParameterSet("roof_off", _roofOff = off);
         LightRooms(Eyes is { Count: > 0 } eyes ? eyes : new[] { (eye, Vector3.Zero, 0f) }, delta);
         HideOutdoors(eye);
     }
@@ -384,6 +390,7 @@ public partial class SiteView : Node3D
     private readonly List<(GeometryInstance3D Node, Vector3 Middle, float Round)> _patches = new();
     private readonly List<GeometryInstance3D> _abroad = new();
     private bool _hiding, _shut;
+    private float _roofOff = -1;
     private const float ShadowsTo = 130f;
 
     private void NoteOutdoors()
@@ -835,7 +842,7 @@ public partial class SiteView : Node3D
         MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.4f, 0.95f, 1f), EmissionEnabled = true, Emission = new Color(0.3f, 0.9f, 1f), EmissionEnergyMultiplier = 1.5f },
     };
 
-    private const float SunEnergy = 3.7f, SkyEnergy = 0.55f;
+    internal const float SunEnergy = 3.7f, SkyEnergy = 0.55f;
 
     // Well down in the west-south-west, behind thin cloud: shadows twice as long as what casts them, soft at the edge and never black.
     private const float SunBearing = 246f, SunHeight = 22f;
@@ -848,7 +855,7 @@ public partial class SiteView : Node3D
         Sun = new DirectionalLight3D
         {
             Name = "sun", LightColor = new Color(1f, 0.915f, 0.80f), LightEnergy = SunEnergy, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
-            DirectionalShadowMaxDistance = ShadowsTo, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 3.0f, LightAngularDistance = 0f,
+            DirectionalShadowMaxDistance = ShadowsTo, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.0f, LightAngularDistance = 0.7f,
             DirectionalShadowBlendSplits = false, LightSpecular = 0.8f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, LightVolumetricFogEnergy = RoomAir.InSun,
         };
         AddChild(Sun);
@@ -876,7 +883,8 @@ public partial class SiteView : Node3D
             VolumetricFogDensity = 0, VolumetricFogAnisotropy = 0.4f, VolumetricFogLength = 32f, VolumetricFogAmbientInject = 0, VolumetricFogGIInject = 0, VolumetricFogSkyAffect = 0,
             AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.0f,
         };
-        // Dusk shadows are long and soft-edged anyway; the cheap filter over a smaller map looks the same from where a commander sits.
+        // The sun is a disc and not a point: a shadow is sharp at a man's boots and soft where his head falls. From above that is what tells how he stands and how high a thing is, and it
+        // costs half a millisecond at 4K; blurred alike all over (3.0) it was cheaper, and everybody had a smudge.
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftLow);
         RenderingServer.PositionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftVeryLow);
         RenderingServer.DirectionalShadowAtlasSetSize(4096, true);

@@ -97,6 +97,7 @@ public partial class SiteDemo : Node3D
         if (Has("--trials")) StartTrials();
         if (OS.GetCmdlineUserArgs().Contains("--people")) People(host, site);
         if (OS.GetCmdlineUserArgs().Contains("--foes")) Foes(host, site);
+        if (Value2("--men") is { } men) Men(host, men);
     }
 
     /// <summary>The workshop: making the files the site is drawn from. Runs without a window (<c>--headless</c>).</summary>
@@ -130,6 +131,7 @@ public partial class SiteDemo : Node3D
             _host.AddChild(_free);
             _free.LookAtFromPosition(new Vector3(e[0], e[1], e[2]), new Vector3(a[0], a[1], a[2]), Vector3.Up);
             _free.Current = true;
+            if (Value("--focus-at") is { } sharp) { var at = Numbers(sharp); new Play.ShotFocus(at[0], at.Length > 1 ? at[1] : 1.2f, at.Length > 2 ? at[2] : 0.08f).Set(_free); }
         }
 
         if (Has("--above"))
@@ -156,6 +158,85 @@ public partial class SiteDemo : Node3D
         if (Value("--leaf") is { } leaf) _view.CutLeaf = Numbers(leaf)[0];
         _view.SetPower(!Has("--dark"));
         _view.Settle();
+        foreach (var one in (Value("--set") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)) Try(one);
+    }
+
+    /// <summary>Anything of the sun or the air, tried by its name in the engine: <c>--set "sun.shadow_blur=1;air.ssao_enabled=true;quality.sun=3;sun.at=246,30"</c>. It stays for the pictures after it.</summary>
+    private void Try(string one)
+    {
+        var (name, text) = (one[..one.IndexOf('=')], one[(one.IndexOf('=') + 1)..]);
+        if (name == "quality.sun") { RenderingServer.DirectionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)int.Parse(text)); return; }
+        if (name == "quality.atlas") { RenderingServer.DirectionalShadowAtlasSetSize(int.Parse(text), true); return; }
+        if (name == "quality.ssao") { RenderingServer.EnvironmentSetSsaoQuality((RenderingServer.EnvironmentSsaoQuality)int.Parse(text), true, 0.5f, 2, 50, 300); return; }
+        if (name == "quality.ssil") { RenderingServer.EnvironmentSetSsilQuality((RenderingServer.EnvironmentSsilQuality)int.Parse(text), true, 0.5f, 4, 50, 300); return; }
+        if (name == "focus")
+        {
+            if (_free is null) return;
+            var at = Numbers(text);
+            if (at[0] > 0) new Play.ShotFocus(at[0], at[1], at[2]).Set(_free); else Play.ShotFocus.Clear(_free);
+            return;
+        }
+        if (name == "masts")
+        {
+            foreach (var old in _view.GetChildren().OfType<SpotLight3D>().Where(s => s.Name.ToString().StartsWith("flood")).ToList()) old.QueueFree();
+            foreach (var lamp in _view.Site.Lamps.Where(l => l.Id.StartsWith("mast")))
+            {
+                var flood = new SpotLight3D { Name = "flood", LightColor = new Color(1f, 0.86f, 0.66f), LightEnergy = Numbers(text)[0], SpotRange = 24, SpotAngle = 62, SpotAttenuation = 0.9f, SpotAngleAttenuation = 0.6f, ShadowEnabled = true, ShadowBlur = 1.5f };
+                _view.AddChild(flood);
+                var at = new Vector3((float)lamp.At.X, _view.HeightAt((float)lamp.At.X, (float)lamp.At.Z) + (float)lamp.Height, (float)lamp.At.Z);
+                // Beside the mast, over the yard: from its middle the mast itself would shade a strip of it.
+                var side = new Vector3(-at.X, 0, -at.Z).Normalized();
+                flood.LookAtFromPosition(at + side * 1.0f - Vector3.Up * 0.5f, at + side * 1.5f - Vector3.Up * 2.5f, Vector3.Forward);
+            }
+            return;
+        }
+        if (name.StartsWith("node.")) { foreach (var node in _view.GetChildren().OfType<Node3D>().Where(n => n.Name.ToString().StartsWith(name[5..]))) node.Visible = text == "true"; return; }
+        if (name == "quality.gihalf") { RenderingServer.GISetUseHalfResolution(text == "true"); return; }
+        if (name == "voxel")
+        {
+            if (_voxel is null)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                _voxel = new VoxelGI { Size = new Vector3(64, 12, 56), Position = new Vector3(4, 4, 0), Subdiv = (VoxelGI.SubdivEnum)int.Parse(text) };
+                _host.AddChild(_voxel);
+                _voxel.Bake(_view);
+                GD.Print($"voxels baked in {clock.ElapsedMilliseconds} ms, {_voxel.Data is not null}");
+            }
+            _voxel.Visible = text != "-1";
+            return;
+        }
+        if (name == "sun.at")
+        {
+            var (b, h) = (Mathf.DegToRad(Numbers(text)[0]), Mathf.DegToRad(Numbers(text)[1]));
+            _view.Sun.LookAtFromPosition(new Vector3(Mathf.Sin(b) * Mathf.Cos(h), Mathf.Sin(h), -Mathf.Cos(b) * Mathf.Cos(h)) * 50, Vector3.Zero, Vector3.Up);
+            _view.Air.SkyRotation = new Vector3(0, -(b - Mathf.DegToRad(216.2f)), 0);
+            var way = _view.Sun.GlobalPosition.Normalized();
+            Bounce.Tell(Bounce.Work(_view.Site, way, GD.Load<Texture2D>("res://assets/site/ground_tone.png").GetImage()), way, _view.Sun.LightColor, _view.Sun.LightEnergy, _view.Air.AmbientLightEnergy);
+            return;
+        }
+        GodotObject on = name.StartsWith("sun.") ? _view.Sun : _view.Air;
+        name = name[4..];
+        on.Set(name, text switch { "true" => true, "false" => false, _ when text.Contains(',') => new Color(Numbers(text)[0], Numbers(text)[1], Numbers(text)[2]), _ when on.Get(name).VariantType == Variant.Type.Int => int.Parse(text), _ => Numbers(text)[0] });
+    }
+
+    private VoxelGI? _voxel;
+
+    private static string? Value2(string name) { var all = OS.GetCmdlineUserArgs(); var i = Array.IndexOf(all, name); return i >= 0 && i + 1 < all.Length ? all[i + 1] : null; }
+
+    /// <summary>Soldiers of both sides, to judge by how they stand off the ground: <c>--men "us,x,z,facing them,x,z,facing"</c>, by spaces.</summary>
+    private void Men(Node host, string list)
+    {
+        var n = 0;
+        foreach (var one in list.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var part = one.Split(',');
+            var at = Numbers(string.Join(',', part[1..4]));
+            var look = part[0] == "us" ? SoldierLook.Squad(new[] { SoldierRole.Leader, SoldierRole.Gunner, SoldierRole.Scout, SoldierRole.Marksman }[n % 4]) : SoldierLook.Enemy(new[] { SoldierRole.Sentry, SoldierRole.Patrolman, SoldierRole.Sergeant }[n % 3]);
+            var man = Soldier.Create(look with { Seed = n++ });
+            host.AddChild(man);
+            man.PlaceAt(new Vector3(at[0], _view.HeightAt(at[0], at[1]), at[1]), at[2]);
+            if (part.Length > 4) _ = man.SetStance(SoldierStance.Crouched);
+        }
     }
 
     /// <summary>Plain figures of the right size at the places, to judge scale and contrast by.</summary>
@@ -265,13 +346,22 @@ public partial class SiteDemo : Node3D
                 _gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(_bench.GetViewportRid()));
                 _cpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(_bench.GetViewportRid()));
             }
-            if (_frame < 260) return;
+            if (_frame < 210) return;
             _gpu.Sort();
             _cpu.Sort();
-            GD.Print($"3840x2160, {_bench!.Scaling3DMode} {_bench.Scaling3DScale:F2}: GPU median {_gpu[_gpu.Count / 2]:F2} ms, 90% {_gpu[_gpu.Count * 9 / 10]:F2} ms; CPU draw {_cpu[_cpu.Count / 2]:F2} ms; "
+            GD.Print($"{System.IO.Path.GetFileNameWithoutExtension(Value("--shot") ?? "")} 3840x2160, {_bench!.Scaling3DMode} {_bench.Scaling3DScale:F2}: GPU median {_gpu[_gpu.Count / 2]:F2} ms, 90% {_gpu[_gpu.Count * 9 / 10]:F2} ms; CPU draw {_cpu[_cpu.Count / 2]:F2} ms; "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000}k triangles, "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB video memory");
-            if (Value("--shot") is { } kept) _bench.GetTexture().GetImage().SavePng(kept);
+            if (Value("--shot") is { } kept && Has("--keep")) _bench.GetTexture().GetImage().SavePng(kept);
+            if (_batch.Count > 0)
+            {
+                _args = _batch.Dequeue();
+                _frame = 0;
+                _gpu.Clear();
+                _cpu.Clear();
+                Set();
+                return;
+            }
             GetTree().Quit();
             return;
         }
