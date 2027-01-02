@@ -688,6 +688,32 @@ public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool S
 
     /// <summary>For somebody unseen: which of the eight winds the shot came from, as a bearing. Never finer: the round's own line would lead straight to him.</summary>
     public float? CameFrom { get; init; }
+
+    /// <summary>Somebody of ours sees the one fired at. If not, no cut says what came of it.</summary>
+    public bool TargetSeen { get; init; }
+
+    /// <summary>For one of ours, what was decided on: "aimed", "overwatch, standard", and the chance as it stood when he was told to.</summary>
+    public string? Mode { get; init; }
+    public float? Chance { get; init; }
+
+    /// <summary>What it took from him, and what he had before and has when he is whole. Null where the squad does not know.</summary>
+    public int Damage { get; init; }
+    public int? HpBefore { get; init; }
+    public int? HpMax { get; init; }
+}
+
+/// <summary>Somebody is hit, or missed, before a picture that is cut to it.</summary>
+/// <param name="At">His chest as it is hit: the words stay there when he falls.</param>
+public sealed record HudHurt(Vector3 At, int Damage, ExchangeResult Outcome, bool Ours)
+{
+    public int? Before { get; init; }
+    public int? Most { get; init; }
+
+    /// <summary>Where it came from, for the words to stand on the other side of him.</summary>
+    public Vector3? From { get; init; }
+
+    /// <summary>Who it is, if it is not who was meant.</summary>
+    public string? Name { get; init; }
 }
 
 public enum PopKind { Damage, Miss, Heal, Note, Killed }

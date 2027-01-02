@@ -570,6 +570,12 @@ public partial class RaidScene : Node3D
         _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
         await Turn();
         if (Gone) return;
+        foreach (var paint in _feed.WaysOut())
+        {
+            paint();
+            await Turn();
+            if (Gone) return;
+        }
         // A scenario is already at an order, and has its own things on the ground.
         var rehearsing = !_started && !_wanted && _asked.Scenario is null && !_referee.Busy;
         if (rehearsing && _referee.View.Own.FirstOrDefault() is { } first) _feed.Rehearse(first, _referee.View.Reach(first, Gait.Crouched));
@@ -1046,6 +1052,7 @@ public partial class RaidScene : Node3D
             _focus = _action?.Focus;
             if (_focus is { } sharp) sharp.Set(_camera.Lens); else ShotFocus.Clear(_camera.Lens);
         }
+        _hud.InCut = elsewhere && !_asked.NoHud;
         if (!_asked.NoHud && _hud.Visible == elsewhere) (_hud.Visible, _marks.Visible) = (!elsewhere, !elsewhere);
         if (elsewhere && _asked.Action && !_asked.Measure && _action!.Since >= 0.25f + 0.55f * _actionShown && !_asked.Headless) _pictures.Save(this, System.IO.Path.Combine(_asked.Shots, $"action-{_action.Cuts:00}-{_actionShown++}.png"), _playback.LastPlayed);
         else if (!elsewhere) _actionShown = 0;

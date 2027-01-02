@@ -171,17 +171,25 @@ keyboard."
    - A blind look found: men crouch too alike and stiffly, cloth and kit look waxy, ground and rocks blurred or stretched near the camera.
    - A trial of our squad without camouflage (branch `looks-plain`): Jeff chooses from two pairs of pictures.
 
-**Measured in the night of 27 December** (6,720 raids by bots, trainees, `quiet-minds` 60f614d, 320 a figure, so give or take 5 points; won, careful bot / bot that only runs)
+**The new game, measured on 1 January 2027** (branch `xcom-rules`: team turns, shared sight, three states of a guard, cover. 200 raids by the careful bot, trainees, Normal; a figure for
+all of them is good to 7 points, one for a single way in to 14)
 
-   | AP a metre, both sides | Easy | Normal | Hard |
-   |---|---|---|---|
-   | 5 (today) | 79 % / 49 % | 58 % / 41 % | 23 % / 12 % |
-   | 6 | 76 % / 39 % | 55 % / 26 % | 16 % / 9 % |
-   | 7 | 63 % / 29 % | 48 % / 16 % | 12 % / 4 % |
+   | | |
+   |---|---|
+   | Won | 57 %: by the gap 80, over the rear wall 70, by the pad 62, by the gate 16 |
+   | Rounds | 22 on average, nine raids in ten are over after 29; four of the 200 were still undecided after 40 |
+   | Shots at ours a round, once the fight is on | 0.9 (0.6 in their turn, 0.3 out of it); more than three in 3 rounds of 100 |
+   | Guards who fire in an enemy phase, once the fight is on | 0.5; none in 58 %, one in 32 %, more in 10 % |
+   | Guards alerted 0, 1, 2, 3, 4, 5 rounds after the first shot | 3.1, 4.0, 5.1, 5.9, 6.9, 7.3 |
+   | Alarm | in 159 raids, 79 of them won; without it 35 of 41 |
+   | Down at the end | 2.6 of ours, 4.4 of theirs |
 
-   Every step was dearer there: a run that stays at 5 gives the runner his old odds back. So run about 6 and walk about 7, then measure with real paces. Hard is too hard.
-   The gate is much the hardest way in (36 % on Normal, the others 56 to 71 %). Keeping all unspent points for reactions instead of 70 %: no gain (55 / 35).
-   Without knife, pistol and gas 56 %: the bot hardly uses them. Version ten without a window: 300 raids, no error, no crash, no hang.
+   *The gate is the bot's doing.* In all 50 of its raids (the 200 before the last change to the guards) nobody had noticed anything before the bot itself opened fire, in 42 of them in
+   round 3, on the sentry from about 20 m; in the five lost ones that were read it then went in by the gate one by one against men who were waiting. On all six nights worked out a crouching soldier has
+   a way that nobody would notice, if he judges rightly where each will look a turn ahead: within reach of the sentry with a knife in round 3 to 6, inside the fence in round 3 to 6, at the core in round 7 to 10, about as by the other ways. So nothing was changed there. What the gate is worth to
+   somebody who goes quietly has not been measured: the bot cannot do it.
+
+   These figures cannot be compared with those from before 1 January. The older ones (points for a metre, the runner) are in the history of this file.
    *Four views at 4K* (branch `four`, `--four`): one view 71 to 76 frames a second, four 37, the active one always and the other three every third frame 70, every second 58.
    *Voices*: Chatterbox in `E:/hexcom-wt/material/voice` (`say.py`), 32 lines, its own voice made into four; waits for Jeff's ear. It is no longer maintained by its makers.
 
