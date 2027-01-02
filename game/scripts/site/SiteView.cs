@@ -81,6 +81,7 @@ public partial class SiteView : Node3D
     /// </summary>
     private int _airDue = 20;
     private readonly RoomPlan _plan;
+    private readonly RoomGlow _glow;
     private float _lamps = 1;
     private IReadOnlySet<int>? _seen;
     private readonly List<Node3D> _beacons = new();
@@ -113,6 +114,7 @@ public partial class SiteView : Node3D
         Stalls.Note("paints");
 
         _plan = plan.Result;
+        _glow = new RoomGlow(site, _plan);
         Stalls.Note("plan of the rooms");
         _buildings = new SiteBuildings(site, _paints, this);
         _buildings.Build(Homely);
@@ -125,7 +127,8 @@ public partial class SiteView : Node3D
         {
             var home = site.Buildings.FirstOrDefault(b => Plan.Inside(b.Outline, prop.Centre));
             var on = home is null ? HeightAt((float)prop.Centre.X, (float)prop.Centre.Z) : 0.03f;
-            Parts.Draw(home is null ? yard : _buildings.Rooms[home.Id], prop, on);
+            if (prop.Height >= Hides && prop.Look != "core") AddThing(prop, on, home is not null);
+            else Parts.Draw(home is null ? yard : _buildings.Rooms[home.Id], prop, on);
         }
         Stalls.Note("props");
         AlarmPanels(yard);
@@ -156,6 +159,7 @@ public partial class SiteView : Node3D
         AddChild(_ring);
         BuildSky();
         Bounce.Tell(bounce.Result, ToSun, Sun.LightColor, SunEnergy, SkyEnergy);
+        _glow.Tell();
         Tries.Asked(this);
         _shownLast = this;
         Stalls.Note("sky");
@@ -344,12 +348,17 @@ public partial class SiteView : Node3D
 
     private void Advance(float delta)
     {
+        Thin(delta);
+        var swung = false;
         foreach (var door in _doors.Values)
         {
             if (door.Open == door.OpenTo) continue;
+            swung = true;
             door.Open = Mathf.MoveToward(door.Open, door.OpenTo, delta * door.Speed);
             door.Settle();
         }
+
+        _glow.Carry(swung ? _doors.Where(d => d.Value.OpenTo > 0.3f).Select(d => d.Key) : null, _powerTo > 0, Sun.LightEnergy / SunEnergy);
 
         if (_alarm != _alarmTo)
         {
@@ -586,7 +595,8 @@ public partial class SiteView : Node3D
 
         // And everything that ends up along a wall in ten years. Shin high or hung up, so that none of it is taken for cover.
         var rng = new Random(41);
-        List<Point> left = new(), reds = new();
+        var hung = WallGear.Hang(Site, wall => _buildings.Walls[wall.Id].Inside, _buildings.Boards);
+        List<Point> left = new(), fans = new(), coats = new();
         foreach (var wall in Site.Walls.Where(w => w.Building is not null && w.Foot == 0 && w.Height > 2 && w.A.DistanceTo(w.B) > 1.1))
         {
             var home = Site.Buildings.First(b => b.Id == wall.Building);
@@ -610,12 +620,17 @@ public partial class SiteView : Node3D
                     hook.Push(on);
                     hook.Hung = 1;
                     var pick = rng.Next(12);
+                    // Where men sleep and eat there is a row of hooks by every way in.
+                    if (home.Id == "barracks" && clear && m > 0.6 && m < l - 0.6 && !coats.Any(p => p.DistanceTo(stand) < 4.5)) pick = 0;
                     if (pick < 4 && _buildings.Boards.Any(b => new Vector2(b.X - (float)x, b.Z - (float)z).Length() < 1.1f)) pick = 11;
                     var tilt = 24 * ((float)rng.NextDouble() - 0.5f);
+                    // What the station has on its wall was there before the coats.
+                    if (pick < 4 && hung.Any(g => new Vector2(g.X - (float)x, g.Z - (float)z).Length() < (pick is 0 or 3 ? 0.95f : 0.75f))) pick = 11;
                     if (pick == 3 && (m < 0.8 || m > l - 0.8) || pick < 3 && (m < 0.55 || m > l - 0.55)) pick = 11;
-                    // One extinguisher to a room is what the rules ask for, and what is there.
-                    if (pick == 2 && reds.Any(p => p.DistanceTo(stand) < 7)) pick = 11;
-                    if (pick == 2) reds.Add(stand);
+                    // Extinguishers hang where the fire point is. A room has one fan and one row of hooks; a second of either is the same one again.
+                    if (pick == 2 || pick == 1 && fans.Any(p => p.DistanceTo(stand) < 5) || pick == 0 && coats.Any(p => p.DistanceTo(stand) < 4.5)) pick = 11;
+                    if (pick == 1) fans.Add(stand);
+                    if (pick == 0) coats.Add(stand);
                     if (pick == 1)
                     {
                         // Where the air comes in: a round mouth with a fan behind it.
@@ -631,22 +646,14 @@ public partial class SiteView : Node3D
                         // Coats on hooks, and where they and whoever takes them down have rubbed the wall.
                         hook.Blot(new Vector3(0, 1.30f, 0), Vector3.Back, Vector3.Up, 1.05f, 1.15f, new Color(0.25f, 0.23f, 0.20f, 0.42f), 0.017f);
                         hook.Box(new Vector3(0, 1.72f, 0.01f), new Vector3(0.7f, 0.06f, 0.02f), new Finish(Stuff.Dark, new Color(0.36f, 0.36f, 0.35f), 0.7f), 0.006f);
-                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) Parts.Coat(hook, new Vector3(-0.24f + 0.24f * i, 1.70f, 0.015f), (Paints.Blanket with { Tint = i % 2 == 0 ? new Color(0.365f, 0.365f, 0.325f) : new Color(0.300f, 0.325f, 0.335f) }).Darker(0.7f + 0.3f * (float)rng.NextDouble()), rng);
+                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) Parts.Coat(hook, new Vector3(-0.25f + 0.25f * i, 1.70f, 0.015f), (Paints.Blanket with { Tint = i % 2 == 0 ? new Color(0.365f, 0.365f, 0.325f) : new Color(0.300f, 0.325f, 0.335f) }).Darker(0.7f + 0.3f * (float)rng.NextDouble()), rng);
                     }
-                    else if (pick == 2)
-                    {
-                        hook.Drum(new Vector3(0, 0.85f, 0.09f), 0.07f, 0.42f, Paints.Red, 12, 0.02f);
-                        hook.Box(new Vector3(0, 1.30f, 0.09f), new Vector3(0.035f, 0.06f, 0.05f), Paints.Black, 0.008f);
-                        hook.Box(new Vector3(0, 1.06f, 0.045f), new Vector3(0.17f, 0.045f, 0.09f), Paints.DarkSteel, 0.006f);
-                        hook.Decal(Marks.RustRuns, new Vector3(0, 0.58f, 0), Vector3.Back, Vector3.Up, 0.24f, 0.55f, new Color(1, 1, 1, 0.75f), 0, 0.017f);
-                        hook.Decal(Marks.Flame, new Vector3(0, 1.62f, 0), Vector3.Back, Vector3.Up, 0.17f, 0.17f, null, 0, 0.017f);
-                    }
-                    else if (pick == 3) for (var i = 0; i < 4; i++) hook.Decal(Marks.Paper(i), new Vector3(-0.3f + 0.2f * i, 1.45f + 0.12f * (i % 2), 0), Vector3.Back, new Vector3(0.1f * (i - 1.5f), 1, 0), 0.19f, 0.27f);
+                    else if (pick == 3) for (int i = 0, n2 = 1 + rng.Next(4); i < n2; i++) hook.Decal(Marks.Paper(i + (int)(m * 5)), new Vector3(-0.3f + 0.2f * i, 1.50f + 0.20f * ((float)rng.NextDouble() - 0.5f), 0), Vector3.Back, new Vector3(0.16f * ((float)rng.NextDouble() - 0.5f), 1, 0), 0.19f, 0.27f, new Color(0.90f, 0.88f, 0.82f));
                     else if (clear && !left.Any(p => p.DistanceTo(stand) < (long_ ? 3.4 : 2.1))) { left.Add(stand); var which = left.Count + (int)(m * 5); Leavings(kit, hook, which % 8 == 5 && _buildings.Boards.Any(b => new Vector2(b.X - (float)x, b.Z - (float)z).Length() < 1.3f) ? which + 1 : which, rng); }
                     hook.Hung = null;
                     hook.Pop();
                     // Paper blows into the angle.
-                    if (rng.NextDouble() < 0.3) kit.Decal(Marks.Paper(rng.Next(3)), new Vector3(0.3f, 0.002f, 0.55f + 0.7f * (float)rng.NextDouble()), Vector3.Up, new Vector3((float)rng.NextDouble() - 0.5f, 0, 1), 0.21f, 0.29f, new Color(0.72f, 0.70f, 0.64f), 0, 0.008f);
+                    if (rng.NextDouble() < (long_ ? 0.07 : 0.18)) kit.Decal(Marks.Paper(rng.Next(3)), new Vector3(0.3f, 0.002f, 0.30f + 0.6f * (float)rng.NextDouble()), Vector3.Up, new Vector3((float)rng.NextDouble() - 0.5f, 0, 1), 0.21f, 0.29f, new Color(0.72f, 0.70f, 0.64f), 0, 0.008f);
                     kit.Pop();
                 }
         }
@@ -807,7 +814,7 @@ public partial class SiteView : Node3D
                 var home = Site.Buildings.First(b => Plan.Inside(b.Outline, lamp.At)).Id;
                 var light = new OmniLight3D
                 {
-                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.90f, 0.77f), 0.55f), LightEnergy = 4.0f, OmniRange = reach * (lamp.Id.Contains("corridor") ? 0.85f : 1.10f), OmniAttenuation = 1.1f,
+                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.90f, 0.77f), 0.55f), LightEnergy = 9.0f, OmniRange = reach * (lamp.Id.Contains("corridor") ? 0.85f : 1.10f), OmniAttenuation = 1.1f,
                     LightCullMask = MovingLayer | IndoorLayer, Visible = false, LightSpecular = 0.6f, LightVolumetricFogEnergy = RoomAir.InLamp,
                 };
                 AddChild(light);

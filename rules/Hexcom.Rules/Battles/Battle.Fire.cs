@@ -161,6 +161,7 @@ public sealed partial class Battle
         var muzzle = new Spot(eye.X + 0.5 * fx, eye.Y - Body.EyeHeight(shooter.Stance) + Body.MuzzleHeight(shooter.Stance), eye.Z + 0.5 * fz);
 
         if (!weapon.Silenced) _firstShot ??= Round;
+        if (Turn != shooter.Side && shooter.Side == Side.Hostile && InViewOf(Side.Player, shooter)) _seenToFireBack.Add(shooter.Id);
         var off = OffHisGuard(target, shooter);
         var suppressed = 0;
         for (var round = 1; round <= mode.Rounds; round++)
@@ -373,6 +374,8 @@ public sealed partial class Battle
 
             if (watcher == target)
             {
+                _shotAtNow.Add(target.Id);
+                Shake(target);
                 var blur = weapon.Family == WeaponFamily.Energy || seen ? 0 : 3;
                 Raise(track, Math.Max(track.Certainty, Rules.Noticing.Alerted), LearnedBy.BeingShot, Smear(shooter.Hex, blur), blur);
             }

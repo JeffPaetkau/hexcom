@@ -19,20 +19,20 @@ The game before it (his own eyes, initiative, walking by hand) and this file as 
 - Two single hitches of 141 and 66 ms in a firefight at 4K, cause not found.
 - Nobody has listened to it.
 
-**The new game, measured on 1 January 2027** (branch `xcom-rules`: team turns, shared sight, three states of a guard, cover. 200 raids by the careful bot, trainees, Normal; a figure for
+**The new game, measured on 2 January 2027** (branch `xcom-rules`: team turns, shared sight, three states of a guard, cover, a station that does not calm down after a loss. 200 raids by the careful bot, trainees, Normal; a figure for
 all of them is good to 7 points, one for a single way in to 14)
 
 | | |
 |---|---|
-| Won | 57 %: by the gap 80, over the rear wall 70, by the pad 62, by the gate 16 |
-| Rounds | 22 on average, nine raids in ten are over after 29; four of the 200 were still undecided after 40 |
+| Won | 58 %: by the gap 68, over the rear wall 62, by the pad 76, by the gate 26 |
+| Rounds | 22 on average, nine raids in ten are over after 30; three of the 200 were still undecided after 40 |
 | Shots at ours a round, once the fight is on | 0.9 (0.6 in their turn, 0.3 out of it); more than three in 3 rounds of 100 |
-| Guards who fire in an enemy phase, once the fight is on | 0.5; none in 58 %, one in 32 %, more in 10 % |
-| Guards alerted 0, 1, 2, 3, 4, 5 rounds after the first shot | 3.1, 4.0, 5.1, 5.9, 6.9, 7.3 |
-| Alarm | in 159 raids, 79 of them won; without it 35 of 41 |
-| Down at the end | 2.6 of ours, 4.4 of theirs |
+| Guards who fire in an enemy phase, once the fight is on | 0.5; none in 56 %, one in 34 %, more in 9 % |
+| Guards alerted 0, 1, 2, 3, 4, 5 rounds after the first shot | 3.2, 4.5, 6.0, 7.2, 7.4, 7.5 |
+| Alarm | in 168 raids, 92 of them won, in round 8 on average; without it 24 of 32 |
+| Down at the end | 2.5 of ours, 4.4 of theirs |
 
-   *The gate is the bot's doing.* In all 50 of its raids (the 200 before the last change to the guards) nobody had noticed anything before the bot itself opened fire, in 42 of them in
+   *The gate is the bot's doing.* In all 50 of its raids (of the 200 on 1 January) nobody had noticed anything before the bot itself opened fire, in 42 of them in
    round 3, on the sentry from about 20 m; in the five lost ones that were read it then went in by the gate one by one against men who were waiting. On all six nights worked out a crouching soldier has
    a way that nobody would notice, if he judges rightly where each will look a turn ahead: within reach of the sentry with a knife in round 3 to 6, inside the fence in round 3 to 6, at the core in round 7 to 10, about as by the other ways. So nothing was changed there. What the gate is worth to
    somebody who goes quietly has not been measured: the bot cannot do it.

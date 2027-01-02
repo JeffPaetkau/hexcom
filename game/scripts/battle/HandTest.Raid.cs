@@ -72,6 +72,48 @@ public sealed partial class HandTest
         }
 
         await EndTurn();
+        await Meanwhile();
+    }
+
+    /// <summary>Orders are wanted already though somebody is still walking.</summary>
+    private bool _early;
+
+    /// <summary>While one walks another is chosen and sent off, and both come to where they were sent.</summary>
+    private async Task Meanwhile()
+    {
+        var two = _stage.Own.Where(o => o is { InPlay: true, Ap: >= 60 }).OrderBy(o => o.Id).Take(2).ToList();
+        if (two.Count < 2) return;
+        // Without a screen nobody walks: this once he does.
+        var instant = _playback.Instant;
+        _playback.Instant = false;
+        try
+        {
+            async Task<Hex?> Send(OwnState who)
+            {
+                if (Me.Id != who.Id) await Press(PortraitOf(_stage.Own.OrderBy(o => o.Id).ToList().FindIndex(o => o.Id == who.Id)));
+                for (var i = 0; i < 60 && !(_intent.Open && Me.Id == who.Id); i++) await Frames(1);
+                // The camera goes to him first, and a hand points when it stands.
+                await Still();
+                if (!_intent.Open || Me.Id != who.Id || Somewhere(Me) is not { } there) return null;
+                await Point(there);
+                await Right(_at);
+                for (var i = 0; i < 60 && !_intent.Open; i++) await Frames(1);
+                return there;
+            }
+            bool On(OwnState who, Hex? at) => at is { } hex && Flat(_cast.Of(who.Id)!.Feet - _intent.PlaceOf(hex)) < 0.8f;
+            var sent = await Send(two[0]);
+            if (sent is not { } first) return;
+            if (!_intent.Open && _playback.WaitsFor is { } news) { GD.Print($"hand: while he walks there is something to be seen first: {news}"); return; }
+            _early = true;
+            Check("while he walks the next order is asked for, and what he has left is said", _intent.Open && !On(two[0], first) && _hud.State.Team.First(t => t.Id == $"{two[0].Id}").Ap == Me.Ap, $"open {_intent.Open}, there {On(two[0], first)}, {_hud.State.Team.First(t => t.Id == $"{two[0].Id}").Ap} {Me.Ap}");
+            var second = await Send(two[1]);
+            Check("another is chosen and sent off meanwhile", second is not null && Me.Id == two[1].Id && !On(two[1], second), $"{second}, {Me.Name}");
+            await Picture();
+            _early = false;
+            await Told();
+            Check("and both come to where they were sent", On(two[0], first) && On(two[1], second), $"{first} {second}: he is at {_cast.Of(two[0].Id)!.Feet} for {_intent.PlaceOf(first)}, the other at {_cast.Of(two[1].Id)!.Feet} for {(second is { } b ? _intent.PlaceOf(b) : default)}; idle {_playback.Idle}");
+        }
+        finally { (_early, _playback.Instant) = (false, instant); }
     }
 
     private bool OnTheScreen(Vector3 at) => !_camera.Lens.IsPositionBehind(at) && new Rect2(_hud.Screen * 0.1f, _hud.Screen * 0.75f).HasPoint(_camera.Lens.UnprojectPosition(at)) && !_hud.Covers(_camera.Lens.UnprojectPosition(at));
@@ -94,7 +136,7 @@ public sealed partial class HandTest
         _mayEnd = true;
         await Ours();
         if (_referee.Battle.Phase == Phase.Over) return;
-        Check("then it is the next round and all of ours have their points", _referee.Battle.Round == round + 1 && _referee.View.Own.Where(o => o.InPlay).All(o => o.Ap >= 70) && _hud.State.Turn == HudSide.Ours, $"round {_referee.Battle.Round} after {round}");
+        Check("then it is the next round and all of ours have their points", _referee.Battle.Round == round + 1 && _referee.View.Own.Where(o => o.InPlay).All(o => o.Ap >= 70 || o.Coughs) && _hud.State.Turn == HudSide.Ours, $"round {_referee.Battle.Round} after {round}, {_hud.State.Turn}, {string.Join(" ", _referee.View.Own.Where(o => o.InPlay).Select(o => $"{o.Name} {o.Ap}{(o.Coughs ? " coughs" : "")}"))}");
         // What the squad was told of their turn: if that is nothing at all, it has to be over at once.
         var told = _referee.View.EventsFrom(log).Count(e => e is not (SideTurnBegan or SideTurnEnded or RoundBegan or TurnEnded or ArcDropped or ArcHeld) && !(e is ContactChanged));
         var took = _playback.TheirsTook;

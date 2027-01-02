@@ -34,12 +34,37 @@ public sealed class Stage
     public Side Turn { get; private set; } = Side.Player;
 
     /// <summary>The one of ours orders go to, or null in the guards' turn.</summary>
-    public int? Active { get; private set; }
+    public int? Active => _ahead is { } then ? then.Active : _active;
+
+    private int? _active;
 
     /// <summary>The last of ours to have been chosen.</summary>
     public int? Viewer { get; private set; }
 
-    public IReadOnlyCollection<OwnState> Own => _own.Values;
+    /// <summary>Ours as they stand for the next order: while one is still walking, already as he will be when he is there.</summary>
+    public IReadOnlyCollection<OwnState> Own => _ahead is { } then ? then.Own.Values : _own.Values;
+
+    /// <summary>Ours as far as the picture has got.</summary>
+    public IReadOnlyCollection<OwnState> Arrived => _own.Values;
+
+    public OwnState? ArrivedOf(int? id) => id is { } i && _own.TryGetValue(i, out var s) ? s : null;
+
+    private (Dictionary<int, OwnState> Own, int? Active)? _ahead;
+
+    /// <summary>Nothing is left to show but ours walking where they were sent, and the next order may be given: what it is asked of is how they will stand then.</summary>
+    public void GoAhead(IEnumerable<OwnState> own, int? active)
+    {
+        _ahead = (own.ToDictionary(o => o.Id), active);
+        Version++;
+    }
+
+    /// <summary>The picture has caught up, or something else happens first.</summary>
+    public void CatchUp()
+    {
+        if (_ahead is null) return;
+        _ahead = null;
+        Version++;
+    }
 
     public MissionState? Mission { get; private set; }
 
@@ -65,7 +90,7 @@ public sealed class Stage
     /// <summary>Goes up whenever anything here changed, so the feed knows to look again.</summary>
     public int Version { get; private set; }
 
-    public OwnState? OwnOf(int? id) => id is { } i && _own.TryGetValue(i, out var s) ? s : null;
+    public OwnState? OwnOf(int? id) => id is { } i && (_ahead?.Own ?? _own).TryGetValue(i, out var s) ? s : null;
 
     public bool IsOurs(int id) => _own.ContainsKey(id);
 
@@ -167,8 +192,8 @@ public sealed class Stage
         Last = snapshot;
         Round = snapshot.Round;
         Turn = snapshot.Turn;
-        Active = snapshot.Active;
-        if (Active is not null) Viewer = Active;
+        _active = snapshot.Active;
+        if (_active is not null) Viewer = _active;
         Mission = snapshot.Mission;
         Hidden = snapshot.Hidden;
         if (Hidden) EndedBy = null;
@@ -216,13 +241,13 @@ public sealed class Stage
             case SideTurnBegan t:
                 Turn = t.Side;
                 if (t.Side == Side.Player) _shotsOut.Clear();
-                else Active = null;
+                else _active = null;
                 break;
             case ShotFired or ShotGlimpsed or GrenadeBurst:
                 _lastShot = Round;
                 break;
             case SideTurnEnded:
-                Active = null;
+                _active = null;
                 break;
             case Stepped s when _own.TryGetValue(s.Soldier, out var mover):
                 _own[s.Soldier] = mover with { Hex = s.To, Facing = (float)s.Facing, Stance = s.Stance };

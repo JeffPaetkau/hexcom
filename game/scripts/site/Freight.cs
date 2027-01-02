@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game.SiteParts;
 
@@ -37,10 +38,15 @@ internal static partial class Parts
     {
         k.Lathe(new Vector2[]
         {
-            new(r * 0.86f, 0), new(r * 0.95f, h * 0.04f), new(r * 0.95f, h * 0.29f), new(r, h * 0.31f), new(r, h * 0.35f), new(r * 0.95f, h * 0.37f), new(r * 0.95f, h * 0.63f), new(r, h * 0.65f), new(r, h * 0.69f), new(r * 0.95f, h * 0.71f), new(r * 0.95f, h * 0.94f),
-            new(r * 0.86f, h), new(r * 0.76f, h), new(r * 0.72f, h * 0.965f), new(0, h * 0.985f),
-        }, f, 18, foot);
-        k.Drum(foot + P(r * 0.42f, h * 0.97f, 0), r * 0.13f, h * 0.035f, Chassis, 8, 0.004f);
+            new(r * 0.88f, 0), new(r * 0.935f, h * 0.012f), new(r * 0.95f, h * 0.04f), new(r * 0.95f, h * 0.295f), new(r * 0.962f, h * 0.302f), new(r, h * 0.318f), new(r, h * 0.342f), new(r * 0.962f, h * 0.358f), new(r * 0.95f, h * 0.365f),
+            new(r * 0.95f, h * 0.635f), new(r * 0.962f, h * 0.642f), new(r, h * 0.658f), new(r, h * 0.682f), new(r * 0.962f, h * 0.698f), new(r * 0.95f, h * 0.705f), new(r * 0.95f, h * 0.945f),
+            new(r * 0.965f, h * 0.965f), new(r * 0.955f, h * 0.992f), new(r * 0.90f, h), new(r * 0.84f, h * 0.99f), new(r * 0.81f, h * 0.960f), new(r * 0.45f, h * 0.972f), new(0, h * 0.975f),
+        }, f, 28, foot, 0);
+        // What is in it, on a label somebody has written over.
+        var turn = (foot.X * 37 + foot.Z * 91) % 6.28f;
+        var n = P(Mathf.Cos(turn), 0, Mathf.Sin(turn));
+        k.Decal(Marks.Paper((int)(Mathf.Abs(foot.X) * 40)), foot + n * r * 0.951f + Vector3.Up * h * 0.50f, n, Vector3.Up, r * 0.34f, r * 0.46f, new Color(0.62f, 0.60f, 0.55f), 0, r * 0.018f);
+        k.Drum(foot + P(r * 0.42f, h * 0.965f, 0), r * 0.13f, h * 0.035f, Chassis, 12, 0.006f);
     }
 
     private static void Skid(Kit k, float w, float d)
@@ -52,12 +58,13 @@ internal static partial class Parts
     /// <summary>Stores on a skid: cases, or kegs, or a ball of something under pressure in its frame, or whatever it is under a net.</summary>
     private static void Crate(Kit k, float w, float d, float h, Random rng)
     {
-        Skid(k, w - 0.03f, d - 0.03f);
         const float foot = 0.125f;
         var pick = rng.NextDouble();
+        // Under a cover it would only come out through the folds.
+        if (pick >= 0.20) Skid(k, w - 0.03f, d - 0.03f);
         if (pick < 0.20)
         {
-            Tarp(k, w, d, h, rng.NextDouble() < 0.5 ? Paints.Canvas : Paints.Canvas with { Tint = new Color(0.33f, 0.35f, 0.29f) }, rng.Next(999));
+            Tarp(k, w, d, h, Paints.Canvas with { Tint = rng.NextDouble() < 0.5 ? new Color(0.400f, 0.383f, 0.330f) : new Color(0.325f, 0.340f, 0.295f) }, rng.Next(999));
             return;
         }
         if (pick < 0.40 && Mathf.Abs(w - d) < 0.25f)
@@ -134,11 +141,14 @@ internal static partial class Parts
         k.Net(p, f, middle, true);
     }
 
+    /// <summary>Whose it is: no two that stand near each other have the same number on them.</summary>
+    private static int Coded(Prop p) => Math.Max(0, Array.IndexOf(new[] { "container-stack", "container-west", "container-north", "", "container-far" }, p.Id));
+
     /// <summary>
     /// A freight container: a shell moulded in one piece with its long edges rounded over, broad flat pads down its sides, a cast lock at every corner by which it
     /// is lifted and pinned to the next, and one great door with a wheel to it.
     /// </summary>
-    private static void Container(Kit k, float w, float d, float h, Random rng, int which)
+    private static void Container(Kit k, float w, float d, float h, Random rng, int which, int code)
     {
         var paint = new Finish(Stuff.Dark, Freight[(rng.Next(5) + which) % 5], 0.72f, 0.04f);
         var seam = paint.Darker(0.45f);
@@ -186,7 +196,8 @@ internal static partial class Parts
         k.Box(P(-a + 0.028f, h * 0.44f, 0), P(0.03f, 0.54f, 0.72f), Paints.Grille.Darker(0.7f), 0.01f);
         if (w < 4) return;
         var white = new Color(1, 1, 1, 0.75f);
-        var n = rng.Next(4);
+        var n = code;
+        rng.Next(4);
         foreach (var s in new[] { -1f, 1f })
         {
             k.Decal(Marks.Code(n), P(s * (a - 1.02f), h - 0.62f, s * (b - 0.012f)), P(0, 0, s), Vector3.Up, 1.15f, 0.29f, white, 0, 0.004f);

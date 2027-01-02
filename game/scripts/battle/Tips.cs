@@ -59,13 +59,32 @@ public sealed class Tips
         _hud.HideTip(id);
     }
 
+    /// <summary>Its moment has passed while it was up: it goes, and has been said.</summary>
+    private void Gone(string id)
+    {
+        if (_up == id) Done(id);
+    }
+
+    /// <summary>The start of one of ours' turn. How to choose and send is for the first round: whoever comes to the second has found out.</summary>
+    public void Opens(int round, bool pressed, bool spent)
+    {
+        if (round > 1) Gone("move");
+        if (pressed) Say("smoke");
+        else if (spent) Say("end");
+        else if (round == 1) Say("move");
+    }
+
     /// <summary>What an event just shown calls for.</summary>
     public void Heed(BattleEvent e, Stage stage)
     {
         switch (e)
         {
-            case ContactChanged c when stage.IsOurs(c.Observer) && c.Contact.Mind.Awareness is Awareness.Alerted: Say("noticed"); break;
-            case ContactChanged c when stage.IsOurs(c.Observer) && Cast.Drawn(c.Contact): Say("guard"); break;
+            // The first who knows, not the fifth in the middle of a fight.
+            case ContactChanged c when stage.IsOurs(c.Observer) && c.Contact.Mind.Awareness is Awareness.Alerted:
+                Gone("guard");
+                if (stage.Contacts.All(o => o.Subject == c.Contact.Subject || o.Mind.Awareness is not Awareness.Alerted)) Say("noticed");
+                break;
+            case ContactChanged c when stage.Hidden && stage.IsOurs(c.Observer) && Cast.Drawn(c.Contact) && c.Contact.Mind.Awareness is Awareness.Unaware: Say("guard"); break;
             case CoreTaken c when stage.IsOurs(c.By): Say("core"); break;
         }
     }

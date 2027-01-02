@@ -28,9 +28,9 @@ public sealed partial class Playback : Node
     /// <summary>How much faster while the player holds the key for it.</summary>
     private const float Hurry = 5f;
 
-    private readonly List<object> _waiting = new();
-    private readonly List<Act> _acts = new();
-    private readonly List<Act> _begun = new();
+    private List<object> _waiting = new();
+    private List<Act> _acts = new();
+    private List<Act> _begun = new();
     private readonly Referee _referee;
     private readonly Stage _stage;
     private readonly Cast _cast;
@@ -87,10 +87,10 @@ public sealed partial class Playback : Node
 
     public bool Paused { get; set; }
 
-    /// <summary>Everything handed over has been played.</summary>
     /// <summary>Nobody of theirs is in view and none of them knows of the squad: a walk through the dark, which should not take long to watch.</summary>
     public bool Quiet => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting && _knewUs.Values.All(r => r == Awareness.Unaware) && !_stage.Contacts.Any(Cast.Drawn);
 
+    /// <summary>Everything handed over has been played. Somebody of theirs may still be on his beat.</summary>
     public bool Idle => Action is not { Holding: true } && _waiting.Count == 0 && _acts.Count == 0 && _begun.Count == 0 && _referee.Drained;
 
     /// <summary>The buildings something seen just happened in, with the seconds left to keep them open to view.</summary>
@@ -128,16 +128,16 @@ public sealed partial class Playback : Node
     }
 
     /// <summary>Who is on his way: metres a second as the rules have it, and the most he may be drawn at.</summary>
-    private readonly Dictionary<int, (float Pace, float Most, double Since, double Until)> _afoot = new();
+    private Dictionary<int, (float Pace, float Most, double Since, double Until)> _afoot = new();
 
-    public bool Walks(int soldier) => _afoot.ContainsKey(soldier);
+    public bool Walks(int soldier) => _afoot.ContainsKey(soldier) || _strolls.Any(s => s.Who == soldier && s.Afoot.Count > 0);
 
     /// <summary>With Space held a walk becomes a run of 6 m/s, and no more.</summary>
     private const float InHaste = 6f / 3.2f;
 
-    /// <summary>The most metres a second somebody is drawn at: a brisk walk for ours and a run, a stroll for a guard who suspects nothing.</summary>
+    /// <summary>The most metres a second somebody is drawn at: a brisk walk for ours and a run, a stroll for a guard who suspects nothing, rather quicker while he is waited for.</summary>
     private float Fastest(int soldier, bool crouched, Gait gait = Gait.Walk)
-        => crouched ? 1.8f : gait == Gait.Run ? 4.4f : _stage.IsOurs(soldier) ? 2.8f : _knewUs.GetValueOrDefault(soldier, Awareness.Unaware) == Awareness.Unaware ? 1.6f : 3.5f;
+        => crouched ? 1.8f : gait == Gait.Run ? 4.4f : _stage.IsOurs(soldier) ? 2.8f : _knewUs.GetValueOrDefault(soldier, Awareness.Unaware) == Awareness.Unaware ? _sauntering ? 1.6f : 2.2f : 3.5f;
 
     public override void _Process(double delta)
     {
@@ -169,6 +169,8 @@ public sealed partial class Playback : Node
         var left = Math.Min(seconds, 0.5);
         var holding = false;
         foreach (var act in _acts) holding |= act.Holds;
+        if (_stage.Turn == Rules.Side.Hostile) Spent(holding, delta);
+        if (_strolls.Count > 0) Saunter(left);
         // It stands still while the player thinks. Let it run on, and his next order is long overdue by the time it is given: the man is there at once.
         if (!holding && _acts.Count > 0) _clock += left * TicksPerSecond * ClockRate / Rate;
 
@@ -228,12 +230,14 @@ public sealed partial class Playback : Node
             foreach (var act in _begun) if (act.Holds) return;
             if (_waiting[0] is Snapshot snapshot)
             {
+                if (Elsewhere(snapshot)) return;
                 // A snapshot sets everybody where the rules have them, so what is still moving must arrive first.
                 if (_acts.Count > 0 || _begun.Count > 0 || !Reach(snapshot.Clock)) return;
                 _waiting.RemoveAt(0);
                 // What the last frame of a step went past its end belongs to the next one: put back to the full tick he would lose a piece of a frame on every hex.
                 if (!(_clock > snapshot.Clock && _stage.Active is { } him && _strode == him && _clock - snapshot.Clock < 0.05 * TicksPerSecond * Math.Max(1, ClockRate))) _clock = snapshot.Clock;
                 using (Stalls.Of("stage")) _stage.Set(snapshot);
+                if (!_waiting.Any(w => w is Snapshot)) _stage.CatchUp();
                 Minds();
                 _cast.Settle();
                 continue;
@@ -242,6 +246,12 @@ public sealed partial class Playback : Node
             var next = (BattleEvent)_waiting[0];
             if (next.At > _clock && (_acts.Count > 0 || _begun.Count > 0 || !Reach(next.At))) return;
 
+            if (_attended != next.Index && next switch { TurnBegan t => t.Soldier, Stepped s => s.Soldier, _ => (int?)null } is { } who && !_stage.IsOurs(who))
+            {
+                if (SendsOff(who) is not { } sent) return;
+                if (sent) continue;
+            }
+            if (_strolls.Count > 0 && !Meanwhile(next)) { _soon ??= 0.8; return; }
             if (_attended != next.Index && Elsewhere(next)) return;
             if (_attended != next.Index)
             {
@@ -251,6 +261,7 @@ public sealed partial class Playback : Node
 
             _waiting.RemoveAt(0);
             if (next is not (Stepped or MoveEnded)) _strode = null;
+            if (!OfAWalk(next)) _stage.CatchUp();
             Stalls.Doing = next.GetType().Name;
             using (Stalls.Of("play:" + Stalls.Doing)) Play(next);
             LastPlayed = next.GetType().Name;

@@ -179,7 +179,10 @@ internal sealed class Kit
             Vector3 ni = Unit(i) * si, nj = Unit(j) * sj, along = Unit(axis) * k[axis];
             var p = middle + ni * h[i] + nj * k[j];
             var q = middle + ni * k[i] + nj * h[j];
+            // Lit as if it were rounded: each side of the strip has the light of the face it meets. Lit as a flat it is the cut corner of a box, which nobody makes.
+            var first = _v.Count;
             Quad(p - along, p + along, q + along, q - along, (ni + nj).Normalized(), f, 1f);
+            Lit(first, Round(ni, ni + nj, bevel)); Lit(first + 1, Round(ni, ni + nj, bevel)); Lit(first + 2, Round(nj, ni + nj, bevel)); Lit(first + 3, Round(nj, ni + nj, bevel));
         }
 
         for (var s = 0; s < 8; s++)
@@ -187,9 +190,17 @@ internal sealed class Kit
             float x = (s & 1) == 0 ? 1 : -1, y = (s & 2) == 0 ? 1 : -1, z = (s & 4) == 0 ? 1 : -1;
             if (!bottom && y < 0) continue;
             var n = new Vector3(x, y, z).Normalized();
+            var first = _v.Count;
             Tri(middle + new Vector3(x * h.X, y * k.Y, z * k.Z), middle + new Vector3(x * k.X, y * h.Y, z * k.Z), middle + new Vector3(x * k.X, y * k.Y, z * h.Z), n, f, 1f);
+            Lit(first, Round(Vector3.Right * x, n, bevel)); Lit(first + 1, Round(Vector3.Up * y, n, bevel)); Lit(first + 2, Round(Vector3.Back * z, n, bevel));
         }
     }
+
+    /// <summary>A narrow edge is round; one as broad as a thumb was cut with a board in the mould, and is only eased. All round, a concrete collar would be a cushion.</summary>
+    private static Vector3 Round(Vector3 face, Vector3 across, float bevel) => face.Lerp(across.Normalized(), Mathf.SmoothStep(0.022f, 0.050f, bevel) * 0.65f).Normalized();
+
+    /// <summary>Gives a corner already laid another way to face the light.</summary>
+    private void Lit(int vertex, Vector3 normal) => _n[vertex] = (Frame.Basis * normal).Normalized();
 
     private static Vector3 Unit(int axis) => axis == 0 ? Vector3.Right : axis == 1 ? Vector3.Up : Vector3.Back;
 
@@ -273,12 +284,20 @@ internal sealed class Kit
     /// <summary>A shape turned about the y axis from pairs of radius and height, from the bottom up. Corners stay corners.</summary>
     public void Lathe(IReadOnlyList<Vector2> profile, Finish f, int sides = 16, Vector3 at = default, float wear = 0.25f)
     {
+        Vector2 Out(int k) { Vector2 p = profile[k], q = profile[k + 1]; return new Vector2(q.Y - p.Y, p.X - q.X).Normalized(); }
+        bool Short(int k) => profile[k].DistanceTo(profile[k + 1]) < 0.06f;
+        // A short step between two long ones is an edge, and is lit as a round one; what is long stays as flat or as straight as it is.
+        Vector2 Meets(int k, int next)
+        {
+            if (!Short(k) || next < 0 || next + 1 >= profile.Count || Out(k).Dot(Out(next)) < -0.1f) return Out(k);
+            return Short(next) ? (Out(k) + Out(next)).Normalized() : Out(next);
+        }
         for (var k = 0; k + 1 < profile.Count; k++)
         {
             Vector2 p = profile[k], q = profile[k + 1];
             if (p.DistanceTo(q) < 1e-4f) continue;
-            var m = new Vector2(q.Y - p.Y, p.X - q.X).Normalized();
-            var worn = p.DistanceTo(q) < 0.06f ? 1f : wear * 0.3f;
+            Vector2 m = Out(k), low = Meets(k, k - 1), high = Meets(k, k + 1);
+            var worn = Short(k) ? 1f : wear * 0.3f;
             for (var s = 0; s < sides; s++)
             {
                 float a0 = Mathf.Tau * s / sides, a1 = Mathf.Tau * (s + 1) / sides;
@@ -293,6 +312,8 @@ internal sealed class Kit
                 float r = Mathf.Max(p.X, q.X);
                 _uv[i] = _slide + new Vector2(a0 * r, -p.Y - p.X); _uv[j] = _slide + new Vector2(a1 * r, -p.Y - p.X);
                 _uv[l] = _slide + new Vector2(a1 * r, -q.Y - q.X); _uv[o] = _slide + new Vector2(a0 * r, -q.Y - q.X);
+                Lit(i, d0 * low.X + Vector3.Up * low.Y); Lit(j, d1 * low.X + Vector3.Up * low.Y);
+                Lit(l, d1 * high.X + Vector3.Up * high.Y); Lit(o, d0 * high.X + Vector3.Up * high.Y);
                 var outward = (n0 + n1).Normalized();
                 if (p.X > 1e-4f) Triangle(i, j, l, outward);
                 if (q.X > 1e-4f) Triangle(i, l, o, outward);
@@ -422,6 +443,44 @@ internal sealed class Kit
         }
         var middle = sections.Aggregate(Vector3.Zero, (m, s) => m + new Vector3(s.X, s.Y, 0)) / sections.Count;
         Net(p, f, middle, true);
+        // Shut at both ends: whoever stands before it would look in at one and out at the other.
+        foreach (var (i, way) in new[] { (0, sections[0].X - sections[1].X), (sections.Count - 1, sections[^1].X - sections[^2].X) })
+        {
+            var s = sections[i];
+            if (s.Half < 0.03f) continue;
+            for (var j = 0; j < sides; j++) Tri(p[i, j], p[i, j + 1], new Vector3(s.X, s.Y, 0), Vector3.Right * Mathf.Sign(way), f);
+        }
+    }
+
+    /// <summary>
+    /// Corrugated iron as it is: waves and no edges, a hand's breadth or less from crest to crest, two faces a finger's nail apart, nailed up in sheets that overlap by a wave.
+    /// From a corner, so far along, so far up, facing out.
+    /// </summary>
+    public void Corrugated(Vector3 corner, Vector3 along, Vector3 up, Vector3 outward, Finish f, Random rng, float pitch = 0.085f, float deep = 0.011f)
+    {
+        const int each = 6;
+        var length = along.Length();
+        var sheets = Mathf.Max(1, Mathf.RoundToInt(length / 0.85f));
+        var step = along / length;
+        for (var s = 0; s < sheets; s++)
+        {
+            float from = length * s / sheets - (s > 0 ? pitch * 0.6f : 0), to = length * (s + 1) / sheets, rise = ((float)rng.NextDouble() - 0.5f) * 0.02f, lie = s % 2 * 0.0035f;
+            var n = Mathf.CeilToInt((to - from) / pitch * each);
+            var tone = f.Darker(0.90f + 0.16f * (float)rng.NextDouble());
+            foreach (var face in new[] { 1f, -1f })
+            {
+                var p = new Vector3[n + 1, 3];
+                for (var i = 0; i <= n; i++)
+                for (var j = 0; j < 3; j++)
+                {
+                    var x = Mathf.Lerp(from, to, i / (float)n);
+                    // It has been leaned on.
+                    var bent = j == 1 ? 0.006f * Mathf.Sin(x * 2.3f + s) : 0;
+                    p[i, j] = corner + step * x + up * (j / 2f) + Vector3.Up * rise + outward * (deep * Mathf.Sin(Mathf.Tau * x / pitch) + lie + bent + face * 0.0012f);
+                }
+                Net(p, face > 0 ? tone : tone.Darker(0.88f), corner + along / 2 + up / 2 - outward * face * 50, wear: 0.10f);
+            }
+        }
     }
 
     /// <summary>Pressed sheet with its ribs standing: from a corner, so far along, so far up, facing out; a rib to each pitch, so deep.</summary>
@@ -642,7 +701,11 @@ internal static class Marks
     public static readonly Rect2 RustRuns = Cell(0, 5, 2, 1), Runs = Cell(0, 6, 2, 2), Oil = Cell(2, 6, 2, 2), Scorch = Cell(4, 6, 2, 2), Cracks = Cell(6, 6, 2, 2);
 
     /// <summary>A freight container's number, and its table of weights.</summary>
-    public static Rect2 Code(int n) => Cell(n % 2 * 2, n / 2 % 2 * 0.5f, 2, 0.5f);
+    public static Rect2 Code(int n) => (n % 6) switch { 4 => Cell(2, 5, 2, 0.5f), 5 => Cell(2, 5.5f, 2, 0.5f), var q => Cell(q % 2 * 2, q / 2 * 0.5f, 2, 0.5f) };
+
+    /// <summary>What hangs on the walls of a station: where the extinguishers are, the way out, who may come in, what each fuse is for; the plan for a fire, the watches, the month, and the front of a panel.</summary>
+    public static readonly Rect2 FirePoint = Cell(3, 1), WayOut = Cell(4, 1), StaffOnly = Cell(6, 3), Circuits = Cell(7, 3), EscapePlan = Cell(6, 4), Watches = Cell(7, 4), Month = Cell(6, 5), PanelFace = Cell(7, 5);
+
     public static Rect2 Weights(int n) => Cell(4 + n % 2 * 2, n / 2 % 2 * 0.5f, 2, 0.5f);
     public static Rect2 Paper(int n) => Cell(5 + n % 3, 1);
     public static Rect2 Number(int n) => Cell(((n - 1) % 6 + 6) % 6, 3);

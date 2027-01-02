@@ -99,7 +99,20 @@ internal static partial class Parts
     private static void MapTable(Kit k, float w, float d, float h, Random rng)
     {
         var dark = Ebon;
-        k.Taper(Vector3.Zero, new Vector2(w * 0.62f, d * 0.62f), new Vector2(w * 0.42f, d * 0.40f), h - 0.12f, Moulded.Darker(0.80f), 0.03f);
+        // It stands on a dark kick plate that is wider than it, with its weight on the floor; a hatch in each long side, and its feed goes down beside it.
+        k.Block(Vector3.Zero, P(w * 0.58f, 0.075f, d * 0.60f), dark, 0.012f);
+        k.Taper(P(0, 0.070f, 0), new Vector2(w * 0.52f, d * 0.52f), new Vector2(w * 0.46f, d * 0.44f), h - 0.19f, Moulded.Darker(0.80f), 0.045f);
+        k.Block(P(0, h - 0.165f, 0), P(w * 0.52f, 0.035f, d * 0.52f), dark, 0.010f);
+        foreach (var s in new[] { -1f, 1f })
+        {
+            k.Push(new Transform3D(new Basis(Vector3.Right, -s * 0.060f), P(0, h * 0.46f, s * d * 0.243f)));
+            k.Box(P(0, 0, 0), P(w * 0.34f, h * 0.48f, 0.012f), Moulded.Darker(0.40f), 0.004f);
+            k.Box(P(0, 0, s * 0.006f), P(w * 0.33f, h * 0.465f, 0.012f), Moulded.Darker(0.84f), 0.006f);
+            for (var q = 0; q < 4; q++) k.Box(P(-w * 0.08f, h * 0.15f - 0.028f * q, s * 0.013f), P(w * 0.12f, 0.011f, 0.003f), Paints.Black.Darker(0.7f), 0);
+            k.Box(P(w * 0.12f, 0, s * 0.015f), P(0.018f, 0.09f, 0.010f), dark, 0.004f);
+            k.Pop();
+        }
+        k.Pipe(new[] { P(w * 0.30f, h - 0.12f, d * 0.10f), P(w * 0.305f, 0.05f, d * 0.10f), P(w * 0.38f, 0.014f, d * 0.16f), P(w * 0.62f, 0.014f, d * 0.05f) }, 0.014f, Paints.Rubber, 0.08f, 7);
         k.Box(P(0, h - 0.07f, 0), P(w, 0.14f, d), Moulded, 0.05f);
         k.Box(P(0, h - 0.004f, 0), P(w - 0.16f, 0.012f, d - 0.16f), dark, 0.004f);
         k.Decal(Marks.Map, P(-w * 0.15f, h + 0.003f, 0), Vector3.Up, P(0, 0, -1), d * 0.84f, d * 0.84f, new Color(0.88f, 0.90f, 0.86f), 0, 0.004f);

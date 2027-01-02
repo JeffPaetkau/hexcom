@@ -19,7 +19,7 @@ public sealed partial class Battle
         var plan = Planned(order);
         if (!plan.Allowed || Active is not { } s) return plan;
         int? at = order switch { FireOrder fire => fire.Target, KnifeOrder knife => knife.Target, _ => null };
-        return plan with { Threats = ThreatsTo(s, plan), InTime = at is { } him && InViewOf(s.Side, _everyone[him]) && TimeToStop(_everyone[him]) is { } left ? plan.Cost <= left : null };
+        return plan with { Threats = ThreatsTo(s, plan), Back = plan.Order is FireOrder or KnifeOrder or ThrowOrder or ThrowInOrder or DoorOrder or LeanOrder ? BackFrom(s, plan) : plan.Back,  InTime = at is { } him && InViewOf(s.Side, _everyone[him]) && TimeToStop(_everyone[him]) is { } left ? plan.Cost <= left : null };
     }
 
     /// <summary>

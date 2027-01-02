@@ -13,6 +13,8 @@ public struct FootState
     public float Pitch;
     /// <summary>1: the toes stay level while the heel is up; 0: they go with the boot.</summary>
     public float Flat;
+    /// <summary>How the ground under it leans, in his own space; left out it is level.</summary>
+    public Quaternion? Leans;
 }
 
 /// <summary>Turns a <see cref="Pose"/> and two boots into bone turns: hands reach the weapon and soles stay where they were put.</summary>
@@ -370,7 +372,8 @@ public sealed class PoseSolver
             arm = new Vector3(0, Rig.AnkleHeight, -Rig.HeelBehind);
         }
 
-        return new Transform3D(tilt, pivot + tilt * arm);
+        var on = new Transform3D(tilt, pivot + tilt * arm);
+        return f.Leans is { } q ? new Transform3D(new Basis(q) * on.Basis, f.Ball + q * (on.Origin - f.Ball)) : on;
     }
 
     /// <summary>How high his hips may be for both boots to be reached.</summary>
@@ -410,7 +413,7 @@ public sealed class PoseSolver
         Place(thigh);
         TwoBones(right ? 1 : 0, thigh, shin, sole, ankle.Origin, pole, Vector3.Forward);
         Turns[sole] = ankle.Basis;
-        Turns[toes] = foot.Pitch > 0 && loose < 0.5f && foot.Flat > 0.01f ? new Basis(ankle.Basis.GetRotationQuaternion().Slerp(Rig.Turn(0, foot.Yaw, 0).GetRotationQuaternion(), foot.Flat)) : ankle.Basis;
+        Turns[toes] = foot.Pitch > 0 && loose < 0.5f && foot.Flat > 0.01f ? new Basis(ankle.Basis.GetRotationQuaternion().Slerp((foot.Leans ?? Quaternion.Identity) * Rig.Turn(0, foot.Yaw, 0).GetRotationQuaternion(), foot.Flat)) : ankle.Basis;
         Place(toes);
     }
 

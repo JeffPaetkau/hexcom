@@ -141,6 +141,12 @@ public sealed partial class SideView
     /// <summary>Whether one of ours may still fire out of turn before his own turn comes, if he has the points: see <see cref="ReactionRules.ShotsBetweenTurns"/>.</summary>
     public bool MayFireOutOfTurn(Soldier soldier) => !_battle.ShotOut(Ours(soldier.Id));
 
+    /// <summary>
+    /// Whether a guard still has his one shot out of turn, as far as the squad can know: false once it has been seen to be fired since his last turn, null where nobody knows where he
+    /// is. Whether he is waiting to, or has the points, is not known and not said.
+    /// </summary>
+    public bool? MayFireBack(int enemy) => Side == Side.Player ? _battle.MayFireBack(enemy) : null;
+
     /// <summary>What one of ours holds himself. A mind decides for a soldier from these, not from the side's.</summary>
     public IReadOnlyList<Contact> ContactsOf(int observer) => _battle.ContactsOf(Ours(observer));
 

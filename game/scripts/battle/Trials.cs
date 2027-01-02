@@ -60,7 +60,7 @@ public sealed partial class Trials : Node
             var own = painted.Where(m => m.Shader?.ResourcePath.GetFile().StartsWith(file) == true).ToList();
             if (own.Count == 0) { GD.Print($"trial: nothing is painted with {file}"); return; }
             var was = own[0].Shader;
-            var other = new Shader { Code = otherwise(was.Code.Replace("#include \"site_", "#include \"res://shaders/site_").Replace("#include \"bounce", "#include \"res://shaders/bounce")) };
+            var other = new Shader { Code = otherwise(was.Code.Replace("#include \"site_", "#include \"res://shaders/site_").Replace("#include \"room_", "#include \"res://shaders/room_").Replace("#include \"bounce", "#include \"res://shaders/bounce")) };
             Try(name, on => own.ForEach(m => m.Shader = on ? was : other));
         }
         string Inlined(string code) => code.Replace("#include \"res://shaders/site_kit.gdshaderinc\"", FileAccess.GetFileAsString("res://shaders/site_kit.gdshaderinc"));

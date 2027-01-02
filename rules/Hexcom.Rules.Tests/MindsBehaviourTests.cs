@@ -84,7 +84,10 @@ public class MindsBehaviourTests
         _out.WriteLine(play.Story());
         Assert.True(Man(play, "Lindqvist").Record.Shots > 0, "the test never got its shot off");
         Assert.All(Theirs(play).Where(s => s.InPlay), s => Assert.True(s.Alertness > Alertness.Relaxed, $"{s.Name} is oblivious"));
-        Assert.False(play.Battle.Mission.AlarmRaised, "the siren for one shot");
+        // The shot by itself brings no siren. That it put a man down does, once that has been said.
+        var log = play.Battle.Log.ToList();
+        var siren = log.FindIndex(e => e is AlarmRaised);
+        Assert.True(siren < 0 || log.FindIndex(e => e is WordPassed { Topic: Topic.ManDown }) is >= 0 and var said && said < siren, "the siren for one shot");
 
         var core = Station.Places.First(p => p.Kind == PlaceKind.Objective).At;
         Assert.True(Man(play, "Hale").Hex.Point().DistanceTo(core) < 8, "nobody stayed with the core");

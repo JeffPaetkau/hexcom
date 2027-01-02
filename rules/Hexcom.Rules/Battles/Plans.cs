@@ -66,6 +66,12 @@ public sealed record OrderPlan(
     public IReadOnlyList<Threat> CouldFire { get; init; } = System.Array.Empty<Threat>();
 
     /// <summary>
+    /// For a shot, the knife, a throw, a door, a look and a move: known guards who could fire at him for it before their own turn comes, the worst first. Those who are alerted may be waiting
+    /// for it, and may take aim. Those whom it would alert have at most a snap shot, and a moment to get over it first.
+    /// </summary>
+    public IReadOnlyList<ShotBack> Back { get; init; } = System.Array.Empty<ShotBack>();
+
+    /// <summary>
     /// For a door, a switch, a panel or the core: the way he turns to put his hand to it, which is part of its price, and how he is left facing. Null for
     /// all others, and if he is on the very spot.
     /// </summary>
@@ -97,6 +103,22 @@ public sealed record OrderPlan(
 /// <param name="FromLitRoom">He would be looking out of a lit room, and so sees half as well: the reason it is no worse.</param>
 /// <param name="IfLooking">He was last seen looking another way, a round ago or more, and would see it if he has turned since.</param>
 public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung After, bool FromMemory = false, bool FromLitRoom = false, bool IfLooking = false);
+
+/// <summary>A guard who could answer an order with his one shot out of turn.</summary>
+/// <param name="Chance">That its first round hits, where the order shows him worst.</param>
+/// <param name="DownChance">That it puts him down with the health he has now.</param>
+/// <param name="IfLooking">He was last seen looking another way, and would only know of it if he has turned since.</param>
+public sealed record ShotBack(int Enemy, double Chance, double DownChance, bool InView, bool IfLooking)
+{
+    /// <summary>For a move: where on the way that is. Null for all others.</summary>
+    public Hex? At { get; init; }
+
+    /// <summary>The way of firing that would be the worst for him.</summary>
+    public FireMode Mode { get; init; } = null!;
+
+    /// <summary>What one hit takes.</summary>
+    public int Damage { get; init; }
+}
 
 /// <summary>What opening a door would lay him open to, as far as his side knows.</summary>
 /// <param name="Lines">Known opponents who have no line to him now and would have one through the open door, with the chance of a shot. The likeliest first.</param>

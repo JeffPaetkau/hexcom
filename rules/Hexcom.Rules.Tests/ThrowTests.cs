@@ -93,7 +93,8 @@ public sealed class ThrowTests
         Assert.True(plan.Throw is { Leans: true, Peak: < 3 });
         Assert.All(Way(plan.Throw!, new Spot(11, 0, -4)), s => Assert.True(s.Y < roof));
 
-        Assert.Equal("The roof is in the way", Thrower(site).Plan(new ThrowOrder(At(6, 12))).Refusal);
+        // The roof stops what goes high and the wall what goes flat: it is the wall he has before him.
+        Assert.Equal("A wall is in the way", Thrower(site).Plan(new ThrowOrder(At(6, 12))).Refusal);
         Assert.False(Thrower(site, x: 6, z: 12).Plan(new ThrowOrder(At(6, 0))).Allowed);
         Assert.False(Thrower(site, x: -9, z: -8).Plan(new ThrowOrder(At(9, -8))).Allowed);
     }

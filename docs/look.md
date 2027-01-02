@@ -25,7 +25,8 @@ the game away first is the next thing to mend. The same for sound with the eyes 
   what stands beside it. The engine's ways cost too much at 4K: SSIL 3.9 ms, SDFGI 3.2 to 4.6, VoxelGI 2.6 and it forgets that roofs open.
 - **From above, shadows tell the shapes.** The sun is a disc (0.7 degrees): sharp at the boots, soft at the head, half a millisecond. A man keeps an edge of light towards
   sun and sky, warm and a little wider on ours, cold and thin on theirs; seen for itself it is too strong. The ground keeps its grain to 60 m. Roofs have big dark
-  shapes on them, and a room whose roof is off has the sky in it.
+  shapes on them. A room whose roof is off is told from the yard and from the next by its light: a pool under each lamp, shade behind partitions and lockers, day at
+  windows and open doors, a little from the map table and the consoles while there is power (`RoomGlow`, a map like `Bounce`; it is worked out again when a door moves).
 - **Wind** blows one way everywhere (`Drift.Wind`): gusts lay the scrub over, a few thin veils of dust go by, a windsock hangs at the relay.
 - **Materials from scans or photographs** wherever we have one with a free licence; the repeat must not be seen from play height. Rough things are rough:
   most of the ground hardly shines.
@@ -70,4 +71,6 @@ the game away first is the next thing to mend. The same for sound with the eyes 
 
 It must be playable: who, where and which way he faces has to be read at a glance from play height. And it has to run at 60 frames a second at 4K on
 an RTX 3050: rendering smaller and scaling up well is allowed and gives room for light. As it is: 0.55 of the size, FSR 1, smoothed over several frames (TAA);
-FSR 2 costs 5 ms more. The card has 6 GB, and the desktop holds over two of them.
+FSR 2 costs 5 ms more. A fight is to stay under 14 ms, so that what comes next has room. Dear and easily overlooked: a shader that asks for the engine's
+normals (everything is painted twice, 2 ms; `mark_project` reads them off the depth), `discard` in a big surface, one mesh for the whole yard, shadows further than the
+picture goes. The card has 6 GB, and the desktop holds over two of them.

@@ -47,6 +47,9 @@ public sealed partial class HandTest : Node
 
     public Func<SiteView>? Place { get; init; }
 
+    /// <summary>Somebody outside plays, by words in this folder.</summary>
+    public string? LedFrom { get; init; }
+
     public override void _Ready()
     {
         Directory.CreateDirectory(_folder);
@@ -58,6 +61,12 @@ public sealed partial class HandTest : Node
         try
         {
             await Frames(30);
+            if (LedFrom is { } folder)
+            {
+                await Lead(folder);
+                _step++;
+                goto Done;
+            }
             // Asked, or at the end: what the rest of this would answer or shut is what is to be looked at.
             if (_hud.PageOpen)
             {
@@ -408,7 +417,8 @@ public sealed partial class HandTest : Node
     private async Task Ours()
     {
         await Frames(3);
-        for (var i = 0; i < 6000 && !_intent.Open; i++)
+        // While one of ours walks the next order is open already; a test that looks at what came of it waits until he is there.
+        for (var i = 0; i < 6000 && !(_intent.Open && (_early || _playback is { Idle: true, Strolling: false })); i++)
         {
             if (_referee.Battle.Phase == Phase.Over && !_referee.Busy)
             {
