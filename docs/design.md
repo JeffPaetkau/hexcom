@@ -244,7 +244,8 @@ alarm makes it harder and does not end it.
   Measured with one at the switch who throws it in round 1, by all four ways. Begun in the core room, 60 raids each: won 97 % with the power cut against 82 % without before, 85 against 78 now. Whole
   raids, 80 each: 45 % with it before, 30 now, against 38 without (good to about 11 points each). So it is another way and no longer the better one.
 - Easy, Normal and Hard change how fast the guards settle on something, when the relief comes and, among trainees, **how many there are and how many
-  have grenades**: never how good they are, and never what they are allowed to know [ours]. (Among specialists it is how well they shoot.)
+  have grenades**: never what they are allowed to know [ours]. On Easy, and only there, they also shoot worse than ours. (Among specialists how well they shoot goes by the level throughout.)
+  On every level they act at once on what they see in their own turn: no guard is made dumber to make it easier [decided 2 January 2027].
 
   | Trainees | In the station | Relief | With a frag and a smoke | The squad bot wins, of 160 |
   |---|---|---|---|---|
@@ -255,6 +256,27 @@ alarm makes it harder and does not end it.
   Measured 29 December 2026 with the paces above. Running straight in wins 47 of 160 on Easy, 37 on Normal; on Hard 12, before
   its guards were made a little less sharp. By the gate the careful bot wins about a third on Normal:
   it is the hard way, and stays so.
+
+  What each level changes, among trainees:
+
+  | | Easy | Normal | Hard |
+  |---|---|---|---|
+  | Of theirs in all, relief counted | 8 | 10 | 13 |
+  | With a frag and a smoke | none | 1 | all |
+  | Relief after the alarm, rounds (4 more by the gate) | 11 | 9 | 9 |
+  | Their aim against ours, points of the chance to hit | 7 worse | the same | the same |
+  | Chance to do nothing but stare, taken by surprise in our turn | 50 % | 30 % | 20 % |
+  | Worst chance they still fire at, further off than 6 m | 24 % | 17 % | 16 % |
+  | How far out their judgement of a place can be, hit points | 4.5 | 2.8 | 1.9 |
+  | Somebody goes round the side | never | yes | yes |
+  | A search is given up after, rounds | 4 | 6 | 6 |
+  | After one is down they avoid the spot for, rounds | 1 | 3 | 3 |
+  | A post that has seen nothing goes to cut us off after, rounds | 6 | 3 | 2 |
+  | Without their officer each team fights for itself for, rounds | 6 | 4 | 3 |
+  | Off-duty people need to get their boots on, rounds | 3 | 2 | 2 |
+  | The one at the core walks through the room every, rounds | 4 | 4 | 6 |
+
+  The two seconds somebody stares who expected nobody are the same on all three. Twice as long on Easy was tried and hardly mattered to the bot (55 of 100 won against 53).
 
   Jeff found the specialists on Normal about right; before the paces the bot won 73 of 160 there, 115 on Easy and 22 on Hard.
 - Ends: out with the core (won, better with everyone alive), everyone down (lost), out without it (abandoned). Then a summary.

@@ -22,7 +22,9 @@ public sealed class TraineeTests
             foreach (var way in Ways)
             {
                 var roster = OutpostRoster.Build(Rosters.Station, 3, way, model);
-                Assert.Single(roster.Select(e => e.Stats).Distinct());
+                // On Easy theirs shoot worse, and that is all there is between them.
+                Assert.All(roster, e => Assert.Equal(e.Side == Side.Player ? OutpostRoster.Trainee : OutpostRoster.Trainee with { Aim = OutpostRoster.Trainee.Aim + model.TraineeAim }, e.Stats));
+                Assert.Equal(model == MindModel.Easy, model.TraineeAim < 0);
                 Assert.Single(roster.Select(e => e.Weapon).Distinct());
                 Assert.Equal(CostProfile.Default, roster[0].Stats.Costs);
             }

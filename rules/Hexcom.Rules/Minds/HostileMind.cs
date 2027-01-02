@@ -79,6 +79,7 @@ public sealed partial class HostileMind : IMind
 
         var act = ++head.Orders > 12 ? new Act(new EndTurnOrder(), me.Activity, me.Reason) : Next(view, me, head);
         if (act.Order is EndTurnOrder or OverwatchOrder or StanceOrder { Stance: Stance.Crouching } && head.Orders <= 20 && NotLikeThis(view, me, head) is { } better) act = better;
+        if (act is { Order: MoveOrder into, Activity: not Activity.CallingIn } && RunsOntoThem(view, me, into)) act = ShortOfThem(view, me, head, act, into);
         if (act.Order is MoveOrder goes) head.Bound = goes.To;
         if ((head.Said != (act.Activity, act.Reason) && act.Reason.Length > 0) || me.LooksNext != act.Looks)
         {
