@@ -667,8 +667,8 @@ public sealed partial class HudFeed
 
     private static string OutcomeOf(Rules.Battles.ReactionOption o) => o.Action switch
     {
-        ReactionAction.Fire => o.Shot is not { } s ? "" : s.Unsuspecting && s.DownChance > 0.95 * s.Chance ? "Off his guard: a hit puts him down" : s.Exposure > 0.75 ? "Catches him in the open" : s.Exposure > 0.35 ? "He is partly covered by then"
-            : s.Exposure > 0.02 ? "Little of him shows by then" : "He is out of sight by then",
+        ReactionAction.Fire => o.Shot is not { } s ? "" : s.Unsuspecting && s.DownChance > 0.95 * s.Chance ? "Off his guard: a hit puts him down" : s.Exposure <= 0.02 ? "He is out of sight by then"
+            : s.Behind switch { Rules.Grounds.Cover.Full => "Behind full cover by then", Rules.Grounds.Cover.Half => "Behind half cover by then", _ => "In the open" },
         ReactionAction.Crouch => "Harder to hit",
         ReactionAction.Call => "The others learn where he is", ReactionAction.Knife => o.Knife is { Sure: true } ? "He has no idea" : "If it fails he cries out", _ => "",
     };

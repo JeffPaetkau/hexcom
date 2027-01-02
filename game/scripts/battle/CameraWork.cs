@@ -79,6 +79,43 @@ public sealed class CameraWork
         if (!Inside(enough, first) || !Inside(enough, second)) Go(inner, true, first, second);
     }
 
+    /// <summary>A shot across the whole station has to be seen whole, further off than the wheel goes.</summary>
+    private const float FurthestShot = 72f;
+
+    private (Vector2 Focus, float Yaw, float Distance, ulong At)? _before;
+
+    /// <summary>
+    /// He takes aim: both on the screen, he low and the other above the middle, turned by eighths if it looks across or against the shot.
+    /// Where it was is kept for <see cref="Back"/>.
+    /// </summary>
+    public void Aim(Rect2 free, Vector3 shooter, Vector3 target)
+    {
+        if (!Free || _camera.Dragging) return;
+        var (focus, yaw, distance) = _camera.Stand;
+        _before ??= (focus, yaw, distance, 0);
+        _before = _before.Value with { At = Time.GetTicksMsec() };
+        var along = Mathf.DegToRad(Bearings.From(shooter, target));
+        if (Mathf.Abs(Mathf.AngleDifference(yaw, along)) > Mathf.DegToRad(40f)) _camera.Face(Mathf.Round(along / (Mathf.Pi / 4f)) * (Mathf.Pi / 4f));
+        var size = _camera.Lens.GetViewport().GetVisibleRect().Size;
+        // Above there is room for the other's tag, and below for the heads of those in sight.
+        var part = new Rect2(free.Position / size, free.Size / size).GrowIndividual(-0.06f, -0.09f, -0.05f, -0.13f);
+        var (to, away) = _camera.Fit(new[] { shooter, target }, part, FurthestShot);
+        _camera.GlideTo(to, away, firm: true);
+    }
+
+    /// <summary>He has thought better of it: back to where it was, unless the player has moved it since.</summary>
+    public void Back()
+    {
+        if (_before is not { } was) return;
+        _before = null;
+        if (!Free || _camera.SinceTouched < (Time.GetTicksMsec() - was.At) / 1000f) return;
+        _camera.Face(was.Yaw);
+        _camera.GlideTo(was.Focus, was.Distance, firm: true);
+    }
+
+    /// <summary>He has fired: it goes on from where it is.</summary>
+    public void Forget() => _before = null;
+
     private void Show(Rect2 enough, Vector3 at)
     {
         if (Free && !Inside(enough, at)) Go(Clear, false, at);
