@@ -195,7 +195,7 @@ public partial class Marks
         List<int> index = new();
         foreach (var side in view.Cover.OrderBy(c => c.Place.Hex == pointed))
         {
-            if (side.Height == CoverHeight.None) continue;
+            if (side.Quarters <= 0) continue;
             var next = new GridHex(side.Place.Hex.Neighbour(side.Side), side.Place.Y);
             var ahead = (next.At - side.Place.At).Normalized();
             var first = at.Count;
@@ -204,7 +204,7 @@ public partial class Marks
                 at.Add(side.Place.At + ahead * 0.44f);
                 out_.Add(ahead);
                 corner.Add(new Vector2(i is 0 or 3 ? -1f : 1f, i < 2 ? 0f : 1f));
-                what.Add(new Color(side.Height switch { CoverHeight.Full => 1f, CoverHeight.Half => 0.5f, _ => 0f }, side.Flanked ? 1f : 0f, side.Place.Hex == pointed ? 1f : 0f));
+                what.Add(new Color(side.Quarters / 4f, side.Flanked ? 1f : 0f, side.Place.Hex == pointed ? 1f : 0f));
             }
             index.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
         }

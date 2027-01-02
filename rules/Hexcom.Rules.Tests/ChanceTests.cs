@@ -137,7 +137,9 @@ public class ChanceTests
         foreach (var (weapon, skill) in new[] { (Armoury.ServiceRifle, 10), (Armoury.QuietPistol, 10), (Armoury.Carbine, 11), (Armoury.Smg, 10), (Armoury.AutoRifle, 11), (Armoury.LongRifle, 14), (Armoury.GuardRifle, 2), (Armoury.GuardBeam, 1), (Armoury.Sidearm, 8) })
             foreach (var mode in weapon.Modes)
                 _out.WriteLine($"{weapon.Name + " " + mode.Name.ToLowerInvariant(),-28}" + string.Concat(far.Select(m => m > weapon.Range ? $"{"-",16}" :
-                    $"{string.Join("/", new[] { Cover.None, Cover.Half, Cover.Full }.Select(c => Math.Clamp(r.WeaponPoints(weapon, mode, m, skill) - r.CoverPoints(c), 5, 95))),16}")));
-        Assert.Equal(20, r.HalfCover);
+                    $"{string.Join("/", Enum.GetValues<Cover>().Select(c => Math.Clamp(r.WeaponPoints(weapon, mode, m, skill) - r.CoverPoints(c), 5, 95))),16}")));
+        Assert.Equal(new[] { 0, 10, 20, 30, 40 }, Enum.GetValues<Cover>().Select(c => r.CoverPoints(c)));
+        Assert.Equal(new[] { 0, 10, 30, 40, 50 }, Enum.GetValues<Cover>().Select(c => r.CoverPoints(c, crouching: true)));
+        Assert.Equal(new[] { 1, 0.75, 0.5, 0.375, 0.25 }, Enum.GetValues<Cover>().Select(c => r.BlastBehind(c)));
     }
 }

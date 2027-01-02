@@ -34,19 +34,27 @@ Hexes of 1 m, one soldier each, and nobody stands anywhere else: no walking by h
   "too in your face ... half"]; an option has them off, faint, normal or strong, and touches nothing else;
 - two borders: as far as he can go and still fire a standard shot, and as far as he can go at all;
 - the path, its price and what is left;
-- on the hex pointed at and those round it, a shield for each side that has cover: half or full.
+- on the hex pointed at and those round it, a shield for each side that has cover, filled from below by quarters: how much of him that side hides.
 
 Walls and things still stand at any angle; a hex is free or it is not, and what is drawn must make plain which.
 
-## Cover [Jeff: yes to half and full cover with shields]
+## Cover [Jeff: half and full cover with shields; 2 January 2027: "we should have other fractions as well"]
 
-Each of the six sides of a hex gives **none, half or full** cover: something up to 1.35 m high close by is half, anything higher is full [trial].
-- Against a shooter it is the side towards him that counts (two sides when he stands between them: the better one). No cover towards him: **flanked**, and it is said so in yellow.
-- Chance to hit = what the weapon and mode do at that range, less 20 points behind half cover and 40 behind full, less 10 more if the target crouches in cover
+Cover is **how much of him is hidden that way, in quarters**: none, 1/4, 1/2, 3/4, full, for 0, 10, 20, 30, 40 points [Master: thirds beside them could not be told apart on a shield].
+Nine lines side by side over 0.7 m, he and the room he moves in, are looked along; something that stands within 1.25 m of him and stops a line hides it, and what is no higher
+than 1.35 m hides half of it. So a low wall over the whole side is 1/2, the corner of a high box over half of it 1/2, a high wall over all of it full. Less than an eighth is nothing.
+- A door is no cover, shut or open: it protects until somebody opens it, and right before it is the worst place in the room. Frame and wall beside it count by their share [Jeff].
+- Of whom nothing shows, and the round has to go through what hides him, a sheet iron door it may be, has full cover against that shot.
+- The shield on each side says what it is worth against somebody straight out over the middle of it, and is filled from below by quarters. Height is no longer told by it.
+- Against a known shooter the same is worked out the very way he lies. So the card and the shield differ only when he stands between two sides, and as he goes round it changes by a
+  quarter at a time. Nothing at all towards him: **flanked**, and it is said so in yellow.
+- Somebody who puts his head out at a corner keeps what the best side of his hex gives, as what he leans past: full in 98 of 100 places of the outpost where he can, else 3/4.
+- Within arm's reach (1.8 m, and less and less up to 3) the thing has to be squarely between them.
+- Chance to hit = what the weapon and mode do at that range, less the cover, less 10 more if the target crouches in cover of 1/2 or better
   [trial], between 5 and 95 %. High ground helps by 10. A friend in the line takes his share as decided ("May hit Reyes 35%") [Jeff].
 - There is a shot only if there is a line: geometry decides that as before, leaning out at corners included, whoever stands at a corner in full cover can be shot and can shoot.
 - Cover takes points and nothing else. Only a round that goes through a light thing with the man wholly behind it does half, and the card says through what [ours, 2 January 2027].
-- The same numbers for both sides, and the panel lists them: "Standard 75, half cover -20, height +10".
+- The same numbers for both sides, and the panel lists them: "Standard 75, three quarters cover -30, height +10".
 
 ## Sight [Jeff: "squad based visible enemies (but unit based shooting solution)"]
 
@@ -146,7 +154,7 @@ Shields and armour come later. **About two hits put a man down** [ours, tuned by
 should usually put a healthy one down in one action: each further round of a burst is 12 points worse, and each further shot in a turn
 20 worse, reactions included; a grenade counts as a shot [ours].
 
-- **Frag grenade**: 45 points [trial, from 27 December 2026; it was 30, as smoke still is, and did more for that than any shot]. 22 at the centre, behind cover too; elsewhere half of it behind half cover towards it and a quarter behind full [trial]. The forecast covers everywhere it may burst and warns about our own.
+- **Frag grenade**: 45 points [trial, from 27 December 2026; it was 30, as smoke still is, and did more for that than any shot]. 22 at the centre, behind cover too; elsewhere 3/4, 1/2, 3/8, 1/4 of it behind each quarter of cover towards it [trial]. The forecast covers everywhere it may burst and warns about our own.
 - **Smoke** [ours]: 3 m in radius, thick for three rounds counting the first, thin for one more. Two metres of it hide a man altogether;
   rounds go through, but nobody can aim at somebody it hides. It works both ways. Whoever sees it grows wary and learns nothing about who
   threw it. Each of ours carries one frag and one smoke; how many of theirs do hangs on the difficulty.

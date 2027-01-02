@@ -1,5 +1,6 @@
 shader_type spatial;
-// The shields at the sides of a hex: a solid one for full cover, one filled to the middle for half. They stand upright, turn towards the
+// The shields at the sides of a hex: the outline always whole, and filled from below by as many quarters as
+// that side hides of him. They stand upright, turn towards the
 // viewer until each reads as a shield, and are dimmed, not hidden, behind the wall they stand for.
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled, blend_premul_alpha;
 
@@ -13,7 +14,7 @@ uniform vec3 plain : source_color = vec3(0.74, 0.88, 0.94);
 uniform vec3 flanked : source_color = vec3(1.0, 0.72, 0.08);
 
 varying vec2 at;            // on the plate, metres; the middle of its foot is 0
-varying flat vec4 what;     // x: 1 full, 0.5 half, 0 none. y: 1 flanked. z: 1 on the hex pointed at
+varying flat vec4 what;     // x: how much of it is filled, in quarters. y: 1 flanked. z: 1 on the hex pointed at
 varying float far;
 varying flat vec2 whole;    // how wide and how tall it is
 
@@ -50,9 +51,13 @@ void fragment() {
 	float rim = body * smoothstep(-w - px * 0.5, -w + px * 0.5, d);
 	float shade = 1.0 - smoothstep(0.0, max(0.05, px * 1.5), d);
 
-	// Half: filled to the middle, and above that only its outline.
-	float half_way = whole.y * 0.50;
-	float filled = body * (what.x > 0.75 ? 1.0 : what.x > 0.25 ? 1.0 - smoothstep(half_way - px * 0.5, half_way + px * 0.5, at.y) : 0.0);
+	// Filled up to its quarter, and above that only its outline. From near by, a thin gap parts the quarters, so that they can be counted.
+	float quarters = round(what.x * 4.0);
+	float level = whole.y * quarters * 0.25;
+	float filled = body * (quarters > 3.5 ? 1.0 : quarters > 0.5 ? 1.0 - smoothstep(level - px * 0.5, level + px * 0.5, at.y) : 0.0);
+	float part = at.y / whole.y * 4.0;
+	float gap = part > 0.5 && part < 3.5 ? 1.0 - smoothstep(0.006, 0.006 + px, abs(part - round(part)) * whole.y * 0.25) : 0.0;
+	filled *= 1.0 - 0.7 * gap * (1.0 - smoothstep(0.012, 0.03, px));
 	float empty = body - filled;
 
 	float depth = texture(depth_tex, SCREEN_UV).r;

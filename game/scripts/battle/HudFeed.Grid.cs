@@ -127,7 +127,7 @@ public sealed partial class HudFeed
             var (flanked, counts) = near == hex ? Against(near, _survey.Stands) : (false, new HashSet<int>());
             for (var side = 0; side < 6; side++)
                 if (cover[side] != Rules.Grounds.Cover.None || flanked)
-                    sides.Add(new CoverSide(On(near), side, cover[side] switch { Rules.Grounds.Cover.Half => CoverHeight.Half, Rules.Grounds.Cover.Full => CoverHeight.Full, _ => CoverHeight.None }, flanked && !counts.Contains(side)));
+                    sides.Add(new CoverSide(On(near), side, (int)cover[side], flanked && !counts.Contains(side)));
         }
         _covers = (hex, _field.Version, _survey.Stands, _stage.Version, sides);
         return sides;

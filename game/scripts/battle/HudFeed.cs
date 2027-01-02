@@ -413,7 +413,7 @@ public sealed partial class HudFeed
         {
             At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? Metres(way) : 0, Left = here ? null : move?.ApAfter, StillFires = !here && move is { Allowed: true } after && StillFires(me, after.ApAfter), Banked = here ? null : move?.BankAfter,
             KnownEnemies = lines.Count, CoveredFrom = covered,
-            Cover = lines.Count == 0 || least == Rules.Grounds.Cover.None ? CoverGrade.None : least == Rules.Grounds.Cover.Half ? CoverGrade.Low : CoverGrade.High,
+            Cover = lines.Count == 0 || least == Rules.Grounds.Cover.None ? CoverGrade.None : least <= Rules.Grounds.Cover.Half ? CoverGrade.Low : CoverGrade.High,
             SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = risks, Perhaps = perhaps.Where(p => !named.Contains(p.Id ?? "")).ToList(),
             Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
             Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, _survey.Stands) : null,
@@ -795,9 +795,9 @@ public sealed partial class HudFeed
         if (s.Through is { } through) return $"{char.ToUpperInvariant(through[0])}{through[1..]}: half the damage";
         if (o.MayHold) return "Held if he stops out of sight";
         if (s.Exposure <= 0.02) return "He is out of sight by then";
-        var (full, half) = (s.Behind == Rules.Grounds.Cover.Full, s.Behind == Rules.Grounds.Cover.Half);
-        if (o.IfHeStops) return full ? "If he stops short: full cover" : half ? "If he stops short: half cover" : "If he stops short";
-        return full ? "Behind full cover by then" : half ? "Behind half cover by then" : "In the open";
+        var behind = s.Behind == Rules.Grounds.Cover.None ? null : Rules.Grounds.CoverWords.Name(s.Behind).ToLowerInvariant();
+        if (o.IfHeStops) return behind is null ? "If he stops short" : $"If he stops short: {behind}";
+        return behind is null ? "In the open" : $"Behind {behind} by then";
     }
 
     private static string NameOf(Rules.Battles.ReactionOption o) => o.Action switch
@@ -893,10 +893,10 @@ public sealed partial class HudFeed
             Smoke = new SmokeView { Cost = 30, ThinsRound = 5, GoneRound = 6 },
         });
         Grid(me);
-        var side = new CoverSide(On(far.Hex), 0, CoverHeight.Full, true);
+        var side = new CoverSide(On(far.Hex), 0, 4, true);
         _marks.ShowGrid(_view with
         {
-            Pointer = new GridPointer(On(far.Hex)), Path = [new GridStep(On(me.Hex)), new GridStep(On(far.Hex), StepBy.Vault, 1f)], Cover = [side, side with { Side = 1, Height = CoverHeight.Half }],
+            Pointer = new GridPointer(On(far.Hex)), Path = [new GridStep(On(me.Hex)), new GridStep(On(far.Hex), StepBy.Vault, 1f)], Cover = [side, side with { Side = 1, Quarters = 2 }],
             Zones = [new NoticedHex(On(far.Hex), Fx.NoticeLevel.Alerted)], Aim = new AimLine(Eye(me), At(far.Hex) + Vector3.Up, false, At(far.Hex)), Blast = new BlastArea(At(far.Hex), 2f, [On(far.Hex)]),
             Units = [new GridUnit(On(me.Hex), UnitKind.Chosen), new GridUnit(On(far.Hex), UnitKind.Theirs)],
         });
