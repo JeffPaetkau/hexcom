@@ -37,6 +37,54 @@ public class RaidLogTests
     }
 
     [Fact]
+    public void Writing_it_changes_nothing_in_the_raid()
+    {
+        string Played(bool written)
+        {
+            var site = Outpost.Build();
+            var battle = new Battle(site, OutpostRoster.Build(site, 5, "gap", force: Force.Trainees), 5, MindModel.Normal.Rules(MindsPlay.Rules, "gap"), start: "gap");
+            var (ours, theirs) = (new SquadBot(5, Approach.Outpost.First(a => a.Name == "gap")), new HostileMind(5));
+            var (squad, guards) = ((IMind)ours, (IMind)theirs);
+            theirs.Prepare(battle.View(Side.Hostile));
+            var log = new RaidLog(battle);
+            var (ms, calls, most) = (new double[3], new int[3], new double[3]);
+            void Timed(int which, System.Func<string> say)
+            {
+                if (!written) return;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                say();
+                var took = clock.Elapsed.TotalMilliseconds;
+                (ms[which], calls[which], most[which]) = (ms[which] + took, calls[which] + 1, System.Math.Max(most[which], took));
+            }
+
+            Timed(2, log.Head);
+            for (var i = 0; i < 4000 && battle.Phase != Phase.Over && battle.Round <= 12; i++)
+            {
+                if (battle.Window is { } window)
+                {
+                    var offer = window.Open.First();
+                    var option = (window.Asked == Side.Player ? squad : guards).React(battle.View(window.Asked), offer);
+                    Timed(1, () => log.Answer(offer.Reactor, option));
+                    battle.Answer(offer.Reactor, option);
+                }
+                else
+                {
+                    var order = MatchRunner.Next(battle, battle.Active!.Side == Side.Player ? squad : guards);
+                    Timed(0, () => log.Order(order));
+                    if (!battle.Commit(order).Allowed) battle.Commit(MatchRunner.Through(battle));
+                }
+
+                Timed(2, log.News);
+            }
+
+            if (written) _out.WriteLine($"Order {ms[0] / calls[0]:0.00} ms (most {most[0]:0.0}), Answer {ms[1] / System.Math.Max(1, calls[1]):0.000} ms, News {ms[2] / calls[2]:0.000} ms (most {most[2]:0.0}), {calls[0]} orders");
+            return string.Join("\n", battle.Log.Select(e => e.ToString()));
+        }
+
+        Assert.Equal(Played(written: false), Played(written: true));
+    }
+
+    [Fact]
     public void An_order_is_written_down_with_the_points_there_were_for_it_and_a_refusal_with_its_reason()
     {
         var battle = new Battle(Plans.Empty(), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(8, 0), 270) }, 1);
