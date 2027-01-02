@@ -123,18 +123,24 @@ public sealed partial class HudFeed
         {
             if (!_field.CanStand(near) && near != me.Hex) continue;
             var cover = _field.CoverOf(near);
-            var flanked = near == hex && Flanked(near, me.Stance);
+            // A shield that stands there and is no help: somebody in sight has him without any, round it or along the wall. What does count against another stays as it is.
+            var (flanked, counts) = near == hex ? Against(near, me.Stance) : (false, new HashSet<int>());
             for (var side = 0; side < 6; side++)
                 if (cover[side] != Rules.Grounds.Cover.None || flanked)
-                    sides.Add(new CoverSide(On(near), side, cover[side] switch { Rules.Grounds.Cover.Half => CoverHeight.Half, Rules.Grounds.Cover.Full => CoverHeight.Full, _ => CoverHeight.None }, flanked));
+                    sides.Add(new CoverSide(On(near), side, cover[side] switch { Rules.Grounds.Cover.Half => CoverHeight.Half, Rules.Grounds.Cover.Full => CoverHeight.Full, _ => CoverHeight.None }, flanked && !counts.Contains(side)));
         }
         _covers = (hex, _field.Version, me.Stance, _stage.Version, sides);
         return sides;
     }
 
-    /// <summary>Somebody in sight could shoot at him there and he would have nothing between them.</summary>
-    private bool Flanked(Hex hex, Stance stance)
-        => _survey.Report(hex, stance).Lines.Any(l => l.ToRounds > 0.02 && Cast.Drawn(l.Enemy) && l.Enemy.Mind.Awareness == Rules.Battles.Awareness.Alerted && l.Behind == Rules.Grounds.Cover.None);
+    /// <summary>Whether somebody in sight would have him there without cover, and by which sides he has some against the others: the same as counts in the chance to hit him.</summary>
+    private (bool Flanked, HashSet<int> Counts) Against(Hex hex, Stance stance)
+    {
+        // While nobody is alerted it is not cover that matters but who would notice him, and that is marked by itself.
+        if (_stage.Hidden) return (false, new());
+        var lines = _survey.Report(hex, stance).Lines.Where(l => l.ToRounds > 0.02 && Cast.Drawn(l.Enemy)).ToList();
+        return (lines.Any(l => l.Behind == Rules.Grounds.Cover.None), lines.Where(l => l.Behind != Rules.Grounds.Cover.None).Select(l => l.BehindSide).ToHashSet());
+    }
 
     private static IEnumerable<Hex> Within(Hex hex, int far)
     {
