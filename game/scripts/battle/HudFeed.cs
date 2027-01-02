@@ -734,6 +734,7 @@ public sealed partial class HudFeed
         if (_stage.OwnOf(_stage.Active) is { InPlay: true } active && _cast.Of(active.Id) is { } actor) _marks.ShowActive(actor.Feet);
         else _marks.HideActive();
 
+        Grid(me);
         Lap?.Invoke("ground:man");
         Range(me);
         Lap?.Invoke("ground:range");
