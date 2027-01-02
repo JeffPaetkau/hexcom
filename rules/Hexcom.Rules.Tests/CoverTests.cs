@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
 using Hexcom.Rules.Sites;
 using Xunit.Abstractions;
@@ -190,6 +191,34 @@ public class CoverTests
         foreach (var h in bad.Take(25)) _out.WriteLine($"  {h.Point().X:0.0} {h.Point().Z:0.0}: {field.CoverOf(h)} not {string.Concat(Enumerable.Range(0, 6).Select(s => Truth(field, site, h, s).Is switch { Cover.Full => 'F', Cover.Half => 'h', _ => '.' }))}");
         if (Environment.GetEnvironmentVariable("HEXCOM_COVER_MAP") is { Length: > 0 } folder) File.WriteAllText(Path.Combine(folder, "cover.svg"), Map(field, site, bad));
         Assert.True(wrong < beside * 0.03, $"{wrong} of {beside}");
+    }
+
+    /// <summary>Against shooters from everywhere: whoever is said to have cover has something of him hidden, and whoever is said to have none is in plain view, but for what stands further off.</summary>
+    [Fact]
+    public void What_the_sides_say_against_a_shooter_is_what_he_would_see()
+    {
+        var field = new Field(Rosters.Station);
+        var hexes = field.Standable().Where(h => field.CoverOf(h).Any).ToList();
+        var all = field.Standable().ToList();
+        var dice = new Random(4);
+        var found = new Dictionary<(Cover, int), int>();
+        for (var k = 0; k < 60000; k++)
+        {
+            Hex he = hexes[dice.Next(hexes.Count)], from = all[dice.Next(all.Count)];
+            if (field.Stand(he).DistanceTo(field.Stand(from)) is < 2 or > 30) continue;
+            var look = field.LookAt(from, Stance.Standing, he, Stance.Standing, eyeLeans: true);
+            if (look.Eyes <= 0) continue;
+            var key = (field.CoverAgainst(he, field.Stand(from).Plan, out _), look.Eyes >= 0.95 ? 2 : look.Eyes >= 0.5 ? 1 : 0);
+            found[key] = found.GetValueOrDefault(key) + 1;
+        }
+
+        foreach (var cover in new[] { Cover.None, Cover.Half, Cover.Full })
+        {
+            var of = Enumerable.Range(0, 3).Select(i => found.GetValueOrDefault((cover, i))).ToArray();
+            _out.WriteLine($"{cover}: {of.Sum()} lines, less than half of him seen {of[0]}, more {of[1]}, all {of[2]}");
+            if (cover == Cover.None) Assert.True(of[0] < 0.1 * of.Sum());
+            else Assert.True(of[2] < 0.15 * of.Sum());
+        }
     }
 
     /// <summary>What is near him, as boxes of height, and how much of him it hides from that side. Not sure where it is about half.</summary>
