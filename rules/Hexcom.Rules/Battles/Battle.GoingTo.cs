@@ -22,19 +22,23 @@ public sealed partial class Battle
     private OrderPlan PlanGoTo(Soldier s, GoToOrder order)
     {
         var (id, thing) = Handled(order.Then);
-        if (id is null && thing is null) return No(order, "Nothing to go to");
+        var leaves = order.Then is LeaveOrder;
+        if (id is null && thing is null && !leaves) return No(order, "Nothing to go to");
+        if (order.Gait == Gait.Run && s.CarriesCore && !Rules.Moving.CarrierRuns) return No(order, "Cannot run with the core");
+        if (leaves && order.To is { } from && ExitAt(from) is null) return No(order, "No way out there");
         if (order.Then is ThrowInOrder or DoorOrder && Site.Doors.All(d => d.Id != id)) return No(order, "No such door");
         var here = Plan(order.Then);
-        if (here.Allowed) return here;
+        if (here.Allowed && (!leaves || order.To is null || order.To == s.Hex)) return here;
+        if (leaves && (s.Side != Side.Player || _exits.Count == 0)) return here with { Order = order };
 
         var field = FieldOf(s.Side);
-        var middle = id is null ? thing!.Value : Field.MiddleOf(id);
-        var places = Around(middle).Where(h => h != s.Hex && field.CanStand(h) && (id is null ? Touches(s, thing!.Value, h) : Touches(s, id, h))).ToList();
+        var places = leaves ? (order.To is { } pointed ? new List<Hex> { pointed } : Leavable().ToList()).Where(h => h != s.Hex && field.CanStand(h)).ToList()
+            : Around(id is null ? thing!.Value : Field.MiddleOf(id)).Where(h => h != s.Hex && field.CanStand(h) && (id is null ? Touches(s, thing!.Value, h) : Touches(s, id, h))).ToList();
         OrderPlan? best = null;
         foreach (var budget in new[] { s.Ap, WholeGround })
         {
             var ways = WaysOf(s, order.Gait, budget);
-            foreach (var to in places.Where(ways.Has).Select(h => (Hex: h, Beside: id is not null && field.BesideFrame(id, h), Steps: ways.PathTo(h, s.Facing, StanceCost(s, order.Gait))))
+            foreach (var to in places.Where(ways.Has).OrderBy(ways.PriceOf).Take(20).Select(h => (Hex: h, Beside: id is not null && field.BesideFrame(id, h), Steps: ways.PathTo(h, s.Facing, StanceCost(s, order.Gait))))
                          .OrderBy(t => t.Steps[^1].Tick).ThenBy(t => t.Beside ? 0 : 1).ThenBy(t => t.Hex.Q).ThenBy(t => t.Hex.R))
             {
                 // Not through the very door he is sent to.

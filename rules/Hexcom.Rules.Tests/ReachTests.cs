@@ -86,6 +86,36 @@ public class ReachTests
     }
 
     [Fact]
+    public void He_goes_to_a_way_out_and_leaves_in_one_order()
+    {
+        Battle Near(double x, bool guard = false) => new(Plans.Empty(30, new Wall("w", new(-9, 1), new(-9, 29), 3)) with { Places = new[] { new Place("out", PlaceKind.Exit, new Point(-16, 0), 2) } },
+            new[] { Rosters.Ours(new(x, 0), 270), Rosters.Theirs(guard ? new(-12, 9) : new(25, 25), 180), Rosters.Ours(new(20, 0), name: "Mate") }, 1);
+
+        var battle = Near(-6);
+        var nearest = battle.Plan(new GoToOrder(new LeaveOrder()));
+        Assert.True(nearest.Allowed, nearest.Refusal);
+        Assert.Equal("out", battle.View(Side.Player).ExitAt(nearest.First!.At)?.Id);
+        Assert.Equal(nearest.First.Cost + battle.Rules.Prices.Leave, nearest.Cost);
+        var pointed = battle.Field.Nearest(new(-17, 1))!.Value;
+        var there = battle.Plan(new GoToOrder(new LeaveOrder(), To: pointed));
+        Assert.True(there.Allowed && there.First!.At == pointed && there.Cost > nearest.Cost);
+        Assert.Equal("No way out there", battle.Plan(new GoToOrder(new LeaveOrder(), To: battle.Field.Nearest(new(-8, 0))!.Value)).Refusal);
+        battle.Commit(there.Order);
+        Assert.Contains(battle.Log, e => e is SoldierLeft { Soldier: 0, ExitId: "out" });
+        Assert.True(battle.Everyone[0].Left);
+
+        // Too far for this turn: it says by how much.
+        Assert.Matches(@"^Too far by \d+ points?$", Near(20).Plan(new GoToOrder(new LeaveOrder())).Refusal);
+
+        // Past the end of a wall somebody comes into sight: he goes where he was sent, and stays.
+        battle = Near(-6, guard: true);
+        battle.Commit(new GoToOrder(new LeaveOrder()));
+        battle.AnswerSuggested();
+        Assert.False(battle.Everyone[0].Left);
+        Assert.Contains(battle.Log, e => e is StoppedBefore { Soldier: 0, Then: LeaveOrder, Saw: 1 });
+    }
+
+    [Fact]
     public void Where_he_can_do_it_already_he_does_not_walk()
     {
         var battle = At(House(), 1.1, 4.7);

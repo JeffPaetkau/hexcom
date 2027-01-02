@@ -66,12 +66,14 @@ public sealed partial class Battle
     /// <summary>How far it is from a hex to the nearest that one can leave from, in whole metres.</summary>
     private int ShortOfExit(Hex hex)
     {
-        _leavable ??= Field.Standable().Where(h => ExitAt(h) is not null).Select(h => Field.Stand(h).Plan).ToList();
         var feet = Field.Stand(hex).Plan;
-        return Math.Max(1, (int)Math.Ceiling(_leavable.Select(p => p.DistanceTo(feet)).DefaultIfEmpty(_exits.Min(e => e.At.DistanceTo(feet))).Min()));
+        return Math.Max(1, (int)Math.Ceiling(Leavable().Select(h => Field.Stand(h).Plan.DistanceTo(feet)).DefaultIfEmpty(_exits.Min(e => e.At.DistanceTo(feet))).Min()));
     }
 
-    private List<Point>? _leavable;
+    /// <summary>Every hex somebody can leave from.</summary>
+    private IReadOnlyList<Hex> Leavable() => _leavable ??= Field.Standable().Where(h => ExitAt(h) is not null).ToList();
+
+    private List<Hex>? _leavable;
 
     private void DropCore(Soldier carrier, int at)
     {

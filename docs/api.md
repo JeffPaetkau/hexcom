@@ -439,3 +439,4 @@ side by side.
 - **`GoToOrder(Then, Gait)`**: go to where he can do it from, and do it. One price: `First.Cost` is the way, the rest is the thing itself. He takes the place that costs the fewest points to get to, beside the frame
   if two cost the same, and never goes through the door he is sent to. If somebody new comes into sight on the way, or he is hit, he does not do it (`StoppedBefore`) and keeps the points for it. If he can
   do it from where he stands, he does.
+  With `LeaveOrder` it is "go and leave": to the hex pointed at (`To`), or without one to the nearest he can leave from. Whoever carries the core cannot be sent running.
