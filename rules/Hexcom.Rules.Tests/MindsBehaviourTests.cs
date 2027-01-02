@@ -384,7 +384,7 @@ public class MindsBehaviourTests
     public void Whoever_keeps_the_core_does_it_by_a_habit_that_can_be_read_and_every_fourth_round_holds_no_door()
     {
         int walks = 0, held = 0, watches = 0;
-        for (var seed = 1; seed <= 8; seed++)
+        for (var seed = 1; seed <= 14; seed++)
         {
             var play = MindsPlay.Raid(seed, new[] { "gap", "pad" }[seed % 2], force: Force.Trainees);
             var his = play.Hostile.Trace.Thoughts.Where(t => t.Name == "Hale").ToList();

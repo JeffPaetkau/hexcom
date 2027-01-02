@@ -278,13 +278,13 @@ public class MissionTests
     [Fact]
     public void Only_a_guard_who_has_seen_the_empty_stand_or_been_told_can_say_the_core_is_gone()
     {
-        // One guard with his back to the stand, two more behind a wall; ours takes it unseen.
+        // One guard with his back to the stand, two more behind a wall; ours takes it unseen. Nobody is near enough to a set to notice the relay, which ChaseTests is about.
         var site = Small() with { Walls = new[] { new Wall("w", new Point(17, -30), new Point(17, 30), 3) } };
         var battle = new Battle(site, new[]
         {
             Rosters.Ours(new(3, 0)) with { Stance = Stance.Crouching }, Rosters.Theirs(new(14, 0), 90, name: "Keeper"),
             Rosters.Theirs(new(25, 0), 90, name: "Second"), Rosters.Theirs(new(25, 8), 90, name: "Third"),
-        }, 1);
+        }, 1, RuleBook.Default with { Mission = new MissionRules { SilenceNoticed = -1 } });
         Assert.True(battle.Commit(new UseOrder()).Allowed);
         battle.Commit(new EndTurnOrder());
 
