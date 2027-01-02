@@ -17,12 +17,16 @@ public sealed class SoldierFigure : IFigure
     public SoldierFigure(SoldierLook look, Solids? solid = null, Solids? barrier = null)
     {
         _soldier = Soldier.Create(look);
+        _ours = look.Faction == Faction.Squad;
         // The headset lets speech through and takes the edge off; theirs have none. Nobody has a helmet yet that shuts.
         Covered = look.Faction == Faction.Squad ? 0.5f : 0f;
         _soldier.Cue += (cue, at) =>
         {
             Threw |= cue == SoldierCue.Released;
-            if (cue == SoldierCue.Step) Trod?.Invoke(at);
+            if (cue != SoldierCue.Step) return;
+            Trod?.Invoke(at);
+            // What nobody sees leaves no trace in the picture either.
+            if (_showing == Showing.Solid) Treads?.Invoke(at, -Mathf.RadToDeg(_soldier.GlobalRotation.Y));
         };
         if (solid is not null) (_soldier.Solid, _soldier.Lie) = (solid.Depth, solid.Ground);
         if (barrier is null) return;
@@ -95,6 +99,9 @@ public sealed class SoldierFigure : IFigure
 
     /// <summary>One of his boots has come down, and where.</summary>
     public Action<Vector3>? Trod { get; set; }
+
+    /// <summary>A boot of somebody in sight has come down there, pointing that way.</summary>
+    public Action<Vector3, float>? Treads { get; set; }
 
     /// <summary>For checks: whether he sits, idles or stands ready.</summary>
     public string Doing => _soldier.Doing;
@@ -187,6 +194,8 @@ public sealed class SoldierFigure : IFigure
 
     public void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0)
     {
+        _fallen = true;
+        See();
         _soldier.Instant = atOnce;
         _soldier.Bleed(from, at, 0.13f, atOnce ? 0 : 14);
         _soldier.Die(new Wound(from, at, blast), _hits);
@@ -238,7 +247,14 @@ public sealed class SoldierFigure : IFigure
         }
         if (how == Showing.Hidden || _showing == Showing.Hidden) _soldier.Fade(how == Showing.Hidden ? 0f : 1f, seconds);
         _showing = how;
+        See();
     }
+
+    private readonly bool _ours;
+    private bool _fallen;
+
+    /// <summary>Whoever is drawn as he is, is seen, and then a container between him and the camera does not hide him: his outline shows through it.</summary>
+    private void See() => _soldier.SetThrough(_showing != Showing.Solid || _fallen ? null : _ours ? new Color(0.70f, 0.86f, 0.94f, 0.55f) : new Color(0.95f, 0.40f, 0.30f, 0.60f));
 
     public void Highlight(bool on) => _soldier.SetHover(on ? Colors.White : null);
 

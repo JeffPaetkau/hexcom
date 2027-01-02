@@ -466,6 +466,9 @@ public partial class Soldier : Node3D
     /// <summary>A thin bright edge round a solid man, for the cursor. Null for none.</summary>
     public void SetHover(Color? edge) => _body?.Hover(edge);
 
+    /// <summary>His outline where he is behind something, in this colour; nothing of it while he is in the open. Null for none.</summary>
+    public void SetThrough(Color? tint) => _body?.Through(tint);
+
     /// <summary>Shows the data core on his back.</summary>
     public void SetCarrying(bool core) => _body?.Carry(core);
 

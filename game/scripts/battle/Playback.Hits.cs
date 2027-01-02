@@ -81,6 +81,7 @@ public sealed partial class Playback
     private void Hurts(Actor man, Vector3 from, Vector3? at, int damage)
     {
         man.Figure.Hit(from, at, damage);
+        _effects.HitStop(false);
         Ear?.PlayAt(Cue.Hurt, man.Chest);
     }
 
@@ -99,6 +100,7 @@ public sealed partial class Playback
     private void Falls(Actor man, Vector3 from, Vector3? at, float blast, bool quietly = false)
     {
         _fell[man.Id] = Time.GetTicksMsec();
+        _effects.HitStop(true);
         if (quietly)
         {
             Ear?.PlayAt(Cue.LaidDown, man.Chest);

@@ -23,11 +23,14 @@ public sealed record GridView
     /// <summary>The way there, from the hex the soldier stands in to the one pointed at, both included.</summary>
     public IReadOnlyList<GridStep> Path { get; init; } = [];
 
-    /// <summary>The sides that have cover, of the hex pointed at and of those within 2 m of it. Sides without any are left out, unless they are flanked.</summary>
+    /// <summary>The sides that have cover, of the hex pointed at and of those within 2 m of it. Sides without any may be left out; if the hex has none at all and is flanked, give one of them.</summary>
     public IReadOnlyList<CoverSide> Cover { get; init; } = [];
 
     /// <summary>Where a known guard would notice the soldier. Each hex once, with the worse of the two.</summary>
     public IReadOnlyList<NoticedHex> Zones { get; init; } = [];
+
+    /// <summary>Everybody who is drawn, each with a quiet ring under him.</summary>
+    public IReadOnlyList<GridUnit> Units { get; init; } = [];
 
     public AimLine? Aim { get; init; }
 
@@ -87,12 +90,18 @@ public enum CoverHeight { None, Half, Full }
 
 /// <summary>One side of a hex.</summary>
 /// <param name="Side">0 to 5, as in <see cref="Hex.Directions"/>.</param>
-/// <param name="Flanked">A known enemy has him without cover in this hex, as things stand: everything in the hex turns yellow, so say it on each of its sides.</param>
+/// <param name="Flanked">A known enemy has him without cover in this hex, as things stand: its shields and its outline turn yellow, so say it on each of its sides.</param>
 public readonly record struct CoverSide(GridHex Place, int Side, CoverHeight Height, bool Flanked = false);
 
 public enum NoticeLevel { Suspicious, Alerted }
 
 public readonly record struct NoticedHex(GridHex Place, NoticeLevel Level);
+
+public enum UnitKind { Ours, Chosen, Theirs }
+
+/// <param name="Level">For theirs: what he has noticed; null while he suspects nothing.</param>
+/// <param name="At">Where his feet are while he is on his way between two hexes; null for the middle of his own.</param>
+public readonly record struct GridUnit(GridHex Place, UnitKind Kind, NoticeLevel? Level = null, Vector3? At = null);
 
 /// <summary>From the muzzle to where the round goes; both in the air.</summary>
 /// <param name="Clear">False: there is no shot, and the line ends at <paramref name="StoppedAt"/> if that is known.</param>
