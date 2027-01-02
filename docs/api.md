@@ -427,6 +427,12 @@ side by side.
 - **The dark.** With the power off every guard is suspicious at once and the warier for good (`MissionRules.InTheDark`), they carry lamps (within 15 m before him a guard sees one who crouches as one who
   stands, `NoticeRules.LampMetres`), one of them goes to look to the core and calls it in if the stand is empty, and the relief comes 5 rounds later.
 - Nobody gets up and down again and again for a shot he does not get: once from each place.
+- **Who sees one of ours in his own turn acts in that turn** (Jeff, 2 January 2027: "If he had AP when he saw me he should have done something intellegent with it. Either get behind cover or shoot me").
+  A guard's walk stops when one of ours comes into his own view, also if he is alerted already, and he plans again with the points he has left. Before he ends his turn, or holds his arc, in plain sight
+  (within 25 m, no half cover or better) he shoots if it is worth it, and within 6 m it nearly always is; else he gets down or out of the line, and shuts the door on them if he has his hand on it; else he
+  calls. Before this a guard had a 30 % chance to freeze at the first sight of anybody: the 45 points he did not use went into his bank, and he fired with them in our turn. That number is gone.
+- **The stare in his own turn.** A guard who expected nobody pays the two seconds out of his own points (`Stared`), and uses what is left at once. If he has not that much left he has nothing in the bank either.
+- **`RaidLog`** (Minds): a raid in words for a file, with the points each guard had left, whom he saw and what he had in mind when he ended his turn. It knows everything and is never for the screen.
 - **At arm's length.** Doors, windows, panels, the switch and the core are used from within `MissionRules.Reach`, 1.1 m from the middle of him to the nearest edge, and not through anything solid
   (`Field.ToTouch`). At 1.0 five of the eleven doors could not be opened from beside the frame on one side; at 1.1 it is three: the front door of the command block from inside (1.15 m), the north door of the
   barracks from outside (1.18 m), and the west door of the command block from inside, where the corridor is no wider than the door. There he stands before it.
