@@ -40,13 +40,14 @@ auto() {
 }
 
 # cuts NAME SCENARIO SEED ...: over all action shots of these raids, in how many frames the one the picture is of can be seen; under 94 in a hundred is a failure,
-# and so is anybody with a mark drawn over him there (DAUBED)
+# and so is anybody with a mark drawn over him there (DAUBED), and a cut that for more than half of it has nobody in it at all, as of a blast that fills the room
 cuts() {
   local n=$1 t=$SECONDS; shift; : > "$R/$n.txt"
   while [ $# -ge 2 ]; do HEXCOM_FPS=60 bash run.sh 300 headless --cut-test --auto --scenario $1 --seed $2 >> "$R/$n.txt" 2>&1; shift 2; done
   local sum; sum=$(grep -a "^watched cut" "$R/$n.txt" | sed 's/.*: \([0-9]*\) of \([0-9]*\) frames.*/\1 \2/' | awk '{s += $1; n += $2; c++} END {printf "%d cuts, %d of %d frames, %d", c, s, n, n ? 100 * s / n : 0}')
-  if [ "${sum##* }" -ge 94 ] && ! grep -a -q "^DAUBED" "$R/$n.txt" && [ -z "$(errors "$R/$n.txt")" ]; then say "ok      $n: $sum in a hundred, $((SECONDS - t)) s"
-  else say "FAILED  $n: $sum in a hundred, $((SECONDS - t)) s"; { grep -a -m3 "^DAUBED" "$R/$n.txt"; grep -a "^watched cut" "$R/$n.txt" | awk '{match($0, /: [0-9]+ of [0-9]+/); split(substr($0, RSTART + 2, RLENGTH - 2), a, " of "); if (a[1] < a[2] * 0.9) print}'; errors "$R/$n.txt"; } | head -8 | cut -c1-200 | sed 's/^/          /'; fi
+  local none; none=$(grep -a "^watched cut" "$R/$n.txt" | sed -n 's/.* of \([0-9]*\) frames, \([0-9]*\) with nobody.*/\1 \2/p' | awk '$2 * 2 > $1 {n++} END {print n + 0}')
+  if [ "${sum##* }" -ge 94 ] && [ "$none" = 0 ] && ! grep -a -q "^DAUBED" "$R/$n.txt" && [ -z "$(errors "$R/$n.txt")" ]; then say "ok      $n: $sum in a hundred, none without people, $((SECONDS - t)) s"
+  else say "FAILED  $n: $sum in a hundred, $none without people, $((SECONDS - t)) s"; { grep -a -m3 "^DAUBED" "$R/$n.txt"; grep -a "^watched cut" "$R/$n.txt" | awk '{match($0, /: [0-9]+ of [0-9]+/); split(substr($0, RSTART + 2, RLENGTH - 2), a, " of "); none = 0; if (match($0, /, [0-9]+ with nobody/)) none = substr($0, RSTART + 2) + 0; if (a[1] < a[2] * 0.9 || none * 2 > a[2]) print}'; errors "$R/$n.txt"; } | head -8 | cut -c1-200 | sed 's/^/          /'; fi
 }
 
 # rules NAME FILTER

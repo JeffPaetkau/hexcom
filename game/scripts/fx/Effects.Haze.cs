@@ -25,4 +25,24 @@ public sealed partial class Effects
         }
         return 1f - Mathf.Exp(-depth);
     }
+
+    /// <summary>
+    /// The same for the dust of a grenade that is still in the air: a picture of it has to be chosen before it goes off, and in a room there may be no place from
+    /// which anybody is to be seen afterwards.
+    /// </summary>
+    public Func<Vector3, Vector3, float> HazeToCome(Vector3 bang, float blast)
+    {
+        // It is the one it will have; that takes a few milliseconds, once.
+        var spread = _coming = SpreadOf(bang, blast);
+        spread.Work(int.MaxValue);
+        var roofed = Indoors?.Invoke(bang) == true;
+        return (from, to) =>
+        {
+            var far = from.DistanceTo(to);
+            var steps = Math.Clamp(Mathf.CeilToInt(far / 0.4f), 1, 120);
+            var depth = 0f;
+            for (var i = 0; i < steps; i++) depth += DustCloud.ToCome(spread, from.Lerp(to, (i + 0.5f) / steps), roofed) * far / steps;
+            return 1f - Mathf.Exp(-depth);
+        };
+    }
 }

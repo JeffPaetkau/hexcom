@@ -16,7 +16,7 @@ public sealed class ActionCamera : ILensHolder
     private const float OffWalls = 0.22f, OffPeople = 0.55f;
 
     /// <summary>More than this share of him lost in smoke or dust, and he is not to be seen.</summary>
-    public const float Thickest = 0.5f;
+    public const float Thickest = 0.42f;
 
     /// <summary>However long what it waits for takes, seconds.</summary>
     private const float AtMost = 7f;
@@ -96,6 +96,8 @@ public sealed class ActionCamera : ILensHolder
         if (_until is { } over && ((_patience -= delta) <= 0 || over())) (_until, _waits, _over) = (null, false, _since);
         if (!_waits) _left -= delta;
         var ends = !_waits && _left <= 0;
+        // Nobody has him in sight any more: then it is a picture of nobody.
+        if (_bursts && Of is { Showing: Showing.Hidden }) { CutBack(); return null; }
         if (InDust(shot.To.At, delta, ends)) ends = false;
         if (_since > AtMost || ends) { CutBack(); return null; }
         // Two seconds take it half the way, and it never stops: a picture that stands quite still looks as if the game did.
@@ -194,7 +196,8 @@ public sealed class ActionCamera : ILensHolder
     /// is in the room. If nobody can be seen so, from above, and a house has its roof off for it.
     /// </summary>
     /// <param name="hurt">Whom it may be of, those it matters most for first.</param>
-    public bool Burst(Vector3 place, Vector3 thrown, IReadOnlyList<Actor> hurt)
+    /// <param name="dust">How much of what is at the other end will be lost in the dust of it. It is half a second in the air and a good second hangs there: whoever is not seen through that is not seen for the better part.</param>
+    public bool Burst(Vector3 place, Vector3 thrown, IReadOnlyList<Actor> hurt, Func<Vector3, Vector3, float> dust)
     {
         var before = Blocked;
         foreach (var man in hurt)
@@ -204,6 +207,7 @@ public sealed class ActionCamera : ILensHolder
             if (Best(from turn in new[] { 28f, -28f, 55f, -55f, 85f, -85f, 120f, -120f, 0f, 155f, -155f } from back in new[] { 3.4f, 4.4f, 2.6f, 5.6f }
                      let way = away.Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Chest + way * back + Vector3.Up * 0.3f
+                     where Seen(man, at)
                      select (at, man.Chest + aside, 46f, at - way * 0.4f), PointsOf(man), null, man, true)) { (Blocked, _bursts) = (before, true); return true; }
         }
         foreach (var man in hurt)
@@ -212,10 +216,13 @@ public sealed class ActionCamera : ILensHolder
             if (Best(from high in new[] { 6.5f, 8f, 5f } from off in new[] { 4f, 2.5f } from turn in new[] { 40f, -40f, 90f, -90f, 140f, -140f, 0f, 180f }
                      let way = Level(thrown - place).Rotated(Vector3.Up, Mathf.DegToRad(turn))
                      let at = man.Feet + way * off + Vector3.Up * high
+                     where Seen(man, at)
                      select (at, man.Chest.Lerp(place, 0.3f), 42f, at - way * 0.3f), PointsOf(man), null, man, true, null, home)) { (Blocked, _bursts) = (before, true); return true; }
         }
         Blocked = before + 1;
         return false;
+
+        bool Seen(Actor man, Vector3 at) => dust(at, man.Chest) < 0.5f || dust(at, HeadOf(man)) < 0.5f || No("its own dust");
 
         static (Vector3, float)[] PointsOf(Actor man) => new[] { (man.Chest, 0.35f), (HeadOf(man), 0.3f) };
     }

@@ -172,10 +172,10 @@ public sealed partial class Playback
         var comes = _waiting.TakeWhile(w => w is not Snapshot).ToList();
         var near = _cast.All.Where(a => !a.Down && Seen(a.Id) && a.Feet.DistanceTo(to) < 6f)
             .OrderBy(a => comes.Any(c => c is WentDown { FoundSo: false } d && d.Soldier == a.Id) ? 0 : comes.Any(c => c is Hurt h && h.Soldier == a.Id) ? 1 : 2).ThenBy(a => a.Feet.DistanceTo(to)).ToList();
-        if (near.Count == 0) return;
+        if (near.Count == 0 || comes.OfType<GrenadeBurst>().FirstOrDefault() is not { } bang) return;
         action.Told = "";
         _ofBurst = true;
-        var any = action.Burst(to, from, near.Take(3).ToList());
+        var any = action.Burst(to, from, near.Take(3).ToList(), _effects.HazeToCome(to, (float)bang.Radius));
         Note(any ? $"{action.Told}; grenade among {near.Count}, of {action.Of!.Id}{(action.Opens is { } home ? $", {home} open" : "")}" : $"no cut: {action.Told}; grenade among {near.Count}");
     }
 }
