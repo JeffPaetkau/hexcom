@@ -1204,6 +1204,7 @@ public partial class RaidScene : Node3D
         _tips.Opens(_battle.Round, pressed, _feed.State.CanAct == 0 || _battle.Active.Ap < 30);
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
+        if (_asked is { When: "Heard by", Scenario: not null }) _survey.SetPace(Gait.Walk); // creeping, nobody hears him
         // For a picture of a text that hangs on where one points: the first place it holds.
         if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
             && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)
@@ -1239,7 +1240,7 @@ public partial class RaidScene : Node3D
         if (_asked.Shot is null || _asked.When is not null || _pictures.Waiting) return;
         if (_asked.Scenario is { } scenario)
         {
-            if (_asked.Pin is null && Scenarios.Then(scenario) is { } action) _intent.Choose(action);
+            if (_asked is { Pin: null, When: not ("Heard by" or "grow suspicious" or "would see him") } && Scenarios.Then(scenario) is { } action) _intent.Choose(action);
             if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target)
                 _intent.CursorAt = scenario == "smoke" ? _footing.At(Smoker.Before(_battle.Active!.Hex, _stage.Best(t)!.Place)) : target.Feet;
             if (_asked.Hover is null && scenario == "gas" && Scenarios.Roomful(_battle) is { } room) _intent.CursorAt = _footing.At(room.Place);
