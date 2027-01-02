@@ -202,17 +202,17 @@ public partial class GridDemo : Node3D
         var cover = new List<CoverSide>();
         foreach (var hex in cost.Keys.Where(h => h.DistanceTo(to) <= 2))
         {
-            var sides = Enumerable.Range(0, 6).Select(i => Between(hex, hex.Neighbour(i)) is var h && h > 1.35 ? CoverHeight.Full : h > 0.45 ? CoverHeight.Half : CoverHeight.None).ToArray();
+            var sides = Enumerable.Range(0, 6).Select(i => (int)_field.CoverOf(hex)[i]).ToArray();
             var flanked = guards.Any(g =>
             {
                 if (!Sees(g.At, hex, 1.5)) return false;
                 var (hx, hz) = hex.Centre;
                 var (gx, gz) = g.At.Centre;
                 var towards = Enumerable.Range(0, 6).MaxBy(i => hex.Neighbour(i).Centre is var n ? (n.X - hx) * (gx - hx) + (n.Z - hz) * (gz - hz) : 0);
-                return sides[towards] == CoverHeight.None;
+                return sides[towards] == 0;
             });
-            for (var i = 0; i < 6; i++) if (sides[i] != CoverHeight.None) cover.Add(new CoverSide(Place(hex), i, sides[i], flanked));
-            if (flanked && hex == to) cover.Add(new CoverSide(Place(hex), 0, CoverHeight.None, true));
+            for (var i = 0; i < 6; i++) if (sides[i] != 0) cover.Add(new CoverSide(Place(hex), i, sides[i], flanked));
+            if (flanked && hex == to) cover.Add(new CoverSide(Place(hex), 0, 0, true));
         }
 
         var zones = new List<NoticedHex>();

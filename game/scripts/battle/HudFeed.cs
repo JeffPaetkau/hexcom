@@ -893,10 +893,10 @@ public sealed partial class HudFeed
             Smoke = new SmokeView { Cost = 30, ThinsRound = 5, GoneRound = 6 },
         });
         Grid(me);
-        var side = new CoverSide(On(far.Hex), 0, CoverHeight.Full, true);
+        var side = new CoverSide(On(far.Hex), 0, 4, true);
         _marks.ShowGrid(_view with
         {
-            Pointer = new GridPointer(On(far.Hex)), Path = [new GridStep(On(me.Hex)), new GridStep(On(far.Hex), StepBy.Vault, 1f)], Cover = [side, side with { Side = 1, Height = CoverHeight.Half }],
+            Pointer = new GridPointer(On(far.Hex)), Path = [new GridStep(On(me.Hex)), new GridStep(On(far.Hex), StepBy.Vault, 1f)], Cover = [side, side with { Side = 1, Quarters = 2 }],
             Zones = [new NoticedHex(On(far.Hex), Fx.NoticeLevel.Alerted)], Aim = new AimLine(Eye(me), At(far.Hex) + Vector3.Up, false, At(far.Hex)), Blast = new BlastArea(At(far.Hex), 2f, [On(far.Hex)]),
             Units = [new GridUnit(On(me.Hex), UnitKind.Chosen), new GridUnit(On(far.Hex), UnitKind.Theirs)],
         });
