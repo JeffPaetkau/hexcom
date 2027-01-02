@@ -103,7 +103,7 @@ public partial class SoldierDemo
     }
 
     /// <summary>
-    /// <c>--falls 1 --cover FOLDER [--only still|shots|change|runs|over|under|hits] [--every 4] [--from s] [--till s] [--who 0,3] [--cams top,a,b]</c>: men in cover, shooting out of it, changing over and running
+    /// <c>--falls 1 --cover FOLDER [--only still|shots|change|runs|walks|over|under|hits] [--every 4] [--from s] [--till s] [--who 0,3] [--cams top,a,b]</c>: men in cover, shooting out of it, changing over and running
     /// from one to the next; from the game's camera, twenty metres off and fifty degrees down, and from near by.
     /// </summary>
     private async System.Threading.Tasks.Task Covered()
@@ -133,17 +133,17 @@ public partial class SoldierDemo
             (Middle(9, -5.0f) + new Vector3(-0.1f, 0, 0.3f), Cover.Side(CoverKind.Half, 4), SoldierRole.Gunner, false),
             (Middle(3, -0.5f), Cover.Side(CoverKind.None, 4), SoldierRole.Scout, false),
         };
-        var men = parts.Select((p, i) => { Soldier s = Man(yard, i % 3 == 2 ? Faction.Enemy : Faction.Squad, i % 3 == 2 ? SoldierRole.Trooper : p.Role, i + 3, p.At, only == "runs" ? 0 : p.Cover.Bearing); return s; }).ToList();
+        var men = parts.Select((p, i) => { Soldier s = Man(yard, i % 3 == 2 ? Faction.Enemy : Faction.Squad, i % 3 == 2 ? SoldierRole.Trooper : p.Role, i + 3, p.At, only is "runs" or "walks" ? 0 : p.Cover.Bearing); return s; }).ToList();
         var watched = men.Select(m => new Watched(m, yard) { Tell = Number("tell", 99) }).ToList();
         var lines = new RunLine?[men.Count]; var starts = new float[men.Count]; var paces = new float[men.Count];
-        if (only == "runs")
+        if (only is "runs" or "walks")
         {
             for (int i = 0; i < men.Count; i++)
             {
                 // Hexes to and fro towards it, from eight metres off.
                 var hexes = new List<Vector3> { parts[i].At };
                 for (int k = 1; k < 9; k++) hexes.Insert(0, hexes[0] + (k % 2 == 0 ? new Vector3(i % 2 == 0 ? -HexHigh : HexHigh, 0, 0.5f) : new Vector3(0, 0, 1)));
-                lines[i] = new RunLine(hexes, yard.Depth, (p, room) => Off(yard, p, room)); starts[i] = 0.5f + 0.35f * i; paces[i] = i == 4 ? 1.9f : 4.2f;
+                lines[i] = new RunLine(hexes, yard.Depth, (p, room) => Off(yard, p, room)); starts[i] = 0.5f + 0.35f * i; paces[i] = only == "walks" ? (i % 2 == 1 ? 1.1f : 1.5f) : i == 4 ? 1.9f : 4.2f;
                 float off = 0, bent = 0, least = 9, slow = 9, fast = 0; Vector3 last = hexes[0], way = Vector3.Zero;
                 for (float h = 0.1f; h <= lines[i]!.Hexes; h += 0.1f)
                 {
@@ -181,7 +181,7 @@ public partial class SoldierDemo
                     s.Runs = paces[i] > 3; s.WillStop = line.Hexes - gone < 1.6f ? line.At(line.Hexes).At : null;
                     if (line.Hexes - gone < 1.6f) s.TakeCover(parts[i].Cover);
                     float pace = gone <= 0 ? 0 : Soldier.Flat(line.At(gone).At - line.At(Mathf.Max(0, gone - paces[i] / 60)).At) * 60;
-                    s.Move(at, bearing, goes ? pace : 0, false);
+                    s.Move(at, bearing, goes ? pace : 0, only == "walks" && i % 2 == 1);
                 }
                 else if (only == "over" && i == 3)
                 {
