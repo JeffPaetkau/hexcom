@@ -78,6 +78,9 @@ public sealed partial class Playback
     {
         RoundBegan or SideTurnEnded or TurnBegan or TurnEnded or NoiseHeard or RadioTalk or SeenCalling => true,
         SideTurnBegan t => t.Side == Side.Player,
+        // On his way he goes behind something and comes out again, and that is all of it.
+        ContactChanged c => _strolls.Any(o => o.Who == c.Subject) && c.Contact.Mind.Awareness is null or Awareness.Unaware,
+        HealthSeen h => _strolls.Any(o => o.Who == h.Soldier),
         // Another of them, and not one who is on his beat himself.
         Stepped s => _strolls.All(o => o.Who != s.Soldier),
         Turned t => _strolls.All(o => o.Who != t.Soldier),
@@ -117,6 +120,7 @@ public sealed partial class Playback
             stroll.Man.Strolls = stroll.Man.Held = false;
             if (_stage.Best(stroll.Who) is { InView: true, Heading: { } heading }) stroll.Man.Wanted = (float)heading;
             _cast.Look();
+            _stage.Touch();
         }
         if (_soon is { } then) _soon = _strolls.Count == 0 ? null : Math.Max(0, then - left / Rate);
     }

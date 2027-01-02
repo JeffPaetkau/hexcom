@@ -340,16 +340,8 @@ public sealed partial class TacticalCamera : Node3D
                 }
                 if (Above(low) < 0.05f) return origin + direction * low;
             }
-            // And where it goes on into the ground soon after the edge.
-            if (over <= 0f && falling < 0.6f)
-                for (float at = before, last = float.MaxValue; at < t; at += 0.02f)
-                {
-                    var here = Above(at);
-                    if (here > last && last < 0.05f) return origin + direction * (at - 0.02f);
-                    last = here;
-                }
             (before, falling) = (previous, over);
-            if (over <= 0f)
+            if (Above(t) <= 0f)
             {
                 float low = previous, high = t;
                 for (var i = 0; i < 12; i++)
